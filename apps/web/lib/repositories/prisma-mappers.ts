@@ -402,7 +402,9 @@ export function toBoardSyncRun(row: Prisma.BoardSyncRunGetPayload<object>): Boar
 }
 
 export function toJobSourceRecord(
-  row: Prisma.SourceObservationGetPayload<{ include: { source: { select: { provider: true } }; board: { select: { employerName: true } } } }>,
+  row: Prisma.SourceObservationGetPayload<{ include: { source: { select: { provider: true } }; board: { select: { employerName: true } } } }> & {
+    revalidations?: { checkedAt: Date; outcome: string; evidence: string | null; detail: string | null }[];
+  },
 ): JobSourceRecord {
   return {
     id: row.id,
@@ -416,6 +418,11 @@ export function toJobSourceRecord(
     lastSeenAt: iso(row.lastSeenAt),
     closedAt: isoOrNull(row.closedAt),
     discoveryLatencyMs: discoveryLatencyMs(row.providerPublishedAt, row.publishedAtKind, row.firstSeenAt),
+    freshness: row.freshness,
+    closedBy: row.closedBy === "snapshot" || row.closedBy === "revalidation" ? row.closedBy : null,
+    lastRevalidatedAt: isoOrNull(row.lastRevalidatedAt),
+    nextRevalidationAt: isoOrNull(row.nextRevalidationAt),
+    checks: (row.revalidations ?? []).map((c) => ({ checkedAt: iso(c.checkedAt), outcome: c.outcome as JobSourceRecord["checks"][number]["outcome"], evidence: c.evidence, detail: c.detail })),
   };
 }
 

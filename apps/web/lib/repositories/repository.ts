@@ -1,5 +1,7 @@
+import type { Page } from "../pagination";
 import type {
-  BoardSyncRun,
+  EmployerBoardWithRun,
+  SyncHistoryRun,
   JobSourceRecord,
   Application,
   ApplicationRun,
@@ -54,8 +56,11 @@ export interface DataRepository {
   /** Ordered by employer name, then provider. */
   listEmployerBoards(): Promise<EmployerBoard[]>;
 
-  /** Most recent sync runs, newest first (at most `limit` per board). */
-  listBoardSyncRuns(limit?: number): Promise<BoardSyncRun[]>;
+  /** One page of boards (same order as listEmployerBoards), each with its latest sync run. */
+  pageEmployerBoards(page: number, pageSize?: number): Promise<Page<EmployerBoardWithRun>>;
+
+  /** One page of sync runs across all boards, newest first (stable: started_at desc, id). */
+  pageBoardSyncRuns(page: number, pageSize?: number): Promise<Page<SyncHistoryRun>>;
   /** Sightings of a job, oldest first. */
   listJobSightings(jobId: string): Promise<JobSourceRecord[]>;
 

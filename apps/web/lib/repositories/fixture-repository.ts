@@ -12,6 +12,7 @@ import { toJobProfileMatch } from "../matching/engine";
 import { evaluateJobs } from "../matching/evaluate";
 import type { JobProfileMatch } from "../types";
 import { DEFAULT_PREFERENCES, type DataRepository } from "./repository";
+import { DEFAULT_PAGE_SIZE, pageWindow } from "../pagination";
 
 const byId = <T extends { id: string }>(items: readonly T[]) =>
   [...items].sort((a, b) => a.id.localeCompare(b.id));
@@ -59,8 +60,18 @@ export function createFixtureRepository(): DataRepository {
       [...DEMO_EMPLOYER_BOARDS].sort(
         (a, b) => a.employerName.localeCompare(b.employerName) || a.provider.localeCompare(b.provider),
       ),
-    // Fixtures are never synced.
-    listBoardSyncRuns: async () => [],
+    pageEmployerBoards: async (requested, pageSize = DEFAULT_PAGE_SIZE) => {
+      const all = [...DEMO_EMPLOYER_BOARDS].sort(
+        (a, b) => a.employerName.localeCompare(b.employerName) || a.provider.localeCompare(b.provider),
+      );
+      const w = pageWindow(requested, all.length, pageSize);
+      // Fixtures are never synced.
+      return { items: all.slice(w.skip, w.skip + w.pageSize).map((b) => ({ ...b, latestRun: null })), total: all.length, page: w.page, pageSize: w.pageSize, pages: w.pages };
+    },
+    pageBoardSyncRuns: async (requested, pageSize = DEFAULT_PAGE_SIZE) => {
+      const w = pageWindow(requested, 0, pageSize);
+      return { items: [], total: 0, page: w.page, pageSize: w.pageSize, pages: w.pages };
+    },
     listJobSightings: async (jobId) => {
       const job = DEMO_JOBS.find((j) => j.id === jobId);
       if (!job) return [];
@@ -78,6 +89,11 @@ export function createFixtureRepository(): DataRepository {
           lastSeenAt: job.discoveredAt,
           closedAt: null,
           discoveryLatencyMs: null,
+          freshness: "active" as const,
+          closedBy: null,
+          lastRevalidatedAt: null,
+          nextRevalidationAt: null,
+          checks: [],
         },
       ];
     },

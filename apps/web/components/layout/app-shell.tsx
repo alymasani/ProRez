@@ -4,15 +4,19 @@ import { Brand } from "@/components/layout/brand";
 import { MobileNav } from "@/components/layout/mobile-nav";
 import { NavLinks } from "@/components/layout/nav";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
+import { authMode } from "@/lib/auth/mode";
 import { getMutationAvailability } from "@/lib/auth/server-actor";
 
 /** Accurate for the running mode: database mode with saving enabled does persist edits. */
 function modeNotice() {
+  if (authMode(process.env) === "supabase") {
+    return { title: "Connected account", long: "Your changes are saved to the shared ProRez database.", short: "Connected account · data syncs across devices" };
+  }
   return getMutationAvailability().enabled
     ? {
         title: "Local database",
-        long: "Changes save to your local database. Only records marked Demo are fictional; nothing is sent or submitted.",
-        short: "Local database · records marked Demo are fictional · nothing is sent or submitted.",
+        long: "Changes save to your local database. Only records marked Demo are fictional.",
+        short: "Local database · records marked Demo are fictional",
       }
     : {
         title: "Demo mode",

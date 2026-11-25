@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkMutationAccess, mutationsConfigured, type MutationContext } from "./mutation-guard";
+import { checkSessionMutation, checkMutationAccess, mutationsConfigured, type MutationContext } from "./mutation-guard";
 
 const OK: MutationContext = {
   dataSource: "database",
@@ -15,7 +15,7 @@ describe("checkMutationAccess", () => {
       ["127.0.0.1:3211", "http://127.0.0.1:3211"],
       ["[::1]:3000", "http://[::1]:3000"],
     ]) {
-      expect(checkMutationAccess({ ...OK, host, origin })).toEqual({ ok: true, actor: { kind: "local-owner" } });
+      expect(checkMutationAccess({ ...OK, host, origin })).toEqual({ ok: true, actor: { kind: "local-owner", userId: "00000000-0000-0000-0000-000000000001" } });
     }
   });
 
@@ -50,5 +50,21 @@ describe("mutationsConfigured", () => {
       enabled: true,
       reason: null,
     });
+  });
+});
+
+describe("session mutations (Milestone 4A, PROREZ_AUTH_MODE=supabase)", () => {
+  const owner = { userId: "u1", role: "owner" as const };
+  const ok = { dataSource: "database" as const, viewer: owner, host: "prorez.example.ca", origin: "https://prorez.example.ca" };
+  it("allows a same-origin owner session from any computer", () => {
+    expect(checkSessionMutation(ok)).toEqual({ ok: true, actor: { kind: "user", userId: "u1" } });
+    expect(checkSessionMutation({ ...ok, host: "192.168.1.20:3000", origin: "http://192.168.1.20:3000" }).ok).toBe(true);
+  });
+  it("fails closed without a session, for members, cross-origin or without Origin, and on fixtures", () => {
+    expect(checkSessionMutation({ ...ok, viewer: null })).toMatchObject({ ok: false, code: "forbidden" });
+    expect(checkSessionMutation({ ...ok, viewer: { userId: "u2", role: "member" } })).toMatchObject({ ok: false, code: "forbidden" });
+    expect(checkSessionMutation({ ...ok, origin: "https://evil.example" })).toMatchObject({ ok: false });
+    expect(checkSessionMutation({ ...ok, origin: null })).toMatchObject({ ok: false });
+    expect(checkSessionMutation({ ...ok, dataSource: "fixtures" })).toMatchObject({ ok: false, code: "read_only" });
   });
 });

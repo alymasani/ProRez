@@ -85,6 +85,7 @@ export const leverAdapter: AtsAdapter = {
             workplaceType: item.workplaceType ?? null,
             createdAt_undocumented: item.createdAt ?? null,
             salaryRange: item.salaryRange ?? null,
+            applyUrl: safeUrl(item.applyUrl),
           },
         });
       }

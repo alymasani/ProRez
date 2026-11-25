@@ -8,11 +8,14 @@
     "build": "next build",
     "start": "next start -H 127.0.0.1",
     "worker": "tsx scripts/sync-worker.ts",
+    "web:cloud": "node scripts/with-env.mjs .env.supabase.local -- next dev -H 127.0.0.1",
+    "worker:cloud": "tsx --env-file=.env.supabase.local --env-file-if-exists=.env.worker.local scripts/sync-worker.ts",
     "discovery": "tsx scripts/discovery.ts",
     "lint": "eslint",
     "test": "vitest run",
     "test:e2e": "playwright test",
     "postinstall": "prisma generate",
+    "db:maintenance": "tsx scripts/db/maintenance.ts",
     "db:up": "docker compose -f ../../compose.yaml up -d --wait",
     "db:down": "docker compose -f ../../compose.yaml down",
     "db:generate": "prisma generate",
@@ -25,7 +28,8 @@
     "test:db": "vitest run --config vitest.db.config.mts",
     "test:e2e:db": "playwright test --config playwright.db.config.ts",
     "test:e2e:render": "playwright test --config playwright.render.config.ts",
-    "test:smoke": "vitest run --config vitest.smoke.config.mts"
+    "test:smoke": "vitest run --config vitest.smoke.config.mts",
+    "board-audit": "tsx scripts/board-audit.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",

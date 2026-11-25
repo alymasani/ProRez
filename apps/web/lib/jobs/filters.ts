@@ -17,7 +17,9 @@ import {
   type WorkArrangement,
 } from "../types";
 
-export const SORT_OPTIONS = ["newest", "fit"] as const;
+import { canadianLocationPriority } from "./location-priority";
+
+export const SORT_OPTIONS = ["newest", "fit", "alberta"] as const;
 export type SortOption = (typeof SORT_OPTIONS)[number];
 
 export interface JobFilters {
@@ -105,6 +107,9 @@ export function filterJobs(items: readonly JobWithMatch[], filters: JobFilters):
 
 function compareJobs(a: JobWithMatch, b: JobWithMatch, sort: SortOption): number {
   const byNewest = b.job.discoveredAt.localeCompare(a.job.discoveredAt);
+  if (sort === "alberta") {
+    return canadianLocationPriority(a.job) - canadianLocationPriority(b.job) || byNewest || a.job.id.localeCompare(b.job.id);
+  }
   if (sort === "fit") {
     // Unscored jobs sort last.
     const scoreA = a.match?.fitScore ?? -1;

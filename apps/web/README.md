@@ -14,6 +14,8 @@ npm run dev     # development server on http://127.0.0.1:3000 (loopback only)
 npm run worker  # background board-sync worker (database mode; run alongside the app)
 npm run dev:all # development: web app + worker together ([web]/[worker] output, Ctrl+C stops both)
 npm run discovery -- run|import <file>|status   # automatic board discovery (Milestone 3C)
+npm run worker -- --revalidate                   # one batch of job-level revalidation checks (Milestone 3E)
+PROREZ_LIVE_EVAL=1 npx tsx scripts/compat-eval.ts # opt-in live compatibility evaluation (contacts real sites)
 npm run build   # production build
 npm run lint    # ESLint
 npm test        # Vitest unit tests for pure logic in lib/
@@ -54,6 +56,16 @@ On the Boards page, **Import a careers page** accepts any public careers URL, de
 jobs it can extract and registers it for automatic syncing. Discovery finds Workday sites and careers pages
 too. Jobs are never expired from a snapshot that is not provably complete. Guide:
 [docs/career-sources.md](docs/career-sources.md).
+
+## Hosted ATS, job freshness and monitoring (Milestone 3E)
+
+Further platforms are supported: BambooHR, Oracle Taleo, SAP SuccessFactors and Avature. iCIMS portals are recognised but disallow crawling, so they are reported as blocked.
+
+Jobs from sources that cannot prove a complete listing are re-checked on their own page, and closed only on confirmed evidence. The Boards page shows source health (providers, completeness, failures, freshness, discovery yield). Guide: [docs/career-sources.md](docs/career-sources.md).
+
+## Milestone 4
+
+Use **Documents** for private resume and cover-letter versions, **Master Skills** for verified experience, **Recommendations** for evidence-based job matching, and **Notifications** to link Telegram. The desktop worker refreshes recommendations and processes Telegram when configured. [Supabase and Telegram setup](docs/SUPABASE_SETUP.md) · [Milestone 4 report](docs/MILESTONE_4_REPORT.md)
 
 ## Structure
 

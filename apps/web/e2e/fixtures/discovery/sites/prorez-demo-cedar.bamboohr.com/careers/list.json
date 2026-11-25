@@ -1,0 +1,4 @@
+{ "meta": { "totalCount": 2 }, "result": [
+  { "id": "41", "jobOpeningName": "Software Developer Co-op", "departmentLabel": "Engineering", "employmentStatusLabel": "Co-op", "location": { "city": "Halifax", "state": "Nova Scotia" }, "atsLocation": { "country": null, "state": null, "province": null, "city": null }, "isRemote": null, "locationType": "0" },
+  { "id": "42", "jobOpeningName": "Director of Sales", "departmentLabel": "Sales", "employmentStatusLabel": "Full-Time", "location": { "city": "Halifax", "state": "Nova Scotia" }, "atsLocation": { "country": null, "state": null, "province": null, "city": null }, "isRemote": null, "locationType": "0" }
+] }

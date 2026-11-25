@@ -1,6 +1,6 @@
 /**
  * Ashby public job posting API — https://developers.ashbyhq.com/docs/public-job-posting-api
- * GET https://api.ashbyhq.com/posting-api/job-board/{JOB_BOARD_NAME}?includeCompensation=false
+ * GET https://api.ashbyhq.com/posting-api/job-board/{JOB_BOARD_NAME}?includeCompensation={true|false}
  * Public, not paginated. Structured `address.postalAddress` (addressCountry,
  * addressRegion, addressLocality), `workplaceType` (OnSite | Remote | Hybrid),
  * `employmentType` (FullTime | PartTime | Intern | Contract | Temporary).
@@ -35,8 +35,8 @@ function address(a: unknown, workplace: WorkArrangement | null): StructuredLocat
 export const ashbyAdapter: AtsAdapter = {
   provider: "ashby",
   documentation: "https://developers.ashbyhq.com/docs/public-job-posting-api",
-  async fetchPostings(boardToken, { transport, signal, timeoutMs }) {
-    const url = `https://api.ashbyhq.com/posting-api/job-board/${boardPath(boardToken)}?includeCompensation=false`;
+  async fetchPostings(boardToken, { transport, signal, timeoutMs, includeCompensation = false }) {
+    const url = `https://api.ashbyhq.com/posting-api/job-board/${boardPath(boardToken)}?includeCompensation=${includeCompensation}`;
     const data = expectObject(await transport.getJson(url, { signal, timeoutMs }), "Ashby");
     if (!Array.isArray(data.jobs)) throw new AtsError("invalid_response", "Ashby response has no jobs list.");
 
@@ -64,6 +64,9 @@ export const ashbyAdapter: AtsAdapter = {
       }
       const workplace = WORKPLACE[String(item.workplaceType ?? "").toLowerCase()] ?? (item.isRemote === true ? "remote" : null);
       const secondary = Array.isArray(item.secondaryLocations) ? item.secondaryLocations.filter(isObject) : [];
+      const compensation = includeCompensation && isObject(item.compensation) && JSON.stringify(item.compensation).length <= 20_000
+        ? item.compensation
+        : null;
       postings.push({
         postingId: id,
         title,
@@ -85,6 +88,7 @@ export const ashbyAdapter: AtsAdapter = {
           isRemote: item.isRemote ?? null,
           publishedAt: item.publishedAt ?? null,
           location: item.location ?? null,
+          ...(includeCompensation ? { compensation, applyUrl: safeUrl(item.applyUrl) } : {}),
         },
       });
     }

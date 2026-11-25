@@ -15,6 +15,7 @@ const nextConfig: NextConfig = {
   // to start a server whose PROREZ_DATA_SOURCE differs (see
   // lib/repositories/build-data-source.ts). Only the mode name — no secrets.
   env: { PROREZ_BUILD_DATA_SOURCE: process.env.PROREZ_DATA_SOURCE?.trim() || "fixtures" },
+  experimental: { serverActions: { bodySizeLimit: "11mb" } },
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

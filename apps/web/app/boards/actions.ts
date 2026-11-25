@@ -5,14 +5,15 @@ import { refresh } from "next/cache";
 import { z } from "zod";
 import { requireMutationAccess } from "@/lib/auth/server-actor";
 import { parseBoardInput } from "@/lib/boards/schema";
-import { createBoard, deleteBoard, setBoardEnabled } from "@/lib/boards/service";
+import { createBoard, deleteBoard, setBoardEnabled, updateBoard } from "@/lib/boards/service";
 import { resolveTransport } from "@/lib/ats/http";
 import { syncBoard, type SyncSummary } from "@/lib/ats/sync";
 import { extractionLimitsFromEnv } from "@/lib/careers/limits";
 import { getPrisma } from "@/lib/db/client";
 import { fail, type MutationResult } from "@/lib/mutations/result";
 import type { EmployerBoard } from "@/lib/types";
-import { approveCandidate, rejectCandidate, requeueCandidate } from "@/lib/discovery/register";
+import { approveDirectorySource, markCandidateDuplicate, registerCandidate, rejectCandidate, requeueCandidate } from "@/lib/discovery/register";
+import { approveManifestCandidate } from "@/lib/discovery/manifest-admission";
 import { requestDiscoveryRun } from "@/lib/discovery/run";
 import { importCareerUrl, previewCareerUrl, type ImportPreview } from "@/lib/careers/importer";
 
@@ -41,6 +42,14 @@ export async function createBoardAction(input: unknown): Promise<MutationResult<
       });
     }
     return createBoard(getPrisma(), parsed.board);
+  });
+}
+
+export async function updateBoardAction(id: unknown, input: unknown): Promise<MutationResult<EmployerBoard>> {
+  return run(async () => {
+    const parsed = idSchema.safeParse(id);
+    if (!parsed.success) return fail("validation", "Unknown board.");
+    return updateBoard(getPrisma(), parsed.data, input);
   });
 }
 
@@ -88,13 +97,38 @@ export async function requestDiscoveryRunAction(): Promise<MutationResult<{ requ
   });
 }
 
-/** Approves a pending candidate after re-validating the board with its provider. */
+/** Approves and schedules the source. Sync reports the provider result independently. */
 export async function approveCandidateAction(id: unknown, employerName: unknown): Promise<MutationResult<{ boardId: string; created: boolean }>> {
   return run(async () => {
     const cid = idSchema.safeParse(id);
     const name = z.string().max(120).nullable().safeParse(employerName ?? null);
     if (!cid.success || !name.success) return fail("validation", "Invalid request.");
-    return approveCandidate(getPrisma(), { candidateId: cid.data, employerName: name.data, transport: resolveTransport() });
+    return registerCandidate(getPrisma(), { candidateId: cid.data, employerName: name.data, mode: "manual_approval" });
+  });
+}
+
+export async function approveDirectorySourceAction(id: unknown): Promise<MutationResult<{ boardId: string; created: boolean }>> {
+  return run(async () => {
+    const sourceId = z.string().regex(/^prorez-src-[a-f0-9]{16}$/).safeParse(id);
+    if (!sourceId.success) return fail("validation", "Invalid directory source.");
+    return approveDirectorySource(getPrisma(), sourceId.data);
+  });
+}
+
+export async function approveManifestCandidateAction(id: unknown, form: FormData): Promise<MutationResult<{ boardId: string; created: boolean }>> {
+  return run(async () => {
+    const cid = idSchema.safeParse(id);
+    if (!cid.success || !(form instanceof FormData)) return fail("validation", "Invalid review submission.");
+    return approveManifestCandidate(getPrisma(), cid.data, form, resolveTransport());
+  });
+}
+
+export async function markCandidateDuplicateAction(id: unknown, boardId: unknown): Promise<MutationResult<{ id: string; boardId: string }>> {
+  return run(async () => {
+    const c = idSchema.safeParse(id);
+    const b = idSchema.safeParse(boardId);
+    if (!c.success || !b.success) return fail("validation", "Unknown candidate or board.");
+    return markCandidateDuplicate(getPrisma(), c.data, b.data);
   });
 }
 

@@ -162,6 +162,7 @@ export function JobsExplorer({ items }: { items: JobWithMatch[] }) {
             >
               <option value="newest">Newest first</option>
               <option value="fit">Highest fit score</option>
+              <option value="alberta">Calgary &amp; Alberta first</option>
             </NativeSelect>
           </div>
         </div>

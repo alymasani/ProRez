@@ -3,6 +3,7 @@
  *
  *   npm run worker            # run continuously (Ctrl+C / SIGTERM to stop)
  *   npm run worker -- --once  # sync every board that is due now, then exit
+ *   npm run worker -- --revalidate  # run one batch of job-level revalidation checks, then exit
  *
  * Reads DATABASE_URL and PROREZ_WORKER_* / PROREZ_SYNC_* settings from .env
  * (see .env.example and docs/ats-sync.md). Safe to run several copies: boards
@@ -16,8 +17,13 @@ import { consoleLogger, drainDueBoards, newWorkerId, startWorker } from "../lib/
 import { resolveDataSource } from "../lib/repositories/source";
 import { discoveryDepsFromEnv } from "../lib/discovery/factory";
 import { extractionLimitsFromEnv } from "../lib/careers/limits";
+import { revalidationConfigFromEnv, runDueRevalidations } from "../lib/careers/revalidate";
+import { startCareerAutomation } from "../lib/telegram/worker";
+import { startProjectWorker } from "../lib/projects/runner";
+import { createSafeSiteFetcher } from "../lib/discovery/net";
 
 async function main() {
+  if (process.env.PROREZ_WRITE_FREEZE === "true") throw new Error("The worker is paused for database cutover.");
   if (resolveDataSource(process.env) !== "database") {
     throw new Error("The sync worker needs PROREZ_DATA_SOURCE=database (fixture mode has nothing to sync).");
   }
@@ -28,7 +34,17 @@ async function main() {
   // Validates PROREZ_DISCOVERY_* at start-up; discovery runs only when enabled or requested.
   const discovery = discoveryDepsFromEnv(prisma, process.env, consoleLogger);
   const limits = extractionLimitsFromEnv(process.env);
-  const deps = { prisma, transport, config, owner, log: consoleLogger, discovery, limits };
+  const revalidationConfig = revalidationConfigFromEnv(process.env);
+  const revalidation = { config: revalidationConfig, site: () => transport.site?.() ?? createSafeSiteFetcher({ minIntervalMs: 1000 }) };
+  const deps = { prisma, transport, config, owner, log: consoleLogger, discovery, limits, revalidation };
+
+  if (process.argv.includes("--revalidate")) {
+    // One revalidation batch now (job-level freshness checks), then exit.
+    const results = await runDueRevalidations({ prisma, site: revalidation.site(), config: { ...revalidationConfig, enabled: true }, owner });
+    consoleLogger("revalidation_once_done", { checked: results.length, closed: results.filter((r) => r.closed).length, reopened: results.filter((r) => r.reopened).length });
+    await prisma.$disconnect();
+    return;
+  }
 
   if (process.argv.includes("--once")) {
     consoleLogger("worker_once", { owner });
@@ -39,12 +55,15 @@ async function main() {
   }
 
   const worker = startWorker(deps);
+  const career = startCareerAutomation(prisma, owner, consoleLogger);
+  // Milestone 5 Project Builder lane: planning tasks, sandboxed executions, publication (acts only on queued work).
+  const projects = process.env.PROREZ_PROJECT_BUILDER_ENABLED === "false" ? null : startProjectWorker(prisma, owner, consoleLogger);
   let signals = 0;
   const shutdown = (signal: string) => {
     signals++;
     if (signals > 1) process.exit(1); // second Ctrl+C: leave now; leases expire on their own
     consoleLogger("signal", { signal });
-    void worker.stop().finally(() => prisma.$disconnect().finally(() => process.exit(0)));
+    void Promise.all([worker.stop(), career.stop(), projects?.stop()]).finally(() => prisma.$disconnect().finally(() => process.exit(0)));
   };
   process.on("SIGINT", () => shutdown("SIGINT"));
   process.on("SIGTERM", () => shutdown("SIGTERM"));

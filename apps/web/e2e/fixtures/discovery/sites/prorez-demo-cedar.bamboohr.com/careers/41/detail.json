@@ -1,0 +1,3 @@
+{ "result": { "jobOpening": { "jobOpeningShareUrl": "https://prorez-demo-cedar.bamboohr.com/careers/41", "jobOpeningName": "Software Developer Co-op", "jobOpeningStatus": "Open",
+  "description": "<p>FICTIONAL FIXTURE — Cedar Demo Labs is not a real company.</p><p>You will build internal tools in TypeScript during a 4-month co-op. Responsibilities include writing tests and reviewing code with your team.</p><p>Qualifications: software engineering coursework. Apply with your resume and transcript.</p>",
+  "compensation": "$26/hour", "datePosted": "2026-11-20", "location": { "city": "Halifax", "state": "Nova Scotia", "postalCode": "B3H 0A0", "addressCountry": "Canada" } } } }

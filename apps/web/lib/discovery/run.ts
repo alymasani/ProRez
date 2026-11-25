@@ -24,6 +24,7 @@ import { searchUnavailableReason, type DiscoveryConfig } from "./config";
 import type { SiteFetcher } from "./net";
 import { generateQueries, selectQueries } from "./queries";
 import { registerCandidate } from "./register";
+import { isManifestCandidate } from "./manifest-policy";
 import type { SearchProvider } from "./search";
 import { claimCandidates, verifyCandidate } from "./verify";
 
@@ -200,10 +201,14 @@ export async function runDiscovery(
     // --- 1b. Collect: careers pages on verified company domains (no search credits)
     await collectCompanyDomains(prisma, s, now());
     // Unsupported sites are re-checked occasionally (sites change), a few per run.
-    await prisma.discoveryCandidate.updateMany({
-      where: { status: "unsupported", lastVerifiedAt: { lt: new Date(now().getTime() - 30 * 86_400_000) } },
-      data: { status: "discovered", attempts: 0, nextAttemptAt: now(), statusReason: "Re-checking an unsupported site." },
-    });
+    const recheckAt = now();
+    await prisma.$executeRaw`
+      UPDATE "discovery_candidates"
+      SET "status" = 'discovered', "attempts" = 0, "next_attempt_at" = ${recheckAt},
+          "status_reason" = 'Re-checking an unsupported site.', "updated_at" = ${recheckAt}
+      WHERE "status" = 'unsupported' AND "last_verified_at" < ${new Date(recheckAt.getTime() - 30 * 86_400_000)}
+        AND "source_config"->>'canadianCareerManifest' IS DISTINCT FROM 'true'
+    `;
 
     // --- 2. Collect: search API, within budgets — skipped while a backlog of
     // unverified candidates is waiting (spend verification time, not credits).
@@ -212,6 +217,24 @@ export async function runDiscovery(
       note(`Search skipped: ${backlog} candidates are already waiting for verification.`);
     } else if (activeSources.includes("search") && deps.search) {
       await collectFromSearch(deps, s, note, now, signal);
+    }
+
+    // --- 2b. Register candidates left `verified` by an earlier run (e.g. verified while
+    // auto-registration was off, or the run stopped before registering). Without this
+    // nothing ever revisits them. Bounded; registration is idempotent and links duplicates.
+    if (config.autoRegister) {
+      // (Manifest candidates are filtered in code: a JSON-path NOT would also drop NULL source_config rows.)
+      const leftover = (await prisma.discoveryCandidate.findMany({
+        where: { status: "verified", ownershipVerifiedAt: { not: null } },
+        orderBy: [{ lastVerifiedAt: "asc" }, { id: "asc" }],
+        select: { id: true, sourceConfig: true },
+      })).filter((c) => !isManifestCandidate(c.sourceConfig)).slice(0, config.maxCandidatesPerRun);
+      for (const { id } of leftover) {
+        if (signal.aborted) break;
+        const reg = await registerCandidate(prisma, { candidateId: id, mode: "automatic", now: now() });
+        if (reg.ok && reg.value.created) s.registered++;
+        else if (!reg.ok) note(`Registration refused: ${reg.message}`);
+      }
     }
 
     // --- 3. Verify a bounded batch (new, retry-due and recovered candidates)
@@ -255,15 +278,19 @@ export async function runDiscovery(
       note(timeout.aborted ? `Stopped at the ${Math.round(config.runTimeoutMs / 60_000)}-minute run limit; remaining candidates continue next run.` : "Stopped early; remaining candidates continue next run.");
     }
 
-    // Credit the queries that surfaced newly verified boards.
+    // Credit the queries that surfaced newly verified (and registered) sources: yield per credit.
     if (verifiedIds.length > 0) {
-      const evidence = await prisma.discoveryEvidence.findMany({ where: { candidateId: { in: verifiedIds }, type: "search_result" }, select: { metadata: true } });
-      const counts = new Map<string, number>();
+      const evidence = await prisma.discoveryEvidence.findMany({ where: { candidateId: { in: verifiedIds }, type: "search_result" }, select: { metadata: true, candidate: { select: { status: true } } } });
+      const counts = new Map<string, { verified: number; registered: number }>();
       for (const e of evidence) {
         const qid = (e.metadata as { queryId?: string } | null)?.queryId;
-        if (qid) counts.set(qid, (counts.get(qid) ?? 0) + 1);
+        if (!qid) continue;
+        const c = counts.get(qid) ?? { verified: 0, registered: 0 };
+        c.verified++;
+        if (e.candidate.status === "registered") c.registered++;
+        counts.set(qid, c);
       }
-      for (const [id, n] of counts) await prisma.discoveryQuery.updateMany({ where: { id }, data: { verified: { increment: n } } });
+      for (const [id, n] of counts) await prisma.discoveryQuery.updateMany({ where: { id }, data: { verified: { increment: n.verified }, registered: { increment: n.registered } } });
     }
     if (s.apiErrors > 0 && s.status === "succeeded") s.status = "partial";
   } catch (error) {
@@ -333,6 +360,7 @@ async function collectFromSearch(
   for (const q of picked) {
     if (signal.aborted || search.requests - startRequests >= budget) break;
     const before = search.requests;
+    const creditsBefore = search.credits;
     try {
       const page = await search.search(q.text, q.nextOffset, signal, budget - (search.requests - startRequests));
       // Result URLs are used transiently here and never stored (provider terms).
@@ -351,7 +379,9 @@ async function collectFromSearch(
         data: {
           runs: { increment: 1 },
           requests: { increment: search.requests - before },
+          credits: { increment: Math.max(0, search.credits - creditsBefore) },
           results: { increment: page.urls.length },
+          recognized: { increment: res.recognized },
           newCandidates: { increment: res.newCandidates },
           nextOffset: page.moreAvailable ? Math.min(9, q.nextOffset + 1) : 0,
           lastRunAt: now(),
@@ -385,8 +415,16 @@ async function collectCompanyDomains(prisma: PrismaClient, s: DiscoveryRunSummar
         WHERE d."provider" = 'company_site' AND (d."board_token" = c."domain" || '/careers' OR d."board_token" = 'www.' || c."domain" || '/careers'))
     ORDER BY c."created_at" ASC
     LIMIT 10`;
-  if (companies.length === 0) return;
-  const res = await ingestUrls(prisma, companies.map((c) => `https://${c.domain}/careers`), {
+  // Alternates (Milestone 3E): when /careers was not found, try /jobs and the careers subdomain.
+  const alternates = await prisma.$queryRaw<{ domain: string }[]>`
+    SELECT c."domain" FROM "companies" c
+    JOIN "discovery_candidates" d ON d."provider" = 'company_site' AND d."board_token" = c."domain" || '/careers'
+    WHERE c."domain" IS NOT NULL AND d."status" = 'rejected' AND d."status_reason" LIKE '%HTTP 404%'
+      AND NOT EXISTS (SELECT 1 FROM "discovery_candidates" x WHERE x."provider" = 'company_site' AND x."board_token" IN (c."domain" || '/jobs', 'careers.' || c."domain"))
+    LIMIT 10`;
+  const urls = [...companies.map((c) => `https://${c.domain}/careers`), ...alternates.flatMap((c) => [`https://${c.domain}/jobs`, `https://careers.${c.domain}/`])];
+  if (urls.length === 0) return;
+  const res = await ingestUrls(prisma, urls, {
     source: "company_domain",
     now,
     keepObservedUrl: true,

@@ -10,6 +10,7 @@ import { FutureAction } from "@/components/future-action";
 import { PageHeader } from "@/components/page-header";
 import { DetailSkeleton } from "@/components/page-skeletons";
 import { JobManagement } from "@/components/jobs/job-management";
+import { FreshnessBadge, SightingFreshness } from "@/components/jobs/sighting-freshness";
 import { PreviewNotice } from "@/components/states";
 import { DemoBadge, StatusBadge } from "@/components/status-badge";
 import { Badge } from "@/components/ui/badge";
@@ -35,8 +36,13 @@ import {
   SOURCE_PROVIDER_LABELS,
   SUBMISSION_STATUS,
 } from "@/lib/labels";
-import { mutationsConfigured } from "@/lib/auth/mutation-guard";
+import { getMutationAvailability } from "@/lib/auth/server-actor";
 import { resolveDataSource } from "@/lib/repositories/source";
+import { BuildProjectButton } from "@/components/projects/build-project-button";
+import { requireOwner } from "@/lib/auth/session";
+import { getPrisma } from "@/lib/db/client";
+import { rankJob, recommendationLabels } from "@/lib/recommend/engine";
+import { recommendationProfile } from "@/lib/recommend/service";
 
 export async function generateMetadata({ params }: PageProps<"/jobs/[jobId]">): Promise<Metadata> {
   const { jobId } = await params;
@@ -68,12 +74,31 @@ async function JobDetail({ params }: { params: PageProps<"/jobs/[jobId]">["param
   if (!item) notFound();
 
   const { job, match } = item;
-  const [sources, application, profileMatch, sightings] = await Promise.all([
+  const [sources, application, profileMatch, sightings, careerInsights] = await Promise.all([
     getJobSources(),
     getApplicationForJob(job.id),
     getProfileMatchForJob(job.id),
     getJobSightings(job.id),
+    !job.isDemo && resolveDataSource(process.env) === "database"
+      ? requireOwner().then(({ userId }) => {
+        const db = getPrisma();
+        return Promise.all([
+          recommendationProfile(db, userId),
+          db.notificationOutbox.findFirst({
+            where: { userId, status: "sent", sentAt: { not: null }, OR: [
+              { jobId: job.id },
+              { type: { in: ["digest_daily", "digest_weekly"] }, payload: { path: ["jobIds"], array_contains: [job.id] } },
+            ] },
+            select: { sentAt: true }, orderBy: { sentAt: "desc" },
+          }),
+        ]);
+      })
+      : null,
   ]);
+  const [skillsProfile, delivery] = careerInsights ?? [];
+  const skillsMatch = skillsProfile?.profile.claims.length
+    ? rankJob({ ...job, locations: job.locations.map((loc) => ({ ...loc, arrangementStated: loc.arrangementStated !== false })) }, skillsProfile.profile)
+    : null;
   const source = sources.find((s) => s.id === job.sourceId) ?? null;
   // Look up each matched profile individually so archived ones still resolve.
   const matchedProfiles = profileMatch
@@ -82,7 +107,7 @@ async function JobDetail({ params }: { params: PageProps<"/jobs/[jobId]">["param
   const profilesById = new Map(matchedProfiles.filter((p) => p !== null).map((p) => [p.id, p]));
   const descriptionCheck = assessDescription(job.description);
   const originalPostingUrl = safeHttpUrl(job.postingUrl);
-  const mutation = mutationsConfigured({ dataSource: resolveDataSource(process.env), localMutations: process.env.PROREZ_LOCAL_MUTATIONS });
+  const mutation = getMutationAvailability();
 
   return (
     <div className="space-y-6">
@@ -104,6 +129,7 @@ async function JobDetail({ params }: { params: PageProps<"/jobs/[jobId]">["param
         description={`${job.company} · ${job.locations.map(formatLocation).join(" · ")}`}
         actions={
           <>
+            {!job.isDemo && resolveDataSource(process.env) === "database" ? <BuildProjectButton jobId={job.id} disabledReason={mutation.enabled ? null : mutation.reason} /> : null}
             <FutureAction variant="default" size="default">Full Build</FutureAction>
             <FutureAction size="default">Quick Apply</FutureAction>
             <FutureAction size="default" variant="ghost">Skip</FutureAction>
@@ -237,11 +263,7 @@ async function JobDetail({ params }: { params: PageProps<"/jobs/[jobId]">["param
                         {SOURCE_PROVIDER_LABELS[s.provider]}
                         {s.boardName ? ` · ${s.boardName}` : ""}
                       </span>
-                      {s.closedAt ? (
-                        <Badge variant="muted">No longer listed</Badge>
-                      ) : (
-                        <Badge variant="secondary">Listed</Badge>
-                      )}
+                      <FreshnessBadge sighting={s} />
                     </div>
                     <dl className="grid grid-cols-1 gap-x-4 gap-y-0.5 text-xs text-muted-foreground sm:grid-cols-2">
                       <div>Posting id: <span className="font-mono">{s.postingId ?? "—"}</span></div>
@@ -256,6 +278,7 @@ async function JobDetail({ params }: { params: PageProps<"/jobs/[jobId]">["param
                       <div>Discovery latency: {formatLatency(s.discoveryLatencyMs)}</div>
                       {s.closedAt ? <div>Closed: {formatDateTime(s.closedAt)}</div> : null}
                     </dl>
+                    {s.boardName && !job.isDemo ? <SightingFreshness sighting={s} jobId={job.id} canRecheck={mutation.enabled} /> : null}
                     {s.sourceUrl && /^https?:\/\//.test(s.sourceUrl) && !job.isDemo ? (
                       <a
                         href={s.sourceUrl}
@@ -282,11 +305,25 @@ async function JobDetail({ params }: { params: PageProps<"/jobs/[jobId]">["param
                   ? "Fictional score for demonstration — not computed by any model."
                   : match
                     ? "Candidate-fit score recorded for this job."
-                    : "Not scored yet — candidate-fit scoring arrives in a later milestone."}
+                    : skillsMatch
+                      ? "An estimate based on your Master Skills and the published requirements."
+                      : "Add skills to compare your experience with this posting."}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              <FitScore score={match?.fitScore ?? null} />
+              {skillsMatch ? (
+                <div className="space-y-2 text-sm">
+                  <Badge variant="outline">{recommendationLabels[skillsMatch.category]} · {skillsMatch.score}/100</Badge>
+                  <p>{skillsMatch.explanation}</p>
+                  <ul className="list-disc space-y-1 pl-5">
+                    {skillsMatch.requirements.skills.filter(({ status }) => status !== "unknown").map((skill) => (
+                      <li key={skill.skillId}>{skill.name} · {skill.priority} · {skill.status.replaceAll("_", " ")}</li>
+                    ))}
+                    {skillsMatch.gates.map((gate) => <li key={gate}>{gate}</li>)}
+                  </ul>
+                  <Link href="/recommendations" className="underline">See recommendations</Link>
+                </div>
+              ) : <FitScore score={match?.fitScore ?? null} />}
               {match ? (
                 <>
                   <div>
@@ -321,9 +358,9 @@ async function JobDetail({ params }: { params: PageProps<"/jobs/[jobId]">["param
                     ))}
                   </ul>
                 </>
-              ) : (
-                <p className="text-sm text-muted-foreground">This posting hasn&apos;t been scored yet.</p>
-              )}
+              ) : !skillsMatch && !job.isDemo ? (
+                <Link href="/skills" className="text-sm underline">Open Master Skills</Link>
+              ) : null}
             </CardContent>
           </Card>
 
@@ -376,8 +413,9 @@ async function JobDetail({ params }: { params: PageProps<"/jobs/[jobId]">["param
                   })}
                   <li className="border-t pt-2 text-xs text-muted-foreground">
                     Rules {profileMatch.engineVersion} · evaluated {formatDateTime(profileMatch.evaluatedAt)}. Notification:{" "}
-                    {profileMatch.notifiedAt ? `sent ${formatDateTime(profileMatch.notifiedAt)}` : "not sent (Telegram is not connected)"}.
-                    Relevance ranks profiles; it is not the candidate-fit score.
+                    {delivery?.sentAt ? `sent ${formatDateTime(delivery.sentAt.toISOString())}`
+                      : profileMatch.notifiedAt ? `sent ${formatDateTime(profileMatch.notifiedAt)}` : "not sent"}.
+                    Relevance here ranks search profiles.
                   </li>
                 </ul>
               ) : (

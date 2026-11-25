@@ -19,11 +19,13 @@ import { initialNextSyncAt } from "../boards/service";
 import { POLL_INTERVAL } from "../boards/schema";
 import { isThirdPartyDomain, registrableDomain, extractLinks } from "../discovery/links";
 import { checkSiteUrl, type SiteFetcher } from "../discovery/net";
+import { MANIFEST_REVIEW_MESSAGE, requiresManifestReview } from "../discovery/manifest-policy";
 import { nameFromDomain } from "../discovery/verify";
 import type { PrismaClient } from "../generated/prisma/client";
 import { fail, prismaErrorCode, type MutationResult } from "../mutations/result";
 import type { AtsProvider, ExtractionStrategy } from "../types";
 import { extractCareerSite, toProviderPostings } from "./extract";
+import { describeOverlap, registeredOverlaps } from "../boards/overlaps";
 import { looksLikeJobDescription } from "./static";
 
 export interface ImportPreview {
@@ -103,6 +105,10 @@ export async function previewCareerUrl(
   let generic: Awaited<ReturnType<typeof extractCareerSite>> | null = null;
 
   if (!recognized) {
+    const canonical = canonicalCareerUrl(url.href);
+    if (canonical && await requiresManifestReview(prisma, "company_site", canonical.token)) {
+      return fail("invalid_transition", MANIFEST_REVIEW_MESSAGE);
+    }
     const site = deps.site ?? deps.transport.site?.();
     if (!site) return fail("unexpected", "Company career sites cannot be read in this mode.");
     generic = await extractCareerSite(checked.ok ? checked.url.toString() : url.toString(), site, { limits: PREVIEW_LIMITS, signal: deps.signal, allowRender: false });
@@ -118,6 +124,9 @@ export async function previewCareerUrl(
 
   // --- ATS / Workday
   if (recognized) {
+    if (await requiresManifestReview(prisma, recognized.provider, recognized.boardToken)) {
+      return fail("invalid_transition", MANIFEST_REVIEW_MESSAGE);
+    }
     let fetched;
     try {
       fetched = await previewAdapter(recognized, deps.transport, deps.signal);
@@ -125,7 +134,10 @@ export async function previewCareerUrl(
       const message = error instanceof AtsError && error.code === "not_found" ? "The provider has no public board with this identifier." : error instanceof Error ? error.message : "The board could not be read.";
       return fail("validation", message);
     }
-    const existing = await prisma.employerBoard.findUnique({ where: { provider_boardToken: { provider: recognized.provider, boardToken: recognized.boardToken } }, select: { id: true } });
+    const overlaps = await registeredOverlaps(prisma, { provider: recognized.provider, boardToken: recognized.boardToken, region: recognized.region, boardUrl: recognized.canonicalBoardUrl, employerName: fetched.sourceCompanyName ?? null });
+    const same = overlaps.find((o) => o.kind === "confirmed_duplicate");
+    const existing = same ? { id: same.other.id } : null;
+    for (const o of overlaps.filter((x) => x.kind !== "confirmed_duplicate").slice(0, 3)) warnings.push(describeOverlap(o));
     const routedDomain = routedFrom ? registrableDomain(new URL(routedFrom).hostname) : null;
     const s = summarize(fetched.postings, "Preview");
     if (!fetched.complete && fetched.incompleteReason) warnings.push(`Preview read part of the listing: ${fetched.incompleteReason}`);
@@ -147,7 +159,7 @@ export async function previewCareerUrl(
         verificationNote: routedDomain && !isThirdPartyDomain(routedDomain)
           ? `${routedDomain}'s careers page leads to this board.`
           : "Added by you. The board is live, but which company owns it has not been confirmed automatically.",
-        extractionStrategy: recognized.provider === "workday" ? "workday_cxs" : "ats_api",
+        extractionStrategy: fetched.strategy ?? (recognized.provider === "workday" ? "workday_cxs" : "ats_api"),
         ...s,
         listingComplete: fetched.complete,
         warnings,
@@ -183,11 +195,14 @@ export async function previewCareerUrl(
   const s = summarize(postings, "Preview");
   for (const d of g.diagnostics.slice(0, 5)) warnings.push(d);
   if (!g.complete && g.status === "ok") warnings.push(`Listing completeness is not proven (${g.incompleteReason ?? "generic page"}); jobs missing from a sync are never expired for this source.`);
-  const existing = await prisma.employerBoard.findUnique({ where: { provider_boardToken: { provider: "company_site", boardToken: canonical.token } }, select: { id: true } });
+  const overlaps = await registeredOverlaps(prisma, { provider: "company_site", boardToken: canonical.token, region: null, boardUrl: canonical.url, employerName: g.companyName ?? (isThirdPartyDomain(domain) ? null : nameFromDomain(domain)) });
+  const same = overlaps.find((o) => o.kind === "confirmed_duplicate");
+  const existing = same ? { id: same.other.id } : null;
+  for (const o of overlaps.filter((x) => x.kind !== "confirmed_duplicate").slice(0, 3)) warnings.push(describeOverlap(o));
   const blocker = existing
     ? "This careers page is already registered."
     : g.jobs.length === 0
-      ? "No job postings could be extracted from this page, so it cannot be registered. Try the page that lists the jobs, or a single job page's listing."
+      ? unsupportedReason(g.pageKind)
       : null;
   return {
     ok: true,
@@ -215,6 +230,18 @@ export async function previewCareerUrl(
   };
 }
 
+/** Plain-language reason a page could not be imported (Milestone 3E). */
+export function unsupportedReason(kind: string): string {
+  switch (kind) {
+    case "careers_home":
+      return "No job postings could be extracted. This looks like a careers homepage; ProRez followed its job link but could not read the jobs there. Paste the URL of the page that lists the jobs.";
+    case "posting":
+      return "No job postings could be extracted. This looks like a single job page; paste the careers page that lists all jobs instead.";
+    default:
+      return "No job postings could be extracted from this page, so it cannot be registered. The jobs may load from a system ProRez does not support, or only after sign-in. Try the page that lists the jobs.";
+  }
+}
+
 /** Re-runs the preview server-side and registers the source when it qualifies. */
 export async function importCareerUrl(
   prisma: PrismaClient,
@@ -230,6 +257,7 @@ export async function importCareerUrl(
   const now = input.now ?? new Date();
   try {
     const boardId = await prisma.$transaction(async (tx) => {
+      if (await requiresManifestReview(tx, p.provider, p.boardToken)) return null;
       let companyId: string | null = null;
       if (p.verifiedDomain) {
         await tx.$executeRaw`
@@ -257,6 +285,7 @@ export async function importCareerUrl(
       });
       return board.id;
     });
+    if (!boardId) return fail("invalid_transition", MANIFEST_REVIEW_MESSAGE);
     return { ok: true, value: { boardId, preview: p } };
   } catch (error) {
     if (prismaErrorCode(error) === "P2002") return fail("duplicate", "This source is already registered.");

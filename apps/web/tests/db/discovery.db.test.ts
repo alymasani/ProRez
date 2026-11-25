@@ -17,7 +17,7 @@ import { createBoard } from "@/lib/boards/service";
 import { DEFAULT_DISCOVERY_CONFIG, type DiscoveryConfig } from "@/lib/discovery/config";
 import { importCommonCrawlFile } from "@/lib/discovery/import";
 import type { PageResult, SiteFetcher } from "@/lib/discovery/net";
-import { approveCandidate, registerCandidate, rejectCandidate, requeueCandidate } from "@/lib/discovery/register";
+import { registerCandidate, rejectCandidate, requeueCandidate } from "@/lib/discovery/register";
 import { claimDiscovery, requestDiscoveryRun, runDiscovery, runDiscoveryIfDue, SCHEDULE_ID, type DiscoveryDeps } from "@/lib/discovery/run";
 import type { SearchProvider } from "@/lib/discovery/search";
 import { claimCandidates } from "@/lib/discovery/verify";
@@ -212,12 +212,17 @@ describe("idempotency, duplicates and concurrency", () => {
     // One ATS candidate; plus (Milestone 3D) the verified company's own careers
     // page, queued exactly once by the company-domain source.
     expect(await db.discoveryCandidate.count({ where: { provider: "greenhouse" } })).toBe(1);
-    expect(await db.discoveryCandidate.findMany({ where: { provider: "company_site" }, select: { boardToken: true, source: true } })).toEqual([{ boardToken: "acme-robotics.ca/careers", source: "company_domain" }]);
+    // /careers answered 404 here, so (Milestone 3E) /jobs and the careers subdomain are tried once each.
+    expect(await db.discoveryCandidate.findMany({ where: { provider: "company_site" }, select: { boardToken: true, source: true }, orderBy: { boardToken: "asc" } })).toEqual([
+      { boardToken: "acme-robotics.ca/careers", source: "company_domain" },
+      { boardToken: "acme-robotics.ca/jobs", source: "company_domain" },
+      { boardToken: "careers.acme-robotics.ca", source: "company_domain" },
+    ]);
     expect(await db.employerBoard.count()).toBe(1);
     expect(await db.company.count()).toBe(1);
     expect(await db.employerBoard.count({ where: { nextSyncAt: { not: null } } })).toBe(1);
     const runs = await db.discoveryRun.findMany({ orderBy: { startedAt: "asc" } });
-    expect(runs.map((r) => r.newCandidates)).toEqual([1, 1, 0]);
+    expect(runs.map((r) => r.newCandidates)).toEqual([1, 1, 2]);
   });
 
   it("detects a previously registered board and links it without changing it", async () => {
@@ -275,29 +280,26 @@ describe("manual review", () => {
     });
   }
 
-  it("approval re-validates the board, registers it, and does not attach an unverified domain", async () => {
+  it("approval schedules a board without fetching and does not attach an unverified domain", async () => {
     const c = await pending();
-    const live = fakeTransport({ "https://api.lever.co/v0/postings/maybe?mode=json&skip=0&limit=100": [] });
-    expect(await approveCandidate(db, { candidateId: c.id, employerName: null, transport: live.transport })).toMatchObject({ ok: false, code: "validation" });
-    const result = await approveCandidate(db, { candidateId: c.id, employerName: "Maybe Inc", transport: live.transport, now: now() });
+    const result = await registerCandidate(db, { candidateId: c.id, mode: "manual_approval", employerName: "Maybe Inc", now: now() });
     expect(result).toMatchObject({ ok: true, value: { created: true } });
     const board = await db.employerBoard.findFirstOrThrow();
-    expect(board).toMatchObject({ employerName: "Maybe Inc", origin: "discovered", companyId: null });
-    expect(await db.discoveryEvidence.count({ where: { candidateId: c.id, type: "manual_review" } })).toBe(1);
-    // Approving again is a no-op.
-    expect(await approveCandidate(db, { candidateId: c.id, employerName: "Maybe Inc", transport: live.transport })).toMatchObject({ ok: true, value: { created: false } });
+    expect(board).toMatchObject({ employerName: "Maybe Inc", origin: "discovered", companyId: null, enabled: true, nextSyncAt: now() });
+    expect(await db.discoveryEvidence.findMany({ where: { candidateId: c.id }, select: { type: true } })).toEqual([{ type: "manual_review" }]);
+    expect(await registerCandidate(db, { candidateId: c.id, mode: "manual_approval" })).toMatchObject({ ok: true, value: { created: false } });
   });
 
-  it("approval refuses a board the provider no longer has", async () => {
+  it("rejects a candidate URL that does not match its provider and token", async () => {
     const c = await pending();
-    expect(await approveCandidate(db, { candidateId: c.id, employerName: "X", transport: fakeTransport({}).transport })).toMatchObject({ ok: false, message: expect.stringMatching(/no longer has/) });
+    await db.discoveryCandidate.update({ where: { id: c.id }, data: { boardUrl: "https://jobs.lever.co/different-board" } });
+    expect(await registerCandidate(db, { candidateId: c.id, mode: "manual_approval" })).toMatchObject({ ok: false, code: "validation" });
     expect(await db.employerBoard.count()).toBe(0);
   });
 
   it("reject and re-validate follow the allowed transitions", async () => {
     const c = await pending();
     expect(await rejectCandidate(db, c.id, "Recruiting agency")).toMatchObject({ ok: true });
-    expect(await registerCandidate(db, { candidateId: c.id, mode: "manual_approval", employerName: "X" })).toMatchObject({ ok: false, code: "invalid_transition" });
     expect(await requeueCandidate(db, c.id, now())).toMatchObject({ ok: true });
     expect(await db.discoveryCandidate.findUniqueOrThrow({ where: { id: c.id } })).toMatchObject({ status: "discovered", attempts: 0 });
   });

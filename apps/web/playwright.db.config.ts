@@ -1,4 +1,6 @@
 import "dotenv/config";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { defineConfig } from "@playwright/test";
 import baseConfig from "./playwright.config";
 
@@ -33,6 +35,11 @@ export default defineConfig({
     env: {
       PROREZ_DATA_SOURCE: "database",
       PROREZ_LOCAL_MUTATIONS: "enabled",
+      PROREZ_AUTH_MODE: "local",
+      PROREZ_STORAGE_BACKEND: "local",
+      PROREZ_STORAGE_DIR: path.join(tmpdir(), `prorez-e2e-storage-${process.pid}`),
+      PROREZ_TELEGRAM_ENABLED: "false",
+      PROREZ_WRITE_FREEZE: "false",
       // Board syncs read recorded responses from e2e/fixtures/ats — never the network.
       PROREZ_ATS_TRANSPORT: "fixtures",
       DATABASE_URL: process.env.E2E_DATABASE_URL ?? "",

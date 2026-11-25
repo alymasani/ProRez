@@ -42,6 +42,8 @@ export interface FetchOptions {
   transport: HttpTransport;
   signal?: AbortSignal;
   timeoutMs?: number;
+  /** Fetch published compensation when the approved API supports it. */
+  includeCompensation?: boolean;
   /** Board data region from the stored board (Lever "eu"); never inferred from the user. */
   region?: "eu" | null;
   /**

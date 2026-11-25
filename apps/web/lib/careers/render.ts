@@ -118,6 +118,10 @@ export async function startEgressProxy(resolver: Resolver = systemResolver): Pro
   };
 }
 
+/** Analytics/advertising hosts never needed to render job listings (Milestone 3E). */
+const TRACKERS = /(^|\.)(google-analytics\.com|googletagmanager\.com|doubleclick\.net|googlesyndication\.com|facebook\.(?:net|com)|hotjar\.com|segment\.(?:io|com)|mixpanel\.com|fullstory\.com|clarity\.ms|bing\.com|ads-twitter\.com|linkedin\.com|licdn\.com|tiktok\.com|hubspot\.com|hs-analytics\.net|cookielaw\.org|onetrust\.com|optimizely\.com|newrelic\.com|nr-data\.net|sentry\.io|intercom\.io|drift\.com|qualtrics\.com)$/i;
+export const MAX_LOAD_MORE_CLICKS = 3;
+
 const BLOCKED_TYPES = new Set(["image", "media", "font", "stylesheet", "websocket", "eventsource", "manifest", "texttrack", "beacon", "ping"]);
 
 export function createPlaywrightRenderer(fetcher: SiteFetcher, config: RenderConfig = DEFAULT_RENDER_CONFIG, resolver?: Resolver): PageRenderer {
@@ -153,6 +157,7 @@ export function createPlaywrightRenderer(fetcher: SiteFetcher, config: RenderCon
           const target = req.url();
           if (BLOCKED_TYPES.has(req.resourceType()) || ++requests > config.maxRequests) return route.abort("blockedbyclient");
           if (!target.startsWith("https://") || !checkSiteUrl(target).ok) return route.abort("blockedbyclient");
+          if (TRACKERS.test(new URL(target).hostname)) return route.abort("blockedbyclient");
           const ok = await fetcher.allowed?.(target, signal);
           if (ok && !ok.ok) return route.abort("blockedbyclient");
           return route.continue();
@@ -167,7 +172,22 @@ export function createPlaywrightRenderer(fetcher: SiteFetcher, config: RenderCon
         try {
           const response = await page.goto(checked.url.toString(), { waitUntil: "domcontentloaded", timeout: config.timeoutMs });
           if (!response || response.status() >= 400) return { ok: false, url, failure: "http_error", message: `HTTP ${response?.status() ?? "no response"} while rendering.` };
-          await page.waitForLoadState("networkidle", { timeout: Math.min(10_000, config.timeoutMs) }).catch(() => undefined);
+          // Wait for job-content readiness, not network idle (which never settles on chatty sites).
+          await page
+            .waitForFunction(() => document.querySelectorAll('a[href*="job" i], a[href*="career" i], a[href*="position" i], a[href*="opening" i], [class*="job" i], [data-job-id]').length >= 3, undefined, { timeout: Math.min(8_000, config.timeoutMs), polling: 500 })
+            .catch(() => undefined);
+          // Navigation links can satisfy the readiness check before results load:
+          // also allow a short, capped network-idle wait (never an unbounded hang).
+          await page.waitForLoadState("networkidle", { timeout: Math.min(5_000, config.timeoutMs) }).catch(() => undefined);
+          // Bounded "Load more" handling: a few clicks, each must add content.
+          for (let i = 0; i < MAX_LOAD_MORE_CLICKS; i++) {
+            const button = page.getByRole("button", { name: /^(load|show|view|see) more|more (jobs|positions|results)/i }).first();
+            if (!(await button.isVisible().catch(() => false))) break;
+            const before = await page.evaluate(() => document.querySelectorAll("a[href]").length);
+            await button.click({ timeout: 2_000 }).catch(() => undefined);
+            await page.waitForFunction((n) => document.querySelectorAll("a[href]").length > n, before, { timeout: 3_000, polling: 250 }).catch(() => undefined);
+            if ((await page.evaluate(() => document.querySelectorAll("a[href]").length)) <= before) break;
+          }
           let html = await page.content();
           if (Buffer.byteLength(html) > config.maxHtmlBytes) html = html.slice(0, config.maxHtmlBytes);
           return { ok: true, url, finalUrl: page.url(), status: response.status(), html, redirects: [] };

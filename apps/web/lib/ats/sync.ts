@@ -38,6 +38,7 @@ import { buildDedupeKey } from "../jobs/dedupe";
 import { JOB_INTAKE_LOCK_KEY, sha256 } from "../jobs/service";
 import { normalizeJobUrl } from "../jobs/url";
 import { reevaluateJobsInTx } from "../matching/persist";
+import { REVALIDATION_EXPIRED_PREFIX } from "../careers/revalidate";
 import { fail, prismaErrorCode, type MutationResult } from "../mutations/result";
 import type { AtsProvider } from "../types";
 import { AtsError, type HttpTransport } from "./http";
@@ -46,10 +47,16 @@ import { ATS_ADAPTERS } from "./registry";
 import { nextSyncAfter, type RunOutcome, type WorkerConfig } from "./schedule";
 import type { AtsAdapter, ExtractionLimits, ProviderPosting } from "./types";
 import type { SiteFetcher } from "../discovery/net";
+import { isManifestCandidate, isManualManifestBoard, manifestNextAllowedAt, manifestPollFloor, manifestRequestLimit, supportsManifestSync } from "../discovery/manifest-policy";
+import { manifestTransport } from "./manifest-transport";
+import { normalizeManifestPosting } from "./manifest-postings";
 
 type Tx = Prisma.TransactionClient;
 
 export const STALE_RUN_MS = 15 * 60_000;
+
+/** A posting listed by a sync is active: job-level revalidation state is reset (Milestone 3E). */
+const LISTED_FRESHNESS = { freshness: "active", closedBy: null, closureSignals: 0, firstClosureSignalAt: null, ambiguousChecks: 0 } as const;
 /** Consecutive complete snapshots a posting must be absent from before it is inactivated. */
 export const MISSING_RUNS_TO_INACTIVATE = 2;
 export const SYNC_TIMEOUT_MS = 120_000;
@@ -62,11 +69,16 @@ export const SOURCE_ID_BY_PROVIDER: Record<AtsProvider, string> = {
   smartrecruiters: "src-smartrecruiters",
   workday: "src-workday",
   company_site: "src-company-site",
+  bamboohr: "src-bamboohr",
+  taleo: "src-taleo",
+  successfactors: "src-successfactors",
+  avature: "src-avature",
+  icims: "src-icims",
 };
 
 /** Workday and generic sites are paced and page-by-page, so they get longer. */
 export function syncTimeoutFor(provider: AtsProvider): number {
-  return provider === "workday" || provider === "company_site" ? 5 * 60_000 : SYNC_TIMEOUT_MS;
+  return provider === "greenhouse" || provider === "lever" || provider === "ashby" || provider === "smartrecruiters" ? SYNC_TIMEOUT_MS : 5 * 60_000;
 }
 
 export type SyncTriggerKind = "manual" | "scheduled";
@@ -134,9 +146,17 @@ export async function syncBoard(prisma: PrismaClient, boardId: string, options: 
   if (!board) return fail("not_found", "This board no longer exists.");
   if (!board.enabled) return fail("invalid_transition", "This board is disabled. Enable it before syncing.");
   const trigger = options.trigger ?? "manual";
+  const manifest = isManifestCandidate(board.sourceConfig);
+  const manualManifest = isManualManifestBoard(board.sourceConfig);
+  const pollFloor = manifestPollFloor(board.sourceConfig);
+  const requestLimit = manifestRequestLimit(board.sourceConfig);
   const provider = board.provider as AtsProvider;
+  const publicManifestApi = (manifest || manualManifest) && supportsManifestSync(provider);
   const adapter = options.adapter ?? ATS_ADAPTERS[provider];
   if (!adapter) return fail("validation", "This provider is not supported for syncing.");
+  if (manifest && (!pollFloor || !requestLimit || !supportsManifestSync(provider))) {
+    return fail("validation", "This career manifest board needs a valid access review.");
+  }
 
   // --- 1. Claim the board
   const startedAt = now();
@@ -146,7 +166,33 @@ export async function syncBoard(prisma: PrismaClient, boardId: string, options: 
   });
   let runId: string;
   try {
-    runId = (await prisma.boardSyncRun.create({ data: { id: randomUUID(), boardId, startedAt, trigger }, select: { id: true } })).id;
+    const createRun = (db: PrismaClient | Tx) => db.boardSyncRun.create({ data: { id: randomUUID(), boardId, startedAt, trigger }, select: { id: true } });
+    if (manifest) {
+      const claimed = await prisma.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT "id" FROM "employer_boards" WHERE "id" = ${boardId}::uuid FOR UPDATE`;
+        const current = await tx.employerBoard.findUnique({ where: { id: boardId } });
+        if (!current?.enabled) return null;
+        const floor = manifestNextAllowedAt(current.sourceConfig, current.lastCheckedAt);
+        if (!floor) return null;
+        const due = floor;
+        if (due > startedAt) return { state: "early" as const, due };
+        const running = await tx.boardSyncRun.findFirst({ where: { boardId, status: "running" }, select: { id: true } });
+        if (running) return { state: "running" as const };
+        return { state: "claimed" as const, id: (await createRun(tx)).id };
+      });
+      if (!claimed) return fail("invalid_transition", "This career manifest board is disabled or needs a valid access review.");
+      if (claimed.state === "early") {
+        if (trigger === "scheduled") return { ok: true, value: await recordSkipped(prisma, board, startedAt, options, claimed.due) };
+        return fail("invalid_transition", `The reviewed polling limit allows the next sync at ${claimed.due.toISOString()}.`);
+      }
+      if (claimed.state === "running") {
+        if (trigger === "manual") return fail("sync_in_progress", "This board is already syncing. Wait for it to finish.");
+        return { ok: true, value: await recordSkipped(prisma, board, startedAt, options) };
+      }
+      runId = claimed.id;
+    } else {
+      runId = (await createRun(prisma)).id;
+    }
   } catch (error) {
     if (prismaErrorCode(error) !== "P2002") throw error;
     if (trigger === "manual") return fail("sync_in_progress", "This board is already syncing. Wait for it to finish.");
@@ -182,7 +228,7 @@ export async function syncBoard(prisma: PrismaClient, boardId: string, options: 
     const durationMs = Math.max(0, finishedAt.getTime() - startedAt.getTime());
     const failures = status === "failed" ? board.consecutiveFailures + 1 : 0;
     const outcome: RunOutcome = status === "failed" ? { status, errorCode: error?.code ?? "unexpected", retryAfterMs: error?.retryAfterMs } : { status };
-    const nextSyncAt = nextSyncAfter({
+    const scheduled = nextSyncAfter({
       outcome,
       now: finishedAt,
       intervalMinutes: board.pollIntervalMinutes,
@@ -192,6 +238,8 @@ export async function syncBoard(prisma: PrismaClient, boardId: string, options: 
       config: options.schedule,
       random: options.random,
     });
+    const floorAt = pollFloor ? new Date(finishedAt.getTime() + pollFloor * 60_000) : null;
+    const nextSyncAt = scheduled && floorAt && scheduled < floorAt ? floorAt : scheduled;
     await prisma.$transaction([
       prisma.boardSyncRun.update({
         where: { id: runId },
@@ -222,6 +270,10 @@ export async function syncBoard(prisma: PrismaClient, boardId: string, options: 
                 lastErrorCode: error?.code ?? "unexpected",
                 lastErrorMessage: error?.message ?? "Sync failed.",
                 nextSyncAt,
+                ...(manifest && nextSyncAt && error?.retryAfterMs && board.sourceConfig &&
+                    typeof board.sourceConfig === "object" && !Array.isArray(board.sourceConfig) ? {
+                  sourceConfig: { ...board.sourceConfig, retryNotBefore: nextSyncAt.toISOString() },
+                } : {}),
               }
             : {
                 lastCheckedAt: finishedAt,
@@ -245,11 +297,14 @@ export async function syncBoard(prisma: PrismaClient, boardId: string, options: 
     const limit = syncTimeoutFor(provider);
     const signal = options.signal ? AbortSignal.any([options.signal, AbortSignal.timeout(limit)]) : AbortSignal.timeout(limit);
     const result = await adapter.fetchPostings(board.boardToken, {
-      transport: options.transport,
+      transport: publicManifestApi ? manifestTransport(options.transport, manifest ? requestLimit : 170) : options.transport,
       signal,
       region: board.region === "eu" ? "eu" : null,
+      includeCompensation: publicManifestApi,
       enrichedPostingIds: await enrichedPostingIds(prisma, provider, board.boardToken),
-      site: options.site,
+      site: manualManifest && !publicManifestApi
+        ? options.transport.site?.({ minIntervalMs: 1000, strictRobots: true }) ?? options.site
+        : options.site,
       limits: options.limits?.[provider],
     });
     extraction.strategy = result.strategy ?? (provider === "workday" ? "workday_cxs" : provider === "company_site" ? null : "ats_api");
@@ -275,7 +330,9 @@ export async function syncBoard(prisma: PrismaClient, boardId: string, options: 
     for (const posting of result.postings) {
       if (signal.aborted) throw new AtsError("cancelled", "The sync was cancelled.");
       seen.add(posting.postingId);
-      const normalized = normalizePosting(posting, board.employerName);
+      const normalized = manifest || manualManifest
+        ? normalizeManifestPosting(posting, board.employerName)
+        : normalizePosting(posting, board.employerName);
       try {
         if (!normalized.ok) {
           counts.skipped++;
@@ -346,9 +403,10 @@ async function recordSkipped(
   board: { id: string; pollIntervalMinutes: number; consecutiveFailures: number; enabled: boolean; isDemo: boolean },
   at: Date,
   options: SyncOptions,
+  due?: Date,
 ): Promise<SyncSummary> {
-  const message = "Skipped: another sync of this board was already running.";
-  const nextSyncAt = nextSyncAfter({
+  const message = due ? "Skipped: the reviewed polling interval has not elapsed." : "Skipped: another sync of this board was already running.";
+  const nextSyncAt = due ?? nextSyncAfter({
     outcome: { status: "skipped" },
     now: at,
     intervalMinutes: board.pollIntervalMinutes,
@@ -360,7 +418,7 @@ async function recordSkipped(
   });
   const [run] = await prisma.$transaction([
     prisma.boardSyncRun.create({
-      data: { boardId: board.id, trigger: "scheduled", status: "skipped", startedAt: at, finishedAt: at, durationMs: 0, errorCode: "sync_in_progress", errorMessage: message },
+      data: { boardId: board.id, trigger: "scheduled", status: "skipped", startedAt: at, finishedAt: at, durationMs: 0, errorCode: due ? "polling_limit" : "sync_in_progress", errorMessage: message },
       select: { id: true },
     }),
     prisma.employerBoard.update({ where: { id: board.id }, data: { nextSyncAt } }),
@@ -391,7 +449,7 @@ const identity = (provider: AtsProvider, boardToken: string, postingId: string) 
 });
 
 async function touchIfKnown(prisma: PrismaClient, provider: AtsProvider, boardToken: string, postingId: string, at: Date) {
-  await prisma.sourceObservation.updateMany({ where: identity(provider, boardToken, postingId), data: { lastSeenAt: at, closedAt: null, missingCount: 0 } });
+  await prisma.sourceObservation.updateMany({ where: identity(provider, boardToken, postingId), data: { lastSeenAt: at, closedAt: null, missingCount: 0, ...LISTED_FRESHNESS } });
 }
 
 interface IngestInput {
@@ -419,11 +477,27 @@ export async function ingestPosting(
     providerPublishedAt: posting.publishedAt ? new Date(posting.publishedAt) : null,
     publishedAtKind: posting.publishedAt ? posting.publishedAtKind : "none",
     contentHash: input.job.contentHash,
-    // Listed now: active, absence counter reset.
+    // Listed now: active, absence counter reset, job-level doubts cleared (a listing is active evidence).
     closedAt: null,
     missingCount: 0,
     lastSeenAt: now,
+    ...LISTED_FRESHNESS,
   };
+
+  // Fast path (Milestone 3E performance): an active sighting whose content is
+  // unchanged only needs "seen now". No job can be created or merged here, so
+  // the global intake lock is not needed; a conditional UPDATE keeps it atomic
+  // (if anything changed concurrently, the full path below runs instead).
+  if (posting.descriptionFetched !== false) {
+    const touched = await prisma.sourceObservation.updateMany({
+      where: { ...id, contentHash: job.contentHash, closedAt: null, freshness: "active", boardId: input.boardId },
+      data: { lastSeenAt: now, missingCount: 0, ambiguousChecks: 0 },
+    });
+    if (touched.count === 1) {
+      const known = await prisma.sourceObservation.findUnique({ where: { atsProvider_atsBoardToken_atsPostingId: id }, select: { jobId: true, job: { select: { description: true } } } });
+      if (known) return { outcome: "unchanged", jobId: known.jobId, evaluate: false, description: known.job.description };
+    }
+  }
 
   return prisma.$transaction(
     async (tx) => {
@@ -622,7 +696,7 @@ async function reconcileMissing(
       select: { id: true, jobId: true },
     });
     if (toInactivate.length > 0) {
-      await tx.sourceObservation.updateMany({ where: { id: { in: toInactivate.map((o) => o.id) } }, data: { closedAt: input.now } });
+      await tx.sourceObservation.updateMany({ where: { id: { in: toInactivate.map((o) => o.id) } }, data: { closedAt: input.now, closedBy: "snapshot", freshness: "confirmed_closed", freshnessChangedAt: input.now } });
     }
     const expired: string[] = [];
     for (const jobId of new Set(toInactivate.map((m) => m.jobId))) {
@@ -657,7 +731,8 @@ async function reopenIfExpiredBySync(tx: Tx, jobId: string, status: string, prov
     orderBy: { occurredAt: "desc" },
     select: { fromValue: true, message: true },
   });
-  if (!last?.message?.startsWith("No longer listed on the")) return false;
+  // Reopen closures made by syncs, or by job-level revalidation (lib/careers/revalidate.ts).
+  if (!last?.message?.startsWith("No longer listed on the") && !last?.message?.startsWith(REVALIDATION_EXPIRED_PREFIX)) return false;
   const to = last.fromValue === "saved" ? "saved" : "discovered";
   await tx.jobPosting.update({ where: { id: jobId }, data: { discoveryStatus: to } });
   await tx.jobEvent.create({

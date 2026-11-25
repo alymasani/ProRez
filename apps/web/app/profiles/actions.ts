@@ -8,6 +8,7 @@
 import { refresh } from "next/cache";
 import { z } from "zod";
 import { requireMutationAccess } from "@/lib/auth/server-actor";
+import { getViewer } from "@/lib/auth/session";
 import { getPrisma } from "@/lib/db/client";
 import { reevaluateAllJobs } from "@/lib/matching/persist";
 import { fail, type MutationResult } from "@/lib/mutations/result";
@@ -45,7 +46,12 @@ async function run<T>(action: () => Promise<MutationResult<T>>): Promise<Mutatio
 /** Re-runs matching after a committed change; a failure here never undoes the save. */
 async function afterChange(): Promise<string | null> {
   try {
-    await reevaluateAllJobs(getPrisma());
+    const prisma = getPrisma();
+    const viewer = await getViewer();
+    if (viewer?.role === "owner") await prisma.appUser.updateMany({
+      where: { id: viewer.userId }, data: { skillsVersion: { increment: 1 } },
+    });
+    await reevaluateAllJobs(prisma);
     return null;
   } catch (error) {
     console.error("[profiles] re-evaluation failed", error);

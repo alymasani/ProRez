@@ -113,6 +113,11 @@ export const SOURCE_PROVIDER_LABELS: Record<SourceProvider, string> = {
   company_site: "Company career site",
   manual: "Manual submission",
   workday: "Workday",
+  bamboohr: "BambooHR",
+  taleo: "Oracle Taleo",
+  successfactors: "SAP SuccessFactors",
+  avature: "Avature",
+  icims: "iCIMS",
 };
 
 export const DISCOVERY_STATUS: Record<DiscoveryStatus, StatusMeta> = {

@@ -60,12 +60,15 @@ export function normalizeBoardToken(token: string): string {
 export function isValidBoardToken(token: string, provider?: AtsProvider): boolean {
   if (provider === "workday") return workdayEndpoints(token) !== null;
   if (provider === "company_site") return parseCareerToken(token) !== null;
+  if (provider && provider in HOSTED_TOKEN) return HOSTED_TOKEN[provider as HostedProvider].test(token);
   return BOARD_TOKEN_PATTERN.test(token);
 }
 
 export function canonicalBoardUrl(provider: AtsProvider, token: string, region: BoardRegion | null = null): string {
   if (provider === "workday") return workdayEndpoints(token)?.boardUrl ?? `https://${token}`;
   if (provider === "company_site") return `https://${token}`;
+  const hosted = hostedCanonicalUrl(provider, token);
+  if (hosted) return hosted;
   const t = encodeURIComponent(normalizeBoardToken(token));
   switch (provider) {
     case "greenhouse":
@@ -76,6 +79,8 @@ export function canonicalBoardUrl(provider: AtsProvider, token: string, region: 
       return `https://jobs.ashbyhq.com/${t}`;
     case "smartrecruiters":
       return `https://jobs.smartrecruiters.com/${t}`;
+    default:
+      return `https://${token}`;
   }
 }
 
@@ -113,7 +118,7 @@ export function recognizeAtsUrl(input: string): RecognizedAtsUrl | null {
   if (url.protocol !== "https:" && url.protocol !== "http:") return null;
   if (url.username || url.password || url.port) return null;
   const host = HOSTS[url.hostname.toLowerCase()];
-  if (!host) return recognizeWorkdayUrl(url);
+  if (!host) return recognizeWorkdayUrl(url) ?? recognizeHostedUrl(url);
 
   const raw = url.pathname.split("/").filter(Boolean).map(safeDecode);
   if (raw.some((s) => s === null)) return null;
@@ -225,6 +230,12 @@ export function workdayEndpoints(token: string): WorkdayEndpoints | null {
   return null;
 }
 
+/** Taleo Enterprise tenant hosts ({tenant}.taleo.net; not Business Edition), label-exact. Used by the transport allow-list. */
+export function isTaleoHost(hostname: string): boolean {
+  const labels = hostname.toLowerCase().split(".");
+  return labels.length === 3 && labels[1] === "taleo" && labels[2] === "net" && LABEL.test(labels[0]) && !NOT_TENANT.has(labels[0]);
+}
+
 /** True for hosts Workday serves public career sites from (label-exact). */
 export function isWorkdayHost(hostname: string): boolean {
   const labels = hostname.toLowerCase().split(".");
@@ -287,6 +298,129 @@ function recognizeWorkdayUrl(url: URL): RecognizedAtsUrl | null {
     canonicalBoardUrl: endpoints.boardUrl,
     locale,
   };
+}
+
+// ---------------------------------------------------------------------------
+// Hosted ATS platforms (Milestone 3E)
+// ---------------------------------------------------------------------------
+//
+//   BambooHR   https://{tenant}.bamboohr.com/careers[/{id}]           token "{tenant}"
+//   Taleo      https://{tenant}.taleo.net/careersection/{section}/…    token "{tenant}/{section}"
+//              (Taleo Enterprise only; Business Edition tbe.taleo.net is not recognised)
+//   iCIMS      https://{portal}.icims.com/jobs/…                       token "{portal}"
+//   Avature    https://{host}/[{locale}/]{portal}/(SearchJobs|JobDetail|…) on *.avature.net
+//              token "{host}/{portal}" (custom domains: only via a careers page, see lib/careers/platforms.ts)
+//   SuccessFactors Recruiting Marketing sites run on company domains: identified
+//              from page content (lib/careers/platforms.ts), token "{host}".
+// Hosts are matched label by label; identifiers are lowercase.
+
+type HostedProvider = "bamboohr" | "taleo" | "icims" | "avature" | "successfactors";
+const HOSTED_TOKEN: Record<HostedProvider, RegExp> = {
+  bamboohr: /^[a-z0-9][a-z0-9-]{0,62}$/,
+  taleo: /^[a-z0-9][a-z0-9-]{0,62}\/[a-z0-9][a-z0-9._-]{0,80}$/,
+  icims: /^[a-z0-9][a-z0-9-]{0,62}$/,
+  avature: /^[a-z0-9][a-z0-9.-]{0,252}(\/[A-Za-z0-9._-]+){1,2}$/,
+  successfactors: /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$/,
+};
+const NOT_TENANT = new Set(["www", "api", "app", "apps", "cdn", "static", "help", "support", "status", "docs", "developer", "developers", "marketplace", "partners", "blog", "login", "sso", "community", "tbe"]);
+
+function hostedCanonicalUrl(provider: AtsProvider, token: string): string | null {
+  switch (provider) {
+    case "bamboohr":
+      return `https://${token}.bamboohr.com/careers`;
+    case "taleo": {
+      const [tenant, section] = token.split("/");
+      return `https://${tenant}.taleo.net/careersection/${section}/jobsearch.ftl`;
+    }
+    case "icims":
+      return `https://${token}.icims.com/jobs/search?ss=1`;
+    case "avature":
+    case "successfactors":
+      return `https://${token}`;
+    default:
+      return null;
+  }
+}
+
+const AVATURE_PAGES = /^(SearchJobs|JobDetail|FolderDetail|Login|Register|ApplicationMethods|sitemap\.xml|sitemap_index\.xml)$/;
+
+function recognizeHostedUrl(url: URL): RecognizedAtsUrl | null {
+  const host = url.hostname.toLowerCase();
+  const labels = host.split(".");
+  const segs = url.pathname.split("/").filter(Boolean);
+  const made = (provider: HostedProvider, boardToken: string, postingId: string | null, locale: string | null = null): RecognizedAtsUrl | null =>
+    HOSTED_TOKEN[provider].test(boardToken)
+      ? { provider, boardToken, region: null, kind: postingId ? "posting" : "board", postingId, canonicalBoardUrl: hostedCanonicalUrl(provider, boardToken)!, locale }
+      : null;
+  const tenantOf = (suffix: string) =>
+    labels.length === 3 && labels.slice(1).join(".") === suffix && !NOT_TENANT.has(labels[0]) && LABEL.test(labels[0]) ? labels[0] : null;
+
+  const bamboo = tenantOf("bamboohr.com");
+  if (bamboo) {
+    // /careers, /careers/{id}, /careers/list, /jobs/view.php?id={id} (legacy)
+    if (segs[0] === "careers") return made("bamboohr", bamboo, segs[1] && /^\d{1,12}$/.test(segs[1]) ? segs[1] : null);
+    if (segs[0] === "jobs") {
+      const id = url.searchParams.get("id");
+      return made("bamboohr", bamboo, id && /^\d{1,12}$/.test(id) ? id : null);
+    }
+    return null;
+  }
+  const taleo = tenantOf("taleo.net");
+  if (taleo) {
+    // /careersection/{section}/{page}.ftl — a bare /careersection/{page}.ftl has no section.
+    if (segs[0] !== "careersection" || !segs[1] || !/^[A-Za-z0-9][A-Za-z0-9_-]{0,80}$/.test(segs[1]) || segs[1] === "rest" || /\.ftl$/i.test(segs[1])) return null;
+    const job = url.searchParams.get("job");
+    return made("taleo", `${taleo}/${segs[1].toLowerCase()}`, job && /^[A-Za-z0-9_-]{1,40}$/.test(job) ? job : null);
+  }
+  const icims = tenantOf("icims.com");
+  if (icims) {
+    if (segs[0] !== "jobs") return null;
+    return made("icims", icims, segs[1] && /^\d{1,12}$/.test(segs[1]) ? segs[1] : null);
+  }
+  if (labels.length >= 3 && labels.slice(-2).join(".") === "avature.net" && labels.every((l) => LABEL.test(l)) && !NOT_TENANT.has(labels[0])) {
+    const localized = segs[0] && /^[a-z]{2}_[A-Z]{2}$/.test(segs[0]);
+    const rest = localized ? segs.slice(1) : segs;
+    const portal = rest[0];
+    if (!portal || !/^[A-Za-z0-9][A-Za-z0-9_-]{0,60}$/.test(portal) || !rest[1] || !AVATURE_PAGES.test(rest[1])) return null;
+    return made("avature", `${host}/${portal.toLowerCase()}`, avatureJobId(url, rest), localized ? segs[0] : null);
+  }
+  return null;
+}
+
+/** Avature job ids: /JobDetail/{slug}/{id} or /JobDetail?jobId={id}. */
+function avatureJobId(url: URL, rest: string[]): string | null {
+  if (rest[1] !== "JobDetail") return null;
+  const q = url.searchParams.get("jobId");
+  if (q && /^\d{1,12}$/.test(q)) return q;
+  const last = rest[rest.length - 1] ?? "";
+  return rest.length >= 3 && /^\d{1,12}$/.test(last) ? last : null;
+}
+
+/** Avature portal on any host (custom domains), from a page/job URL path. Used only after a careers page links to it. */
+export function recognizeAvaturePath(input: string): RecognizedAtsUrl | null {
+  let url: URL;
+  try {
+    url = new URL(input);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== "https:") return null;
+  const segs = url.pathname.split("/").filter(Boolean);
+  const localized = segs[0] && /^[a-z]{2}_[A-Z]{2}$/.test(segs[0]);
+  const rest = localized ? segs.slice(1) : segs;
+  if (!rest[0] || !/^[A-Za-z0-9][A-Za-z0-9_-]{0,60}$/.test(rest[0]) || !rest[1] || !/^(SearchJobs|JobDetail)$/.test(rest[1])) return null;
+  const token = `${url.hostname.toLowerCase()}/${rest[0].toLowerCase()}`;
+  if (!HOSTED_TOKEN.avature.test(token)) return null;
+  const postingId = avatureJobId(url, rest);
+  return { provider: "avature", boardToken: token, region: null, kind: postingId ? "posting" : "board", postingId, canonicalBoardUrl: `https://${token}`, locale: localized ? segs[0] : null };
+}
+
+/** A SuccessFactors Recruiting Marketing site, identified by host (after page markers matched). */
+export function successFactorsSource(host: string): RecognizedAtsUrl | null {
+  const h = host.toLowerCase();
+  return HOSTED_TOKEN.successfactors.test(h)
+    ? { provider: "successfactors", boardToken: h, region: null, kind: "board", postingId: null, canonicalBoardUrl: `https://${h}`, locale: null }
+    : null;
 }
 
 // ---------------------------------------------------------------------------

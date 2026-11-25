@@ -31,7 +31,7 @@ export default defineConfig({
     command: `npm run build && npx next start -H 127.0.0.1 -p ${PORT}`,
     url: BASE_URL,
     // Pinned so a local .env using the database cannot change test results.
-    env: { PROREZ_DATA_SOURCE: "fixtures" },
+    env: { PROREZ_DATA_SOURCE: "fixtures", PROREZ_AUTH_MODE: "local", PROREZ_TELEGRAM_ENABLED: "false" },
     reuseExistingServer: !process.env.CI,
     timeout: 180_000,
   },

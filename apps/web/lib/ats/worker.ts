@@ -21,6 +21,8 @@ import type { HttpTransport } from "./http";
 import { DEFAULT_WORKER_CONFIG, type WorkerConfig } from "./schedule";
 import { syncBoard, type SyncOptions, type SyncSummary } from "./sync";
 import { runDiscoveryIfDue, type DiscoveryDeps } from "../discovery/run";
+import { runDueRevalidations, type RevalidationConfig } from "../careers/revalidate";
+import type { SiteFetcher } from "../discovery/net";
 import type { AtsAdapter } from "./types";
 
 export interface ClaimedBoard {
@@ -101,6 +103,8 @@ export interface WorkerDeps {
    * own lane (never blocking board syncs), when its durable schedule is due.
    */
   discovery?: () => DiscoveryDeps;
+  /** Milestone 3E: job-level revalidation lane (fresh site fetcher per batch). */
+  revalidation?: { config: RevalidationConfig; site: () => SiteFetcher };
   /** Milestone 3D: Workday / generic extraction limits (lib/careers/limits.ts). */
   limits?: SyncOptions["limits"];
 }
@@ -258,9 +262,27 @@ export function startWorker(deps: WorkerDeps, options: { graceMs?: number } = {}
       });
   };
 
+  // Revalidation lane: one bounded batch in flight, independent of board syncs and discovery.
+  let revalidationInFlight: Promise<unknown> | null = null;
+  const maybeStartRevalidation = () => {
+    const r = deps.revalidation;
+    if (!r?.config.enabled || revalidationInFlight || stopping) return;
+    revalidationInFlight = runDueRevalidations({ prisma: deps.prisma, site: r.site(), config: r.config, owner, now: deps.now, signal: controller.signal })
+      .then((results) => {
+        if (results.length === 0) return;
+        const by = (k: string) => results.filter((x) => x.outcome === k).length;
+        log("revalidation_done", { checked: results.length, active: by("active"), closureSignals: by("closure_signal"), ambiguous: by("ambiguous"), blocked: by("blocked"), closed: results.filter((x) => x.closed).length, reopened: results.filter((x) => x.reopened).length });
+      })
+      .catch((error: unknown) => log("revalidation_failed", { error: error instanceof Error ? error.message : String(error) }))
+      .finally(() => {
+        revalidationInFlight = null;
+      });
+  };
+
   const loop = (async () => {
     while (!stopping) {
       maybeStartDiscovery();
+      maybeStartRevalidation();
       try {
         const results = await drainDueBoards({ ...deps, owner, config, log }, controller.signal);
         if (results.length > 0) log("tick_done", { synced: results.length });
@@ -289,6 +311,7 @@ export function startWorker(deps: WorkerDeps, options: { graceMs?: number } = {}
       const grace = setTimeout(() => controller.abort(), options.graceMs ?? 30_000);
       await loop;
       await discoveryInFlight;
+      await revalidationInFlight;
       clearTimeout(grace);
       log("worker_stopped", { owner });
     },

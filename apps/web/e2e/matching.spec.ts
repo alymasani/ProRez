@@ -29,7 +29,8 @@ test.describe("read-only demo mode", () => {
   test("boards are listed but cannot be registered", async ({ page }) => {
     await page.goto("/boards");
     await expect(page.getByText("Read-only demo boards")).toBeVisible();
-    await expect(page.getByRole("row").filter({ hasText: "Northlight Robotics" })).toBeVisible();
+    // Table on desktop, cards on phones.
+    await expect(page.locator('[aria-label="Registered boards"]:visible')).toContainText("Northlight Robotics");
     await expect(page.getByRole("button", { name: /^Register board/ })).toBeDisabled();
     await expect(page.getByLabel("Employer name")).toBeDisabled();
   });

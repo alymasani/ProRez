@@ -19,6 +19,8 @@ const STRATEGY_LABELS: Record<string, string> = {
   sitemap: "Sitemap + job pages",
   static_html: "Page links + job pages (HTML)",
   rendered: "Browser rendering",
+  provider_json: "Provider job data (public JSON)",
+  provider_feed: "Provider job listing pages",
 };
 
 export function strategyLabel(s: string | null | undefined): string {

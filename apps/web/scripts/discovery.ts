@@ -17,6 +17,7 @@ import { importCommonCrawlFile } from "../lib/discovery/import";
 import { claimDiscovery, requestDiscoveryRun, runDiscovery, searchRequestsLast24h, tavilyCreditsThisMonth, SCHEDULE_ID } from "../lib/discovery/run";
 import { newWorkerId } from "../lib/ats/worker";
 import { resolveDataSource } from "../lib/repositories/source";
+import { runCareerManifest } from "./career-manifest";
 
 function flag(name: string): string | undefined {
   const i = process.argv.indexOf(name);
@@ -24,9 +25,12 @@ function flag(name: string): string | undefined {
 }
 
 async function main() {
+  if (process.env.PROREZ_WRITE_FREEZE === "true") throw new Error("Discovery is paused for database cutover.");
+  const args = process.argv.slice(2).filter((a) => a !== "--");
+  const [command, arg] = args;
+  if (command === "career-manifest") return runCareerManifest(args.slice(1));
   if (resolveDataSource(process.env) !== "database") throw new Error("Discovery needs PROREZ_DATA_SOURCE=database.");
   const prisma = createPrismaClient(process.env.DATABASE_URL ?? "");
-  const [command, arg] = process.argv.slice(2).filter((a) => a !== "--");
   try {
     if (command === "run") {
       const makeDeps = discoveryDepsFromEnv(prisma, process.env, consoleLogger);
@@ -67,7 +71,7 @@ async function main() {
       console.log("Next scheduled run:", schedule?.nextRunAt?.toISOString() ?? "not scheduled");
       for (const r of runs) console.log(`${r.startedAt.toISOString()} ${r.trigger} ${r.source} ${r.status} new=${r.newCandidates} registered=${r.registered} pending=${r.pendingReview} rejected=${r.rejected} search=${r.searchRequests} credits=${r.searchCredits} ats=${r.atsRequests} site=${r.siteRequests}`);
     } else {
-      throw new Error("Usage: npm run discovery -- run | import <file> | status");
+      throw new Error("Usage: npm run discovery -- run | import <file> | career-manifest <file> | status");
     }
   } finally {
     await prisma.$disconnect();

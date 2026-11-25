@@ -117,6 +117,11 @@ enum SourceProvider {
   company_site
   manual
   workday
+  bamboohr
+  taleo
+  successfactors
+  avature
+  icims
 
   @@map("source_provider")
 }
@@ -248,8 +253,15 @@ model JobPosting {
   resumes              ResumeArtifact[]
   coverLetters         CoverLetterArtifact[]
   projectLinks         ProjectJob[]
+  projectBuilds        ProjectBuild[]
+  projectGapAnalyses   ProjectGapAnalysis[]
   descriptionSnapshots JobDescriptionSnapshot[]
   events               JobEvent[]
+
+  careerDocuments        CareerDocument[]
+  recommendations        JobRecommendation[]
+  recommendationFeedback RecommendationFeedback[]
+  notifications          NotificationOutbox[]
 
   @@index([discoveryStatus])
   @@index([origin])
@@ -259,16 +271,16 @@ model JobPosting {
 }
 
 model JobLocation {
-  id          String          @id @default(uuid()) @db.Uuid
-  jobId       String          @map("job_id")
+  id                String          @id @default(uuid()) @db.Uuid
+  jobId             String          @map("job_id")
   /// Display order; 0 is the primary location.
-  position    Int
-  city        String
+  position          Int
+  city              String
   /// Null only for remote roles open anywhere in Canada (CHECK in migration SQL).
-  province    Province?
-  arrangement WorkArrangement
+  province          Province?
+  arrangement       WorkArrangement
   /// False when the source did not state the arrangement (matching: unknown).
-  arrangementStated Boolean @default(true) @map("arrangement_stated")
+  arrangementStated Boolean         @default(true) @map("arrangement_stated")
 
   job JobPosting @relation(fields: [jobId], references: [id], onDelete: Cascade)
 
@@ -278,48 +290,99 @@ model JobLocation {
 }
 
 /// One sighting of a canonical job on one source.
+/// Job-level freshness of one sighting (Milestone 3E, lib/careers/revalidate.ts).
+enum JobFreshness {
+  active
+  /// Recent checks were inconclusive (blocked, timeouts, 404s): not evidence of closure.
+  uncertain
+  /// One reliable closure signal; needs independent confirmation.
+  suspected_closed
+  /// Closed: confirmed by revalidation, or absent from complete snapshots.
+  confirmed_closed
+
+  @@map("job_freshness")
+}
+
 model SourceObservation {
-  id                  String          @id @default(uuid()) @db.Uuid
-  jobId               String          @map("job_id")
-  sourceId            String          @map("source_id")
+  id                         String          @id @default(uuid()) @db.Uuid
+  jobId                      String          @map("job_id")
+  sourceId                   String          @map("source_id")
   /// Employer board the sighting came from (null for manual entries).
-  boardId             String?         @map("board_id") @db.Uuid
+  boardId                    String?         @map("board_id") @db.Uuid
   /// The source's own identifier (null for manual entries).
-  externalId          String?         @map("external_id")
+  externalId                 String?         @map("external_id")
   /// URL exactly as submitted or reported (never fetched).
-  sourceUrl           String?         @map("source_url")
+  sourceUrl                  String?         @map("source_url")
   /// Normalized URL for duplicate detection (lib/jobs/url.ts). One job per URL.
-  canonicalUrl        String?         @unique @map("canonical_url")
+  canonicalUrl               String?         @unique @map("canonical_url")
   /// ATS posting identity parsed from the URL, when recognisable. All three or none.
-  atsProvider         SourceProvider? @map("ats_provider")
-  atsBoardToken       String?         @map("ats_board_token")
-  atsPostingId        String?         @map("ats_posting_id")
-  rawTitle            String?         @map("raw_title")
+  atsProvider                SourceProvider? @map("ats_provider")
+  atsBoardToken              String?         @map("ats_board_token")
+  atsPostingId               String?         @map("ats_posting_id")
+  rawTitle                   String?         @map("raw_title")
   /// Original payload for audit / re-parsing. Never rendered directly.
-  payload             Json?
+  payload                    Json?
   /// Publication time reported by the provider, and what that field actually means.
-  providerPublishedAt DateTime?       @map("provider_published_at") @db.Timestamptz(3)
-  publishedAtKind     PublishedAtKind @default(none) @map("published_at_kind")
+  providerPublishedAt        DateTime?       @map("provider_published_at") @db.Timestamptz(3)
+  publishedAtKind            PublishedAtKind @default(none) @map("published_at_kind")
   /// SHA-256 of the normalized posting; a change means the posting materially changed.
-  contentHash         String?         @map("content_hash")
+  contentHash                String?         @map("content_hash")
   /// Inactivation time: set after the posting is absent from two consecutive
   /// complete, successful board syncs. Null = active.
-  closedAt            DateTime?       @map("closed_at") @db.Timestamptz(3)
+  closedAt                   DateTime?       @map("closed_at") @db.Timestamptz(3)
   /// Consecutive complete snapshots in which the posting was absent.
-  missingCount        Int             @default(0) @map("missing_count")
-  firstSeenAt         DateTime        @map("first_seen_at") @db.Timestamptz(3)
-  lastSeenAt          DateTime        @map("last_seen_at") @db.Timestamptz(3)
-  createdAt           DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  missingCount               Int             @default(0) @map("missing_count")
+  freshness                  JobFreshness    @default(active)
+  freshnessChangedAt         DateTime?       @map("freshness_changed_at") @db.Timestamptz(3)
+  /// "snapshot" (complete-snapshot reconciliation) or "revalidation" (job-level evidence).
+  closedBy                   String?         @map("closed_by")
+  lastRevalidatedAt          DateTime?       @map("last_revalidated_at") @db.Timestamptz(3)
+  /// Null = due (when eligible); see lib/careers/revalidate.ts.
+  nextRevalidationAt         DateTime?       @map("next_revalidation_at") @db.Timestamptz(3)
+  revalidationLeaseOwner     String?         @map("revalidation_lease_owner")
+  revalidationLeaseExpiresAt DateTime?       @map("revalidation_lease_expires_at") @db.Timestamptz(3)
+  /// Consecutive inconclusive checks (never evidence of closure on their own).
+  ambiguousChecks            Int             @default(0) @map("ambiguous_checks")
+  /// Reliable closure signals since the sighting was last seen active.
+  closureSignals             Int             @default(0) @map("closure_signals")
+  firstClosureSignalAt       DateTime?       @map("first_closure_signal_at") @db.Timestamptz(3)
+  firstSeenAt                DateTime        @map("first_seen_at") @db.Timestamptz(3)
+  lastSeenAt                 DateTime        @map("last_seen_at") @db.Timestamptz(3)
+  createdAt                  DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  job    JobPosting     @relation(fields: [jobId], references: [id], onDelete: Cascade)
-  source JobSource      @relation(fields: [sourceId], references: [id], onDelete: Restrict)
-  board  EmployerBoard? @relation(fields: [boardId], references: [id], onDelete: SetNull)
+  job           JobPosting        @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  source        JobSource         @relation(fields: [sourceId], references: [id], onDelete: Restrict)
+  board         EmployerBoard?    @relation(fields: [boardId], references: [id], onDelete: SetNull)
+  revalidations JobRevalidation[]
 
   @@unique([sourceId, externalId])
   @@unique([atsProvider, atsBoardToken, atsPostingId])
   @@index([jobId])
   @@index([boardId])
+  @@index([freshness])
   @@map("source_observations")
+}
+
+/// One job-level revalidation check (history; Milestone 3E).
+model JobRevalidation {
+  id              String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  observationId   String       @map("observation_id") @db.Uuid
+  checkedAt       DateTime     @map("checked_at") @db.Timestamptz(3)
+  /// active · closure_signal · ambiguous · blocked
+  outcome         String
+  /// e.g. closed_message, http_410, expired_valid_through, redirect_to_listing, jobposting_present
+  evidence        String?
+  httpStatus      Int?         @map("http_status")
+  detail          String?
+  freshnessBefore JobFreshness @map("freshness_before")
+  freshnessAfter  JobFreshness @map("freshness_after")
+  durationMs      Int?         @map("duration_ms")
+
+  observation SourceObservation @relation(fields: [observationId], references: [id], onDelete: Cascade)
+
+  @@index([observationId, checkedAt(sort: Desc)])
+  @@index([checkedAt(sort: Desc)])
+  @@map("job_revalidations")
 }
 
 /// Immutable copy of a job description as it was captured. The first row per
@@ -573,6 +636,8 @@ model Application {
   runs         WorkflowRun[]
   resumes      ResumeArtifact[]       @relation("ApplicationResumes")
   coverLetters CoverLetterArtifact[]  @relation("ApplicationCoverLetters")
+
+  careerDocuments CareerDocument[]
 
   @@index([preparationStatus])
   @@index([submissionStatus])
@@ -860,45 +925,45 @@ model ApprovalRequest {
 /// unique board_url; CHECK constraints in the migration keep tokens lowercase and
 /// restrict providers to ATS types.
 model EmployerBoard {
-  id                  String         @id @default(uuid()) @db.Uuid
-  provider            SourceProvider
-  employerName        String         @map("employer_name")
+  id                     String         @id @default(uuid()) @db.Uuid
+  provider               SourceProvider
+  employerName           String         @map("employer_name")
   /// Provider-specific board identifier, stored lowercase.
-  boardToken          String         @map("board_token")
+  boardToken             String         @map("board_token")
   /// Canonical public URL derived from provider + token (lib/boards/board-url.ts).
-  boardUrl            String         @unique @map("board_url")
-  enabled             Boolean        @default(true)
-  pollIntervalMinutes Int            @default(360) @map("poll_interval_minutes")
-  lastCheckedAt       DateTime?      @map("last_checked_at") @db.Timestamptz(3)
-  lastSuccessAt       DateTime?      @map("last_success_at") @db.Timestamptz(3)
-  consecutiveFailures Int            @default(0) @map("consecutive_failures")
-  lastErrorAt         DateTime?      @map("last_error_at") @db.Timestamptz(3)
-  lastErrorMessage    String?        @map("last_error_message")
+  boardUrl               String         @unique @map("board_url")
+  enabled                Boolean        @default(true)
+  pollIntervalMinutes    Int            @default(360) @map("poll_interval_minutes")
+  lastCheckedAt          DateTime?      @map("last_checked_at") @db.Timestamptz(3)
+  lastSuccessAt          DateTime?      @map("last_success_at") @db.Timestamptz(3)
+  consecutiveFailures    Int            @default(0) @map("consecutive_failures")
+  lastErrorAt            DateTime?      @map("last_error_at") @db.Timestamptz(3)
+  lastErrorMessage       String?        @map("last_error_message")
   /// Machine-readable code of the last failure (AtsError code); drives retry policy.
-  lastErrorCode       String?        @map("last_error_code")
+  lastErrorCode          String?        @map("last_error_code")
   /// When the background worker should next sync this board. Null = not scheduled
   /// (disabled, demo, or paused after a permanent configuration error).
-  nextSyncAt          DateTime?      @map("next_sync_at") @db.Timestamptz(3)
+  nextSyncAt             DateTime?      @map("next_sync_at") @db.Timestamptz(3)
   /// Worker lease: which worker claimed the board and until when (crash recovery).
-  syncLeaseOwner      String?        @map("sync_lease_owner")
-  syncLeaseExpiresAt  DateTime?      @map("sync_lease_expires_at") @db.Timestamptz(3)
+  syncLeaseOwner         String?        @map("sync_lease_owner")
+  syncLeaseExpiresAt     DateTime?      @map("sync_lease_expires_at") @db.Timestamptz(3)
   /// Provider data region; only Lever "eu" (jobs.eu.lever.co / api.eu.lever.co) today. Null = default region.
-  region              String?
+  region                 String?
   /// How the board was added: by the user, or by automatic discovery (Milestone 3C).
-  origin              BoardOrigin    @default(manual)
+  origin                 BoardOrigin    @default(manual)
   /// Employer this board belongs to, when established (discovery sets it from verified evidence).
-  companyId           String?        @map("company_id") @db.Uuid
+  companyId              String?        @map("company_id") @db.Uuid
   /// Locale seen in the source URL (Workday "en-US"); informational, not identity.
-  locale              String?
+  locale                 String?
   /// How jobs are extracted: ats_api, workday_cxs, json_ld, sitemap, static_html, rendered.
-  extractionStrategy  String?        @map("extraction_strategy")
+  extractionStrategy     String?        @map("extraction_strategy")
   /// Provider-specific settings (Workday host/tenant/site; generic extraction profile).
-  sourceConfig        Json?          @map("source_config")
+  sourceConfig           Json?          @map("source_config")
   /// Last sync whose listing snapshot was provably complete.
-  lastCompleteSnapshotAt DateTime?   @map("last_complete_snapshot_at") @db.Timestamptz(3)
-  isDemo              Boolean        @default(false) @map("is_demo")
-  createdAt           DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt           DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+  lastCompleteSnapshotAt DateTime?      @map("last_complete_snapshot_at") @db.Timestamptz(3)
+  isDemo                 Boolean        @default(false) @map("is_demo")
+  createdAt              DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt              DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   source       JobSource           @relation(fields: [provider], references: [provider], onDelete: Restrict)
   company      Company?            @relation(fields: [companyId], references: [id], onDelete: SetNull)
@@ -979,56 +1044,57 @@ enum SyncTrigger {
 /// One synchronization of one employer board. A partial unique index allows at
 /// most one `running` run per board (prevents concurrent syncs).
 model BoardSyncRun {
-  id           String        @id @default(uuid()) @db.Uuid
-  boardId      String        @map("board_id") @db.Uuid
-  status       SyncRunStatus @default(running)
-  trigger      SyncTrigger   @default(manual)
-  startedAt    DateTime      @default(now()) @map("started_at") @db.Timestamptz(3)
-  finishedAt   DateTime?     @map("finished_at") @db.Timestamptz(3)
-  durationMs   Int?          @map("duration_ms")
+  id                     String        @id @default(uuid()) @db.Uuid
+  boardId                String        @map("board_id") @db.Uuid
+  status                 SyncRunStatus @default(running)
+  trigger                SyncTrigger   @default(manual)
+  startedAt              DateTime      @default(now()) @map("started_at") @db.Timestamptz(3)
+  finishedAt             DateTime?     @map("finished_at") @db.Timestamptz(3)
+  durationMs             Int?          @map("duration_ms")
   /// Postings returned by the provider.
-  fetched      Int           @default(0)
-  created      Int           @default(0)
-  updated      Int           @default(0)
-  unchanged    Int           @default(0)
+  fetched                Int           @default(0)
+  created                Int           @default(0)
+  updated                Int           @default(0)
+  unchanged              Int           @default(0)
   /// Postings newly marked inactive (absent from two consecutive complete snapshots).
-  closed       Int           @default(0)
+  closed                 Int           @default(0)
   /// Previously inactive postings listed again.
-  reactivated  Int           @default(0)
+  reactivated            Int           @default(0)
   /// Active postings absent from this complete snapshot (not yet inactive).
-  missing      Int           @default(0)
+  missing                Int           @default(0)
   /// Whether the provider returned a provably complete catalogue (null while running).
-  complete     Boolean?
+  complete               Boolean?
   /// Not Canadian, or not an internship / co-op / new-grad / junior role
   /// (= filteredLocation + filteredEmploymentType; kept for older runs and the UI).
-  skipped      Int           @default(0)
+  skipped                Int           @default(0)
   /// Postings that passed the Canadian location and employment-type filters.
-  eligible               Int @default(0)
-  filteredLocation       Int @default(0) @map("filtered_location")
-  filteredEmploymentType Int @default(0) @map("filtered_employment_type")
+  eligible               Int           @default(0)
+  filteredLocation       Int           @default(0) @map("filtered_location")
+  filteredEmploymentType Int           @default(0) @map("filtered_employment_type")
   /// Eligible postings recorded as another sighting of a job already known from another source.
-  duplicate              Int @default(0)
+  duplicate              Int           @default(0)
   /// Provider items dropped as unreadable (no id/title); NOT included in `fetched`.
-  invalid                Int @default(0)
+  invalid                Int           @default(0)
   /// Eligible postings that could not be saved.
-  ingestErrors           Int @default(0) @map("ingest_errors")
+  ingestErrors           Int           @default(0) @map("ingest_errors")
   /// Secondary diagnostic: eligible postings whose description is missing or incomplete.
-  enrichmentIncomplete   Int @default(0) @map("enrichment_incomplete")
+  enrichmentIncomplete   Int           @default(0) @map("enrichment_incomplete")
   /// Extraction strategy used by this run (generic/Workday sources).
-  extractionStrategy     String?  @map("extraction_strategy")
+  extractionStrategy     String?       @map("extraction_strategy")
   /// Pages/requests used to enumerate the source (generic sources).
-  pagesFetched           Int      @default(0) @map("pages_fetched")
+  pagesFetched           Int           @default(0) @map("pages_fetched")
   /// Every eligible posting has a full description (tracked separately from listing completeness).
-  descriptionComplete    Boolean? @map("description_complete")
-  errorCount   Int           @default(0) @map("error_count")
-  errorCode    String?       @map("error_code")
-  errorMessage String?       @map("error_message")
+  descriptionComplete    Boolean?      @map("description_complete")
+  errorCount             Int           @default(0) @map("error_count")
+  errorCode              String?       @map("error_code")
+  errorMessage           String?       @map("error_message")
   /// Per-posting problems and skip reasons (bounded).
-  details      Json?
+  details                Json?
 
   board EmployerBoard @relation(fields: [boardId], references: [id], onDelete: Cascade)
 
   @@index([boardId, startedAt(sort: Desc)])
+  @@index([startedAt(sort: Desc)])
   @@map("board_sync_runs")
 }
 
@@ -1046,13 +1112,13 @@ enum BoardOrigin {
 /// An employer. Identified by its VERIFIED website domain when known; companies
 /// are never merged by name similarity.
 model Company {
-  id        String        @id @default(uuid()) @db.Uuid
+  id        String      @id @default(uuid()) @db.Uuid
   name      String
   /// Lowercase host without "www.", set only from verified ownership evidence.
-  domain    String?       @unique
-  origin    BoardOrigin   @default(discovered)
-  createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+  domain    String?     @unique
+  origin    BoardOrigin @default(discovered)
+  createdAt DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   boards EmployerBoard[]
 
@@ -1120,43 +1186,50 @@ enum DiscoveryEvidenceStatus {
 
 /// One possible ATS board, unique by (provider, board token).
 model DiscoveryCandidate {
-  id                String                   @id @default(uuid()) @db.Uuid
-  provider          SourceProvider
+  id                  String                   @id @default(uuid()) @db.Uuid
+  provider            SourceProvider
   /// Lowercase board identifier (lib/boards/board-url.ts).
-  boardToken        String                   @map("board_token")
-  region            String?
+  boardToken          String                   @map("board_token")
+  region              String?
   /// Canonical public board URL.
-  boardUrl          String                   @map("board_url")
-  companyName       String?                  @map("company_name")
+  boardUrl            String                   @map("board_url")
+  companyName         String?                  @map("company_name")
   /// Candidate website domain; trusted only when an ownership evidence row is validated.
-  companyDomain     String?                  @map("company_domain")
+  companyDomain       String?                  @map("company_domain")
   /// URL as first observed (canonical board URL for search results, which are not stored).
-  discoveredUrl     String                   @map("discovered_url")
-  source            DiscoverySource
-  status            DiscoveryCandidateStatus @default(discovered)
-  statusReason      String?                  @map("status_reason")
+  discoveredUrl       String                   @map("discovered_url")
+  source              DiscoverySource
+  status              DiscoveryCandidateStatus @default(discovered)
+  statusReason        String?                  @map("status_reason")
   /// Verification attempts that ended in a temporary failure (bounded retries).
-  attempts          Int                      @default(0)
-  nextAttemptAt     DateTime?                @map("next_attempt_at") @db.Timestamptz(3)
+  attempts            Int                      @default(0)
+  nextAttemptAt       DateTime?                @map("next_attempt_at") @db.Timestamptz(3)
   /// Lease while a worker verifies this candidate (crash recovery).
-  validatingUntil   DateTime?                @map("validating_until") @db.Timestamptz(3)
-  lastVerifiedAt    DateTime?                @map("last_verified_at") @db.Timestamptz(3)
+  validatingUntil     DateTime?                @map("validating_until") @db.Timestamptz(3)
+  lastVerifiedAt      DateTime?                @map("last_verified_at") @db.Timestamptz(3)
   /// Published postings when the board was last validated.
-  postingCount      Int?                     @map("posting_count")
-  firstDiscoveredAt DateTime                 @map("first_discovered_at") @db.Timestamptz(3)
-  lastDiscoveredAt  DateTime                 @map("last_discovered_at") @db.Timestamptz(3)
-  registeredBoardId String?                  @unique @map("registered_board_id") @db.Uuid
-  locale             String?
-  extractionStrategy String?                 @map("extraction_strategy")
-  sourceConfig       Json?                   @map("source_config")
-  createdAt         DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt         DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(3)
+  postingCount        Int?                     @map("posting_count")
+  firstDiscoveredAt   DateTime                 @map("first_discovered_at") @db.Timestamptz(3)
+  lastDiscoveredAt    DateTime                 @map("last_discovered_at") @db.Timestamptz(3)
+  registeredBoardId   String?                  @unique @map("registered_board_id") @db.Uuid
+  locale              String?
+  extractionStrategy  String?                  @map("extraction_strategy")
+  sourceConfig        Json?                    @map("source_config")
+  /// Verification stages (Milestone 3E) — not equivalent: the board answered;
+  /// a company was identified; that company's own site proved ownership; registration approved.
+  boardVerifiedAt     DateTime?                @map("board_verified_at") @db.Timestamptz(3)
+  identityVerifiedAt  DateTime?                @map("identity_verified_at") @db.Timestamptz(3)
+  ownershipVerifiedAt DateTime?                @map("ownership_verified_at") @db.Timestamptz(3)
+  approvedAt          DateTime?                @map("approved_at") @db.Timestamptz(3)
+  createdAt           DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   registeredBoard EmployerBoard?      @relation(fields: [registeredBoardId], references: [id], onDelete: SetNull)
   evidence        DiscoveryEvidence[]
 
   @@unique([provider, boardToken])
   @@index([status, nextAttemptAt])
+  @@index([status, firstDiscoveredAt])
   @@map("discovery_candidates")
 }
 
@@ -1219,20 +1292,26 @@ model DiscoveryRun {
 
 /// Evolving registry of search queries and how well each performs.
 model DiscoveryQuery {
-  id            String          @id @default(uuid()) @db.Uuid
+  id            String         @id @default(uuid()) @db.Uuid
   provider      SourceProvider
   category      String
-  text          String          @unique
-  runs          Int             @default(0)
-  results       Int             @default(0)
-  newCandidates Int             @default(0) @map("new_candidates")
-  verified      Int             @default(0)
-  requests      Int             @default(0)
+  text          String         @unique
+  runs          Int            @default(0)
+  results       Int            @default(0)
+  newCandidates Int            @default(0) @map("new_candidates")
+  verified      Int            @default(0)
+  requests      Int            @default(0)
+  /// Provider-reported credits spent by this query (Milestone 3E).
+  credits       Int            @default(0)
+  /// Result URLs recognised as a supported source.
+  recognized    Int            @default(0)
+  /// Sources registered from this query's candidates.
+  registered    Int            @default(0)
   /// Next result page offset (Brave allows 0–9).
-  nextOffset    Int             @default(0) @map("next_offset")
-  exhausted     Boolean         @default(false)
-  lastRunAt     DateTime?       @map("last_run_at") @db.Timestamptz(3)
-  createdAt     DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  nextOffset    Int            @default(0) @map("next_offset")
+  exhausted     Boolean        @default(false)
+  lastRunAt     DateTime?      @map("last_run_at") @db.Timestamptz(3)
+  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
 
   @@index([lastRunAt])
   @@map("discovery_queries")
@@ -1250,4 +1329,672 @@ model DiscoverySchedule {
   updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   @@map("discovery_schedule")
+}
+
+// ===========================================================================
+// Milestone 4: accounts, private documents, Master Skills, recommendations,
+// Telegram and the notification outbox (docs/MILESTONE_4_ARCHITECTURE.md).
+// ===========================================================================
+
+/// A ProRez account. `auth_subject` is the Supabase Auth user id, or "local"
+/// for the implicit owner in local (single-user) mode.
+model AppUser {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  authSubject   String   @unique @map("auth_subject")
+  email         String?
+  displayName   String?  @map("display_name")
+  /// owner (the instance owner) or member (signed in but not authorised for owner data).
+  role          String   @default("owner")
+  timeZone      String   @default("America/Edmonton") @map("time_zone")
+  /// Bumped on every skills/evidence/experience change: invalidates cached recommendations.
+  skillsVersion Int      @default(1) @map("skills_version")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  projectBuilds       ProjectBuild[]
+  projectGapAnalyses  ProjectGapAnalysis[]
+  projectProposals    ProjectProposal[]
+  projectBlueprints   ProjectBlueprint[]
+  projectTasks        ProjectTask[]
+  projectExecutions   ProjectExecution[]
+  projectPublications ProjectPublication[]
+  projectAiUsage      ProjectAiUsage[]
+  documents           CareerDocument[]
+  skills              UserSkill[]
+  experiences         Experience[]
+  evidence            SkillEvidence[]
+  recommendations     JobRecommendation[]
+  feedback            RecommendationFeedback[]
+  recommendationPrefs RecommendationPreferences?
+  telegram            TelegramConnection?
+  telegramTokens      TelegramLinkToken[]
+  notificationPrefs   NotificationPreferences?
+  outbox              NotificationOutbox[]
+
+  @@map("app_users")
+}
+
+model CareerDocument {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId        String   @map("user_id") @db.Uuid
+  /// resume · cover_letter · other
+  kind          String
+  title         String
+  jobId         String?  @map("job_id")
+  applicationId String?  @map("application_id")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user        AppUser                 @relation(fields: [userId], references: [id], onDelete: Cascade, map: "career_documents_user_fkey")
+  job         JobPosting?             @relation(fields: [jobId], references: [id], onDelete: SetNull, map: "career_documents_job_fkey")
+  application Application?            @relation(fields: [applicationId], references: [id], onDelete: SetNull, map: "career_documents_application_fkey")
+  versions    CareerDocumentVersion[]
+
+  @@index([userId, updatedAt(sort: Desc)])
+  @@map("career_documents")
+}
+
+/// Immutable file versions (a database trigger rejects content changes).
+model CareerDocumentVersion {
+  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  documentId        String   @map("document_id") @db.Uuid
+  version           Int
+  /// draft · saved
+  status            String   @default("saved")
+  /// upload · generated · imported
+  source            String   @default("upload")
+  sha256            String
+  sizeBytes         Int      @map("size_bytes")
+  mimeType          String   @map("mime_type")
+  originalFilename  String   @map("original_filename")
+  structuredContent Json?    @map("structured_content")
+  storageKey        String   @unique(map: "career_document_versions_storage_key_key") @map("storage_key")
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  document CareerDocument @relation(fields: [documentId], references: [id], onDelete: Cascade, map: "career_document_versions_document_fkey")
+
+  @@unique([documentId, version], map: "career_document_versions_document_version_key")
+  @@map("career_document_versions")
+}
+
+/// Global canonical skill catalogue (seeded from lib/skills/catalog.ts).
+model Skill {
+  id          String   @id
+  name        String
+  category    String
+  description String   @default("")
+  parentId    String?  @map("parent_id")
+  deprecated  Boolean  @default(false)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  parent        Skill?              @relation("SkillParent", fields: [parentId], references: [id], onDelete: SetNull, map: "skills_parent_fkey")
+  children      Skill[]             @relation("SkillParent")
+  aliases       SkillAlias[]
+  relationsFrom SkillRelationship[] @relation("RelFrom")
+  relationsTo   SkillRelationship[] @relation("RelTo")
+  userSkills    UserSkill[]
+  evidence      SkillEvidence[]
+
+  @@index([category])
+  @@map("skills")
+}
+
+model SkillAlias {
+  /// Normalised (lib/skills/normalize.ts).
+  alias   String @id
+  skillId String @map("skill_id")
+  skill   Skill  @relation(fields: [skillId], references: [id], onDelete: Cascade, map: "skill_aliases_skill_fkey")
+
+  @@index([skillId])
+  @@map("skill_aliases")
+}
+
+/// Conceptual relationships (transfer, not proof of proficiency).
+model SkillRelationship {
+  fromId   String  @map("from_id")
+  toId     String  @map("to_id")
+  /// equivalent · closely_related · transferable_foundation · prerequisite · complementary · distinct
+  type     String
+  strength Float   @default(0.5)
+  note     String?
+
+  from Skill @relation("RelFrom", fields: [fromId], references: [id], onDelete: Cascade, map: "skill_relationships_from_fkey")
+  to   Skill @relation("RelTo", fields: [toId], references: [id], onDelete: Cascade, map: "skill_relationships_to_fkey")
+
+  @@id([fromId, toId, type])
+  @@index([toId])
+  @@map("skill_relationships")
+}
+
+model UserSkill {
+  id                  String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId              String    @map("user_id") @db.Uuid
+  skillId             String    @map("skill_id")
+  selfProficiency     Int?      @map("self_proficiency")
+  evidenceProficiency Int?      @map("evidence_proficiency")
+  years               Float?
+  firstUsed           DateTime? @map("first_used") @db.Date
+  lastUsed            DateTime? @map("last_used") @db.Date
+  /// user_confirmed · document_supported · project_supported · inferred · unverified · rejected
+  verification        String    @default("unverified")
+  /// 0 (none) – 3 (high)
+  interest            Int       @default(1)
+  learningGoal        Boolean   @default(false) @map("learning_goal")
+  notes               String    @default("")
+  version             Int       @default(1)
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user  AppUser @relation(fields: [userId], references: [id], onDelete: Cascade, map: "user_skills_user_fkey")
+  skill Skill   @relation(fields: [skillId], references: [id], onDelete: Restrict, map: "user_skills_skill_fkey")
+
+  @@unique([userId, skillId], map: "user_skills_user_skill_key")
+  @@map("user_skills")
+}
+
+model Experience {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId       String    @map("user_id") @db.Uuid
+  /// employment · project · education · certification · hackathon · open_source · research · training · work_sample
+  kind         String
+  title        String
+  organization String?
+  role         String?
+  location     String?
+  startDate    DateTime? @map("start_date") @db.Date
+  endDate      DateTime? @map("end_date") @db.Date
+  isCurrent    Boolean   @default(false) @map("is_current")
+  description  String    @default("")
+  achievements String[]  @default([])
+  technologies String[]  @default([])
+  url          String?
+  completion   String?
+  /// manual · imported · document · project_builder
+  source       String    @default("manual")
+  /// Provenance of imported records (e.g. "projects:<id>"); unique per user.
+  sourceRef    String?   @map("source_ref")
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user     AppUser         @relation(fields: [userId], references: [id], onDelete: Cascade, map: "experiences_user_fkey")
+  evidence SkillEvidence[]
+
+  @@unique([userId, sourceRef], map: "experiences_owner_source_key")
+  @@unique([id, userId], map: "experiences_id_owner_key")
+  @@index([userId, kind])
+  @@map("experiences")
+}
+
+model SkillEvidence {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId         String    @map("user_id") @db.Uuid
+  skillId        String    @map("skill_id")
+  experienceId   String    @map("experience_id") @db.Uuid
+  evidenceType   String    @map("evidence_type")
+  supportingText String    @default("") @map("supporting_text")
+  /// user_confirmed · inferred · unverified · rejected
+  verification   String    @default("unverified")
+  source         String    @default("manual")
+  reviewedAt     DateTime? @map("reviewed_at") @db.Timestamptz(3)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user       AppUser    @relation(fields: [userId], references: [id], onDelete: Cascade, map: "skill_evidence_user_fkey")
+  skill      Skill      @relation(fields: [skillId], references: [id], onDelete: Cascade, map: "skill_evidence_skill_fkey")
+  experience Experience @relation(fields: [experienceId, userId], references: [id, userId], onDelete: Cascade, map: "skill_evidence_experience_fkey")
+
+  @@unique([userId, skillId, experienceId], map: "skill_evidence_user_skill_experience_key")
+  @@index([experienceId])
+  @@map("skill_evidence")
+}
+
+model JobRecommendation {
+  userId          String   @map("user_id") @db.Uuid
+  jobId           String   @map("job_id")
+  profileVersion  Int      @map("profile_version")
+  jobHash         String   @map("job_hash")
+  analysisVersion Int      @map("analysis_version")
+  /// best · transferable · growth · stretch · not_relevant
+  category        String
+  score           Float
+  components      Json
+  requirements    Json
+  gates           Json
+  geoTier         Int      @map("geo_tier")
+  explanation     String
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user AppUser    @relation(fields: [userId], references: [id], onDelete: Cascade, map: "job_recommendations_user_fkey")
+  job  JobPosting @relation(fields: [jobId], references: [id], onDelete: Cascade, map: "job_recommendations_job_fkey")
+
+  @@id([userId, jobId])
+  @@index([userId, category, score(sort: Desc)], map: "job_recommendations_user_category_idx")
+  @@map("job_recommendations")
+}
+
+model RecommendationFeedback {
+  userId    String   @map("user_id") @db.Uuid
+  jobId     String   @map("job_id")
+  /// relevant · irrelevant · dismissed
+  feedback  String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user AppUser    @relation(fields: [userId], references: [id], onDelete: Cascade, map: "recommendation_feedback_user_fkey")
+  job  JobPosting @relation(fields: [jobId], references: [id], onDelete: Cascade, map: "recommendation_feedback_job_fkey")
+
+  @@id([userId, jobId])
+  @@map("recommendation_feedback")
+}
+
+model RecommendationPreferences {
+  userId                       String   @id @map("user_id") @db.Uuid
+  careerLevel                  String   @default("early_career") @map("career_level")
+  weights                      Json?
+  roleCategories               String[] @default([]) @map("role_categories")
+  hasCanadianWorkAuthorization Boolean  @default(true) @map("has_canadian_work_authorization")
+  hasSecurityClearance         Boolean  @default(false) @map("has_security_clearance")
+  updatedAt                    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user AppUser @relation(fields: [userId], references: [id], onDelete: Cascade, map: "recommendation_preferences_user_fkey")
+
+  @@map("recommendation_preferences")
+}
+
+model TelegramConnection {
+  userId         String   @id @map("user_id") @db.Uuid
+  chatId         BigInt   @unique(map: "telegram_connections_chat_id_key") @map("chat_id")
+  telegramUserId BigInt   @map("telegram_user_id")
+  username       String?
+  /// false after /stop (resumed by /resume).
+  active         Boolean  @default(true)
+  linkedAt       DateTime @default(now()) @map("linked_at") @db.Timestamptz(3)
+  updatedAt      DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user AppUser @relation(fields: [userId], references: [id], onDelete: Cascade, map: "telegram_connections_user_fkey")
+
+  @@map("telegram_connections")
+}
+
+/// Single-use link tokens; only the sha256 of the token is stored.
+model TelegramLinkToken {
+  tokenHash String    @id @map("token_hash")
+  userId    String    @map("user_id") @db.Uuid
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(3)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user AppUser @relation(fields: [userId], references: [id], onDelete: Cascade, map: "telegram_link_tokens_user_fkey")
+
+  @@index([userId])
+  @@map("telegram_link_tokens")
+}
+
+model TelegramState {
+  id             String    @id @default("default")
+  updateOffset   BigInt    @default(0) @map("update_offset")
+  leaseOwner     String?   @map("lease_owner")
+  leaseExpiresAt DateTime? @map("lease_expires_at") @db.Timestamptz(3)
+  updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("telegram_state")
+}
+
+model TelegramProcessedUpdate {
+  updateId    BigInt   @id @map("update_id")
+  processedAt DateTime @default(now()) @map("processed_at") @db.Timestamptz(3)
+
+  @@map("telegram_processed_updates")
+}
+
+model NotificationPreferences {
+  userId             String   @id @map("user_id") @db.Uuid
+  enabled            Boolean  @default(true)
+  instantAlerts      Boolean  @default(true) @map("instant_alerts")
+  dailyDigest        Boolean  @default(true) @map("daily_digest")
+  weeklyDigest       Boolean  @default(false) @map("weekly_digest")
+  digestHour         Int      @default(8) @map("digest_hour")
+  minRelevance       Int      @default(55) @map("min_relevance")
+  regions            String[] @default(["calgary", "alberta", "remote_canada"])
+  roleCategories     String[] @default([]) @map("role_categories")
+  bestAlerts         Boolean  @default(true) @map("best_alerts")
+  transferableAlerts Boolean  @default(true) @map("transferable_alerts")
+  growthDigest       Boolean  @default(true) @map("growth_digest")
+  stretchAlerts      Boolean  @default(false) @map("stretch_alerts")
+  /// Minutes after local midnight; both null = no quiet hours.
+  quietStart         Int?     @map("quiet_start")
+  quietEnd           Int?     @map("quiet_end")
+  timeZone           String   @default("America/Edmonton") @map("time_zone")
+  updatedAt          DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user AppUser @relation(fields: [userId], references: [id], onDelete: Cascade, map: "notification_preferences_user_fkey")
+
+  @@map("notification_preferences")
+}
+
+model NotificationOutbox {
+  id                String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId            String    @map("user_id") @db.Uuid
+  type              String
+  /// Unique: the same job never alerts the same user twice.
+  dedupeKey         String    @unique(map: "notification_outbox_dedupe_key_key") @map("dedupe_key")
+  jobId             String?   @map("job_id")
+  payload           Json
+  /// pending · sending · sent · failed · dead · cancelled
+  status            String    @default("pending")
+  scheduledAt       DateTime  @default(now()) @map("scheduled_at") @db.Timestamptz(3)
+  attempts          Int       @default(0)
+  leaseOwner        String?   @map("lease_owner")
+  leaseExpiresAt    DateTime? @map("lease_expires_at") @db.Timestamptz(3)
+  lastError         String?   @map("last_error")
+  sentAt            DateTime? @map("sent_at") @db.Timestamptz(3)
+  telegramMessageId BigInt?   @map("telegram_message_id")
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user        AppUser                       @relation(fields: [userId], references: [id], onDelete: Cascade, map: "notification_outbox_user_fkey")
+  job         JobPosting?                   @relation(fields: [jobId], references: [id], onDelete: SetNull, map: "notification_outbox_job_fkey")
+  attemptsLog NotificationDeliveryAttempt[]
+
+  @@index([userId, createdAt(sort: Desc)], map: "notification_outbox_user_created_idx")
+  @@map("notification_outbox")
+}
+
+model NotificationDeliveryAttempt {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  outboxId     String   @map("outbox_id") @db.Uuid
+  attemptedAt  DateTime @default(now()) @map("attempted_at") @db.Timestamptz(3)
+  ok           Boolean
+  httpStatus   Int?     @map("http_status")
+  error        String?
+  retryAfterMs Int?     @map("retry_after_ms")
+
+  outbox NotificationOutbox @relation(fields: [outboxId], references: [id], onDelete: Cascade, map: "notification_delivery_attempts_outbox_fkey")
+
+  @@index([outboxId, attemptedAt(sort: Desc)])
+  @@map("notification_delivery_attempts")
+}
+
+// ---------------------------------------------------------------------------
+// Milestone 5: AI Portfolio Project Builder (docs/MILESTONE_5_ARCHITECTURE.md)
+// ---------------------------------------------------------------------------
+
+model ProjectBuild {
+  id                 String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId             String   @map("user_id") @db.Uuid
+  jobId              String?  @map("job_id")
+  title              String
+  /// lib/projects/state.ts BUILD_STATUSES
+  status             String   @default("draft")
+  /// standard · advanced · flagship
+  tier               String   @default("advanced")
+  /// Owner constraints: objectives, technologies to use/avoid, novelty override.
+  constraints        Json     @default("{}")
+  gapAnalysisId      String?  @map("gap_analysis_id") @db.Uuid
+  selectedProposalId String?  @map("selected_proposal_id") @db.Uuid
+  currentBlueprintId String?  @map("current_blueprint_id") @db.Uuid
+  /// Optimistic concurrency for status transitions.
+  version            Int      @default(1)
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user             AppUser             @relation(fields: [userId], references: [id], onDelete: Cascade, map: "project_builds_user_fkey")
+  job              JobPosting?         @relation(fields: [jobId], references: [id], onDelete: SetNull, map: "project_builds_job_fkey")
+  gapAnalysis      ProjectGapAnalysis? @relation(fields: [gapAnalysisId], references: [id], onDelete: SetNull, map: "project_builds_gap_fkey")
+  selectedProposal ProjectProposal?    @relation("SelectedProposal", fields: [selectedProposalId], references: [id], onDelete: SetNull, map: "project_builds_proposal_fkey")
+  currentBlueprint ProjectBlueprint?   @relation("CurrentBlueprint", fields: [currentBlueprintId], references: [id], onDelete: SetNull, map: "project_builds_blueprint_fkey")
+  proposals        ProjectProposal[]   @relation("BuildProposals")
+  blueprints       ProjectBlueprint[]  @relation("BuildBlueprints")
+  tasks            ProjectTask[]
+  executions       ProjectExecution[]
+  publication      ProjectPublication?
+  aiUsage          ProjectAiUsage[]
+
+  @@index([userId, updatedAt(sort: Desc)], map: "project_builds_user_updated_idx")
+  @@index([jobId], map: "project_builds_job_idx")
+  @@map("project_builds")
+}
+
+model ProjectGapAnalysis {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId          String   @map("user_id") @db.Uuid
+  jobId           String   @map("job_id")
+  jobHash         String   @map("job_hash")
+  jobVersion      Int      @map("job_version")
+  profileVersion  Int      @map("profile_version")
+  evidenceHash    String   @map("evidence_hash")
+  analysisVersion Int      @map("analysis_version")
+  provider        String   @default("deterministic")
+  model           String?
+  result          Json
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user   AppUser        @relation(fields: [userId], references: [id], onDelete: Cascade, map: "project_gap_analyses_user_fkey")
+  job    JobPosting     @relation(fields: [jobId], references: [id], onDelete: Cascade, map: "project_gap_analyses_job_fkey")
+  builds ProjectBuild[]
+
+  @@unique([userId, jobId, jobHash, profileVersion, evidenceHash, analysisVersion], map: "project_gap_analyses_inputs_key")
+  @@map("project_gap_analyses")
+}
+
+model ProjectProposal {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  buildId       String   @map("build_id") @db.Uuid
+  userId        String   @map("user_id") @db.Uuid
+  batch         Int
+  rank          Int
+  /// proposed · selected · rejected · saved
+  status        String   @default("proposed")
+  title         String
+  content       Json
+  scores        Json
+  totalScore    Float    @map("total_score")
+  provider      String
+  model         String?
+  promptVersion Int      @map("prompt_version")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  build      ProjectBuild       @relation("BuildProposals", fields: [buildId], references: [id], onDelete: Cascade, map: "project_proposals_build_fkey")
+  user       AppUser            @relation(fields: [userId], references: [id], onDelete: Cascade, map: "project_proposals_user_fkey")
+  selectedBy ProjectBuild[]     @relation("SelectedProposal")
+  blueprints ProjectBlueprint[]
+
+  @@unique([buildId, batch, rank], map: "project_proposals_batch_rank_key")
+  @@map("project_proposals")
+}
+
+model ProjectBlueprint {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  buildId     String    @map("build_id") @db.Uuid
+  proposalId  String    @map("proposal_id") @db.Uuid
+  userId      String    @map("user_id") @db.Uuid
+  version     Int
+  /// draft · approved (immutable, DB trigger) · superseded
+  status      String    @default("draft")
+  content     Json
+  contentHash String    @map("content_hash")
+  provider    String
+  model       String?
+  changeNote  String    @default("") @map("change_note")
+  /// Approved scope: technologies, external services, network permission, repository destination.
+  approval    Json?
+  approvedAt  DateTime? @map("approved_at") @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  build      ProjectBuild       @relation("BuildBlueprints", fields: [buildId], references: [id], onDelete: Cascade, map: "project_blueprints_build_fkey")
+  proposal   ProjectProposal    @relation(fields: [proposalId], references: [id], onDelete: Cascade, map: "project_blueprints_proposal_fkey")
+  user       AppUser            @relation(fields: [userId], references: [id], onDelete: Cascade, map: "project_blueprints_user_fkey")
+  currentOf  ProjectBuild[]     @relation("CurrentBlueprint")
+  executions ProjectExecution[]
+
+  @@unique([buildId, version], map: "project_blueprints_build_version_key")
+  @@map("project_blueprints")
+}
+
+model ProjectTask {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  buildId        String    @map("build_id") @db.Uuid
+  userId         String    @map("user_id") @db.Uuid
+  /// ideate · blueprint · execute · publish · review
+  kind           String
+  /// queued · running · done · failed · cancelled
+  status         String    @default("queued")
+  payload        Json      @default("{}")
+  result         Json?
+  error          String?
+  attempts       Int       @default(0)
+  leaseOwner     String?   @map("lease_owner")
+  leaseExpiresAt DateTime? @map("lease_expires_at") @db.Timestamptz(3)
+  heartbeatAt    DateTime? @map("heartbeat_at") @db.Timestamptz(3)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  build ProjectBuild @relation(fields: [buildId], references: [id], onDelete: Cascade, map: "project_tasks_build_fkey")
+  user  AppUser      @relation(fields: [userId], references: [id], onDelete: Cascade, map: "project_tasks_user_fkey")
+
+  @@index([status, createdAt], map: "project_tasks_claim_idx")
+  @@map("project_tasks")
+}
+
+model ProjectExecution {
+  id                String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  buildId           String    @map("build_id") @db.Uuid
+  blueprintId       String    @map("blueprint_id") @db.Uuid
+  userId            String    @map("user_id") @db.Uuid
+  /// queued · running · paused · cancelling · succeeded · failed · cancelled
+  status            String    @default("queued")
+  agentProvider     String    @map("agent_provider")
+  agentModel        String?   @map("agent_model")
+  workspacePath     String?   @map("workspace_path")
+  milestoneIndex    Int       @default(0) @map("milestone_index")
+  currentMilestone  String?   @map("current_milestone")
+  attempt           Int       @default(0)
+  repairs           Int       @default(0)
+  /// Workspace commit of the last milestone whose commands passed (resume point).
+  verifiedCommit    String?   @map("verified_commit")
+  lastCommit        String?   @map("last_commit")
+  cancelRequestedAt DateTime? @map("cancel_requested_at") @db.Timestamptz(3)
+  pauseRequested    Boolean   @default(false) @map("pause_requested")
+  leaseOwner        String?   @map("lease_owner")
+  leaseExpiresAt    DateTime? @map("lease_expires_at") @db.Timestamptz(3)
+  heartbeatAt       DateTime? @map("heartbeat_at") @db.Timestamptz(3)
+  usage             Json      @default("{}")
+  error             String?
+  startedAt         DateTime? @map("started_at") @db.Timestamptz(3)
+  finishedAt        DateTime? @map("finished_at") @db.Timestamptz(3)
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  build        ProjectBuild            @relation(fields: [buildId], references: [id], onDelete: Cascade, map: "project_executions_build_fkey")
+  blueprint    ProjectBlueprint        @relation(fields: [blueprintId], references: [id], onDelete: Restrict, map: "project_executions_blueprint_fkey")
+  user         AppUser                 @relation(fields: [userId], references: [id], onDelete: Cascade, map: "project_executions_user_fkey")
+  events       ProjectExecutionEvent[]
+  testResults  ProjectTestResult[]
+  reviews      ProjectQualityReview[]
+  publications ProjectPublication[]
+
+  @@index([status, createdAt], map: "project_executions_claim_idx")
+  @@map("project_executions")
+}
+
+model ProjectExecutionEvent {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  executionId String   @map("execution_id") @db.Uuid
+  at          DateTime @default(now()) @db.Timestamptz(3)
+  level       String   @default("info")
+  kind        String
+  milestone   String?
+  message     String
+  data        Json?
+
+  execution ProjectExecution @relation(fields: [executionId], references: [id], onDelete: Cascade, map: "project_execution_events_execution_fkey")
+
+  @@index([executionId, at], map: "project_execution_events_execution_idx")
+  @@map("project_execution_events")
+}
+
+model ProjectTestResult {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  executionId  String   @map("execution_id") @db.Uuid
+  milestoneKey String   @map("milestone_key")
+  attempt      Int
+  step         String
+  command      String
+  exitCode     Int?     @map("exit_code")
+  timedOut     Boolean  @default(false) @map("timed_out")
+  passed       Int?
+  failed       Int?
+  skipped      Int?
+  durationMs   Int      @map("duration_ms")
+  outputTail   String   @default("") @map("output_tail")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  execution ProjectExecution @relation(fields: [executionId], references: [id], onDelete: Cascade, map: "project_test_results_execution_fkey")
+
+  @@index([executionId, createdAt], map: "project_test_results_execution_idx")
+  @@map("project_test_results")
+}
+
+model ProjectQualityReview {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  executionId    String   @map("execution_id") @db.Uuid
+  outcome        String
+  checks         Json
+  trace          Json
+  findings       Json
+  reviewProvider String?  @map("review_provider")
+  reviewText     String?  @map("review_text")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  execution ProjectExecution @relation(fields: [executionId], references: [id], onDelete: Cascade, map: "project_quality_reviews_execution_fkey")
+
+  @@index([executionId, createdAt], map: "project_quality_reviews_execution_idx")
+  @@map("project_quality_reviews")
+}
+
+model ProjectPublication {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  buildId        String    @unique(map: "project_publications_build_key") @map("build_id") @db.Uuid
+  executionId    String    @map("execution_id") @db.Uuid
+  userId         String    @map("user_id") @db.Uuid
+  owner          String
+  repoName       String    @map("repo_name")
+  /// private (default) · public
+  visibility     String    @default("private")
+  /// awaiting_approval · approved · publishing · published · failed
+  status         String    @default("awaiting_approval")
+  approvedAt     DateTime? @map("approved_at") @db.Timestamptz(3)
+  approvedCommit String?   @map("approved_commit")
+  repoUrl        String?   @map("repo_url")
+  pushedCommit   String?   @map("pushed_commit")
+  error          String?
+  attempts       Int       @default(0)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  build     ProjectBuild     @relation(fields: [buildId], references: [id], onDelete: Cascade, map: "project_publications_build_fkey")
+  execution ProjectExecution @relation(fields: [executionId], references: [id], onDelete: Cascade, map: "project_publications_execution_fkey")
+  user      AppUser          @relation(fields: [userId], references: [id], onDelete: Cascade, map: "project_publications_user_fkey")
+
+  @@map("project_publications")
+}
+
+model ProjectAiUsage {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId       String   @map("user_id") @db.Uuid
+  buildId      String?  @map("build_id") @db.Uuid
+  purpose      String
+  provider     String
+  model        String?
+  inputTokens  Int      @default(0) @map("input_tokens")
+  outputTokens Int      @default(0) @map("output_tokens")
+  costUsd      Decimal  @default(0) @map("cost_usd") @db.Decimal(10, 4)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user  AppUser       @relation(fields: [userId], references: [id], onDelete: Cascade, map: "project_ai_usage_user_fkey")
+  build ProjectBuild? @relation(fields: [buildId], references: [id], onDelete: SetNull, map: "project_ai_usage_build_fkey")
+
+  @@index([userId, createdAt], map: "project_ai_usage_user_created_idx")
+  @@map("project_ai_usage")
 }

@@ -3,19 +3,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { usePathname } from "next/navigation";
-import {
-  Building,
-  BriefcaseBusiness,
-  FilePlus,
-  FileText,
-  FolderGit2,
-  LayoutDashboard,
-  ListFilter,
-  Mail,
-  Settings,
-  SquareKanban,
-  type LucideIcon,
-} from "lucide-react";
+import { Building, BriefcaseBusiness, FilePlus, FileText, FolderGit2, LayoutDashboard, ListFilter, Mail, Settings, SquareKanban, type LucideIcon, Sparkles, FileArchive, Award, Bell } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface NavItem {
@@ -29,7 +17,11 @@ interface NavItem {
     | "/projects"
     | "/profiles"
     | "/boards"
-    | "/settings";
+    | "/settings"
+    | "/recommendations"
+    | "/documents"
+    | "/skills"
+    | "/notifications";
   label: string;
   icon: LucideIcon;
 }
@@ -41,6 +33,7 @@ const NAV_SECTIONS: { title: string; items: NavItem[] }[] = [
       { href: "/", label: "Overview", icon: LayoutDashboard },
       { href: "/jobs", label: "Job discovery", icon: BriefcaseBusiness },
       { href: "/jobs/new", label: "Add a job", icon: FilePlus },
+      { href: "/recommendations", label: "Recommendations", icon: Sparkles },
     ],
   },
   {
@@ -50,6 +43,8 @@ const NAV_SECTIONS: { title: string; items: NavItem[] }[] = [
       { href: "/resumes", label: "Resumes", icon: FileText },
       { href: "/cover-letters", label: "Cover letters", icon: Mail },
       { href: "/projects", label: "Projects", icon: FolderGit2 },
+      { href: "/documents", label: "Documents", icon: FileArchive },
+      { href: "/skills", label: "Master Skills", icon: Award },
     ],
   },
   {
@@ -57,6 +52,7 @@ const NAV_SECTIONS: { title: string; items: NavItem[] }[] = [
     items: [
       { href: "/profiles", label: "Search profiles", icon: ListFilter },
       { href: "/boards", label: "Employer boards", icon: Building },
+      { href: "/notifications", label: "Notifications", icon: Bell },
       { href: "/settings", label: "Settings", icon: Settings },
     ],
   },

@@ -21,9 +21,32 @@ import {
   toSearchProfile,
 } from "./prisma-mappers";
 import { countProfileHistory } from "../profiles/service";
+import { DEFAULT_PAGE_SIZE, pageWindow } from "../pagination";
+import type { AtsProvider } from "../types";
 import { DEFAULT_PREFERENCES, type DataRepository } from "./repository";
 
 export function createPrismaRepository(prisma: PrismaClient): DataRepository {
+  /** Boards ordered by employer, provider, id (stable for pagination), with live sync state. */
+  async function employerBoards(window?: { skip: number; take: number }) {
+    const [rows, running] = await Promise.all([
+      prisma.employerBoard.findMany({
+        orderBy: [{ employerName: "asc" }, { provider: "asc" }, { id: "asc" }],
+        include: { company: { select: { domain: true } } },
+        ...window,
+      }),
+      prisma.boardSyncRun.findMany({ where: { status: "running" }, select: { boardId: true } }),
+    ]);
+    // Active = currently listed sightings, one per job per board.
+    const active = rows.length ? await prisma.sourceObservation.groupBy({
+      by: ["boardId"], where: { boardId: { in: rows.map((r) => r.id) }, closedAt: null }, _count: { _all: true },
+    }) : [];
+    const runningIds = new Set(running.map((r) => r.boardId));
+    const activeById = new Map(active.map((a) => [a.boardId, a._count._all]));
+    return rows.map((row) =>
+      toEmployerBoard(row, { syncing: runningIds.has(row.id), activeJobCount: activeById.get(row.id) ?? 0, companyDomain: row.company?.domain ?? null }),
+    );
+  }
+
   return {
     async listJobSources() {
       // Postgres sorts enums by declaration order, which matches the UI order.
@@ -104,17 +127,21 @@ export function createPrismaRepository(prisma: PrismaClient): DataRepository {
     },
 
     async listEmployerBoards() {
-      const [rows, running, active] = await Promise.all([
-        prisma.employerBoard.findMany({ orderBy: [{ employerName: "asc" }, { provider: "asc" }], include: { company: { select: { domain: true } } } }),
-        prisma.boardSyncRun.findMany({ where: { status: "running" }, select: { boardId: true } }),
-        // Active = currently listed sightings, one per job per board.
-        prisma.sourceObservation.groupBy({ by: ["boardId"], where: { boardId: { not: null }, closedAt: null }, _count: { _all: true } }),
-      ]);
-      const runningIds = new Set(running.map((r) => r.boardId));
-      const activeById = new Map(active.map((a) => [a.boardId, a._count._all]));
-      return rows.map((row) =>
-        toEmployerBoard(row, { syncing: runningIds.has(row.id), activeJobCount: activeById.get(row.id) ?? 0, companyDomain: row.company?.domain ?? null }),
-      );
+      return employerBoards();
+    },
+
+    async pageEmployerBoards(requested, pageSize = DEFAULT_PAGE_SIZE) {
+      const total = await prisma.employerBoard.count();
+      const w = pageWindow(requested, total, pageSize);
+      const items = await employerBoards({ skip: w.skip, take: w.pageSize });
+      // Latest run of each board on this page only (DISTINCT ON board_id).
+      const runs = items.length ? await prisma.boardSyncRun.findMany({
+        where: { boardId: { in: items.map((b) => b.id) } },
+        orderBy: [{ boardId: "asc" }, { startedAt: "desc" }, { id: "desc" }],
+        distinct: ["boardId"],
+      }) : [];
+      const latest = new Map(runs.map((r) => [r.boardId, toBoardSyncRun(r)]));
+      return { items: items.map((b) => ({ ...b, latestRun: latest.get(b.id) ?? null })), total, page: w.page, pageSize: w.pageSize, pages: w.pages };
     },
 
     async getSearchProfile(id) {
@@ -127,18 +154,27 @@ export function createPrismaRepository(prisma: PrismaClient): DataRepository {
       return row ? toJobProfileMatch(row) : null;
     },
 
-    async listBoardSyncRuns(limit = 5) {
-      const boards = await prisma.employerBoard.findMany({ select: { id: true } });
-      const runs = await Promise.all(
-        boards.map((b) => prisma.boardSyncRun.findMany({ where: { boardId: b.id }, orderBy: { startedAt: "desc" }, take: limit })),
-      );
-      return runs.flat().map(toBoardSyncRun).sort((a, b) => b.startedAt.localeCompare(a.startedAt));
+    async pageBoardSyncRuns(requested, pageSize = DEFAULT_PAGE_SIZE) {
+      const total = await prisma.boardSyncRun.count();
+      const w = pageWindow(requested, total, pageSize);
+      const rows = await prisma.boardSyncRun.findMany({
+        orderBy: [{ startedAt: "desc" }, { id: "desc" }],
+        skip: w.skip,
+        take: w.pageSize,
+        include: { board: { select: { employerName: true, provider: true } } },
+      });
+      const items = rows.map(({ board, ...run }) => ({ ...toBoardSyncRun(run), employerName: board.employerName, provider: board.provider as AtsProvider }));
+      return { items, total, page: w.page, pageSize: w.pageSize, pages: w.pages };
     },
 
     async listJobSightings(jobId) {
       const rows = await prisma.sourceObservation.findMany({
         where: { jobId },
-        include: { source: { select: { provider: true } }, board: { select: { employerName: true } } },
+        include: {
+          source: { select: { provider: true } },
+          board: { select: { employerName: true } },
+          revalidations: { orderBy: { checkedAt: "desc" }, take: 5, select: { checkedAt: true, outcome: true, evidence: true, detail: true } },
+        },
         orderBy: [{ firstSeenAt: "asc" }, { id: "asc" }],
       });
       return rows.map(toJobSourceRecord);

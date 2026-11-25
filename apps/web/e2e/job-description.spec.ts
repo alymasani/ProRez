@@ -31,7 +31,7 @@ test.describe("imported job description (database mode)", () => {
     // Accurate notices: workflows unavailable, nothing fictional.
     await expect(page.getByText("Application workflows are not available yet")).toBeVisible();
     await expect(page.getByText(/Demo posting|This company and role are fictional|Placeholder address|Fictional score/)).toHaveCount(0);
-    await expect(page.getByText("Not scored yet — candidate-fit scoring arrives in a later milestone.")).toBeVisible();
+    await expect(page.getByText("Add skills to compare your experience with this posting.")).toBeVisible();
 
     // The complete employer-provided description, with its structure.
     const description = page.getByTestId("job-description");

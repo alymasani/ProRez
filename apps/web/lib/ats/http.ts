@@ -15,8 +15,8 @@
  */
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { isWorkdayHost } from "../boards/board-url";
-import { createFixtureSiteFetcher, createSafeSiteFetcher, type SiteFetcher } from "../discovery/net";
+import { isTaleoHost, isWorkdayHost } from "../boards/board-url";
+import { createFixtureSiteFetcher, createSafeSiteFetcher, SITE_USER_AGENT, type SiteFetcher } from "../discovery/net";
 import { rendererFromEnv } from "../careers/render";
 
 export const ALLOWED_HOSTS = [
@@ -26,6 +26,10 @@ export const ALLOWED_HOSTS = [
   "api.ashbyhq.com",
   "api.smartrecruiters.com",
 ] as const;
+
+/** Extra request headers adapters may set (allow-listed; never credentials). Taleo's public job board needs `tz`. */
+export type SafeHeaders = { tz?: string };
+const SAFE_HEADER_NAMES = new Set(["tz"]);
 
 export const DEFAULT_TIMEOUT_MS = 20_000;
 export const MAX_RESPONSE_BYTES = 15 * 1024 * 1024;
@@ -91,13 +95,17 @@ export function parseRetryAfter(value: string | null, now: number = Date.now()):
 
 export interface HttpTransport {
   getJson(url: string, options: { signal?: AbortSignal; timeoutMs?: number }): Promise<unknown>;
+  /** Unwrapped request for a board with a reviewed hard request budget. */
+  getJsonOnce?: HttpTransport["getJson"];
+  /** Test-only equivalent of the reviewed API robots check. */
+  manifestApiSite?: () => SiteFetcher;
   /** JSON POST (Workday's public job search is a POST). Same host policy as getJson. */
-  postJson?(url: string, body: unknown, options: { signal?: AbortSignal; timeoutMs?: number }): Promise<unknown>;
+  postJson?(url: string, body: unknown, options: { signal?: AbortSignal; timeoutMs?: number; headers?: SafeHeaders }): Promise<unknown>;
   /**
    * Creates a fresh SSRF-safe fetcher for company websites (generic career
    * sources). Fresh per sync so robots.txt is re-read and requests are counted.
    */
-  site?(): SiteFetcher;
+  site?(options?: { strictRobots?: boolean; minIntervalMs?: number }): SiteFetcher;
 }
 
 /** Throws unless `url` is https on an allow-listed host with no credentials or custom port. */
@@ -113,7 +121,7 @@ export function assertAllowedUrl(url: string): URL {
     parsed.username ||
     parsed.password ||
     parsed.port ||
-    !((ALLOWED_HOSTS as readonly string[]).includes(parsed.hostname) || isWorkdayHost(parsed.hostname))
+    !((ALLOWED_HOSTS as readonly string[]).includes(parsed.hostname) || isWorkdayHost(parsed.hostname) || isTaleoHost(parsed.hostname))
   ) {
     throw new AtsError("blocked_host", `Refused to request ${parsed.hostname}: not an approved job-board API host.`);
   }
@@ -121,8 +129,9 @@ export function assertAllowedUrl(url: string): URL {
 }
 
 /** Real network transport (global fetch). */
-export function createFetchTransport(fetchImpl: typeof fetch = fetch): HttpTransport {
-  async function request(url: string, init: { method: "GET" | "POST"; body?: string }, { signal, timeoutMs = DEFAULT_TIMEOUT_MS }: { signal?: AbortSignal; timeoutMs?: number }) {
+export function createFetchTransport(fetchImpl: typeof fetch = fetch, userAgent = USER_AGENT): HttpTransport {
+  async function request(url: string, init: { method: "GET" | "POST"; body?: string }, { signal, timeoutMs = DEFAULT_TIMEOUT_MS, headers = {} }: { signal?: AbortSignal; timeoutMs?: number; headers?: SafeHeaders }) {
+    const extra = Object.fromEntries(Object.entries(headers).filter(([k, v]) => SAFE_HEADER_NAMES.has(k) && typeof v === "string" && /^[A-Za-z0-9:+ _-]{1,40}$/.test(v)));
     const target = assertAllowedUrl(url);
     const timeout = AbortSignal.timeout(timeoutMs);
     const combined = signal ? AbortSignal.any([signal, timeout]) : timeout;
@@ -134,7 +143,7 @@ export function createFetchTransport(fetchImpl: typeof fetch = fetch): HttpTrans
         body: init.body,
         redirect: "error",
         signal: combined,
-        headers: { accept: "application/json", "user-agent": USER_AGENT, ...(init.body ? { "content-type": "application/json" } : {}) },
+        headers: { accept: "application/json", "user-agent": userAgent, ...(init.body ? { "content-type": "application/json" } : {}), ...extra },
       });
     } catch (error) {
       if (signal?.aborted) throw new AtsError("cancelled", "The sync was cancelled.");
@@ -295,7 +304,8 @@ export function withRetries(
   }
   return {
     getJson: (url, options) => retrying(url, options, () => transport.getJson(url, options)),
-    ...(transport.postJson ? { postJson: (url: string, body: unknown, options: { signal?: AbortSignal; timeoutMs?: number }) => retrying(url, options, () => transport.postJson!(url, body, options)) } : {}),
+    getJsonOnce: transport.getJsonOnce ?? transport.getJson,
+    ...(transport.postJson ? { postJson: (url: string, body: unknown, options: { signal?: AbortSignal; timeoutMs?: number; headers?: SafeHeaders }) => retrying(url, options, () => transport.postJson!(url, body, options)) } : {}),
     ...(transport.site ? { site: transport.site } : {}),
   };
 }
@@ -320,11 +330,15 @@ export function resolveTransport(env: Readonly<Record<string, string | undefined
       throw new Error("PROREZ_ATS_TRANSPORT=fixtures is only allowed against a *_e2e or *_test database.");
     }
     const sites = env.PROREZ_DISCOVERY_SITE_FIXTURES ?? path.join(process.cwd(), "e2e", "fixtures", "discovery", "sites");
-    return { ...createFixtureTransport(env.PROREZ_ATS_FIXTURE_DIR ?? path.join(process.cwd(), "e2e", "fixtures", "ats")), site: () => createFixtureSiteFetcher(sites) };
+    return { ...createFixtureTransport(env.PROREZ_ATS_FIXTURE_DIR ?? path.join(process.cwd(), "e2e", "fixtures", "ats")), site: () => createFixtureSiteFetcher(sites), manifestApiSite: () => createFixtureSiteFetcher(sites) };
   }
   const maxRetries = Number(env.PROREZ_SYNC_MAX_RETRIES ?? DEFAULT_RETRY_POLICY.maxRetries);
   const renderer = rendererFromEnv(env);
-  return withRetries({ ...createFetchTransport(), site: () => createSafeSiteFetcher({ renderer }) }, {
+  return withRetries({
+    ...createFetchTransport(),
+    getJsonOnce: createFetchTransport(fetch, SITE_USER_AGENT).getJson,
+    site: (options) => createSafeSiteFetcher({ renderer, ...options }),
+  }, {
     ...DEFAULT_RETRY_POLICY,
     maxRetries: Number.isInteger(maxRetries) && maxRetries >= 0 && maxRetries <= 10 ? maxRetries : DEFAULT_RETRY_POLICY.maxRetries,
   });

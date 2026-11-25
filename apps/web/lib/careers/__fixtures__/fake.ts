@@ -36,8 +36,9 @@ export function fakeSite(pages: Record<string, FakePage>, options: { render?: bo
     },
     async fetchPage(u, _signal, opts) {
       requests++;
-      calls.push(`${opts?.accept === "xml" ? "xml:" : ""}${u}`);
-      return lookup(u, opts?.accept === "xml" ? "xml:" : "");
+      const prefix = opts?.accept === "xml" ? "xml:" : opts?.accept === "json" ? "json:" : "";
+      calls.push(`${prefix}${u}`);
+      return lookup(u, prefix);
     },
     async allowed(u) {
       const c = checkSiteUrl(u);

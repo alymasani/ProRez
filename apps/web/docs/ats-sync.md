@@ -190,3 +190,14 @@ Other events: `worker_started`, `sync_failed`, `sync_not_run`, `sync_crashed`, `
 ## Workday and company career sites (Milestone 3D)
 
 Workday career sites and generic company careers pages are synced by the same worker, with the same accounting, leases, retries and reconciliation. Their listing completeness is stricter: Workday totals of 2,000 or more and generic snapshots that are not provably exhaustive never mark postings missing. Description enrichment is tracked separately (`board_sync_runs.description_complete`). Details: [career-sources.md](career-sources.md).
+
+## Milestone 3E: hosted ATS, revalidation lane, performance
+
+- **Hosted ATS:** BambooHR, Taleo, SuccessFactors, Avature and iCIMS sources use the same worker, leases, accounting and reconciliation ([career-sources.md](career-sources.md#hosted-ats-platforms-milestone-3e)). Workday, careers pages and hosted ATS syncs get 5 minutes; the original four ATS keep 2 minutes.
+- **Revalidation lane:** the worker runs one bounded batch of job-level revalidation checks per poll, alongside (never blocking) board syncs and discovery. It is configured with `PROREZ_REVALIDATION_*`; `npm run worker -- --revalidate` runs one batch.
+- **Unchanged fast path:** a still-listed posting whose content hash is unchanged is updated with one conditional `UPDATE`, without the global intake lock. Measured: re-syncing 2,000 unchanged postings went from 714 to 2,567 postings/s. New postings still pass through the intake lock, which guarantees no duplicate jobs (measured 335–362 postings/s).
+- **Scale (simulated sources, `tests/db/scale.db.test.ts`):**
+  - 1,000 sources across 4 workers: ~1.3 s (≈ 760 sources/s), each synced exactly once.
+  - 500 candidate claims: 6–9 ms. 1,000 revalidation claims: 10–20 ms.
+  - Source-health query: < 10 ms.
+  - A simulated outage backs off (first retry after 5 minutes) and recovers in one pass.

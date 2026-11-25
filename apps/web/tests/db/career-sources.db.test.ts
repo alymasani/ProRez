@@ -260,16 +260,21 @@ describe("Universal URL import", () => {
 });
 
 describe("candidate prioritisation", () => {
-  it("claims company-domain careers pages, then Workday, then retries, then generic pages, then the rest", async () => {
-    const mk = (provider: AtsProvider, token: string, source: "search" | "company_domain", attempts = 0) =>
-      db.discoveryCandidate.create({ data: { provider, boardToken: token, boardUrl: `https://${token}`, discoveredUrl: `https://${token}`, source, attempts, firstDiscoveredAt: now(), lastDiscoveredAt: now() } });
+  it("claims by the 3E priority policy, and lifts candidates waiting more than 14 days (no starvation)", async () => {
+    let seq = 0; // created in order: within a priority, older first
+    const mk = (provider: AtsProvider, token: string, source: "search" | "company_domain" | "career_page", attempts = 0, over: { companyDomain?: string; ageDays?: number } = {}) =>
+      db.discoveryCandidate.create({ data: { provider, boardToken: token, boardUrl: `https://${token}`, discoveredUrl: `https://${token}`, source, attempts, companyDomain: over.companyDomain ?? null, firstDiscoveredAt: new Date(now().getTime() - (over.ageDays ?? 0) * 86_400_000 + ++seq * 1000), lastDiscoveredAt: now() } });
     await mk("greenhouse", "first", "search");
     await mk("company_site", "acme.ca/careers", "search");
     await mk("lever", "retry", "search", 1);
     await mk("workday", "acme.wd3/external", "search");
+    await mk("bamboohr", "acme", "search");
+    await mk("ashby", "hinted", "search", 0, { companyDomain: "hinted.ca" });
     await mk("company_site", "known.ca/careers", "company_domain");
-    const ids = await claimCandidates(db, { limit: 5, now: now(), leaseMs: 60_000 });
+    await mk("greenhouse", "routed", "career_page");
+    await mk("lever", "old", "search", 0, { ageDays: 20 });
+    const ids = await claimCandidates(db, { limit: 9, now: now(), leaseMs: 60_000 });
     const order = await Promise.all(ids.map((id) => db.discoveryCandidate.findUniqueOrThrow({ where: { id } }).then((c) => c.boardToken)));
-    expect(order).toEqual(["known.ca/careers", "acme.wd3/external", "retry", "acme.ca/careers", "first"]);
+    expect(order).toEqual(["known.ca/careers", "routed", "old", "hinted", "retry", "acme.wd3/external", "acme", "acme.ca/careers", "first"]);
   });
 });

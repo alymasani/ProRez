@@ -149,6 +149,47 @@ export function findNextPage(html: string, pageUrl: string): string | null {
   return null;
 }
 
+const LISTING_LINK_TEXT = /^(?:(?:view|see|browse|search|explore|find)\s+(?:all\s+|our\s+)?(?:open\s+|current\s+|available\s+)?(?:jobs|positions|roles|openings|opportunities|vacancies)|open (?:positions|roles)|current (?:openings|opportunities|vacancies)|job openings|all jobs|join (?:our team|us)|careers? opportunities|search jobs)\b/i;
+
+/**
+ * Same-site links from a careers landing page to the page that lists jobs
+ * ("View all jobs", "Open positions"). Followed at most one hop, bounded.
+ */
+export function findListingLinks(html: string, pageUrl: string, limit = 2): string[] {
+  const out: string[] = [];
+  const current = canonicalJobUrl(pageUrl);
+  for (const m of html.matchAll(ANCHOR)) {
+    if (out.length >= limit) break;
+    const href = hrefOf(m[1]);
+    if (!href || /^(#|mailto:|tel:|javascript:)/i.test(href.trim())) continue;
+    const text = anchorText(m[2]);
+    let abs: URL;
+    try {
+      abs = new URL(decodeEntities(href.trim()), pageUrl);
+    } catch {
+      continue;
+    }
+    if (!sameSite(abs.hostname, new URL(pageUrl).hostname) || ASSET.test(abs.pathname) || ARTICLE.test(abs.pathname)) continue;
+    const pathHint = /\/(jobs|openings|open-positions|positions|opportunities|vacancies|search|job-search|search-results)(\/|$)/i.test(abs.pathname);
+    if (!LISTING_LINK_TEXT.test(text) && !(pathHint && /jobs|positions|openings|opportunit|roles|^apply now\b/i.test(text))) continue;
+    const c = canonicalJobUrl(abs.toString());
+    if (c && c !== current && !out.includes(c)) out.push(c);
+  }
+  return out;
+}
+
+export type PageKind = "careers_home" | "listing" | "posting" | "category" | "external_ats" | "unsupported";
+
+/** Plain classification of a fetched careers page, for diagnostics and the importer. */
+export function classifyPage(input: { jobs: number; jobLinks: number; structuredJobs: number; routed: number; isSingleJob: boolean; listingLinks: number; followedListing?: boolean }): PageKind {
+  if (input.routed > 0 && input.jobs === 0) return "external_ats";
+  if (input.followedListing) return "careers_home";
+  if (input.isSingleJob) return "posting";
+  if (input.jobs > 0 || input.jobLinks > 0 || input.structuredJobs > 1) return "listing";
+  if (input.listingLinks > 0) return "careers_home";
+  return "unsupported";
+}
+
 /** Does the page offer pagination we could not follow (numbered links / load more)? */
 export function hasUnfollowablePagination(html: string): boolean {
   return /\bload more\b|\bshow more (jobs|results|positions)\b|data-page=|class=["'][^"']*pagination/i.test(html);

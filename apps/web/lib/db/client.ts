@@ -1,5 +1,6 @@
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../generated/prisma/client";
+import { authMode } from "../auth/mode";
 
 /** Creates a Prisma client for a specific connection string (used by tests and scripts). */
 export function createPrismaClient(connectionString: string): PrismaClient {
@@ -16,6 +17,11 @@ export function createPrismaClient(connectionString: string): PrismaClient {
       connectionTimeoutMillis: 10_000,
       idleTimeoutMillis: 60_000,
       keepAlive: true,
+      // Retire every pooled connection after 5 minutes. Supabase's pooler can
+      // close server sides that the pool keeps handing out ("Server has closed
+      // the connection" on every query); a bounded lifetime self-heals instead
+      // of failing for hours (observed 2026-11-24 on the cloud worker).
+      maxLifetimeSeconds: 300,
     }),
   });
 }
@@ -28,7 +34,11 @@ const globalForPrisma = globalThis as unknown as { prorezPrisma?: PrismaClient }
  */
 export function getPrisma(): PrismaClient {
   if (!globalForPrisma.prorezPrisma) {
-    globalForPrisma.prorezPrisma = createPrismaClient(process.env.DATABASE_URL ?? "");
+    const url = process.env.DATABASE_URL;
+    if (url && authMode(process.env) === "local" && !["localhost", "127.0.0.1", "[::1]"].includes(new URL(url).hostname)) {
+      throw new Error("A remote database requires PROREZ_AUTH_MODE=supabase.");
+    }
+    globalForPrisma.prorezPrisma = createPrismaClient(url ?? "");
   }
   return globalForPrisma.prorezPrisma;
 }

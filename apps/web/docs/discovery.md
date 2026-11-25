@@ -47,7 +47,7 @@ These sources only *find* boards: a search result, a Common Crawl row, a job you
 ### Manual review
 
 On the Boards page, open **Board discovery**:
-- **Approve** re-checks the board with the provider, then registers it under the employer name you enter.
+- **Approve** registers a public employer source and schedules the first sync. Search by employer or URL to include eligible directory entries even before a manifest import. Evidence is optional. The sync run shows whether the source published any readable postings.
 - **Reject** records your reason.
 - **Re-validate** queues a candidate for the next run.
 
@@ -61,6 +61,7 @@ Every decision is stored as `manual_review` evidence. A registered board can be 
 | **Run discovery now** (Boards page) | Asks the worker to run within its poll interval (default 30 s). Works even with scheduling off. |
 | `npm run discovery -- run` | Runs one discovery now in the terminal. Takes the same lease, so it never overlaps the worker. |
 | `npm run discovery -- import <file> [--crawl CC-MAIN-2025-38] [--max 50000]` | Imports Common Crawl results. |
+| `npm run discovery -- career-manifest <file> --dry-run --with-registry` | Classifies the Canadian source manifest. See the [rollout and access review guide](canadian-career-manifest.md). |
 | `npm run discovery -- status` | Candidate counts, recent runs, search budget and next run. |
 
 For the first Tavily pilot, keep registration off and bound the run explicitly:
@@ -71,12 +72,25 @@ PROREZ_DISCOVERY_AUTO_REGISTER=false PROREZ_DISCOVERY_MAX_QUERIES_PER_RUN=4 npm 
 
 The JSON summary reports requests, credits, candidate URLs, unique/new candidates, verification outcomes and registrations. Inspect ownership evidence in **Boards → Board discovery** before manually approving any pending board.
 
-**Priority (Milestone 3D).** Each run verifies candidates in this order:
-1. careers pages of verified company domains;
-2. Workday sites;
+**Priority (Milestone 3E).** Each run verifies candidates in this order:
+1. new sources of verified companies (their `/careers` pages and the boards those pages lead to);
+2. candidates with an actionable ownership hint (a company domain to check);
 3. retries of temporary failures;
-4. other careers pages;
-5. everything else.
+4. Workday and hosted ATS candidates (BambooHR, Taleo, SuccessFactors, Avature, iCIMS);
+5. other careers pages;
+6. everything else.
+
+A candidate waiting more than 14 days is lifted to the second tier, so nothing starves. When a company's `/careers` returns 404, `/jobs` and `careers.{domain}` are tried once each.
+
+**Verification stages** are recorded separately, because they are not the same thing (`discovery_candidates`):
+- `board_verified_at`: the source answered with jobs;
+- `identity_verified_at`: a company was identified;
+- `ownership_verified_at`: the company's own site links or redirects to the source;
+- `approved_at`: registered.
+
+Ownership checks also try the company's `careers.` and `jobs.` subdomains.
+
+**Query yield.** Each query records the search requests, provider-reported credits, raw results, recognised URLs, new candidates, and verified and registered sources it produced. Queries are ranked by `(new + 5 × verified + 10 × registered) / credits`. Searches cover the four ATS hosts, `myworkdayjobs.com`, `bamboohr.com`, `taleo.net` and `avature.net`, plus bounded industry variants. SuccessFactors sites live on company domains and iCIMS forbids crawling, so neither is searched.
 
 Search is skipped while at least twice the per-run batch of candidates is waiting, so credits are not spent while a backlog exists. `unsupported` careers pages are re-checked after 30 days.
 

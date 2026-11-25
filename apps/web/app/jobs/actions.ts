@@ -45,3 +45,23 @@ export async function updateJobNotesAction(jobId: unknown, notes: unknown): Prom
   try { const result = await updateJobNotes(getPrisma(), parsed.data[0], parsed.data[1]); if (result.ok) refresh(); return result; }
   catch (error) { console.error("[jobs] notes failed", error); return fail("unexpected", "Notes could not be saved."); }
 }
+
+/**
+ * "Re-check now" (Milestone 3E): makes this job's revalidatable sightings due
+ * immediately; the worker's revalidation lane performs the checks.
+ */
+export async function recheckJobAction(jobId: unknown): Promise<MutationResult<{ queued: number }>> {
+  const denied = await access();
+  if (denied) return denied;
+  const parsed = id.safeParse(jobId);
+  if (!parsed.success) return fail("validation", "Invalid request.");
+  try {
+    const { requestRevalidation } = await import("@/lib/careers/revalidate");
+    const queued = await requestRevalidation(getPrisma(), parsed.data);
+    refresh();
+    return { ok: true, value: { queued } };
+  } catch (error) {
+    console.error("[jobs] re-check failed", error);
+    return fail("unexpected", "The re-check could not be queued. Nothing was changed — please try again.");
+  }
+}

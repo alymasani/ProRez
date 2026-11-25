@@ -3,7 +3,13 @@ import { Suspense } from "react";
 import { PageHeader } from "@/components/page-header";
 import { FormSkeleton } from "@/components/page-skeletons";
 import { SettingsForm } from "@/components/settings/settings-form";
+import { authMode } from "@/lib/auth/mode";
+import { Button } from "@/components/ui/button";
+import { signOutAction } from "@/app/login/actions";
 import { getAppSettings, getJobSources } from "@/lib/data";
+import { requireOwner } from "@/lib/auth/session";
+import { getPrisma } from "@/lib/db/client";
+import { resolveDataSource } from "@/lib/repositories/source";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -12,6 +18,7 @@ export default function SettingsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Settings"
+        actions={authMode(process.env) === "supabase" ? <form action={signOutAction}><Button variant="outline" type="submit">Sign out</Button></form> : null}
         description="Persistent search defaults, notification preferences, workflow defaults, and enabled job sources."
       />
       <Suspense fallback={<FormSkeleton label="Loading settings…" />}>
@@ -22,6 +29,13 @@ export default function SettingsPage() {
 }
 
 async function SettingsContent() {
-  const [settings, sources] = await Promise.all([getAppSettings(), getJobSources()]);
-  return <SettingsForm initialSettings={settings} initialSources={sources} />;
+  const [settings, sources, telegram] = await Promise.all([
+    getAppSettings(),
+    getJobSources(),
+    resolveDataSource(process.env) === "database"
+      ? requireOwner().then(({ userId }) => getPrisma().telegramConnection.findUnique({ where: { userId }, select: { active: true } }))
+      : null,
+  ]);
+  const telegramStatus = telegram ? telegram.active ? "Connected" : "Paused" : "Not connected";
+  return <SettingsForm initialSettings={settings} initialSources={sources} telegramStatus={telegramStatus} />;
 }

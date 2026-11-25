@@ -14,8 +14,7 @@ import {
   getProjects,
   getResumes,
 } from "@/lib/data";
-import { mutationsConfigured } from "@/lib/auth/mutation-guard";
-import { resolveDataSource } from "@/lib/repositories/source";
+import { getMutationAvailability } from "@/lib/auth/server-actor";
 
 export const metadata: Metadata = { title: "Applications" };
 
@@ -45,7 +44,7 @@ async function ApplicationsContent() {
     getApplicationInterviews(),
   ]);
   const rows = buildApplicationRows({ applications, jobs, resumes, coverLetters, projects, runs, events, interviews });
-  const mutation = mutationsConfigured({ dataSource: resolveDataSource(process.env), localMutations: process.env.PROREZ_LOCAL_MUTATIONS });
+  const mutation = getMutationAvailability();
 
   return <ApplicationsView rows={rows} writable={mutation.enabled} />;
 }

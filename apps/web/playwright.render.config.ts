@@ -37,6 +37,8 @@ export default defineConfig({
       PROREZ_DATA_SOURCE: "database",
       PROREZ_NEXT_DIST_DIR: ".next-render",
       PROREZ_LOCAL_MUTATIONS: "enabled",
+      PROREZ_AUTH_MODE: "local",
+      PROREZ_TELEGRAM_ENABLED: "false",
       // Board syncs read recorded responses from e2e/fixtures/ats — never the network.
       PROREZ_ATS_TRANSPORT: "fixtures",
       DATABASE_URL: process.env.E2E_DATABASE_URL ?? "",

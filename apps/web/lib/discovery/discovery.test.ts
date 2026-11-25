@@ -14,7 +14,8 @@ describe("query registry", () => {
     expect(all.length).toBeGreaterThan(100);
     expect(all.length).toBeLessThan(1000);
     expect(new Set(all.map((q) => q.text)).size).toBe(all.length);
-    expect(new Set(all.map((q) => q.provider))).toEqual(new Set(["greenhouse", "lever", "ashby", "smartrecruiters", "workday", "company_site"]));
+    // SuccessFactors (company domains) and iCIMS (robots-disallowed) are never searched.
+    expect(new Set(all.map((q) => q.provider))).toEqual(new Set(["greenhouse", "lever", "ashby", "smartrecruiters", "workday", "company_site", "bamboohr", "taleo", "avature"]));
     expect(all.some((q) => q.provider === "workday" && q.text.startsWith("site:myworkdayjobs.com "))).toBe(true);
     for (const term of ["software engineer", "embedded software", "systems engineer", "cybersecurity", "machine learning", "co-op", "intern"]) {
       expect(all.some((q) => q.text.includes(`"${term}"`))).toBe(true);
@@ -332,5 +333,16 @@ describe("Tavily request body (Milestone 3D fix)", () => {
     expect(open).not.toHaveProperty("include_domains");
     expect(open).not.toHaveProperty("include_domains_mode");
     expect(open.exclude_domains).toContain("linkedin.com");
+  });
+});
+
+describe("query yield per credit (Milestone 3E)", () => {
+  it("ranks by registered and verified sources per credit, falling back to requests", async () => {
+    const { queryScore } = await import("./queries");
+    expect(queryScore({ requests: 2, newCandidates: 4, verified: 0, credits: 2 })).toBe(2);
+    expect(queryScore({ requests: 2, newCandidates: 0, verified: 1, registered: 1, credits: 1 })).toBe(15);
+    expect(queryScore({ requests: 4, newCandidates: 4, verified: 0 })).toBe(1);
+    // A cheap query with a registration beats an expensive one with many unverified candidates.
+    expect(queryScore({ requests: 1, newCandidates: 1, verified: 1, registered: 1, credits: 1 })).toBeGreaterThan(queryScore({ requests: 10, newCandidates: 30, verified: 0, credits: 10 }));
   });
 });

@@ -17,6 +17,7 @@ function e2eUrl(): URL {
   const raw = process.env.E2E_DATABASE_URL;
   if (!raw) throw new Error("E2E_DATABASE_URL is not set (see .env.example).");
   const url = new URL(raw);
+  if (!["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)) throw new Error("E2E database must be on loopback.");
   const name = decodeURIComponent(url.pathname.slice(1));
   if (!name.endsWith("_e2e")) throw new Error(`Refusing to reset "${name}": the e2e database name must end in "_e2e".`);
   return url;
@@ -49,7 +50,7 @@ async function rebuildSchema(url: URL) {
   execFileSync(prisma, ["migrate", "deploy"], {
     cwd: path.join(__dirname, ".."),
     stdio: "ignore",
-    env: { ...process.env, DATABASE_URL: url.toString() },
+    env: { ...process.env, DATABASE_URL: url.toString(), DIRECT_URL: "" },
   });
 }
 
@@ -61,6 +62,11 @@ async function resetData(url: URL) {
       WHERE schemaname = 'public' AND tablename NOT IN ('_prisma_migrations', 'job_sources')`;
     await prisma.$executeRawUnsafe(`TRUNCATE TABLE ${rows.map((r) => `"public"."${r.tablename}"`).join(", ")} RESTART IDENTITY CASCADE`);
     await seedDemoData(prisma);
+    await prisma.appUser.upsert({
+      where: { authSubject: "local" },
+      create: { id: "00000000-0000-0000-0000-000000000001", authSubject: "local", displayName: "Local owner" },
+      update: {},
+    });
   } finally {
     await prisma.$disconnect();
   }

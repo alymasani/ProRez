@@ -16,6 +16,17 @@
 /** ISO-8601 timestamp string, e.g. "2026-11-08T14:30:00Z". */
 export type IsoDateTime = string;
 
+/** A registered board with its most recent sync run (Registered Boards table). */
+export interface EmployerBoardWithRun extends EmployerBoard {
+  latestRun: BoardSyncRun | null;
+}
+
+/** A sync run with its board's display name (Sync History table). Boards are never null: runs cascade with their board. */
+export interface SyncHistoryRun extends BoardSyncRun {
+  employerName: string;
+  provider: AtsProvider;
+}
+
 // ---------------------------------------------------------------------------
 // Shared vocabularies
 // ---------------------------------------------------------------------------
@@ -107,6 +118,11 @@ export const SOURCE_PROVIDERS = [
   "company_site",
   "manual",
   "workday",
+  "bamboohr",
+  "taleo",
+  "successfactors",
+  "avature",
+  "icims",
 ] as const;
 export type SourceProvider = (typeof SOURCE_PROVIDERS)[number];
 
@@ -598,9 +614,12 @@ export const TOKEN_ATS_PROVIDERS = ["greenhouse", "lever", "ashby", "smartrecrui
  * token-based ATS APIs, Workday career sites and generic company career pages.
  * (The name is kept for compatibility; "board" means any career source.)
  */
-export const ATS_PROVIDERS = [...TOKEN_ATS_PROVIDERS, "workday", "company_site"] as const;
+/** Hosted ATS platforms added in Milestone 3E (tenant-specific hosts). */
+export const HOSTED_ATS_PROVIDERS = ["bamboohr", "taleo", "successfactors", "avature", "icims"] as const;
+export const ATS_PROVIDERS = [...TOKEN_ATS_PROVIDERS, "workday", "company_site", ...HOSTED_ATS_PROVIDERS] as const;
 export type AtsProvider = (typeof ATS_PROVIDERS)[number];
-export type ExtractionStrategy = "ats_api" | "workday_cxs" | "json_ld" | "sitemap" | "static_html" | "rendered";
+export type ExtractionStrategy = "ats_api" | "workday_cxs" | "json_ld" | "sitemap" | "static_html" | "rendered" | "provider_json" | "provider_feed";
+export type JobFreshness = "active" | "uncertain" | "suspected_closed" | "confirmed_closed";
 
 /** What a provider's publication timestamp means (only first_published supports latency). */
 export type PublishedAtKind = "none" | "first_published" | "last_published" | "updated";
@@ -657,6 +676,14 @@ export interface JobSourceRecord {
   closedAt: IsoDateTime | null;
   /** Publication → first detection, only when the provider reports a first-publication time. */
   discoveryLatencyMs: number | null;
+  /** Job-level freshness (Milestone 3E). */
+  freshness: JobFreshness;
+  /** What closed it: a complete snapshot, or job-level revalidation evidence. */
+  closedBy: "snapshot" | "revalidation" | null;
+  lastRevalidatedAt: IsoDateTime | null;
+  nextRevalidationAt: IsoDateTime | null;
+  /** Most recent revalidation checks, newest first (bounded). */
+  checks: { checkedAt: IsoDateTime; outcome: "active" | "closure_signal" | "ambiguous" | "blocked"; evidence: string | null; detail: string | null }[];
 }
 
 export interface EmployerBoard {

@@ -10,9 +10,11 @@
  */
 import { createFixtureRepository } from "@/lib/repositories/fixture-repository";
 import type { DataRepository } from "@/lib/repositories/repository";
+import type { Page } from "@/lib/pagination";
 import { resolveDataSource } from "@/lib/repositories/source";
 import type {
-  BoardSyncRun,
+  EmployerBoardWithRun,
+  SyncHistoryRun,
   JobSourceRecord,
   Application,
   ApplicationEvent,
@@ -42,6 +44,9 @@ async function repository(): Promise<DataRepository> {
   }
   const { connection } = await import("next/server");
   await connection();
+  // Milestone 4A: every database read requires the instance owner's session (a no-op in local mode).
+  const { requireOwner } = await import("@/lib/auth/session");
+  await requireOwner();
   if (!databaseRepository) {
     const [{ getPrisma }, { createPrismaRepository }] = await Promise.all([
       import("@/lib/db/client"),
@@ -83,6 +88,7 @@ export async function getApplicationRuns(): Promise<ApplicationRun[]> {
 export async function getApplicationEvents(): Promise<ApplicationEvent[]> {
   if (resolveDataSource(process.env) === "fixtures") return [];
   const { connection } = await import("next/server"); await connection();
+  await (await import("@/lib/auth/session")).requireOwner();
   const { getPrisma } = await import("@/lib/db/client");
   const rows = await getPrisma().applicationEvent.findMany({ orderBy: [{ occurredAt: "desc" }, { id: "desc" }] });
   return rows.map((r) => ({ id: r.id, applicationId: r.applicationId, type: r.type, fromValue: r.fromValue, toValue: r.toValue, message: r.message, occurredAt: r.occurredAt.toISOString(), isDemo: r.isDemo }));
@@ -91,6 +97,7 @@ export async function getApplicationEvents(): Promise<ApplicationEvent[]> {
 export async function getApplicationInterviews(): Promise<ApplicationInterview[]> {
   if (resolveDataSource(process.env) === "fixtures") return [];
   const { connection } = await import("next/server"); await connection();
+  await (await import("@/lib/auth/session")).requireOwner();
   const { getPrisma } = await import("@/lib/db/client");
   const rows = await getPrisma().applicationInterview.findMany({ orderBy: [{ occurredOn: "desc" }, { createdAt: "desc" }] });
   return rows.map((r) => ({ id: r.id, applicationId: r.applicationId, stage: r.stage, occurredOn: r.occurredOn.toISOString().slice(0, 10), notes: r.notes, createdAt: r.createdAt.toISOString(), isDemo: r.isDemo }));
@@ -139,8 +146,12 @@ export async function getEmployerBoards(): Promise<EmployerBoard[]> {
   return (await repository()).listEmployerBoards();
 }
 
-export async function getBoardSyncRuns(limit = 5): Promise<BoardSyncRun[]> {
-  return (await repository()).listBoardSyncRuns(limit);
+export async function getEmployerBoardsPage(page: number): Promise<Page<EmployerBoardWithRun>> {
+  return (await repository()).pageEmployerBoards(page);
+}
+
+export async function getBoardSyncRunsPage(page: number): Promise<Page<SyncHistoryRun>> {
+  return (await repository()).pageBoardSyncRuns(page);
 }
 
 export async function getJobSightings(jobId: string): Promise<JobSourceRecord[]> {
@@ -158,6 +169,7 @@ export async function getAppSettings(): Promise<AppSettings> {
   }
   const { connection } = await import("next/server");
   await connection();
+  await (await import("@/lib/auth/session")).requireOwner();
   const [{ getPrisma }, { readSettings }] = await Promise.all([
     import("@/lib/db/client"), import("@/lib/settings/service"),
   ]);
@@ -182,10 +194,21 @@ export async function getJobIndex(): Promise<JobIndex> {
 }
 
 /** Discovery section of the Boards page (database mode only; fixtures have no discovery). */
-export async function getDiscoveryDashboard(): Promise<import("@/lib/discovery/dashboard").DiscoveryDashboard | null> {
+/** Source health (Milestone 3E); database mode only. */
+export async function getSourceHealth(): Promise<import("@/lib/monitoring/health").SourceHealth | null> {
   if (resolveDataSource(process.env) === "fixtures") return null;
   const { connection } = await import("next/server");
   await connection();
+  await (await import("@/lib/auth/session")).requireOwner();
+  const [{ getPrisma }, { loadSourceHealth }] = await Promise.all([import("@/lib/db/client"), import("@/lib/monitoring/health")]);
+  return loadSourceHealth(getPrisma());
+}
+
+export async function getDiscoveryDashboard(queue?: import("@/lib/discovery/queue-filters").DiscoveryQueueOptions): Promise<import("@/lib/discovery/dashboard").DiscoveryDashboard | null> {
+  if (resolveDataSource(process.env) === "fixtures") return null;
+  const { connection } = await import("next/server");
+  await connection();
+  await (await import("@/lib/auth/session")).requireOwner();
   const [{ getPrisma }, { loadDiscoveryDashboard }] = await Promise.all([import("@/lib/db/client"), import("@/lib/discovery/dashboard")]);
-  return loadDiscoveryDashboard(getPrisma());
+  return loadDiscoveryDashboard(getPrisma(), process.env, queue);
 }

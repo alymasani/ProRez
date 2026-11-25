@@ -1,7 +1,10 @@
 import { execFileSync } from "node:child_process";
 import path from "node:path";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { DB_MODE, resetE2EDatabase } from "./db-reset";
+
+/** Rows of the Registered boards table (sync history rows also name employers). */
+const boardRows = (page: Page) => page.getByRole("table", { name: "Registered boards" }).getByRole("row");
 
 /**
  * Manual board synchronization (Milestone 3A). Database mode only; provider
@@ -18,8 +21,10 @@ test.describe("employer board sync", () => {
     const notice = page.getByRole("main").getByRole("status");
     await expect(notice).toContainText("Synced Northlight Robotics: 3 published, 1 eligible, 1 new, 0 changed, 0 unchanged, 0 reactivated, 0 already known, 0 missing, 0 inactivated; not imported: 1 outside Canada, 1 not entry-level");
 
-    const history = page.getByRole("list", { name: "Sync history" });
+    const history = page.getByRole("table", { name: "Sync history" });
     await expect(history).toContainText("Northlight Robotics (Greenhouse)");
+    await history.getByRole("button", { name: /Show details for the Northlight Robotics \(Greenhouse\) sync/ }).first().click();
+    await expect(history).toContainText("Skip reasons");
     await history.getByText(/Skipped, warning and error details/).click();
     await expect(history).toContainText("Senior or leadership role");
     await expect(history).toContainText("Remote without stating that Canada is eligible");
@@ -42,7 +47,7 @@ test.describe("employer board sync", () => {
     await page.goto("/boards");
     await page.getByRole("button", { name: "Sync Maplewave Analytics Lever board now" }).click();
     await expect(page.getByRole("main").getByRole("alert")).toContainText("rate-limiting");
-    await expect(page.getByRole("row").filter({ hasText: "Maplewave Analytics" })).toContainText("1 failure");
+    await expect(boardRows(page).filter({ hasText: "Maplewave Analytics" })).toContainText("1 failure");
     await expect(page.getByRole("button", { name: "Sync Maplewave Analytics Lever board now" })).toBeEnabled();
   });
 
@@ -68,7 +73,11 @@ test.describe("employer board sync", () => {
     await page.reload();
     await syncNow.click();
     await expect(page.getByRole("main").getByRole("status")).toContainText("Synced Harbourline: 3 published, 1 eligible, 1 new");
-    await expect(page.getByRole("list", { name: "Sync history" })).toContainText("Harbourline (Greenhouse)");
+    await expect(page.getByRole("table", { name: "Sync history" })).toContainText("Harbourline (Greenhouse)");
+    // Found / Added are shown as columns of the board's row.
+    const row = boardRows(page).filter({ hasText: "Harbourline" });
+    await expect(row.getByLabel("Found: 3")).toBeVisible();
+    await expect(row.getByLabel("Added: 1")).toBeVisible();
   });
 
   // Milestone 3B: the background worker syncs a newly registered board with no click.
@@ -79,7 +88,7 @@ test.describe("employer board sync", () => {
     await page.getByLabel("Employer name").fill("Harbourline");
     await page.getByRole("button", { name: "Register board" }).click();
     await expect(page.getByText("Registered Harbourline (Greenhouse).")).toBeVisible();
-    const row = page.getByRole("row").filter({ hasText: "Harbourline" });
+    const row = boardRows(page).filter({ hasText: "Harbourline" });
     await expect(row).toContainText("Scheduled");
     await expect(row).toContainText("Never synced");
 
@@ -101,11 +110,33 @@ test.describe("employer board sync", () => {
     await page.reload();
     await expect(row).toContainText("Automatic");
     await expect(row).toContainText("Succeeded");
-    await expect(row).toContainText("Active jobs: 1");
-    await expect(row.getByText(/^Next sync:/)).not.toContainText("paused");
-    const history = page.getByRole("list", { name: "Sync history" });
+    await page.getByRole("button", { name: "Show details for Harbourline Greenhouse" }).click();
+    const details = page.getByRole("table", { name: "Registered boards" });
+    await expect(details).toContainText("Active jobs: 1");
+    await expect(details.getByText(/^Next sync:/)).not.toContainText("paused");
+    const history = page.getByRole("table", { name: "Sync history" });
     await expect(history).toContainText("Harbourline (Greenhouse)");
     await expect(history).toContainText("Automatic");
+  });
+
+  test("edits a board's name and interval but never its identity", async ({ page }) => {
+    await page.goto("/boards");
+    // Demo boards are read-only, so register a real one first.
+    await page.getByLabel("Board URL").fill("https://job-boards.greenhouse.io/prorez-demo-harbourline");
+    await page.getByRole("button", { name: "Fill from URL" }).click();
+    await page.getByLabel("Employer name").fill("Harbourline");
+    await page.getByRole("button", { name: "Register board" }).click();
+    await expect(page.getByText("Registered Harbourline (Greenhouse).")).toBeVisible();
+    await page.getByRole("button", { name: "Show details for Harbourline Greenhouse" }).click();
+    const form = page.getByRole("form", { name: "Edit Harbourline Greenhouse board" });
+    await form.getByLabel("Display name").fill("Harbourline Inc.");
+    await form.getByLabel("Check every").selectOption("720");
+    await form.getByRole("button", { name: "Save changes" }).click();
+    await expect(page.getByRole("main").getByRole("status")).toContainText("Saved Harbourline Inc. (Greenhouse).");
+    await page.reload();
+    await expect(boardRows(page).filter({ hasText: "Harbourline Inc." })).toBeVisible();
+    await page.getByRole("button", { name: "Show details for Harbourline Inc. Greenhouse" }).click();
+    await expect(page.getByRole("table", { name: "Registered boards" })).toContainText("every 12 hours");
   });
 
   test("disabled boards cannot be synced", async ({ page }) => {

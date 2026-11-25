@@ -1,5 +1,5 @@
 /** Milestone 3D: generic career-site parsing (strategies 1–5) and Workday. No network. */
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { workdayAdapter, workdayPostingId } from "../ats/providers/workday";
 import { genericAdapter } from "../ats/providers/generic";
 import { AtsError } from "../ats/http";
@@ -406,5 +406,65 @@ describe("careers-page candidates", () => {
     }
     expect(canonicalCareerUrl("https://ACME.ca/Careers/?q=1#x")).toEqual({ token: "acme.ca/Careers", url: "https://acme.ca/Careers" });
     expect(canonicalCareerUrl("http://acme.ca/careers")).toBeNull();
+  });
+});
+
+describe("Milestone 3E generic improvements", () => {
+  const detail = (title: string) => page(`<h1>${title}</h1><p>Location: Toronto, ON</p>${DESC}`, ld(jobLd({ title, identifier: title.replace(/\W/g, ""), url: undefined })));
+
+  it("follows one 'View all jobs' hop from a careers landing page (same site only), then extracts", async () => {
+    const site = fakeSite({
+      "https://acme.ca/careers": page(`<h1>Life at Acme</h1><a href="/careers/culture">Our culture</a><a href="https://other.com/jobs">View all jobs</a><a href="/careers/openings">View all open positions</a>`),
+      "https://acme.ca/careers/openings": page(`<a href="/careers/openings/backend-intern">Backend Developer Intern</a>`),
+      "https://acme.ca/careers/openings/backend-intern": detail("Backend Developer Intern"),
+    });
+    const x = await extractCareerSite("https://acme.ca/careers", site);
+    expect(x).toMatchObject({ status: "ok", followedListing: "https://acme.ca/careers/openings", pageKind: "careers_home" });
+    expect(x.jobs.map((j) => j.title)).toEqual(["Backend Developer Intern"]);
+    expect(site.calls).not.toContain("https://other.com/jobs");
+  });
+
+  it("renders a linked Apply Now search-results page when the initial HTML contains no jobs", async () => {
+    const landing = "https://careers.acme.ca/global/en/";
+    const listing = "https://careers.acme.ca/global/en/search-results";
+    const site = fakeSite({
+      [landing]: page('<a href="/global/en/search-results">Apply Now</a>'),
+      [listing]: page("<h1>Explore opportunities</h1>"),
+    });
+    const render = vi.fn(async (url: string) => ({
+      ok: true as const, url, finalUrl: url, status: 200, redirects: [],
+      html: ld(jobLd({ url: "https://careers.acme.ca/job/dev-1" })),
+    }));
+    const result = await extractCareerSite(landing, { ...site, render });
+    expect(render).toHaveBeenCalledWith(listing, undefined);
+    expect(result).toMatchObject({ status: "ok", strategy: "rendered", followedListing: listing, complete: false });
+  });
+
+  it("routes boards referenced only inside inline scripts or JSON config", async () => {
+    const x = await extractCareerSite("https://acme.ca/careers", fakeSite({ "https://acme.ca/careers": page(`<div id="jobs"></div><script>window.__CONFIG__={"board":"https:\\/\\/jobs.lever.co\\/acme"};</script>`) }));
+    expect(x).toMatchObject({ status: "routed", pageKind: "external_ats", routedTo: [{ provider: "lever", boardToken: "acme" }] });
+  });
+
+  it("routes pages identified as hosted platforms from their markup", async () => {
+    const x = await extractCareerSite("https://careers.acme.ca/", fakeSite({ "https://careers.acme.ca/": page('<link href="/platform/css/j2w/min/main.css"><h1>Careers</h1>') }));
+    expect(x.routedTo).toMatchObject([{ provider: "successfactors", boardToken: "careers.acme.ca" }]);
+  });
+
+  it("classifies a single posting page", async () => {
+    const x = await extractCareerSite("https://acme.ca/careers/backend-intern", fakeSite({ "https://acme.ca/careers/backend-intern": detail("Backend Developer Intern") }));
+    expect(x.jobs).toHaveLength(1);
+    expect(x.pageKind).toBe("posting");
+  });
+});
+
+describe("featured-subset pages are never complete (seen live on a large careers site)", () => {
+  it("structured 'featured jobs' plus a link to the full search are reported incomplete", async () => {
+    const x = await extractCareerSite(
+      "https://jobs.acme.ca/",
+      fakeSite({ "https://jobs.acme.ca/": page('<h2>Featured jobs</h2><a href="/search/">Search jobs</a>', ld([jobLd(), jobLd({ title: "Firmware Intern", identifier: "FW-2", url: "https://jobs.acme.ca/job/fw-2" })])) }),
+    );
+    expect(x.jobs.length).toBeGreaterThan(0);
+    expect(x.complete).toBe(false);
+    expect(x.incompleteReason).toMatch(/featured subset|fuller job listing/);
   });
 });

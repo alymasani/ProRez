@@ -24,6 +24,10 @@ const ROUTES = [
   { path: "/profiles/profile-coop-4mo", heading: null },
   { path: "/boards", heading: "Employer boards" },
   { path: "/settings", heading: "Settings" },
+  { path: "/documents", heading: "Career documents" },
+  { path: "/skills", heading: "Master Skills" },
+  { path: "/recommendations", heading: "Job recommendations" },
+  { path: "/notifications", heading: "Notifications" },
 ];
 
 function collectValidationErrors(page: Page) {

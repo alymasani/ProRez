@@ -98,6 +98,8 @@ export interface UpsertCandidateInput {
   discoveredUrl: string;
   source: CandidateSource;
   now: Date;
+  /** Keep registry fields and discovery timestamps authoritative on an existing row. */
+  preserveExisting?: boolean;
 }
 
 /** Inserts or refreshes a candidate atomically; `isNew` is true only for the inserting call. */
@@ -110,9 +112,10 @@ export async function upsertCandidate(db: Db, input: UpsertCandidateInput): Prom
             ${input.discoveredUrl.slice(0, 2048)}, ${input.source}::"discovery_source", ${r.locale ?? null}, ${input.companyDomainHint ?? null},
             ${input.now}, ${input.now}, ${input.now})
     ON CONFLICT ("provider", "board_token") DO UPDATE
-      SET "last_discovered_at" = GREATEST("discovery_candidates"."last_discovered_at", EXCLUDED."last_discovered_at"),
+      SET "last_discovered_at" = CASE WHEN ${input.preserveExisting ?? false} THEN "discovery_candidates"."last_discovered_at"
+                                     ELSE GREATEST("discovery_candidates"."last_discovered_at", EXCLUDED."last_discovered_at") END,
           "company_domain" = COALESCE("discovery_candidates"."company_domain", EXCLUDED."company_domain"),
-          "updated_at" = EXCLUDED."updated_at"
+          "updated_at" = CASE WHEN ${input.preserveExisting ?? false} THEN "discovery_candidates"."updated_at" ELSE EXCLUDED."updated_at" END
     RETURNING "id", (xmax = 0) AS "inserted", "status"`;
   return { id: rows[0].id, isNew: rows[0].inserted, status: rows[0].status };
 }

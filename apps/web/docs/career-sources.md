@@ -10,6 +10,23 @@ ProRez syncs jobs from six kinds of career source. All of them are rows in the s
 
 A company (`companies`, keyed by verified domain) can own any number of sources.
 
+## Hosted ATS platforms (Milestone 3E)
+
+Each platform was checked for a public, permitted interface before an adapter was written (2026-11-23). All of them read tenant hosts through the SSRF-safe site fetcher: robots.txt honoured, DNS vetted at connection time, size and time caps. Bot challenges and access refusals are reported as blocked, never bypassed.
+
+| Provider | Identity | Listing | Details | Complete snapshots? |
+|---|---|---|---|---|
+| **BambooHR** | `{tenant}` (`{tenant}.bamboohr.com/careers`) | Public careers JSON (`/careers/list`, unpaginated, `totalCount`) | `/careers/{id}/detail` JSON: description, status, compensation | Yes, when every item is readable and the count matches |
+| **Oracle Taleo** (Enterprise) | `{tenant}/{section}` | The career section's REST job board (POST, paged, `totalCount`) | `jobdetail.ftl` JobPosting JSON-LD; location from the page's location block | Yes, when pages reconcile with `totalCount` (live: Edmonton reports 59 but lists 46, so it is reported incomplete) |
+| **SAP SuccessFactors** (Recruiting Marketing) | Site host | Public job sitemap(s) | Job page (JSON-LD, else RMK job layout) | **Never** (sitemaps can lag) |
+| **Avature** | `{host}/{portal}` | Public `SearchJobs` pages (`jobOffset` paging, "N results") | `JobDetail` page (JSON-LD, else portal fields) | Yes, when the stated count is reached; otherwise no |
+| **iCIMS** | Portal label (`{portal}.icims.com`) | — | — | Portals publish `robots.txt: Disallow: /`, so they are **not read**; reported as blocked |
+
+Detection:
+- **BambooHR, Taleo, iCIMS, `*.avature.net`:** URL alone, matched label by label.
+- **SuccessFactors sites and Avature portals on company domains:** page content (`lib/careers/platforms.ts`): RMK `j2w` assets, embed scripts, `SearchJobs` links.
+- **Not supported:** Taleo Business Edition (`tbe.taleo.net`), the authenticated SuccessFactors OData APIs and iCIMS partner feeds. They need agreements or credentials.
+
 ## Adding sources
 
 - **Import a careers page** (Boards page): paste any public careers URL. ProRez detects what it is and shows a preview: source type, canonical URL, company, verification status, extraction method, jobs detected, description completeness and listing completeness. You can then register it. The server re-runs the check at registration, and a careers page is registered only when real jobs were extracted.
@@ -140,6 +157,32 @@ How a company is verified:
 
 Anything else waits in **Needs review**. Name similarity, search results or a valid URL alone never establish ownership.
 
+## Job freshness (job-level revalidation, Milestone 3E)
+
+Sources that cannot prove a complete listing never expire jobs by absence: careers pages, SuccessFactors, iCIMS, and any board whose last complete snapshot is more than 7 days old. Instead, the worker's revalidation lane revisits each such posting's own page (`lib/careers/revalidate.ts`) and records every check in `job_revalidations`.
+
+| Evidence | Examples | Effect |
+|---|---|---|
+| Strong closure | HTTP 410; an explicit "no longer accepting applications" / "position has been filled" message (outside navigation and footer); JobPosting `validThrough` more than a day in the past | Counts towards closure |
+| Weak closure | Redirected to a general jobs page that does not show the posting | "Possibly closed" only; never confirms |
+| Active | JobPosting data for the job, or its title on its own page | Back to active (reopens a revalidation closure) |
+| Inconclusive | 404, 5xx, timeouts, network errors, unexpected pages | Never a closure; after 2 in a row the posting is "uncertain" |
+| Blocked | robots.txt, bot challenges, 401/403/429 | Never a closure |
+
+The states for each sighting are **active**, **uncertain**, **suspected_closed** and **confirmed_closed**:
+- **Confirming a closure:** two *strong* signals at least `PROREZ_REVALIDATION_CONFIRM_GAP_HOURS` (24) apart. Only then is the sighting closed (`closed_by = revalidation`). The job is expired only when all of its sightings are closed. Repeated failures of a blocked site are not independent evidence.
+- **Reopening:** a later sync listing, or active evidence, reopens it.
+- **Complete snapshots stay authoritative:** their closures (`closed_by = snapshot`) are not revalidated, and a sync sighting always resets freshness to active.
+- **Scheduling:** checks are leased in PostgreSQL (`FOR UPDATE SKIP LOCKED`, crash-recovered after 10 minutes) and paced per host. Possibly closed and uncertain postings are checked first.
+
+| Freshness | Next check |
+|---|---|
+| Active | Every 72 h |
+| Uncertain or possibly closed | Every 24 h |
+| Closed | Every 14 days (to catch reopenings) |
+
+Each job page shows its freshness, the last checks and a **Re-check now** button. Run one batch by hand with `npm run worker -- --revalidate`.
+
 ## Browser rendering (optional)
 
 Rendering is off by default. Enable it for the worker with `PROREZ_RENDER_ENABLED=true` after `npx playwright install chromium`. It is never used inside the web server: previews run without rendering.
@@ -186,6 +229,20 @@ ProRez does not bypass CAPTCHAs, logins, robots.txt, bot protection or access co
 - **Job source row:** a `job_sources` row for Workday (`src-workday`).
 
 Existing rows are unchanged.
+
+### Milestone 3E migrations (`20261201000000`, `20261201000001`, additive)
+
+- **Enum values:** `source_provider` gains `bamboohr`, `taleo`, `successfactors`, `avature` and `icims`. A new `job_freshness` enum is added.
+- **`job_sources`:** one row per new provider.
+- **Identifier rules:** per-provider identifier and strategy checks widened (`provider_json`, `provider_feed`).
+- **`source_observations`:**
+  - new columns `freshness`, `freshness_changed_at`, `closed_by`, `last_revalidated_at`, `next_revalidation_at`, a revalidation lease, `ambiguous_checks`, `closure_signals`, `first_closure_signal_at`;
+  - existing closed rows are backfilled as `closed_by = snapshot`;
+  - partial due index.
+- **New table `job_revalidations`:** check history (outcome, evidence, HTTP status, before/after freshness).
+- **`discovery_queries`:** new columns `credits`, `recognized`, `registered`.
+- **`discovery_candidates`:** new columns `board_verified_at`, `identity_verified_at`, `ownership_verified_at`, `approved_at`, backfilled from existing evidence.
+- **Indexes** for candidate backlog and sync-run windows.
 
 ## Troubleshooting
 
@@ -264,3 +321,79 @@ The pilot used 6 Tavily queries in total:
 | Waiting for review | 17 |
 | Usable careers-page URLs from the 2 careers-page queries | 0 |
 | Company-domain `/careers` probes (verified companies) | 9: 5 routed to that company's Workday site, 4 returned 404 at that path |
+
+## Compatibility evaluation, Milestone 3E (measured 2026-11-23)
+
+Run it again with `PROREZ_LIVE_EVAL=1 npx tsx scripts/compat-eval.ts [--group workday|generic|hosted|ats] [--render]`. It is opt-in: it contacts real sites, read-only, with robots.txt honoured and requests paced.
+
+The sample is `scripts/compat-sites.json`: 61 sources. It includes all 38 Milestone 3D sites, plus 10 unseen careers pages, 9 hosted-ATS sources and 4 direct ATS boards. Failed sites stay in the denominator.
+
+### By provider
+
+| Provider | Sources | Recognised | Jobs extracted | Complete listing | Full descriptions (sampled) | Stable ids | Notes |
+|---|---|---|---|---|---|---|---|
+| Workday | 12 | 12 | 12 | 11 | 60/60 | 12/12 | NVIDIA ≥ 2,000 postings, so never complete by design. Mean 52 requests and 62 s per sync. |
+| Greenhouse / Ashby (direct) | 4 | 4 | 4 | 4 | 255/256 | 4/4 | 1 request each |
+| Careers pages routed to an ATS / Workday / hosted board | 14 | 14 | 13 | 10 | — | 13/13 | Ritual routes to a real BambooHR tenant with 0 openings |
+| BambooHR | 2 | 2 | 2 | 2 | 6/7 | 2/2 | |
+| Oracle Taleo | 2 | 2 | 2 | 0 | 8/8 | 2/2 | Both sources report totals their listings do not reach (59 vs 46; 2,215 vs 2,212), so they are reported incomplete. HDR descriptions and locations came from the page-state fallback added after the first run. |
+| SAP SuccessFactors | 4 | 4 | 3 | 0 | 208/229 | 3/3 | Rogers (207) and Hydro One (18) read from their RSS job feeds; Air India from its sitemap. jobs.sap.com job pages sit behind a Cloudflare challenge, so only 5 featured jobs on its homepage were read, and the listing is not complete. |
+| Avature | 2 | 2 | 2 | 2 | 10/10 | 2/2 | Macquarie 571 jobs over 64 search pages (190 s). Several other tenants found by discovery returned empty pages or robots blocks. |
+| iCIMS | 2 | 2 | 1 | 0 | 5/5 | 1/1 | Ascension: robots.txt `Disallow: /` (blocked). Kinaxis (via its careers page): robots permits `/jobs/search`. |
+| Careers pages extracted directly | 36 | 7 | 7 | 0 | 27/27 | 6/7 | Shopify, Amazon (rendered), IBM (rendered; ids change between renders), Lightspeed, Coveo, Mozilla, Atlassian |
+
+(Routed careers pages are counted once, under "routed"; Rogers and Hydro One appear under both SuccessFactors and routed.)
+
+### Careers pages: Milestone 3D baseline vs 3E (the same 26 sites)
+
+| | 3D | 3E |
+|---|---|---|
+| Jobs extracted directly | 5 | 5 (Amazon and IBM via rendering) |
+| Routed to a supported board with jobs | 8 | 9 (+ Kinaxis via iCIMS) |
+| Routed correctly to an empty board | 0 | 1 (Ritual → BambooHR) |
+| Recognised as a supported source | 13 (50%) | 15 (58%) |
+| Unsupported | 9 | 6 (Netflix, EA, Ubisoft, CGI, D2L, Faire) |
+| Blocked / unreachable | 4 | 5 (OpenText 400, Hootsuite 404, theScore 404, Clio, CBC robots.txt unreachable) |
+
+On the 10 unseen careers pages:
+- **Usable (6):** Telus, CAE, Rogers and Hydro One were routed to Workday or SuccessFactors; Mozilla and Atlassian were extracted directly.
+- **Unsupported (4):** CN, Bombardier, GitLab and Canva.
+
+### Headline rates (61 sources)
+
+| Rate | Result |
+|---|---|
+| Site recognised as a supported source | 46/61 (75%) |
+| Jobs extracted | 44/61 (72%) |
+| Complete descriptions (sampled detailed postings) | 579/602 (96%) |
+| Listing provably complete (safe absence-based expiry) | 31/61 (51%); every other source relies on job-level revalidation |
+| Stable posting identity across two runs | 43/44 sources with jobs (IBM's rendered results differ per render) |
+
+### Closure detection (live, labelled)
+
+The labelled set had two parts:
+- **16 closed postings:** BambooHR's Greenhouse job URLs found in search results, labelled closed by the complete public API.
+- **24 open postings:** 6 each from Ashby, BambooHR, Taleo and Workday.
+
+| Result | Count |
+|---|---|
+| Closed postings with a strong closure signal (Greenhouse redirect with `error=true`) | 16/16 |
+| Open postings classified active | 24/24 (0 false closures) |
+
+Two gaps found here were fixed during the evaluation: board-root redirects, and BambooHR shell pages, now checked through the provider status JSON. A confirmed closure still needs a second check at least 24 hours later; that confirmation step was tested on fixtures, not repeated live.
+
+### Discovery yield (live, disposable test database)
+
+4 Tavily credits were spent: one query each for BambooHR, Taleo, Avature and a Workday industry query.
+
+| Query | URLs recognised | New candidates | Registered | Waiting for review |
+|---|---|---|---|---|
+| BambooHR | 0 of 20 | — | — | — |
+| Taleo | 19 | 12 | — | 8 |
+| Avature | 6 | — | 1 (Bloomberg) | 1 |
+| Workday (energy) | 20 | — | 2 | 9 |
+
+In total: 30 new candidates (7.5 per credit) and 3 registrations (0.75 per credit).
+- **BambooHR query:** its results were BambooHR's own site, not tenants, so the query is cooled down by the yield ranking.
+- **Bugs found and fixed:** discovery verification dropped the safe site fetcher (every hosted candidate failed), and bare `/careersection/*.ftl` URLs were misread as Taleo sections.
+- **Comparison with 3D:** the 3D Workday pilot yielded 3.75 registrations per credit. The new-provider queries yield less, because Taleo sections rarely name a company website for ownership.

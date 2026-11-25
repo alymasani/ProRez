@@ -1,0 +1,27 @@
+/** AI usage ledger and budget gate (Milestone 5 cost controls). */
+import type { PrismaClient } from "../generated/prisma/client";
+import type { ProjectConfig } from "./config";
+
+export async function recordAiUsage(db: PrismaClient, row: { userId: string; buildId?: string | null; purpose: string; provider: string; model?: string | null; inputTokens?: number; outputTokens?: number; costUsd?: number }) {
+  if (row.provider === "local" || row.provider === "fixture") return;
+  await db.projectAiUsage.create({ data: { userId: row.userId, buildId: row.buildId ?? null, purpose: row.purpose, provider: row.provider, model: row.model ?? null,
+    inputTokens: Math.round(row.inputTokens ?? 0), outputTokens: Math.round(row.outputTokens ?? 0), costUsd: Number((row.costUsd ?? 0).toFixed(4)) } });
+}
+
+export async function aiSpend(db: PrismaClient, userId: string, now = new Date()) {
+  const day = new Date(now.getTime() - 86_400_000);
+  const month = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+  const [d, m] = await Promise.all([
+    db.projectAiUsage.aggregate({ where: { userId, createdAt: { gte: day } }, _sum: { costUsd: true } }),
+    db.projectAiUsage.aggregate({ where: { userId, createdAt: { gte: month } }, _sum: { costUsd: true } }),
+  ]);
+  return { last24h: Number(d._sum.costUsd ?? 0), month: Number(m._sum.costUsd ?? 0) };
+}
+
+/** Refuses a call whose worst-case cost would exceed the daily or monthly budget. */
+export async function checkBudget(db: PrismaClient, userId: string, config: ProjectConfig, worstCaseUsd: number): Promise<string | null> {
+  const s = await aiSpend(db, userId);
+  if (s.last24h + worstCaseUsd > config.dailyBudgetUsd) return `AI budget: $${s.last24h.toFixed(2)} used in the last 24 h; this call could exceed the $${config.dailyBudgetUsd} daily limit (PROREZ_AI_DAILY_BUDGET_USD).`;
+  if (s.month + worstCaseUsd > config.monthlyBudgetUsd) return `AI budget: $${s.month.toFixed(2)} used this month; this call could exceed the $${config.monthlyBudgetUsd} monthly limit (PROREZ_AI_MONTHLY_BUDGET_USD).`;
+  return null;
+}

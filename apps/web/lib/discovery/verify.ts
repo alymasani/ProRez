@@ -28,6 +28,8 @@ import { extractCareerSite } from "../careers/extract";
 import { upsertCandidate } from "./candidates";
 import type { SiteFetcher } from "./net";
 
+import { isManifestCandidate } from "./manifest-policy";
+
 export interface VerifyDeps {
   prisma: PrismaClient;
   atsTransport: HttpTransport;
@@ -63,12 +65,14 @@ function countingTransport(inner: HttpTransport) {
     },
     ...(inner.postJson
       ? {
-          async postJson(url: string, body: unknown, options: { signal?: AbortSignal; timeoutMs?: number }) {
+          async postJson(url: string, body: unknown, options: Parameters<NonNullable<HttpTransport["postJson"]>>[2]) {
             requests++;
             return inner.postJson!(url, body, options);
           },
         }
       : {}),
+    // Hosted platforms read tenant hosts through the safe site fetcher (Milestone 3E).
+    ...(inner.site ? { site: inner.site } : {}),
   };
   return { transport, count: () => requests };
 }
@@ -81,22 +85,29 @@ export async function claimCandidates(prisma: PrismaClient, input: { limit: numb
     UPDATE "discovery_candidates" SET "status" = 'validating', "validating_until" = ${until}, "updated_at" = ${input.now}
     WHERE "id" IN (
       SELECT "id" FROM "discovery_candidates"
-      WHERE ("status" = 'discovered' AND ("next_attempt_at" IS NULL OR "next_attempt_at" <= ${input.now}))
-         OR ("status" = 'validating' AND "validating_until" < ${input.now})
-      -- Priority (Milestone 3D): careers pages of verified company domains,
-      -- Workday sites, retries of temporary failures, other careers pages, the rest.
-      ORDER BY CASE
-                 WHEN "source" = 'company_domain' THEN 0
-                 WHEN "provider" = 'workday' THEN 1
-                 WHEN "attempts" > 0 THEN 2
-                 WHEN "provider" = 'company_site' THEN 3
-                 ELSE 4
-               END, "first_discovered_at" ASC, "id" ASC
+      WHERE (("status" = 'discovered' AND ("next_attempt_at" IS NULL OR "next_attempt_at" <= ${input.now}))
+         OR ("status" = 'validating' AND "validating_until" < ${input.now}))
+        AND "source_config"->>'canadianCareerManifest' IS DISTINCT FROM 'true'
+      -- Priority (Milestone 3E, docs/discovery.md): verified companies' new sources,
+      -- candidates with an actionable ownership hint, retries, Workday/hosted ATS,
+      -- careers pages, the rest. Anything waiting > 14 days is lifted (no starvation).
+      ORDER BY LEAST(
+                 CASE
+                   WHEN "source" IN ('company_domain', 'career_page') THEN 0
+                   WHEN "company_domain" IS NOT NULL THEN 1
+                   WHEN "attempts" > 0 THEN 2
+                   WHEN "provider"::text IN ('workday', 'bamboohr', 'taleo', 'successfactors', 'avature', 'icims') THEN 3
+                   WHEN "provider" = 'company_site' THEN 4
+                   ELSE 5
+                 END,
+                 CASE WHEN "first_discovered_at" < ${new Date(input.now.getTime() - 14 * 86_400_000)} THEN 1 ELSE 9 END
+               ), "first_discovered_at" ASC, "id" ASC
       LIMIT ${input.limit}
       FOR UPDATE SKIP LOCKED
     )
-    RETURNING "id", (CASE WHEN "source" = 'company_domain' THEN 0 WHEN "provider" = 'workday' THEN 1 WHEN "attempts" > 0 THEN 2
-                          WHEN "provider" = 'company_site' THEN 3 ELSE 4 END)::int AS "priority", "first_discovered_at" AS "first"`;
+    RETURNING "id", (LEAST(CASE WHEN "source" IN ('company_domain', 'career_page') THEN 0 WHEN "company_domain" IS NOT NULL THEN 1 WHEN "attempts" > 0 THEN 2
+                          WHEN "provider"::text IN ('workday', 'bamboohr', 'taleo', 'successfactors', 'avature', 'icims') THEN 3 WHEN "provider" = 'company_site' THEN 4 ELSE 5 END,
+                          CASE WHEN "first_discovered_at" < ${new Date(input.now.getTime() - 14 * 86_400_000)} THEN 1 ELSE 9 END))::int AS "priority", "first_discovered_at" AS "first"`;
   // RETURNING order is unspecified: process in priority order too.
   return rows.sort((a, b) => a.priority - b.priority || a.first.getTime() - b.first.getTime() || a.id.localeCompare(b.id)).map((r) => r.id);
 }
@@ -130,6 +141,9 @@ export async function verifyCandidate(deps: VerifyDeps, candidateId: string): Pr
   const { prisma } = deps;
   const now = deps.now ?? (() => new Date());
   const c = await prisma.discoveryCandidate.findUniqueOrThrow({ where: { id: candidateId } });
+  if (isManifestCandidate(c.sourceConfig)) {
+    return { status: c.status, reason: c.statusReason, temporary: false, atsRequests: 0, siteRequests: 0, companyDomain: null };
+  }
   const provider = c.provider as AtsProvider;
   const result = (status: CandidateStatus, reason: string | null, extra: Partial<VerifyOutcome> = {}): VerifyOutcome => ({
     status, reason, temporary: false, atsRequests: 0, siteRequests: 0, companyDomain: null, ...extra,
@@ -169,8 +183,9 @@ export async function verifyCandidate(deps: VerifyDeps, candidateId: string): Pr
       transport: ats.transport,
       signal: deps.signal,
       region: c.region === "eu" ? "eu" : null,
+      site: deps.siteFetcher,
       // Verification needs a live board and some posting text, not the whole catalogue.
-      limits: provider === "workday" ? { maxListingPages: 3, maxDetailPages: 8, minIntervalMs: 250 } : undefined,
+      limits: provider === "workday" ? { maxListingPages: 3, maxDetailPages: 8, minIntervalMs: 250 } : provider === "greenhouse" || provider === "lever" || provider === "ashby" || provider === "smartrecruiters" ? undefined : { maxListingPages: 4, maxDetailPages: 8, minIntervalMs: 400 },
     });
     postingCount = fetched.postings.length;
     complete = fetched.complete;
@@ -207,8 +222,10 @@ export async function verifyCandidate(deps: VerifyDeps, candidateId: string): Pr
   let ownership: { type: "official_site_link" | "official_site_redirect"; pageUrl: string; domain: string } | null = null;
   outer: for (const domain of hints) {
     const attempts: { url: string; result: string }[] = [];
-    for (const path of SITE_PATHS) {
-      const page = await deps.siteFetcher.fetchPage(`https://${domain}${path}`, deps.signal);
+    // Company sites, plus their careers/jobs subdomains (Milestone 3E: alternate careers hosts).
+    const pages = [...SITE_PATHS.map((p) => `https://${domain}${p}`), ...(domain.split(".").length === 2 ? [`https://careers.${domain}/`, `https://jobs.${domain}/`] : [])];
+    for (const pageUrl of pages) {
+      const page = await deps.siteFetcher.fetchPage(pageUrl, deps.signal);
       if (!page.ok) {
         attempts.push({ url: page.url, result: page.failure });
         // Blocked or disallowed hosts are not retried on other paths.
@@ -247,6 +264,10 @@ export async function verifyCandidate(deps: VerifyDeps, candidateId: string): Pr
   if (ownership) {
     await recordEvidence(prisma, c.id, { type: ownership.type, status: "validated", sourceUrl: ownership.pageUrl, observedAt: now(), metadata: { domain: ownership.domain } });
     await setStatus(prisma, c.id, "validating", "verified", {
+      // Stages (Milestone 3E): board answered · company identified · ownership proved.
+      boardVerifiedAt: now(),
+      identityVerifiedAt: now(),
+      ownershipVerifiedAt: now(),
       companyDomain: ownership.domain,
       companyName: companyName ?? nameFromDomain(ownership.domain),
       postingCount,
@@ -264,6 +285,10 @@ export async function verifyCandidate(deps: VerifyDeps, candidateId: string): Pr
       ? "The board is live, but its postings name no company website to check ownership against."
       : `The board is live, but none of ${hints.join(", ")} links to it. Review before registering.`;
   await setStatus(prisma, c.id, "validating", "pending_review", {
+    boardVerifiedAt: now(),
+    // A provider-stated name identifies a company; it does not prove ownership.
+    identityVerifiedAt: info.name ? now() : null,
+    ownershipVerifiedAt: null,
     companyName,
     // A hint, not verified: kept for the reviewer.
     companyDomain: hints[0] ?? null,
@@ -392,10 +417,10 @@ async function verifyCareerPage(deps: VerifyDeps, c: { id: string; boardUrl: str
     if (linked && home.ok) ownership = { type: "official_site_link", pageUrl: home.finalUrl, detail: `${domain} links to ${pageHost}.` };
   }
   const companyName = (x.companyName ?? c.companyName ?? nameFromDomain(domain)).slice(0, 120);
-  const fields = { companyName, companyDomain: domain, postingCount: x.jobs.length, extractionStrategy: x.strategy, validatingUntil: null, lastVerifiedAt: now(), attempts: 0, nextAttemptAt: null };
+  const fields = { companyName, companyDomain: domain, postingCount: x.jobs.length, extractionStrategy: x.strategy, validatingUntil: null, lastVerifiedAt: now(), attempts: 0, nextAttemptAt: null, boardVerifiedAt: now(), identityVerifiedAt: x.companyName ? now() : null };
   if (ownership) {
     await recordEvidence(prisma, c.id, { type: ownership.type, status: "validated", sourceUrl: ownership.pageUrl, observedAt: now(), metadata: { domain, detail: ownership.detail } });
-    await setStatus(prisma, c.id, "validating", "verified", { ...fields, statusReason: `${x.jobs.length} job${x.jobs.length === 1 ? "" : "s"} extracted (${x.strategy}); ${ownership.detail}` });
+    await setStatus(prisma, c.id, "validating", "verified", { ...fields, identityVerifiedAt: now(), ownershipVerifiedAt: now(), statusReason: `${x.jobs.length} job${x.jobs.length === 1 ? "" : "s"} extracted (${x.strategy}); ${ownership.detail}` });
     return { ...base, status: "verified", reason: null, siteRequests: siteRequests(), companyDomain: domain };
   }
   const reason = isThirdPartyDomain(domain)

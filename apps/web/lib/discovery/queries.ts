@@ -29,7 +29,17 @@ const SITES: Record<AtsProvider, string[]> = {
   smartrecruiters: ["jobs.smartrecruiters.com"],
   workday: ["myworkdayjobs.com"],
   company_site: [],
+  // Milestone 3E. SuccessFactors sites run on company domains (found via careers
+  // pages, not search); iCIMS portals disallow crawling, so no credits are spent on them.
+  bamboohr: ["bamboohr.com"],
+  taleo: ["taleo.net"],
+  avature: ["avature.net"],
+  successfactors: [],
+  icims: [],
 };
+
+/** Bounded diversification (Milestone 3E): industries for Workday and careers-page searches. */
+const INDUSTRIES = ["fintech", "healthcare", "energy", "manufacturing", "telecommunications", "public sector"];
 
 const CATEGORIES: Record<string, string[]> = {
   software: ["software engineer", "software developer"],
@@ -63,6 +73,10 @@ export function generateQueries(): QuerySeed[] {
     }
   }
   for (const place of PLACES) out.push({ provider: "company_site", category: "engineering:place", text: `company careers "engineering intern" ${place}` });
+  for (const industry of INDUSTRIES) {
+    out.push({ provider: "workday", category: `industry:${industry}`, text: `site:myworkdayjobs.com "${industry}" "intern" "Canada"` });
+    out.push({ provider: "company_site", category: `industry:${industry}`, text: `${industry} company careers "software" "co-op" Canada` });
+  }
   return out;
 }
 
@@ -74,6 +88,8 @@ export interface QueryStats {
   requests: number;
   newCandidates: number;
   verified: number;
+  credits?: number;
+  registered?: number;
   exhausted: boolean;
   lastRunAt: Date | null;
 }
@@ -82,8 +98,14 @@ const DAY = 86_400_000;
 export const COOLDOWN_MS = 7 * DAY;
 export const LOW_YIELD_COOLDOWN_MS = 30 * DAY;
 
-export function queryScore(q: Pick<QueryStats, "requests" | "newCandidates" | "verified">): number {
-  return (q.newCandidates + 5 * q.verified) / Math.max(1, q.requests);
+/**
+ * Yield per unit cost (Milestone 3E): registered sources weigh most, then
+ * verified, then merely new candidates; cost is provider-reported credits
+ * when known, otherwise requests.
+ */
+export function queryScore(q: Pick<QueryStats, "requests" | "newCandidates" | "verified"> & { credits?: number; registered?: number }): number {
+  const cost = Math.max(1, q.credits && q.credits > 0 ? q.credits : q.requests);
+  return (q.newCandidates + 5 * q.verified + 10 * (q.registered ?? 0)) / cost;
 }
 
 /** A query that has cost requests and found nothing new. */

@@ -6,7 +6,6 @@ import { Bot, MessageCircle, RotateCcw, Save } from "lucide-react";
 import { CheckboxGroup, optionsFrom } from "@/components/forms/checkbox-group";
 import { saveSettingsAction } from "@/app/settings/actions";
 import { FutureAction } from "@/components/future-action";
-import { PreviewNotice } from "@/components/states";
 import { StatusBadge } from "@/components/status-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -38,9 +37,11 @@ const PROVINCE_OPTIONS = PROVINCES.map((p) => ({ value: p, label: PROVINCE_LABEL
 export function SettingsForm({
   initialSettings,
   initialSources,
+  telegramStatus,
 }: {
   initialSettings: AppSettings;
   initialSources: JobSource[];
+  telegramStatus: "Connected" | "Paused" | "Not connected";
 }) {
   const [settings, setSettings] = useState(initialSettings);
   const [baseline, setBaseline] = useState(initialSettings);
@@ -206,7 +207,9 @@ export function SettingsForm({
         <IntegrationCard
           icon={MessageCircle}
           title="Telegram"
-          description="Will deliver new matching jobs with Full Build, Quick Apply, and Skip buttons."
+          description="Manage the Telegram connection, job alerts, and digests."
+          status={telegramStatus}
+          action={<Button asChild variant="outline"><Link href="/notifications">Notification settings</Link></Button>}
         />
         <IntegrationCard
           icon={Bot}
@@ -215,9 +218,6 @@ export function SettingsForm({
         />
       </div>
 
-      <PreviewNotice title="Integrations are placeholders">
-        ProRez is not connected to Telegram or Claude Code. These cards show where connection status will appear.
-      </PreviewNotice>
     </div>
   );
 }
@@ -226,10 +226,14 @@ function IntegrationCard({
   icon: Icon,
   title,
   description,
+  status = "Not connected",
+  action,
 }: {
   icon: typeof Bot;
   title: string;
   description: string;
+  status?: "Connected" | "Paused" | "Not connected";
+  action?: React.ReactNode;
 }) {
   return (
     <Card>
@@ -240,11 +244,11 @@ function IntegrationCard({
         </div>
         <CardDescription>{description}</CardDescription>
         <CardAction>
-          <StatusBadge meta={{ label: "Not connected", tone: "muted" }} srPrefix="Status:" />
+          <StatusBadge meta={{ label: status, tone: status === "Connected" ? "success" : status === "Paused" ? "warning" : "muted" }} srPrefix="Status:" />
         </CardAction>
       </CardHeader>
       <CardContent>
-        <FutureAction>Connect</FutureAction>
+        {action ?? <FutureAction>Connect</FutureAction>}
       </CardContent>
     </Card>
   );

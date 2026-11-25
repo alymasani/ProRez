@@ -16,7 +16,7 @@
  * Callers only depend on `MutationActor`, so that swap is local to this file.
  */
 
-export type MutationActor = { kind: "local-owner" };
+export type MutationActor = { kind: "local-owner"; userId?: string } | { kind: "user"; userId: string };
 
 export type MutationAccess =
   | { ok: true; actor: MutationActor }
@@ -70,7 +70,34 @@ export function checkMutationAccess(ctx: MutationContext): MutationAccess {
     return { ok: false, code: "forbidden", message: "Changes must come from the ProRez app running on localhost." };
   }
 
-  return { ok: true, actor: { kind: "local-owner" } };
+  return { ok: true, actor: { kind: "local-owner", userId: "00000000-0000-0000-0000-000000000001" } };
+}
+
+/**
+ * Milestone 4A (PROREZ_AUTH_MODE=supabase): writes need a validated owner
+ * session and a same-origin request. Works from any computer (no loopback rule),
+ * fails closed on missing Origin, a foreign Origin, no session, or a member account.
+ */
+export function checkSessionMutation(ctx: {
+  dataSource: "fixtures" | "database";
+  viewer: { userId: string; role: "owner" | "member" } | null;
+  host: string | null;
+  origin: string | null;
+}): MutationAccess {
+  if (ctx.dataSource !== "database") return { ok: false, code: "read_only", message: "Demo fixtures are read-only." };
+  if (!ctx.viewer) return { ok: false, code: "forbidden", message: "Sign in to make changes." };
+  if (ctx.viewer.role !== "owner") return { ok: false, code: "forbidden", message: "This account is not authorised for this ProRez instance." };
+  const host = ctx.host ? hostnameOf(ctx.host) : null;
+  let origin: URL | null = null;
+  try {
+    origin = ctx.origin ? new URL(ctx.origin) : null;
+  } catch {
+    origin = null;
+  }
+  if (!host || !origin || origin.host.toLowerCase() !== (ctx.host ?? "").toLowerCase()) {
+    return { ok: false, code: "forbidden", message: "Changes must come from the ProRez app itself." };
+  }
+  return { ok: true, actor: { kind: "user", userId: ctx.viewer.userId } };
 }
 
 /** Whether the UI should offer saving at all (host/origin are checked per request). */

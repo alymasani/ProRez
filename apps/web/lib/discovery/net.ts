@@ -51,8 +51,8 @@ export type PageResult =
   | { ok: false; url: string; failure: SiteFailure; message: string };
 
 export interface FetchPageOptions {
-  /** "html" (default) accepts HTML only; "xml" accepts XML/text (sitemaps, feeds). */
-  accept?: "html" | "xml";
+  /** "html" (default) accepts HTML only; "xml" accepts XML/text (sitemaps, feeds); "json" accepts JSON (hosted ATS endpoints). */
+  accept?: "html" | "xml" | "json";
 }
 
 /**
@@ -122,7 +122,7 @@ export function checkSiteUrl(raw: string): { ok: true; url: URL } | { ok: false;
   if (net.isIP(host.replace(/^\[|\]$/g, ""))) return { ok: false, reason: "IP-address hosts are not allowed" };
   if (host === "localhost" || BLOCKED_SUFFIXES.some((s) => host.endsWith(s))) return { ok: false, reason: "internal host" };
   if (!/^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$/.test(host)) return { ok: false, reason: "invalid hostname" };
-  if (!/\.[a-z]{2,63}$/.test(host)) return { ok: false, reason: "invalid top-level domain" };
+  if (!/\.(?:[a-z]{2,63}|xn--[a-z0-9-]{1,59})$/.test(host)) return { ok: false, reason: "invalid top-level domain" };
   return { ok: true, url };
 }
 
@@ -251,9 +251,16 @@ function failure(url: string, error: unknown, timedOut: boolean): PageResult {
 }
 
 /** SSRF-safe fetcher for company websites. `resolver` is injectable for tests. */
-export function createSafeSiteFetcher(options: { resolver?: Resolver; timeoutMs?: number; renderer?: ((fetcher: SiteFetcher) => PageRenderer) | null; minIntervalMs?: number } = {}): SiteFetcher {
+export function createSafeSiteFetcher(options: { resolver?: Resolver; timeoutMs?: number; renderer?: ((fetcher: SiteFetcher) => PageRenderer) | null; minIntervalMs?: number; allowHost?: (host: string) => boolean; strictRobots?: boolean; unavailableRobots?: (url: URL, status: number) => boolean } = {}): SiteFetcher {
   const resolver = options.resolver ?? systemResolver;
   const timeoutMs = options.timeoutMs ?? PAGE_TIMEOUT_MS;
+  const check = (raw: string) => {
+    const checked = checkSiteUrl(raw);
+    if (checked.ok && options.allowHost && !options.allowHost(checked.url.hostname)) {
+      return { ok: false as const, reason: "outside the reviewed site" };
+    }
+    return checked;
+  };
   const robotsCache = new Map<string, string | null>();
   let requests = 0;
   // Per-host politeness: at most one request every minIntervalMs to the same host.
@@ -282,7 +289,7 @@ export function createSafeSiteFetcher(options: { resolver?: Resolver; timeoutMs?
     try {
       let target = new URL("/robots.txt", origin);
       for (let hop = 0; hop <= 5; hop++) {
-        const checked = checkSiteUrl(target.toString());
+        const checked = check(target.toString());
         if (!checked.ok) break; // redirected somewhere unsafe: unreachable
         requests++;
         const res = await requestOnce(checked.url, resolver, MAX_ROBOTS_BYTES, signal);
@@ -291,7 +298,8 @@ export function createSafeSiteFetcher(options: { resolver?: Resolver; timeoutMs?
           continue;
         }
         if (res.status >= 200 && res.status < 300) value = res.body;
-        else if (res.status >= 400 && res.status < 500) value = ""; // no robots.txt: allowed
+        else if (options.unavailableRobots?.(checked.url, res.status) ||
+          (options.strictRobots ? res.status === 404 || res.status === 410 : res.status >= 400 && res.status < 500)) value = "";
         break;
       }
     } catch (error) {
@@ -307,7 +315,7 @@ export function createSafeSiteFetcher(options: { resolver?: Resolver; timeoutMs?
       return requests;
     },
     async allowed(input, outerSignal) {
-      const checked = checkSiteUrl(input);
+      const checked = check(input);
       if (!checked.ok) return { ok: false, failure: "blocked_url", message: `${input}: ${checked.reason}` };
       try {
         const robots = await robotsFor(checked.url.origin, outerSignal ?? AbortSignal.timeout(timeoutMs));
@@ -324,13 +332,14 @@ export function createSafeSiteFetcher(options: { resolver?: Resolver; timeoutMs?
     },
     async fetchPage(input, outerSignal, fetchOptions = {}) {
       const xml = fetchOptions.accept === "xml";
+      const json = fetchOptions.accept === "json";
       const timeout = AbortSignal.timeout(timeoutMs);
       const signal = outerSignal ? AbortSignal.any([outerSignal, timeout]) : timeout;
       const redirects: string[] = [];
       let current = input;
       try {
         for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
-          const checked = checkSiteUrl(current);
+          const checked = check(current);
           if (!checked.ok) return { ok: false, url: input, failure: "blocked_url", message: `${current}: ${checked.reason}` };
           const robots = await robotsFor(checked.url.origin, signal);
           if (robots === null) return { ok: false, url: input, failure: "robots_disallowed", message: `robots.txt for ${checked.url.host} was unreachable, so the site was not crawled.` };
@@ -340,22 +349,26 @@ export function createSafeSiteFetcher(options: { resolver?: Resolver; timeoutMs?
           await pace(checked.url.hostname, signal);
           requests++;
           const res = await requestOnce(
-            checked.url, resolver, xml ? MAX_XML_BYTES : MAX_PAGE_BYTES, signal,
-            xml ? "application/xml,text/xml,application/rss+xml,text/plain;q=0.8" : undefined,
+            checked.url, resolver, xml || json ? MAX_XML_BYTES : MAX_PAGE_BYTES, signal,
+            xml ? "application/xml,text/xml,application/rss+xml,text/plain;q=0.8" : json ? "application/json" : undefined,
           );
           if (res.status >= 300 && res.status < 400 && res.location) {
             const next = new URL(res.location, checked.url).toString();
             redirects.push(next);
-            if (recognizeAtsUrl(next)) {
+            if (checkSiteUrl(next).ok && recognizeAtsUrl(next)) {
               return { ok: true, url: input, finalUrl: checked.url.toString(), status: res.status, html: null, redirects, atsRedirect: next };
             }
             current = next;
             continue;
           }
           if (res.status < 200 || res.status >= 300) return { ok: false, url: input, failure: "http_error", message: `HTTP ${res.status} from ${checked.url.host}.` };
-          const okType = xml ? /^(application|text)\/([a-z.+-]*xml|plain)/.test(res.contentType) : /^(text\/html|application\/xhtml\+xml)/.test(res.contentType);
+          const okType = json
+            ? /^application\/([a-z.+-]*\+)?json/.test(res.contentType)
+            : xml
+              ? /^(application|text)\/([a-z.+-]*xml|plain)/.test(res.contentType)
+              : /^(text\/html|application\/xhtml\+xml)/.test(res.contentType);
           if (!okType) {
-            return { ok: false, url: input, failure: "not_html", message: `Not an HTML page (${res.contentType || "no content type"}).` };
+            return { ok: false, url: input, failure: "not_html", message: `Not ${json ? "JSON" : xml ? "XML" : "an HTML page"} (${res.contentType || "no content type"}).` };
           }
           return { ok: true, url: input, finalUrl: checked.url.toString(), status: res.status, html: res.body, redirects };
         }
@@ -402,7 +415,7 @@ export function createFixtureSiteFetcher(dir: string): SiteFetcher {
         if (recognizeAtsUrl(location)) return { ok: true, url, finalUrl: url, status: 302, html: null, redirects: [location], atsRedirect: location };
         return fetcher.fetchPage(new URL(location, url).toString(), _signal, options);
       }
-      const body = await read(options.accept === "xml" ? `${b}.xml` : `${b}.html`);
+      const body = await read(options.accept === "xml" ? `${b}.xml` : options.accept === "json" ? `${b}.json` : `${b}.html`);
       if (body === null) return { ok: false, url, failure: "http_error", message: "HTTP 404" };
       return { ok: true, url, finalUrl: url, status: 200, html: body, redirects: [] };
     },

@@ -13,7 +13,9 @@ export function requireTestDatabaseUrl(): string {
   if (!url) {
     throw new Error("TEST_DATABASE_URL is not set. Copy .env.example to .env and run `npm run db:up`.");
   }
-  const name = decodeURIComponent(new URL(url).pathname.replace(/^\//, ""));
+  const target = new URL(url);
+  if (!["localhost", "127.0.0.1", "[::1]"].includes(target.hostname)) throw new Error("Test databases must be on loopback.");
+  const name = decodeURIComponent(target.pathname.replace(/^\//, ""));
   if (!name.endsWith("_test")) {
     throw new Error(`Refusing to use "${name}" for tests: the database name must end in "_test".`);
   }
@@ -27,6 +29,6 @@ export function prisma(args: string[], options: ExecFileSyncOptions = {}): strin
     encoding: "utf8",
     stdio: ["ignore", "pipe", "pipe"],
     ...options,
-    env: { ...process.env, DATABASE_URL: requireTestDatabaseUrl(), ...options.env },
+    env: { ...process.env, DATABASE_URL: requireTestDatabaseUrl(), DIRECT_URL: "", ...options.env },
   }) as string;
 }

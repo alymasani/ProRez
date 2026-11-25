@@ -24,8 +24,9 @@ import type { PageResult, SiteFetcher } from "../discovery/net";
 import type { ExtractionStrategy, WorkArrangement } from "../types";
 import type { ExtractionLimits, ProviderPosting } from "../ats/types";
 import { extractJsonLd, type StructuredJob } from "./jsonld";
+import { atsUrlsInText, detectPlatform } from "./platforms";
 import { parseSitemap, sitemapsFromRobots } from "./sitemap";
-import { canonicalJobUrl, extractDetail, findJobLinks, findNextPage, hasUnfollowablePagination, isJobDetailUrl, looksLikeJobDescription, looksLikeJobTitle, sameSite } from "./static";
+import { canonicalJobUrl, classifyPage, extractDetail, findJobLinks, findListingLinks, findNextPage, hasUnfollowablePagination, isJobDetailUrl, looksLikeJobDescription, looksLikeJobTitle, sameSite, type PageKind } from "./static";
 
 export const GENERIC_DEFAULT_LIMITS: ExtractionLimits = { maxListingPages: 5, maxDetailPages: 40, maxRenders: 3, minIntervalMs: 1000 };
 
@@ -65,6 +66,10 @@ export interface CareerExtraction {
   rejectedCandidates: number;
   /** First fetch failure when status is blocked. */
   failure: { failure: string; message: string } | null;
+  /** What the submitted page turned out to be (Milestone 3E diagnostics). */
+  pageKind: PageKind;
+  /** Listing page reached from a careers landing page (one bounded hop), if any. */
+  followedListing: string | null;
 }
 
 const MAX_DIAG = 30;
@@ -99,7 +104,7 @@ export async function extractCareerSite(
   const signal = options.signal;
   const r: CareerExtraction = {
     status: "unsupported", strategy: null, jobs: [], complete: false, incompleteReason: null, routedTo: [], companyName: null,
-    finalUrl: null, pagesFetched: 0, rendered: 0, diagnostics: [], rejectedCandidates: 0, failure: null,
+    finalUrl: null, pagesFetched: 0, rendered: 0, diagnostics: [], rejectedCandidates: 0, failure: null, pageKind: "unsupported", followedListing: null,
   };
   const diag = (m: string) => r.diagnostics.length < MAX_DIAG && r.diagnostics.push(m);
   const incomplete: string[] = [];
@@ -127,7 +132,7 @@ export async function extractCareerSite(
   }
   r.finalUrl = first.finalUrl;
   let listingHtml = first.html;
-  r.routedTo = findAtsLinks(listingHtml, first.finalUrl);
+  r.routedTo = routesIn(listingHtml, first.finalUrl);
 
   const byUrl = new Map<string, Omit<ExtractedJob, "postingId">>();
   const detailQueue: string[] = [];
@@ -179,6 +184,45 @@ export async function extractCareerSite(
     absorbListing(res.html, res.finalUrl);
   }
 
+  const firstPageLinks = detailQueue.length;
+  const firstPageStructured = byUrl.size;
+  // --- One bounded hop: a careers landing page → its "View all jobs" listing (same site).
+  const landingLinks = findListingLinks(first.html, first.finalUrl);
+  if (byUrl.size === 0 && detailQueue.length === 0 && r.routedTo.length === 0) {
+    for (const link of landingLinks) {
+      const res = await fetch(link);
+      if (res.ok && res.html === null) {
+        const t = recognizeAtsUrl(res.atsRedirect);
+        if (t) r.routedTo.push(t);
+        break;
+      }
+      if (!res.ok || !res.html) continue;
+      r.followedListing ??= res.finalUrl;
+      for (const t of routesIn(res.html, res.finalUrl)) if (!r.routedTo.some((x) => x.provider === t.provider && x.boardToken === t.boardToken)) r.routedTo.push(t);
+      absorbListing(res.html, res.finalUrl);
+      if (byUrl.size > 0 || detailQueue.length > 0 || r.routedTo.length > 0) {
+        r.followedListing = res.finalUrl;
+        diag(`Followed the careers page's link to ${res.finalUrl}.`);
+        let current = res;
+        for (let page = 1; page < lim.maxListingPages; page++) {
+          const next = findNextPage(current.html!, current.finalUrl);
+          if (!next) {
+            if (hasUnfollowablePagination(current.html!)) incomplete.push("The job listing has pagination ProRez cannot follow.");
+            break;
+          }
+          const nres = await fetch(next);
+          if (!nres.ok || nres.html === null) {
+            incomplete.push(`Listing page ${next} could not be read.`);
+            break;
+          }
+          absorbListing(nres.html, nres.finalUrl);
+          current = nres;
+        }
+        break;
+      }
+    }
+  }
+
   // --- Strategy 2: sitemaps, only when the page itself listed nothing
   if (byUrl.size === 0 && detailQueue.length === 0 && r.routedTo.length === 0) {
     const fromSitemaps = await sitemapJobUrls(first.finalUrl, fetch, lim);
@@ -194,11 +238,11 @@ export async function extractCareerSite(
   // Not when the page already routes to a supported board (its adapter is used instead).
   if (byUrl.size === 0 && detailQueue.length === 0 && r.routedTo.length === 0 && options.allowRender !== false && site.render && lim.maxRenders > 0) {
     r.rendered++;
-    const res = await site.render(first.finalUrl, signal);
+    const res = await site.render(r.followedListing ?? first.finalUrl, signal);
     if (res.ok && res.html) {
       renderedListing = true;
       absorbListing(res.html, res.finalUrl);
-      for (const t of findAtsLinks(res.html, res.finalUrl)) if (!r.routedTo.some((x) => x.provider === t.provider && x.boardToken === t.boardToken)) r.routedTo.push(t);
+      for (const t of routesIn(res.html, res.finalUrl)) if (!r.routedTo.some((x) => x.provider === t.provider && x.boardToken === t.boardToken)) r.routedTo.push(t);
       if (byUrl.size > 0 || detailQueue.length > 0) {
         strategy = "rendered";
         incomplete.push("Jobs were found only after browser rendering; the snapshot is not treated as complete.");
@@ -290,10 +334,29 @@ export async function extractCareerSite(
   // Only structured data can prove a listing exhaustive: heuristic (static),
   // sitemap and rendered enumerations may silently miss postings.
   if (r.jobs.some((j) => j.source === "static")) incomplete.push("Some jobs were recognised heuristically from HTML, so the listing cannot be proven complete.");
+  // A page whose structured jobs are a subset ("featured jobs") of a fuller listing it links to is not exhaustive (seen live).
+  if (landingLinks.length > 0 && r.followedListing === null) incomplete.push("The page links to a fuller job listing, so its jobs may be a featured subset.");
+  if (firstPageStructured > 0 && firstPageLinks > firstPageStructured) incomplete.push("The page links to more jobs than its structured data lists.");
   r.complete = r.status === "ok" && incomplete.length === 0 && strategy === "json_ld";
-  r.incompleteReason = r.complete ? null : incomplete.join(" ") || (r.status === "ok" ? null : "No jobs were extracted.");
+  const singleJob = byUrl.size === 1 && canonicalJobUrl(first.finalUrl) !== null && [...byUrl.keys()][0] === canonicalJobUrl(first.finalUrl);
+  r.pageKind = classifyPage({ jobs: r.jobs.length, jobLinks: firstPageLinks, structuredJobs: firstPageStructured, routed: r.routedTo.length, isSingleJob: singleJob, listingLinks: landingLinks.length, followedListing: r.followedListing !== null });
+  r.incompleteReason = r.complete ? null : incomplete.join(" ") || (r.status === "ok" ? null
+    : `No jobs were extracted.${r.followedListing ? ` Checked the listings page at ${r.followedListing}.` : ""}`);
   if (r.status === "ok" && !r.complete && !r.incompleteReason) r.incompleteReason = "Listing completeness could not be demonstrated.";
   return r;
+}
+
+/**
+ * Where this page routes (Milestone 3E): ATS links, ATS URLs inside inline
+ * scripts/config, and hosted platforms identified from page content.
+ */
+export function routesIn(html: string, pageUrl: string): RecognizedAtsUrl[] {
+  const out = new Map<string, RecognizedAtsUrl>();
+  for (const r of [...findAtsLinks(html, pageUrl), ...atsUrlsInText(html), ...[detectPlatform(html, pageUrl)].filter((x): x is RecognizedAtsUrl => !!x)]) {
+    const key = `${r.provider}:${r.boardToken}`;
+    if (!out.has(key)) out.set(key, r);
+  }
+  return [...out.values()];
 }
 
 function pickJob(jobs: StructuredJob[], pageUrl: string, requested: string): Omit<ExtractedJob, "postingId"> | null {

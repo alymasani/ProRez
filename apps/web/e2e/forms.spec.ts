@@ -63,9 +63,8 @@ test.describe("settings", () => {
   test("integrations are shown as not connected", async ({ page }) => {
     await page.goto("/settings");
     await expect(page.getByText("Status: Not connected", { exact: true })).toHaveCount(2);
-    for (const btn of await page.getByRole("button", { name: /^Connect/ }).all()) {
-      await expect(btn).toBeDisabled();
-    }
+    await expect(page.getByRole("button", { name: /^Connect/ })).toBeDisabled();
+    await expect(page.getByRole("link", { name: "Notification settings" })).toHaveAttribute("href", "/notifications");
   });
 });
 
