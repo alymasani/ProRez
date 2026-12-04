@@ -2,7 +2,7 @@
 
 Read this first. Keep it short (~5 KB): current state only. Detailed milestone, deployment and acceptance history lives in `apps/web/docs/HISTORY.md`; append history there, and update this file when status, commands, env, architecture or rules change.
 
-Last updated: 2026-12-04 (history moved to `docs/HISTORY.md`).
+Last updated: 2026-12-04 (frontend redesign on branch `redesign/visual-identity`; design system in `DESIGN.md`).
 
 ## What it is
 Personal career platform for one owner: discovers Canadian entry-level software jobs, matches them to the owner's skills, prepares tailored résumés/cover letters, tracks applications, alerts via Telegram. App in `apps/web` (run all commands there). Stack: Next.js 16 (App Router, Cache Components, `proxy.ts`), React 19, TS, Prisma 7 + `pg`, PostgreSQL 17, Vitest, Playwright. Next 16 notes: `apps/web/AGENTS.md`.
@@ -12,7 +12,10 @@ Personal career platform for one owner: discovers Canadian entry-level software 
 - M5 Project Builder: live-accepted; scanner build awaits publication approval (review found security defects; repair before publishing).
 - M6 Application Studio (`lib/studio`, `components/studio`, `app/jobs/[jobId]/apply`): live. AI: Gemini free tier (`gemini-3.8-flash` → `gemini-3.5-flash-lite`) via `lib/studio/router.ts`, GPT-6 Luna (Codex CLI) as fallback; résumé default `plan` = Luna plans, Gemini writes; Luna writes Recommended Fixes. Gemini needs owner consent; names pseudonymized.
 - **Do not use résumé v3 or cover letter v6** (approved before guard fixes).
-- In progress (2026-12-04): demo-data removal, résumé editor rebuild (live preview, one-page layout engine, change highlighting), visual overhaul. Being designed with the owner; nothing built yet.
+- **Frontend visual overhaul (2026-12-04, branch `redesign/visual-identity`):** Complete **Precision Editorial Studio** redesign (`DESIGN.md` at repo root). Centralized OKLCH tokens in `apps/web/app/globals.css` (Warm Alabaster light canvas, Obsidian Slate dark canvas, Northstar Teal `--primary`, `--surface-subtle`, `--canvas`, `.studio-canvas` drafting grid, `.surface-card`). Redesigned global shell (`Brand` SVG monogram, `DesktopSidebar`, `NavLinks` active rail bar, `AppShell` mode card), shared UI primitives (`Button`, `Card`, `Badge`, `Input`, `Table`, `Tabs`, `PageHeader`, `FitScore`, `StatusBadge`, `Pager`, `EmptyState`), Resume Studio (`PagePreview` drafting canvas, `TemplatePicker`, `AtsDonut`, `ResumeStudio`, `AtsAssistantPanel`), Cover Letter Builder (`LetterPanel`), Dashboard telemetry strip, Job Portal, Job Detail, Application Tracker CRM, Employer Boards, Document Libraries, Projects, Master Resume, Skills, Recommendations, Documents, Notifications, Settings, and Login. **Zero changes** to backend, Prisma schema, server actions, `lib/*`, ATS engine, AI router, or PDF/DOCX renderers; zero new npm dependencies.
+  - **Verified:** `npm run lint` (0 errors), `npx tsc --noEmit` (0 errors), `npm test` (637/637 passing; 636/637 sandboxed + 6/6 on `lib/careers/security.test.ts` unsandboxed, including PDF/DOCX export benchmark tests), isolated `npm run build` (25/25 routes), Playwright fixture E2E (`124/124` passing across desktop 1440px, tablet 768px, and mobile 390px, including new `e2e/redesign-visual.spec.ts`).
+  - **Pending / unverified:** DB-backed E2E suites (`npm run test:e2e:db`, `npm run test:e2e:render`, including live DB `application-studio.spec.ts` browser run) and live Supabase visual pass against real records; demo-data removal remains open.
+  - **Conventions for future agents:** Follow `DESIGN.md`; always use semantic CSS tokens (`bg-background`, `bg-card`, `bg-surface-subtle`, `text-primary`, `studio-canvas`, `surface-card`) rather than ad-hoc hex colors or generic purple gradients.
 
 ## Commands (from `apps/web`)
 - Run: `npm run web:cloud` + `npm run worker:cloud` (one worker; restart the worker after studio/worker code changes). Never `dev:all` for real work (local DB is rollback-only).
