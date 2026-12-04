@@ -212,3 +212,10 @@ export function skillForAlias(value: string) {
   const normalized = normalizeSkill(value);
   return skillCatalog.find((skill) => skill.aliases.some((alias) => normalizeSkill(alias) === normalized))?.id ?? null;
 }
+
+/** Catalogue skills mentioned in free text (same matching rules as requirement extraction). */
+export function skillMentions(text: string): { skillId: string; name: string }[] {
+  const found = new Map<string, string>();
+  for (const { skill, pattern } of aliases) if (!found.has(skill.id) && pattern.test(text)) found.set(skill.id, skill.name);
+  return [...found].map(([skillId, name]) => ({ skillId, name }));
+}

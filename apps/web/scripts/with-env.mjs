@@ -31,6 +31,13 @@ for (const key of ["DATABASE_URL", "DIRECT_URL"]) {
     process.exit(2);
   }
 }
+// Settings that are only kept in the worker file but that the web app also needs (to show Gemini
+// as available and to accept Gemini tasks). Only these keys are copied, nothing else from that file.
+const SHARED_WITH_WORKER = ["GEMINI_API_KEY"];
+try {
+  const worker = parse(readFileSync(path.join(path.dirname(file), ".env.worker.local")));
+  for (const key of SHARED_WITH_WORKER) if (worker[key]?.trim() && !vars[key]?.trim()) vars[key] = worker[key];
+} catch { /* no worker file: nothing to share */ }
 const env = { ...vars, ...process.env };
 // The cloud file must win over the local .env that Next would otherwise load for DATABASE_URL.
 for (const key of ["DATABASE_URL", "DIRECT_URL"]) if (vars[key]) env[key] = vars[key];

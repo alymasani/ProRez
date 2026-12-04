@@ -39,6 +39,7 @@ import {
 import { getMutationAvailability } from "@/lib/auth/server-actor";
 import { resolveDataSource } from "@/lib/repositories/source";
 import { BuildProjectButton } from "@/components/projects/build-project-button";
+import { PrepareApplicationButton } from "@/components/studio/prepare-application-button";
 import { requireOwner } from "@/lib/auth/session";
 import { getPrisma } from "@/lib/db/client";
 import { rankJob, recommendationLabels } from "@/lib/recommend/engine";
@@ -129,6 +130,7 @@ async function JobDetail({ params }: { params: PageProps<"/jobs/[jobId]">["param
         description={`${job.company} · ${job.locations.map(formatLocation).join(" · ")}`}
         actions={
           <>
+            {!job.isDemo && resolveDataSource(process.env) === "database" ? <PrepareApplicationButton jobId={job.id} existing={!!application} disabledReason={mutation.enabled ? null : mutation.reason} /> : null}
             {!job.isDemo && resolveDataSource(process.env) === "database" ? <BuildProjectButton jobId={job.id} disabledReason={mutation.enabled ? null : mutation.reason} /> : null}
             <FutureAction variant="default" size="default">Full Build</FutureAction>
             <FutureAction size="default">Quick Apply</FutureAction>
@@ -142,6 +144,11 @@ async function JobDetail({ params }: { params: PageProps<"/jobs/[jobId]">["param
         <PreviewNotice title="Demo posting — actions are not active yet">
           This company and role are fictional. Full Build, Quick Apply, and Skip will start generation workflows in a
           later milestone; nothing is generated or submitted from this page.
+        </PreviewNotice>
+      ) : resolveDataSource(process.env) === "database" ? (
+        <PreviewNotice title="Prepare your application">
+          Use Prepare application to tailor your résumé and cover letter from your verified evidence, check and download them, then apply on the
+          employer&apos;s site. ProRez never submits applications for you.
         </PreviewNotice>
       ) : (
         <PreviewNotice title="Application workflows are not available yet">

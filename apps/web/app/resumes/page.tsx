@@ -6,6 +6,8 @@ import { TableSkeleton } from "@/components/page-skeletons";
 import { PreviewNotice } from "@/components/states";
 import { getJobIndex, getResumes } from "@/lib/data";
 import { toDocumentItems } from "@/lib/documents";
+import { resolveDataSource } from "@/lib/repositories/source";
+import { StudioLibrary } from "@/components/studio/studio-library";
 
 export const metadata: Metadata = { title: "Resumes" };
 
@@ -16,8 +18,13 @@ export default function ResumesPage() {
         title="Resume library"
         description="Every tailored resume version and the job it was created for."
       />
-      <PreviewNotice title="Demo records — no files exist yet">
-        These entries illustrate the library layout. Resume generation and downloads arrive in a later milestone.
+      {resolveDataSource(process.env) === "database" ? (
+        <Suspense fallback={<TableSkeleton label="Loading resumes…" />}>
+          <StudioLibrary kind="resume" />
+        </Suspense>
+      ) : null}
+      <PreviewNotice title="Demo records — no files exist for these">
+        These sample entries from earlier milestones illustrate the layout. Real resumes are prepared in a job&apos;s application workspace.
       </PreviewNotice>
       <Suspense fallback={<TableSkeleton label="Loading resumes…" />}>
         <Library />

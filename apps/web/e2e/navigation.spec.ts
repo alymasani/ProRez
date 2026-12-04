@@ -63,6 +63,22 @@ test.describe("sidebar navigation (desktop)", () => {
     await expect(nav.getByRole("link", { name: "Job discovery" })).toHaveAttribute("aria-current", "page");
     await expect(nav.getByRole("link", { name: "Add a job" })).not.toHaveAttribute("aria-current", "page");
   });
+
+  test("sidebar minimizes and expands on desktop and persists across reload", async ({ page }) => {
+    await page.goto("/");
+    const aside = page.locator("aside");
+    const initialWidth = (await aside.boundingBox())?.width ?? 0;
+    expect(initialWidth).toBeGreaterThan(150);
+
+    await page.getByRole("button", { name: "Minimize sidebar" }).click();
+    await expect(page.getByRole("button", { name: "Expand sidebar" })).toBeVisible();
+    await expect(aside).toHaveCSS("width", "64px");
+
+    await page.reload();
+    await expect(page.getByRole("button", { name: "Expand sidebar" })).toBeVisible();
+    await page.getByRole("button", { name: "Expand sidebar" }).click();
+    await expect(page.getByRole("button", { name: "Minimize sidebar" })).toBeVisible();
+  });
 });
 
 test.describe("mobile navigation", () => {

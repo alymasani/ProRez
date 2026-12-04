@@ -40,7 +40,9 @@ export async function listDocuments(prisma: PrismaClient, userId: string): Promi
 export async function uploadDocument(
   prisma: PrismaClient,
   store: ObjectStore,
-  input: { userId: string; documentId?: string | null; kind: DocumentKind; title: string; jobId?: string | null; applicationId?: string | null; filename: string; declaredType: string; bytes: Uint8Array; status?: "draft" | "saved"; notes?: string },
+  input: { userId: string; documentId?: string | null; kind: DocumentKind; title: string; jobId?: string | null; applicationId?: string | null; filename: string; declaredType: string; bytes: Uint8Array; status?: "draft" | "saved"; notes?: string;
+    /** Milestone 6 exports: "generated" plus export metadata (never user-supplied). */
+    source?: "upload" | "generated"; structured?: Record<string, unknown> },
 ): Promise<MutationResult<{ documentId: string; versionId: string; version: number }>> {
   const v = validateUpload({ filename: input.filename, declaredType: input.declaredType, bytes: input.bytes });
   if (!v.ok) return fail("validation", v.reason, { fieldErrors: { file: v.reason } });
@@ -79,8 +81,8 @@ export async function uploadDocument(
       storageKey = key;
       await tx.careerDocumentVersion.create({
         data: { id: versionId, documentId, version, status: input.status ?? "saved", sha256, sizeBytes: input.bytes.length,
-          mimeType: v.mime, originalFilename: v.filename, storageKey: key,
-          structuredContent: input.notes?.trim() ? { notes: input.notes.trim().slice(0, 10_000) } : undefined },
+          mimeType: v.mime, originalFilename: v.filename, storageKey: key, source: input.source ?? "upload",
+          structuredContent: input.structured ? (input.structured as object) : input.notes?.trim() ? { notes: input.notes.trim().slice(0, 10_000) } : undefined },
       });
       await tx.careerDocument.update({ where: { id: documentId }, data: { updatedAt: new Date() } });
       return { ok: true, value: { documentId, versionId, version } };

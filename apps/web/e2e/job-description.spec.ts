@@ -28,8 +28,8 @@ test.describe("imported job description (database mode)", () => {
     await page.getByRole("link", { name: /Machine Learning Intern\/Co-op/ }).first().click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Machine Learning Intern/Co-op (Winter 2027)");
 
-    // Accurate notices: workflows unavailable, nothing fictional.
-    await expect(page.getByText("Application workflows are not available yet")).toBeVisible();
+    // Accurate notices: the application workspace is offered (Milestone 6), nothing fictional.
+    await expect(page.getByText("Prepare your application")).toBeVisible();
     await expect(page.getByText(/Demo posting|This company and role are fictional|Placeholder address|Fictional score/)).toHaveCount(0);
     await expect(page.getByText("Add skills to compare your experience with this posting.")).toBeVisible();
 

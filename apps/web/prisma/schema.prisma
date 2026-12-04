@@ -625,6 +625,18 @@ model Application {
   isDemo            Boolean           @default(false) @map("is_demo")
   createdAt         DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt         DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+  /// Milestone 6: owner of the preparation workspace (legacy rows: null = instance owner).
+  userId                 String? @map("user_id") @db.Uuid
+  applicationUrl         String? @map("application_url")
+  requisitionId          String? @map("requisition_id")
+  /// Exact approved versions sent to the employer. A trigger pins them once set.
+  submittedResumeId      String? @map("submitted_resume_id")
+  submittedCoverLetterId String? @map("submitted_cover_letter_id")
+
+  user                 AppUser?             @relation(fields: [userId], references: [id], onDelete: SetNull, map: "applications_user_fkey")
+  submittedResume      ResumeArtifact?      @relation("SubmittedResume", fields: [submittedResumeId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "applications_submitted_resume_fkey")
+  submittedCoverLetter CoverLetterArtifact? @relation("SubmittedCoverLetter", fields: [submittedCoverLetterId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "applications_submitted_cover_letter_fkey")
+  documentChecks       DocumentCheck[]
 
   job         JobPosting           @relation(fields: [jobId], references: [id], onDelete: Restrict)
   resume      ResumeArtifact?      @relation("SelectedResume", fields: [resumeId], references: [id], onDelete: SetNull)
@@ -697,6 +709,11 @@ model ApplicationEvent {
   message       String?
   occurredAt    DateTime             @default(now()) @map("occurred_at") @db.Timestamptz(3)
   isDemo        Boolean              @default(false) @map("is_demo")
+  /// manual · system · email (future Gmail tracking) · import
+  source        String               @default("manual")
+  /// Free-form observed recruitment stage (e.g. "Online assessment"), for stages beyond the enum.
+  stage         String?
+  metadata      Json?
 
   application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
 
@@ -735,8 +752,22 @@ model WorkflowRun {
   errorMessage  String?   @map("error_message")
   isDemo        Boolean   @default(false) @map("is_demo")
   createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// Milestone 6 studio tasks (null task = legacy run record).
+  userId          String?   @map("user_id") @db.Uuid
+  /// tailor_resume · regenerate_section · cover_letter · regenerate_paragraph · alignment · export
+  task            String?
+  provider        String?
+  payload         Json?
+  result          Json?
+  dedupeKey       String?   @map("dedupe_key")
+  attempts        Int       @default(0)
+  leaseOwner      String?   @map("lease_owner")
+  leaseExpiresAt  DateTime? @map("lease_expires_at") @db.Timestamptz(3)
+  cancelRequested Boolean   @default(false) @map("cancel_requested")
+  updatedAt       DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  user        AppUser?    @relation(fields: [userId], references: [id], onDelete: Cascade, map: "workflow_runs_user_fkey")
 
   @@index([applicationId, startedAt(sort: Desc)])
   @@index([status])
@@ -778,14 +809,27 @@ model ResumeArtifact {
   storageKey        String?          @map("storage_key")
   isDemo            Boolean          @default(false) @map("is_demo")
   createdAt         DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// Milestone 6: one row = one immutable studio version (trigger-enforced once content is set).
+  userId             String?   @map("user_id") @db.Uuid
+  content            Json?
+  contentHash        String?   @map("content_hash")
+  /// master · ai_proposal · manual · restore
+  source             String?
+  parentId           String?   @map("parent_id")
+  jobDescriptionHash String?   @map("job_description_hash")
+  approvedAt         DateTime? @map("approved_at") @db.Timestamptz(3)
+  approval           Json?
 
   application Application? @relation("ApplicationResumes", fields: [applicationId], references: [id], onDelete: SetNull)
   job         JobPosting?  @relation(fields: [jobId], references: [id], onDelete: SetNull)
   selectedBy  Application? @relation("SelectedResume")
+  submittedBy Application[] @relation("SubmittedResume")
+  user        AppUser?     @relation(fields: [userId], references: [id], onDelete: Cascade, map: "resume_artifacts_user_fkey")
 
   @@unique([applicationId, version])
   @@index([jobId])
   @@index([createdAt(sort: Desc)])
+  @@index([userId, applicationId], map: "resume_artifacts_user_idx")
   @@map("resume_artifacts")
 }
 
@@ -802,14 +846,27 @@ model CoverLetterArtifact {
   storageKey       String?          @map("storage_key")
   isDemo           Boolean          @default(false) @map("is_demo")
   createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// Milestone 6: one row = one immutable studio version (trigger-enforced once content is set).
+  userId             String?   @map("user_id") @db.Uuid
+  content            Json?
+  contentHash        String?   @map("content_hash")
+  /// ai · ai_paragraph · manual · restore
+  source             String?
+  parentId           String?   @map("parent_id")
+  jobDescriptionHash String?   @map("job_description_hash")
+  approvedAt         DateTime? @map("approved_at") @db.Timestamptz(3)
+  approval           Json?
 
   application Application? @relation("ApplicationCoverLetters", fields: [applicationId], references: [id], onDelete: SetNull)
   job         JobPosting?  @relation(fields: [jobId], references: [id], onDelete: SetNull)
   selectedBy  Application? @relation("SelectedCoverLetter")
+  submittedBy Application[] @relation("SubmittedCoverLetter")
+  user        AppUser?     @relation(fields: [userId], references: [id], onDelete: Cascade, map: "cover_letter_artifacts_user_fkey")
 
   @@unique([applicationId, version])
   @@index([jobId])
   @@index([createdAt(sort: Desc)])
+  @@index([userId, applicationId], map: "cover_letter_artifacts_user_idx")
   @@map("cover_letter_artifacts")
 }
 
@@ -1370,6 +1427,13 @@ model AppUser {
   telegramTokens      TelegramLinkToken[]
   notificationPrefs   NotificationPreferences?
   outbox              NotificationOutbox[]
+  masterResume        MasterResume?
+  accomplishments     ResumeAccomplishment[]
+  applications        Application[]
+  workflowRuns        WorkflowRun[]
+  resumeArtifacts     ResumeArtifact[]
+  coverLetters        CoverLetterArtifact[]
+  documentChecks      DocumentCheck[]
 
   @@map("app_users")
 }
@@ -1517,8 +1581,9 @@ model Experience {
   createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  user     AppUser         @relation(fields: [userId], references: [id], onDelete: Cascade, map: "experiences_user_fkey")
-  evidence SkillEvidence[]
+  user            AppUser                @relation(fields: [userId], references: [id], onDelete: Cascade, map: "experiences_user_fkey")
+  evidence        SkillEvidence[]
+  accomplishments ResumeAccomplishment[]
 
   @@unique([userId, sourceRef], map: "experiences_owner_source_key")
   @@unique([id, userId], map: "experiences_id_owner_key")
@@ -1997,4 +2062,74 @@ model ProjectAiUsage {
 
   @@index([userId, createdAt], map: "project_ai_usage_user_created_idx")
   @@map("project_ai_usage")
+}
+
+// ---------------------------------------------------------------------------
+// Milestone 6: Application Preparation Studio
+// ---------------------------------------------------------------------------
+
+/// Master résumé header and summary (experiences, accomplishments and skills live in their own tables).
+model MasterResume {
+  userId            String   @id @map("user_id") @db.Uuid
+  fullName          String   @default("") @map("full_name")
+  headline          String   @default("")
+  email             String   @default("")
+  phone             String   @default("")
+  location          String   @default("")
+  links             Json     @default("[]")
+  summary           String   @default("")
+  awards            Json     @default("[]")
+  letterPreferences Json     @default("{}") @map("letter_preferences")
+  version           Int      @default(1)
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user AppUser @relation(fields: [userId], references: [id], onDelete: Cascade, map: "master_resumes_user_fkey")
+
+  @@map("master_resumes")
+}
+
+/// One factual accomplishment (résumé bullet) backed by an experience.
+model ResumeAccomplishment {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId       String   @map("user_id") @db.Uuid
+  experienceId String   @map("experience_id") @db.Uuid
+  text         String
+  /// verified · needs_verification · unverified (AI-assisted project evidence)
+  verification String   @default("verified")
+  note         String   @default("")
+  tags         String[] @default([])
+  position     Int      @default(0)
+  archived     Boolean  @default(false)
+  source       String   @default("manual")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user       AppUser    @relation(fields: [userId], references: [id], onDelete: Cascade, map: "resume_accomplishments_user_fkey")
+  experience Experience @relation(fields: [experienceId, userId], references: [id, userId], onDelete: Cascade, map: "resume_accomplishments_experience_fkey")
+
+  @@index([experienceId, position], map: "resume_accomplishments_experience_idx")
+  @@index([userId], map: "resume_accomplishments_user_idx")
+  @@map("resume_accomplishments")
+}
+
+/// Cached ATS/alignment analysis for one document version against one job-description version.
+model DocumentCheck {
+  id                 String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId             String   @map("user_id") @db.Uuid
+  applicationId      String   @map("application_id")
+  artifactKind       String   @map("artifact_kind")
+  artifactId         String   @map("artifact_id")
+  kind               String
+  provider           String
+  jobDescriptionHash String   @map("job_description_hash")
+  schemaVersion      Int      @map("schema_version")
+  result             Json
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user        AppUser     @relation(fields: [userId], references: [id], onDelete: Cascade, map: "document_checks_user_fkey")
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade, map: "document_checks_application_fkey")
+
+  @@unique([artifactId, kind, provider, jobDescriptionHash, schemaVersion], map: "document_checks_inputs_key")
+  @@map("document_checks")
 }

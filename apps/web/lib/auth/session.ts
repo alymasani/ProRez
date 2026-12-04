@@ -12,7 +12,7 @@ import { redirect } from "next/navigation";
 import { getPrisma } from "../db/client";
 import { createSupabaseClient, supabaseConfigFromEnv, type SupabaseSession } from "../supabase/rest";
 import { ensureAppUser, LOCAL_OWNER_ID, ownerEmails, type Viewer } from "./accounts";
-import { authMode, SESSION_COOKIES } from "./mode";
+import { authMode, cookieSecure, SESSION_COOKIES } from "./mode";
 
 const CACHE_MS = 60_000;
 const cache = new Map<string, { viewer: Viewer; until: number }>();
@@ -61,11 +61,14 @@ export async function requireOwner(): Promise<Viewer> {
   return viewer;
 }
 
-const secure = () => process.env.NODE_ENV === "production" || process.env.PROREZ_COOKIE_SECURE === "true";
+const secure = async () => {
+  const h = await headers();
+  return cookieSecure(process.env, h.get("x-forwarded-host") ?? h.get("host"), h.get("x-forwarded-proto") ?? "http");
+};
 
 export async function writeSessionCookies(session: SupabaseSession): Promise<void> {
   const c = await cookies();
-  const opts = { httpOnly: true, sameSite: "lax" as const, secure: secure(), path: "/" };
+  const opts = { httpOnly: true, sameSite: "lax" as const, secure: await secure(), path: "/" };
   c.set(SESSION_COOKIES.access, session.accessToken, { ...opts, maxAge: Math.max(60, session.expiresAt - Math.floor(Date.now() / 1000)) });
   c.set(SESSION_COOKIES.refresh, session.refreshToken, { ...opts, maxAge: 60 * 60 * 24 * 30 });
 }

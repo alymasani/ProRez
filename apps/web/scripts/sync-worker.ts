@@ -20,6 +20,7 @@ import { extractionLimitsFromEnv } from "../lib/careers/limits";
 import { revalidationConfigFromEnv, runDueRevalidations } from "../lib/careers/revalidate";
 import { startCareerAutomation } from "../lib/telegram/worker";
 import { startProjectWorker } from "../lib/projects/runner";
+import { startStudioWorker } from "../lib/studio/worker";
 import { createSafeSiteFetcher } from "../lib/discovery/net";
 
 async function main() {
@@ -58,12 +59,14 @@ async function main() {
   const career = startCareerAutomation(prisma, owner, consoleLogger);
   // Milestone 5 Project Builder lane: planning tasks, sandboxed executions, publication (acts only on queued work).
   const projects = process.env.PROREZ_PROJECT_BUILDER_ENABLED === "false" ? null : startProjectWorker(prisma, owner, consoleLogger);
+  // Milestone 6 Application Studio lane: user-initiated tailoring, cover letters, alignment, PDF/DOCX export.
+  const studio = process.env.PROREZ_STUDIO_ENABLED === "false" ? null : startStudioWorker(prisma, owner, consoleLogger);
   let signals = 0;
   const shutdown = (signal: string) => {
     signals++;
     if (signals > 1) process.exit(1); // second Ctrl+C: leave now; leases expire on their own
     consoleLogger("signal", { signal });
-    void Promise.all([worker.stop(), career.stop(), projects?.stop()]).finally(() => prisma.$disconnect().finally(() => process.exit(0)));
+    void Promise.all([worker.stop(), career.stop(), projects?.stop(), studio?.stop()]).finally(() => prisma.$disconnect().finally(() => process.exit(0)));
   };
   process.on("SIGINT", () => shutdown("SIGINT"));
   process.on("SIGTERM", () => shutdown("SIGTERM"));

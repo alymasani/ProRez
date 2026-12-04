@@ -90,12 +90,13 @@ export function createPrismaRepository(prisma: PrismaClient): DataRepository {
     },
 
     async listResumes() {
-      const rows = await prisma.resumeArtifact.findMany({ orderBy: { id: "asc" } });
+      // Legacy metadata rows only; Milestone 6 studio versions (user_id set) are listed by the Studio library.
+      const rows = await prisma.resumeArtifact.findMany({ where: { userId: null }, orderBy: { id: "asc" } });
       return rows.map(toResume);
     },
 
     async listCoverLetters() {
-      const rows = await prisma.coverLetterArtifact.findMany({ orderBy: { id: "asc" } });
+      const rows = await prisma.coverLetterArtifact.findMany({ where: { userId: null }, orderBy: { id: "asc" } });
       return rows.map(toCoverLetter);
     },
 

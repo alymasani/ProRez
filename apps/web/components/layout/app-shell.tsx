@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 import { FlaskConical } from "lucide-react";
 import { Brand } from "@/components/layout/brand";
+import { DesktopSidebar } from "@/components/layout/desktop-sidebar";
 import { MobileNav } from "@/components/layout/mobile-nav";
-import { NavLinks } from "@/components/layout/nav";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { authMode } from "@/lib/auth/mode";
 import { getMutationAvailability } from "@/lib/auth/server-actor";
@@ -48,16 +48,9 @@ export function AppShell({ children }: { children: ReactNode }) {
         Skip to content
       </a>
 
-      <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col gap-6 border-r border-sidebar-border bg-sidebar px-3 py-4 lg:flex">
-        <div className="flex items-center justify-between px-1">
-          <Brand />
-          <ThemeToggle />
-        </div>
-        <div className="flex-1 overflow-y-auto">
-          <NavLinks />
-        </div>
+      <DesktopSidebar>
         <DemoModeNote />
-      </aside>
+      </DesktopSidebar>
 
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-2 border-b bg-background/85 px-4 backdrop-blur lg:hidden">
@@ -76,7 +69,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           {modeNotice().short}
         </div>
 
-        <main id="main" className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+        <main id="main" className="mx-auto w-full max-w-[1640px] flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
           {children}
         </main>
       </div>

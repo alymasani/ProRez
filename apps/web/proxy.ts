@@ -6,7 +6,7 @@
  * this file is not a security boundary on its own.
  */
 import { NextResponse, type NextRequest } from "next/server";
-import { authMode, isPublicPath, jwtExpiry, SESSION_COOKIES } from "@/lib/auth/mode";
+import { authMode, cookieSecure, isPublicPath, jwtExpiry, SESSION_COOKIES } from "@/lib/auth/mode";
 import { createSupabaseClient, supabaseConfigFromEnv } from "@/lib/supabase/rest";
 
 export async function proxy(request: NextRequest) {
@@ -23,7 +23,7 @@ export async function proxy(request: NextRequest) {
       try {
         const session = await createSupabaseClient(config).refresh(refresh);
         const res = NextResponse.next();
-        const secure = process.env.NODE_ENV === "production" || process.env.PROREZ_COOKIE_SECURE === "true";
+        const secure = cookieSecure(process.env, request.headers.get("host"), request.nextUrl.protocol.replace(":", ""));
         const opts = { httpOnly: true, sameSite: "lax" as const, secure, path: "/" };
         res.cookies.set(SESSION_COOKIES.access, session.accessToken, { ...opts, maxAge: Math.max(60, session.expiresAt - Math.floor(Date.now() / 1000)) });
         res.cookies.set(SESSION_COOKIES.refresh, session.refreshToken, { ...opts, maxAge: 60 * 60 * 24 * 30 });

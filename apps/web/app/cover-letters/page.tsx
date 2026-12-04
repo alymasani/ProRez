@@ -6,6 +6,8 @@ import { TableSkeleton } from "@/components/page-skeletons";
 import { PreviewNotice } from "@/components/states";
 import { getCoverLetters, getJobIndex } from "@/lib/data";
 import { toDocumentItems } from "@/lib/documents";
+import { resolveDataSource } from "@/lib/repositories/source";
+import { StudioLibrary } from "@/components/studio/studio-library";
 
 export const metadata: Metadata = { title: "Cover letters" };
 
@@ -16,8 +18,13 @@ export default function CoverLettersPage() {
         title="Cover letter library"
         description="Tailored cover letters, their tone, and the job each was written for."
       />
-      <PreviewNotice title="Demo records — no files exist yet">
-        These entries illustrate the library layout. Cover letter generation and downloads arrive in a later milestone.
+      {resolveDataSource(process.env) === "database" ? (
+        <Suspense fallback={<TableSkeleton label="Loading cover letters…" />}>
+          <StudioLibrary kind="cover_letter" />
+        </Suspense>
+      ) : null}
+      <PreviewNotice title="Demo records — no files exist for these">
+        These sample entries from earlier milestones illustrate the layout. Real cover letters are prepared in a job&apos;s application workspace.
       </PreviewNotice>
       <Suspense fallback={<TableSkeleton label="Loading cover letters…" />}>
         <Library />

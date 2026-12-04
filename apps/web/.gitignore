@@ -50,3 +50,6 @@ next-env.d.ts
 # prisma
 /lib/generated/
 !.env.example
+
+# ATS-1 independent PDF extractor (pdfminer.six venv; see docs/ATS_ENGINE.md)
+.venv-ats/
