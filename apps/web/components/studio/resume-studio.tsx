@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type ReactNode } from "react";
-import { ChevronDown, Eye, SlidersHorizontal, Sparkles } from "lucide-react";
+import { ChevronDown, Eye, Lock, SlidersHorizontal, Sparkles } from "lucide-react";
 import { ActionForm } from "@/components/action-form";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -47,21 +47,27 @@ function Accordion({
   return (
     <section
       id={`studio-sec-${id}`}
-      className={`border-b py-3 last:border-b-0 ${tone === "attention" ? "rounded-md border border-amber-500/40 bg-amber-500/10 px-3" : ""}`}
+      className={`border-b border-border/80 py-3 last:border-b-0 ${
+        tone === "attention"
+          ? "rounded-lg border border-amber-600/35 bg-amber-500/[0.07] px-3"
+          : ""
+      }`}
     >
       <button
         type="button"
         aria-expanded={open}
         onClick={onToggle}
-        className="flex w-full items-start justify-between gap-2 rounded-sm text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        className="group flex w-full items-start justify-between gap-2 rounded-sm py-0.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
       >
         <span className="min-w-0">
-          <span className="block text-sm font-semibold leading-5 text-foreground">{title}</span>
-          {hint ? <span className="mt-0.5 block text-xs leading-4 text-muted-foreground">{hint}</span> : null}
+          <span className="block text-[13.5px] font-semibold leading-5 text-foreground transition-colors group-hover:text-primary">
+            {title}
+          </span>
+          {hint ? <span className="mt-0.5 block text-[11.5px] leading-4 text-muted-foreground">{hint}</span> : null}
         </span>
         <ChevronDown
           aria-hidden="true"
-          className={`mt-0.5 size-4 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none ${open ? "rotate-180" : ""}`}
+          className={`mt-0.5 size-4 shrink-0 text-muted-foreground transition-transform duration-150 motion-reduce:transition-none ${open ? "rotate-180" : ""}`}
         />
       </button>
       {children ? <div hidden={!open} className="mt-3 space-y-3">{children}</div> : null}
@@ -146,28 +152,39 @@ export function ResumeStudio({ ws, base }: { ws: Workspace; base: string }) {
       const unused = x?.accomplishments.filter((a) => !a.archived && !e.bullets.some((b) => b.sourceIds.includes(a.id))) ?? [];
       const entryAdded = addedEntrySet.has(e.experienceId);
       return (
-        <fieldset key={e.experienceId} className={`space-y-2 rounded-md border p-2.5 ${entryAdded ? "border-emerald-500/45 bg-emerald-500/5" : "bg-card/40"}`}>
+        <fieldset
+          key={e.experienceId}
+          className={`space-y-2.5 rounded-lg border p-3 ${
+            entryAdded
+              ? "border-emerald-500/45 bg-emerald-500/[0.04]"
+              : "border-border/80 bg-surface-subtle/40"
+          }`}
+        >
           <input type="hidden" name={`present:${e.experienceId}`} value="1" />
-          <legend className="flex flex-wrap items-center gap-1.5 px-1 text-xs font-semibold">
+          <legend className="flex flex-wrap items-center gap-1.5 px-1 text-xs font-semibold text-foreground">
             <span>{e.title}</span>
             {e.organization ? <span className="font-normal text-muted-foreground">— {e.organization}</span> : null}
             {entryAdded ? <Badge variant="success">Added</Badge> : null}
-            {e.locked ? <Badge variant="secondary">Locked</Badge> : null}
+            {e.locked ? (
+              <Badge variant="secondary">
+                <Lock className="size-2.5" aria-hidden="true" /> Locked
+              </Badge>
+            ) : null}
           </legend>
-          <div className="flex flex-wrap items-center gap-3 text-xs">
-            <label className="flex items-center gap-1.5">
-              <input type="checkbox" name={`inc:${e.experienceId}`} defaultChecked /> Include
+          <div className="flex flex-wrap items-center gap-3 rounded-md border border-border/60 bg-card px-2.5 py-1.5 text-[11.5px]">
+            <label className="flex items-center gap-1.5 font-medium text-foreground">
+              <input type="checkbox" name={`inc:${e.experienceId}`} defaultChecked className="accent-primary" /> Include
             </label>
-            <label className="flex items-center gap-1.5">
-              <input type="checkbox" name={`locke:${e.experienceId}`} defaultChecked={!!e.locked} /> Lock entry
+            <label className="flex items-center gap-1.5 text-muted-foreground">
+              <input type="checkbox" name={`locke:${e.experienceId}`} defaultChecked={!!e.locked} className="accent-primary" /> Lock entry
             </label>
-            <label className="flex items-center gap-1.5">
+            <label className="ml-auto flex items-center gap-1.5 text-muted-foreground">
               Order
               <input
                 type="number"
                 name={`ord:${e.experienceId}`}
                 defaultValue={index}
-                className="h-7 w-14 rounded border bg-background px-1.5 text-xs"
+                className="h-6.5 w-12 rounded border border-input bg-background px-1.5 text-center font-mono text-xs tabular-nums"
               />
             </label>
           </div>
@@ -176,14 +193,36 @@ export function ResumeStudio({ ws, base }: { ws: Workspace; base: string }) {
             const isUpdated = updatedBulletSet.has(b.id);
             const changed = isAdded || isUpdated;
             return (
-              <div key={b.id} className={`space-y-1 ${changed ? "rounded-md border border-emerald-500/40 bg-emerald-500/5 p-1.5" : ""}`}>
-                <div className="flex items-start gap-1.5">
-                  <input type="checkbox" name={`bi:${e.experienceId}:${b.id}`} defaultChecked aria-label="Keep bullet" className="mt-2" />
-                  <AutoTextarea name={`bt:${e.experienceId}:${b.id}`} defaultValue={b.text} aria-label="Bullet text" className="text-xs" />
+              <div
+                key={b.id}
+                className={`space-y-1.5 ${
+                  changed ? "rounded-md border border-emerald-500/40 bg-emerald-500/[0.05] p-2" : ""
+                }`}
+              >
+                <div className="flex items-start gap-2">
+                  <input
+                    type="checkbox"
+                    name={`bi:${e.experienceId}:${b.id}`}
+                    defaultChecked
+                    aria-label="Keep bullet"
+                    className="mt-2 accent-primary"
+                  />
+                  <AutoTextarea
+                    name={`bt:${e.experienceId}:${b.id}`}
+                    defaultValue={b.text}
+                    aria-label="Bullet text"
+                    className="text-xs leading-relaxed"
+                  />
                 </div>
-                <div className="flex flex-wrap items-center justify-between gap-2 pl-5">
+                <div className="flex flex-wrap items-center justify-between gap-2 pl-5.5">
                   <label className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                    <input type="checkbox" name={`lockb:${e.experienceId}:${b.id}`} defaultChecked={!!b.locked} /> Lock bullet
+                    <input
+                      type="checkbox"
+                      name={`lockb:${e.experienceId}:${b.id}`}
+                      defaultChecked={!!b.locked}
+                      className="accent-primary"
+                    />{" "}
+                    Lock bullet
                   </label>
                   {changed ? <Badge variant="success">{isAdded ? "Added" : "Updated"}</Badge> : null}
                 </div>
@@ -192,7 +231,11 @@ export function ResumeStudio({ ws, base }: { ws: Workspace; base: string }) {
           })}
           {unused.length ? (
             <Field label="Add bullets from master résumé">
-              <select multiple name={`addacc:${e.experienceId}`} className="min-h-16 w-full rounded-md border bg-background p-1 text-xs">
+              <select
+                multiple
+                name={`addacc:${e.experienceId}`}
+                className="min-h-16 w-full rounded-md border border-input bg-card p-1.5 text-xs"
+              >
                 {unused.map((a) => (
                   <option key={a.id} value={a.id}>
                     {a.verification !== "verified" ? `[${a.verification === "unverified" ? "unverified" : "verify"}] ` : ""}
@@ -217,14 +260,14 @@ export function ResumeStudio({ ws, base }: { ws: Workspace; base: string }) {
   const leftEditor = (
     <div
       ref={editorRef}
-      className="space-y-3 rounded-lg border bg-card/30 p-3.5 xl:max-h-[calc(100vh-8rem)] xl:overflow-y-auto"
+      className="surface-card space-y-3 rounded-xl border border-border bg-card p-4 xl:max-h-[calc(100vh-8.5rem)] xl:overflow-y-auto"
       aria-label="Résumé editor"
     >
       {/* Version header */}
-      <header className="space-y-2 border-b pb-3">
+      <header className="space-y-2 border-b border-border/80 pb-3.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="flex flex-wrap items-center gap-1.5 text-base font-semibold">
-            Résumé v{r.row.version}
+          <h2 className="flex flex-wrap items-center gap-1.5 text-[15px] font-semibold tracking-[-0.015em]">
+            <span className="font-mono">Résumé v{r.row.version}</span>
             {approved ? <Badge variant="success">Approved</Badge> : <Badge variant="warning">Draft</Badge>}
             {exported ? <Badge variant="info">Exported</Badge> : null}
             {ws.app.submittedResumeId === r.row.id ? <Badge variant="info">Submitted</Badge> : null}
@@ -242,13 +285,13 @@ export function ResumeStudio({ ws, base }: { ws: Workspace; base: string }) {
         {fuller ? (
           <p className="text-xs">
             v{fuller.version} has {count(fuller.bullets, "bullet", "bullets")}.{" "}
-            <Link className="font-medium underline underline-offset-2" href={`${base}&resume=${fuller.id}`}>
+            <Link className="font-medium text-primary underline underline-offset-2" href={`${base}&resume=${fuller.id}`}>
               Open v{fuller.version}
             </Link>
           </p>
         ) : null}
         {r.stale ? (
-          <p className="text-xs text-amber-700 dark:text-amber-300" role="status">
+          <p className="rounded-md border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-xs text-amber-800 dark:text-amber-300" role="status">
             Job description changed after this version was created.
           </p>
         ) : null}
@@ -258,7 +301,7 @@ export function ResumeStudio({ ws, base }: { ws: Workspace; base: string }) {
       {r.recentChanges && r.recentChanges.items.length > 0 ? (
         <section
           aria-label="Changes in current version"
-          className="space-y-2 rounded-md border border-emerald-500/40 bg-emerald-500/10 p-2.5 text-xs"
+          className="space-y-2 rounded-lg border border-emerald-500/35 bg-emerald-500/[0.06] p-3 text-xs"
         >
           <div className="flex flex-wrap items-center justify-between gap-1.5">
             <span className="font-semibold text-foreground">
@@ -268,13 +311,13 @@ export function ResumeStudio({ ws, base }: { ws: Workspace; base: string }) {
               <Badge variant="success">v{r.parentVersion} → v{r.row.version}</Badge>
             ) : null}
           </div>
-          <ul className="space-y-1.5">
+          <ul className="space-y-1">
             {r.recentChanges.items.slice(0, 8).map((item, idx) => (
               <li key={`${item.section}-${item.kind}-${idx}`}>
                 <button
                   type="button"
                   onClick={() => navigateToSection(item.section)}
-                  className="flex w-full items-start gap-2 rounded px-1.5 py-1 text-left transition-colors hover:bg-background/50 focus-visible:outline-2 focus-visible:outline-ring"
+                  className="flex w-full items-start gap-2 rounded-md px-2 py-1 text-left transition-colors hover:bg-card/80 focus-visible:outline-2 focus-visible:outline-ring"
                 >
                   <Badge variant={item.kind === "removed" ? "warning" : "success"} className="mt-0.5 shrink-0">
                     {item.kind === "added" ? "Added" : item.kind === "removed" ? "Removed" : "Updated"}
@@ -329,7 +372,9 @@ export function ResumeStudio({ ws, base }: { ws: Workspace; base: string }) {
         onInput={() => setDirtyVersionId(r.row.id)}
         onChange={() => setDirtyVersionId(r.row.id)}
       >
-        <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Edit manually</p>
+        <p className="mb-1 text-[10.5px] font-semibold tracking-[0.08em] text-muted-foreground uppercase">
+          Edit manually
+        </p>
         <ActionForm action={studioAction} submit="Save as new version" onSuccess={onVersionCreated}>
           <Hidden values={{ intent: "save_resume", parentId: r.row.id, awardsShown: "1", locksShown: "1" }} />
 
@@ -340,14 +385,19 @@ export function ResumeStudio({ ws, base }: { ws: Workspace; base: string }) {
             open={open.contact}
             onToggle={() => toggle("contact")}
           >
-            <div className="space-y-1 rounded border bg-background/60 p-2.5 text-xs">
-              <p className="font-medium">{r.content.header.name}</p>
-              <p className="text-muted-foreground">{[r.content.header.email, r.content.header.phone, r.content.header.location].filter(Boolean).join(" · ") || "No contact fields set"}</p>
+            <div className="space-y-1 rounded-md border border-border/80 bg-surface-subtle/50 p-3 text-xs">
+              <p className="font-semibold text-foreground">{r.content.header.name}</p>
+              <p className="text-muted-foreground">
+                {[r.content.header.email, r.content.header.phone, r.content.header.location].filter(Boolean).join(" · ") ||
+                  "No contact fields set"}
+              </p>
               {r.content.header.links.length ? (
-                <p className="truncate text-muted-foreground">{r.content.header.links.map((l) => l.url).join(" · ")}</p>
+                <p className="truncate font-mono text-[11px] text-muted-foreground">
+                  {r.content.header.links.map((l) => l.url).join(" · ")}
+                </p>
               ) : null}
               <p className="pt-1">
-                <Link href="/resumes/master" className="font-medium text-primary underline underline-offset-2">
+                <Link href="/resumes/master" className="font-medium text-primary underline-offset-2 hover:underline">
                   Edit contact details in Master Résumé →
                 </Link>
               </p>
@@ -362,7 +412,7 @@ export function ResumeStudio({ ws, base }: { ws: Workspace; base: string }) {
             onToggle={() => toggle("summary")}
           >
             <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <input type="checkbox" name="lock:summary" defaultChecked={!!r.content.locks?.summary} /> Lock summary during AI edits
+              <input type="checkbox" name="lock:summary" defaultChecked={!!r.content.locks?.summary} className="accent-primary" /> Lock summary during AI edits
             </label>
             <Field label="Summary (leave empty to omit)">
               <AutoTextarea
@@ -411,13 +461,13 @@ export function ResumeStudio({ ws, base }: { ws: Workspace; base: string }) {
             onToggle={() => toggle("skills")}
           >
             {r.recentChanges?.addedSkills.length ? (
-              <div className="flex flex-wrap items-center gap-1.5 rounded border border-emerald-500/40 bg-emerald-500/10 px-2 py-1.5 text-[11px]">
+              <div className="flex flex-wrap items-center gap-1.5 rounded-md border border-emerald-500/35 bg-emerald-500/[0.06] px-2.5 py-1.5 text-[11px]">
                 <Badge variant="success">Added</Badge>
                 <span className="text-foreground">{r.recentChanges.addedSkills.join(", ")}</span>
               </div>
             ) : null}
             <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <input type="checkbox" name="lock:skills" defaultChecked={!!r.content.locks?.skills} /> Lock skills during AI edits
+              <input type="checkbox" name="lock:skills" defaultChecked={!!r.content.locks?.skills} className="accent-primary" /> Lock skills during AI edits
             </label>
             <Field label="Technical skills" hint="One group per line, as Group: item, item">
               <AutoTextarea
@@ -437,10 +487,10 @@ export function ResumeStudio({ ws, base }: { ws: Workspace; base: string }) {
           >
             {ws.evidence.awards.length ? (
               <Field label="Awards">
-                <div className="grid gap-1 text-xs">
+                <div className="grid gap-1.5 text-xs">
                   {ws.evidence.awards.map((a) => (
                     <label key={a.text} className="flex items-start gap-2">
-                      <input type="checkbox" name="award" value={a.text} defaultChecked={r.content.awards.includes(a.text)} className="mt-0.5" />
+                      <input type="checkbox" name="award" value={a.text} defaultChecked={r.content.awards.includes(a.text)} className="mt-0.5 accent-primary" />
                       <span>
                         {a.text} {a.verification !== "verified" ? <Badge variant="warning">verify</Badge> : null}
                       </span>
@@ -452,10 +502,10 @@ export function ResumeStudio({ ws, base }: { ws: Workspace; base: string }) {
 
             {unusedExperiences.length ? (
               <Field label="Add entries from your master résumé">
-                <div className="grid gap-1 text-xs">
+                <div className="grid gap-1.5 text-xs">
                   {unusedExperiences.map((x) => (
                     <label key={x.id} className="flex items-start gap-2">
-                      <input type="checkbox" name="addexp" value={x.id} className="mt-0.5" />
+                      <input type="checkbox" name="addexp" value={x.id} className="mt-0.5 accent-primary" />
                       <span>
                         {x.role || x.title}
                         {x.organization ? `, ${x.organization}` : ""}{" "}
@@ -476,13 +526,13 @@ export function ResumeStudio({ ws, base }: { ws: Workspace; base: string }) {
             onToggle={() => toggle("formatting")}
           >
             <Field label="Page limit">
-              <select name="pageLimit" defaultValue={String(r.content.pageLimit)} className="h-8 w-44 rounded-md border bg-background px-2 text-xs">
+              <select name="pageLimit" defaultValue={String(r.content.pageLimit)} className="h-8.5 w-44 rounded-md border border-input bg-card px-2.5 text-xs">
                 <option value="1">1 page (recommended)</option>
                 <option value="2">2 pages</option>
               </select>
             </Field>
             <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <input type="checkbox" name="lock:order" defaultChecked={!!r.content.locks?.order} /> Lock section &amp; entry order during AI edits
+              <input type="checkbox" name="lock:order" defaultChecked={!!r.content.locks?.order} className="accent-primary" /> Lock section &amp; entry order during AI edits
             </label>
           </Accordion>
         </ActionForm>
@@ -498,9 +548,17 @@ export function ResumeStudio({ ws, base }: { ws: Workspace; base: string }) {
       >
         <ol className="space-y-1.5 text-xs">
           {ws.resumes.map((v) => (
-            <li key={v.id} className="flex flex-wrap items-center justify-between gap-2 rounded border bg-background/60 px-2 py-1.5">
+            <li
+              key={v.id}
+              className={`flex flex-wrap items-center justify-between gap-2 rounded-md border px-2.5 py-2 ${
+                v.id === r.row.id ? "border-primary/40 bg-accent/40" : "border-border/80 bg-surface-subtle/40"
+              }`}
+            >
               <span className="flex flex-wrap items-center gap-1.5">
-                <Link className={`underline underline-offset-2 ${v.id === r.row.id ? "font-semibold" : ""}`} href={`${base}&resume=${v.id}`}>
+                <Link
+                  className={`font-mono underline-offset-2 hover:underline ${v.id === r.row.id ? "font-semibold text-primary" : "text-foreground"}`}
+                  href={`${base}&resume=${v.id}`}
+                >
                   v{v.version}
                 </Link>
                 <span className="text-muted-foreground">{count(v.entries, "entry", "entries")}, {count(v.bullets, "bullet", "bullets")}</span>
@@ -541,7 +599,7 @@ export function ResumeStudio({ ws, base }: { ws: Workspace; base: string }) {
 
   const rightAssistant = (
     <div
-      className="min-w-0 rounded-lg border bg-card/30 p-3.5 xl:max-h-[calc(100vh-8rem)] xl:overflow-y-auto"
+      className="surface-card min-w-0 rounded-xl border border-border bg-card p-4 xl:max-h-[calc(100vh-8.5rem)] xl:overflow-y-auto"
       aria-label="ATS analysis and AI assistant"
     >
       <AtsAssistantPanel ws={ws} onNavigateSection={navigateToSection} onVersionCreated={onVersionCreated} />
@@ -558,18 +616,31 @@ export function ResumeStudio({ ws, base }: { ws: Workspace; base: string }) {
   return (
     <div className="space-y-4">
       {pendingProposal ? (
-        <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/50 bg-primary/10 px-3 py-2 text-sm">
-          <span>
-            <span className="font-semibold">AI proposal ready: {pendingProposal.proposal.changes.length} change{pendingProposal.proposal.changes.length === 1 ? "" : "s"}.</span>{" "}
-            <span className="text-muted-foreground">Your résumé is unchanged until you review them and click “Apply accepted changes to résumé”.</span>
+        <div
+          role="status"
+          className="surface-card flex flex-wrap items-center justify-between gap-3 rounded-lg border border-primary/40 bg-accent/60 px-4 py-2.5 text-[13.5px]"
+        >
+          <span className="flex flex-wrap items-center gap-1.5">
+            <Sparkles className="size-4 text-primary" aria-hidden="true" />
+            <span className="font-semibold text-foreground">
+              AI proposal ready: {pendingProposal.proposal.changes.length} change{pendingProposal.proposal.changes.length === 1 ? "" : "s"}.
+            </span>
+            <span className="text-muted-foreground">
+              Your résumé is unchanged until you review them and click “Apply accepted changes to résumé”.
+            </span>
           </span>
           <Button type="button" size="sm" onClick={reviewProposal}>Review changes</Button>
         </div>
       ) : null}
+
       <TemplatePicker thumbnails={r.previews} columns={5} />
 
       {/* Responsive panel switcher for screens narrower than xl */}
-      <div className="flex items-center gap-1 rounded-lg border bg-card/60 p-1 xl:hidden" role="tablist" aria-label="Studio panels">
+      <div
+        className="flex items-center gap-1 rounded-lg border border-border bg-surface-subtle p-1 xl:hidden"
+        role="tablist"
+        aria-label="Studio panels"
+      >
         {([
           ["editor", "Editor", SlidersHorizontal],
           ["preview", "Preview", Eye],
@@ -582,7 +653,9 @@ export function ResumeStudio({ ws, base }: { ws: Workspace; base: string }) {
             aria-selected={mobilePane === id}
             onClick={() => setMobilePane(id)}
             className={`flex flex-1 items-center justify-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${
-              mobilePane === id ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"
+              mobilePane === id
+                ? "bg-card text-foreground shadow-xs"
+                : "text-muted-foreground hover:text-foreground"
             }`}
           >
             <Icon className="size-3.5" aria-hidden="true" />
@@ -592,7 +665,7 @@ export function ResumeStudio({ ws, base }: { ws: Workspace; base: string }) {
       </div>
 
       {/* 3-panel desktop layout: LEFT Editor, CENTER Preview, RIGHT ATS & AI */}
-      <div className="grid min-w-0 items-start gap-5 xl:grid-cols-[330px_minmax(0,1fr)_350px] 2xl:grid-cols-[360px_minmax(0,1fr)_380px]">
+      <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[336px_minmax(0,1fr)_356px] 2xl:grid-cols-[364px_minmax(0,1fr)_384px]">
         <div className={`${mobilePane === "editor" ? "block" : "hidden"} min-w-0 xl:block`}>{leftEditor}</div>
         <div className={`${mobilePane === "preview" ? "block" : "hidden"} min-w-0 xl:block`}>{centerPreview}</div>
         <div className={`${mobilePane === "ats" ? "block" : "hidden"} min-w-0 xl:block`}>{rightAssistant}</div>

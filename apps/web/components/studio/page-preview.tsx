@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Minus, Plus } from "lucide-react";
+import { FileText, Minus, Plus } from "lucide-react";
 
 const PAGE_W = 816; // 8.5 in at 96 px/in
 const PAGE_H = 1056; // 11 in
@@ -61,7 +61,7 @@ function paginate(doc: Document, canvasBg: string): number {
     const sheet = doc.createElement("div");
     sheet.setAttribute("data-pp", "");
     sheet.setAttribute("aria-hidden", "true");
-    sheet.style.cssText = `position:absolute;left:0;top:${p * stride}px;width:${PAGE_W}px;height:${PAGE_H}px;background:#fff;z-index:-1;pointer-events:none;box-shadow:0 4px 14px rgba(0,0,0,0.22);`;
+    sheet.style.cssText = `position:absolute;left:0;top:${p * stride}px;width:${PAGE_W}px;height:${PAGE_H}px;background:#fff;z-index:-1;pointer-events:none;box-shadow:0 1px 2px rgba(0,0,0,0.08),0 10px 28px -6px rgba(0,0,0,0.22);border-radius:1px;`;
     body.prepend(sheet);
   }
   body.style.minHeight = `${pages * stride - GAP}px`;
@@ -105,8 +105,8 @@ export function PagePreview({
   const layout = useCallback(() => {
     const doc = frame.current?.contentDocument;
     if (!doc?.body || doc.readyState !== "complete") return;
-    // Match the iframe canvas background to the surrounding preview window so page gaps blend cleanly.
-    const canvasBg = scroller.current ? window.getComputedStyle(scroller.current).backgroundColor : "transparent";
+    // Match the iframe canvas background to transparent so the drafting-board canvas shows cleanly around sheets.
+    const canvasBg = "transparent";
     if (scroller.current && scroller.current.clientWidth > 0) {
       setPages(paginate(doc, canvasBg));
     } else {
@@ -130,7 +130,7 @@ export function PagePreview({
         wasHidden = true;
         return;
       }
-      const usable = Math.max(240, width - 36);
+      const usable = Math.max(240, width - 40);
       setFitScale(Math.min(1.15, usable / PAGE_W));
       if (wasHidden) {
         wasHidden = false;
@@ -173,52 +173,67 @@ export function PagePreview({
   };
 
   return (
-    <figure className="m-0 flex flex-col">
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-card/70 px-3 py-1.5 text-xs">
+    <figure className="surface-card m-0 flex flex-col overflow-hidden rounded-xl border border-border bg-card">
+      {/* Studio Canvas Toolbar */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-surface-subtle/80 px-3.5 py-2 text-xs">
         <div className="flex flex-wrap items-center gap-2">
-          {templateLabel ? <span className="font-medium text-foreground">{templateLabel}</span> : null}
+          {templateLabel ? (
+            <span className="inline-flex items-center gap-1.5 font-semibold text-foreground">
+              <FileText className="size-3.5 text-primary" aria-hidden="true" />
+              {templateLabel}
+            </span>
+          ) : null}
           <span
-            className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ${
+            className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium ${
               unsaved
-                ? "bg-amber-500/15 text-amber-700 dark:text-amber-300"
-                : "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                ? "border-amber-600/25 bg-amber-500/10 text-amber-800 dark:text-amber-300"
+                : "border-emerald-600/25 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300"
             }`}
           >
+            <span
+              className={`size-1.5 rounded-full ${unsaved ? "bg-amber-500" : "bg-emerald-500"}`}
+              aria-hidden="true"
+            />
             {unsaved ? "Unsaved edits" : "Saved"}
           </span>
-          <span className="text-muted-foreground">
+          <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
             {pages > 1 ? `Page ${current} of ${pages}` : "1 page"}
           </span>
         </div>
 
-        <div className="flex items-center gap-1" role="group" aria-label="Preview zoom controls">
+        <div
+          className="inline-flex items-center rounded-md border border-border bg-card p-0.5 shadow-xs"
+          role="group"
+          aria-label="Preview zoom controls"
+        >
           <button
             type="button"
             onClick={() => stepZoom(-1)}
             aria-label="Zoom out"
-            className="inline-flex h-6 w-6 items-center justify-center rounded border bg-background text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+            className="inline-flex size-6 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-surface-subtle hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
           >
             <Minus className="size-3" />
           </button>
-          <span className="min-w-[3.2rem] text-center tabular-nums text-muted-foreground">
+          <span className="min-w-[3.1rem] text-center font-mono text-[11px] font-medium text-foreground tabular-nums">
             {Math.round(scale * 100)}%
           </span>
           <button
             type="button"
             onClick={() => stepZoom(1)}
             aria-label="Zoom in"
-            className="inline-flex h-6 w-6 items-center justify-center rounded border bg-background text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+            className="inline-flex size-6 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-surface-subtle hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
           >
             <Plus className="size-3" />
           </button>
+          <span className="mx-0.5 h-3.5 w-px bg-border" aria-hidden="true" />
           <button
             type="button"
             onClick={() => setZoomMode("fit")}
             aria-pressed={zoomMode === "fit"}
-            className={`ml-1 rounded border px-2 py-0.5 text-[11px] font-medium transition-colors ${
+            className={`rounded-sm px-2 py-0.5 text-[11px] font-medium transition-colors ${
               zoomMode === "fit"
-                ? "border-primary bg-primary/10 text-primary"
-                : "bg-background text-muted-foreground hover:text-foreground"
+                ? "bg-primary text-primary-foreground"
+                : "text-muted-foreground hover:bg-surface-subtle hover:text-foreground"
             }`}
           >
             Fit
@@ -226,13 +241,14 @@ export function PagePreview({
         </div>
       </div>
 
+      {/* Drafting Board Viewport */}
       <div
         ref={scroller}
         onScroll={(e) => setCurrent(Math.min(pages, Math.floor((e.currentTarget.scrollTop + stride * 0.4) / stride) + 1))}
         tabIndex={0}
         aria-label={`${title}, ${pages} page${pages === 1 ? "" : "s"}; scroll to read`}
-        className="overflow-auto overscroll-contain rounded-lg border bg-stone-200 p-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring dark:bg-zinc-900 sm:p-4"
-        style={{ maxHeight: "calc(100vh - 11rem)", minHeight: "28rem" }}
+        className="studio-canvas overflow-auto overscroll-contain p-4 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring sm:p-5"
+        style={{ maxHeight: "calc(100vh - 11.5rem)", minHeight: "28rem" }}
       >
         <div style={{ width: scaledW, height: totalH }} className="relative mx-auto">
           <iframe
@@ -247,22 +263,25 @@ export function PagePreview({
               transform: `scale(${scale})`,
               transformOrigin: "top left",
             }}
-            className={`absolute left-0 top-0 border-0 bg-transparent transition-opacity motion-reduce:transition-none ${
+            className={`absolute top-0 left-0 border-0 bg-transparent transition-opacity duration-150 motion-reduce:transition-none ${
               visible ? "opacity-100" : "opacity-0"
             }`}
           />
         </div>
       </div>
 
-      <figcaption className="mt-1.5 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-xs text-muted-foreground">
+      {/* Footer status strip */}
+      <figcaption className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 border-t border-border bg-surface-subtle/60 px-3.5 py-2 text-[11.5px] text-muted-foreground">
         <span>Live print layout — matches exported PDF and DOCX content.</span>
         {over ? (
-          <span role="status" className="font-medium text-amber-700 dark:text-amber-300">
+          <span role="status" className="font-medium text-amber-800 dark:text-amber-300">
             Runs to {pages} pages (limit {pageLimit}). Trim bullets or switch to Compact Technical.
           </span>
         ) : null}
       </figcaption>
-      {over && overflowAction ? <div className="mt-2">{overflowAction}</div> : null}
+      {over && overflowAction ? (
+        <div className="border-t border-amber-500/25 bg-amber-500/[0.06] px-3.5 py-2.5">{overflowAction}</div>
+      ) : null}
     </figure>
   );
 }

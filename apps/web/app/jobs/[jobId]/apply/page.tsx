@@ -238,11 +238,27 @@ function Checks({ ws }: { ws: Workspace }) {
           <CardDescription>{ats.note}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3 text-sm">
-          <div className="grid grid-cols-2 gap-2 text-xs">
-            <div className="rounded border p-2"><span className="font-medium">Required:</span> {ats.metrics.required.score !== null ? `${ats.metrics.required.score}%` : "—"} <span className="text-muted-foreground">({ats.metrics.required.detail})</span></div>
-            <div className="rounded border p-2"><span className="font-medium">Preferred:</span> {ats.metrics.preferred.score !== null ? `${ats.metrics.preferred.score}%` : "—"} <span className="text-muted-foreground">({ats.metrics.preferred.detail})</span></div>
-            <div className="rounded border p-2"><span className="font-medium">Keywords:</span> {ats.metrics.keywords.score !== null ? `${ats.metrics.keywords.score}%` : "—"} <span className="text-muted-foreground">({ats.metrics.keywords.detail})</span></div>
-            <div className="rounded border p-2"><span className="font-medium">Evidence depth:</span> {ats.metrics.evidence.score !== null ? `${ats.metrics.evidence.score}%` : "—"} <span className="text-muted-foreground">({ats.metrics.evidence.detail})</span></div>
+          <div className="grid grid-cols-2 gap-2.5 text-xs">
+            <div className="rounded-md border border-border/80 bg-surface-subtle/50 p-2.5">
+              <span className="block text-[10.5px] font-semibold tracking-[0.05em] text-muted-foreground uppercase">Required</span>
+              <span className="mt-0.5 block font-mono text-base font-semibold text-foreground tabular-nums">{ats.metrics.required.score !== null ? `${ats.metrics.required.score}%` : "—"}</span>
+              <span className="text-[11px] text-muted-foreground">{ats.metrics.required.detail}</span>
+            </div>
+            <div className="rounded-md border border-border/80 bg-surface-subtle/50 p-2.5">
+              <span className="block text-[10.5px] font-semibold tracking-[0.05em] text-muted-foreground uppercase">Preferred</span>
+              <span className="mt-0.5 block font-mono text-base font-semibold text-foreground tabular-nums">{ats.metrics.preferred.score !== null ? `${ats.metrics.preferred.score}%` : "—"}</span>
+              <span className="text-[11px] text-muted-foreground">{ats.metrics.preferred.detail}</span>
+            </div>
+            <div className="rounded-md border border-border/80 bg-surface-subtle/50 p-2.5">
+              <span className="block text-[10.5px] font-semibold tracking-[0.05em] text-muted-foreground uppercase">Keywords</span>
+              <span className="mt-0.5 block font-mono text-base font-semibold text-foreground tabular-nums">{ats.metrics.keywords.score !== null ? `${ats.metrics.keywords.score}%` : "—"}</span>
+              <span className="text-[11px] text-muted-foreground">{ats.metrics.keywords.detail}</span>
+            </div>
+            <div className="rounded-md border border-border/80 bg-surface-subtle/50 p-2.5">
+              <span className="block text-[10.5px] font-semibold tracking-[0.05em] text-muted-foreground uppercase">Evidence depth</span>
+              <span className="mt-0.5 block font-mono text-base font-semibold text-foreground tabular-nums">{ats.metrics.evidence.score !== null ? `${ats.metrics.evidence.score}%` : "—"}</span>
+              <span className="text-[11px] text-muted-foreground">{ats.metrics.evidence.detail}</span>
+            </div>
           </div>
           {r.alignment.requirements.length ? (
             <ul className="space-y-1">
@@ -272,9 +288,12 @@ function Checks({ ws }: { ws: Workspace }) {
           <CardDescription>{q.note}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3 text-sm">
-          <div className="grid grid-cols-2 gap-2 text-xs">
+          <div className="grid grid-cols-2 gap-2.5 text-xs">
             {(Object.entries(q.metrics) as [string, { score: number; weight: number; detail: string }][]).map(([k, m]) => (
-              <div key={k} className="rounded border p-2"><span className="font-medium capitalize">{k} ({m.weight}%):</span> {m.score}%</div>
+              <div key={k} className="rounded-md border border-border/80 bg-surface-subtle/50 p-2.5">
+                <span className="block text-[10.5px] font-semibold tracking-[0.05em] text-muted-foreground uppercase">{k} ({m.weight}%)</span>
+                <span className="mt-0.5 block font-mono text-base font-semibold text-foreground tabular-nums">{m.score}%</span>
+              </div>
             ))}
           </div>
           {q.deductions.length ? (

@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useState, useTransition, type ReactNode } from "react";
+import { Check } from "lucide-react";
 import { setTemplateAction } from "@/app/jobs/[jobId]/apply/actions";
 import type { TemplateId } from "@/lib/studio/render";
 import { PagePreview } from "./page-preview";
@@ -41,16 +42,23 @@ export function TemplatePicker({ thumbnails, columns = 2 }: { thumbnails: Record
   const { template, options, choose, saving, error } = useTemplate();
   const gridCols = columns === 5 ? "grid-cols-2 sm:grid-cols-3 lg:grid-cols-5" : columns === 3 ? "grid-cols-2 sm:grid-cols-3" : "grid-cols-2";
   return (
-    <fieldset className="min-w-0">
-      <legend className="flex flex-wrap items-baseline gap-x-2 text-xs text-muted-foreground">
-        <span className="text-sm font-medium text-foreground">Template</span>
-        <span>Used for the preview, the PDF and Word files, and your cover letter.{saving ? " Saving…" : ""}</span>
-      </legend>
-      {error ? <p role="alert" className="mt-1 text-xs text-destructive">{error}</p> : null}
+    <fieldset className="surface-card min-w-0 rounded-lg border border-border bg-card p-3.5">
+      <legend className="sr-only">Template</legend>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <div className="flex flex-wrap items-baseline gap-x-2">
+          <span className="text-[11px] font-semibold tracking-[0.07em] text-muted-foreground uppercase">
+            Template
+          </span>
+          <span className="text-xs text-muted-foreground">
+            Used for the preview, the PDF and Word files, and your cover letter.{saving ? " Saving…" : ""}
+          </span>
+        </div>
+      </div>
+      {error ? <p role="alert" className="mt-1.5 text-xs text-destructive">{error}</p> : null}
       <div
         role="radiogroup"
         aria-label="Résumé template"
-        className={`mt-2.5 grid gap-2 ${gridCols}`}
+        className={`mt-2.5 grid gap-2.5 ${gridCols}`}
       >
         {options.map((o) => {
           const on = o.id === template;
@@ -64,11 +72,13 @@ export function TemplatePicker({ thumbnails, columns = 2 }: { thumbnails: Record
               aria-label={o.label}
               aria-describedby={`tpl-${o.id}`}
               onClick={() => choose(o.id)}
-              className={`group min-w-0 overflow-hidden rounded-lg border text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none ${
-                on ? "border-primary ring-1 ring-primary" : "hover:border-foreground/30"
+              className={`group min-w-0 overflow-hidden rounded-lg border text-left transition-[border-color,box-shadow,background-color] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none ${
+                on
+                  ? "border-primary bg-accent/40 ring-1 ring-primary shadow-xs"
+                  : "border-border bg-card hover:border-foreground/25 hover:bg-surface-subtle/50"
               }`}
             >
-              <span aria-hidden className="relative block h-16 overflow-hidden border-b bg-white">
+              <span aria-hidden="true" className="relative block h-16 overflow-hidden border-b border-border/80 bg-white">
                 <iframe
                   tabIndex={-1}
                   title=""
@@ -82,11 +92,16 @@ export function TemplatePicker({ thumbnails, columns = 2 }: { thumbnails: Record
                     transformOrigin: leftAligned ? "top left" : "top center",
                   }}
                 />
+                {on ? (
+                  <span className="absolute top-1.5 right-1.5 flex size-4 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-xs">
+                    <Check className="size-2.5" strokeWidth={3} />
+                  </span>
+                ) : null}
               </span>
-              <span className={`block px-2 py-1.5 ${on ? "bg-primary/5" : ""}`}>
-                <span className="flex items-center justify-between gap-1 text-xs font-medium">
+              <span className="block px-2.5 py-2">
+                <span className="flex items-center justify-between gap-1 text-xs font-semibold text-foreground">
                   <span className="truncate">{o.label}</span>
-                  {on ? <span className="shrink-0 text-[10px] font-semibold text-primary">Active</span> : null}
+                  {on ? <span className="shrink-0 font-mono text-[10px] font-semibold text-primary">Active</span> : null}
                 </span>
                 <span id={`tpl-${o.id}`} className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-muted-foreground">
                   {o.description}
@@ -137,11 +152,13 @@ export function TemplateFiles({ files, form }: { files: { id: string; template: 
   const others = files.filter((f) => (f.template ?? "legacy") !== template);
   return (
     <>
-      {mine.length ? <ul className="space-y-1 text-sm">{mine.map((f) => <li key={f.id}>{f.node}</li>)}</ul> : form}
+      {mine.length ? <ul className="space-y-1.5 text-xs">{mine.map((f) => <li key={f.id}>{f.node}</li>)}</ul> : form}
       {others.length ? (
-        <details className="text-sm">
-          <summary className="cursor-pointer text-muted-foreground">Files in other templates ({others.length})</summary>
-          <ul className="mt-1 space-y-1">{others.map((f) => <li key={f.id}>{f.node}</li>)}</ul>
+        <details className="text-xs">
+          <summary className="cursor-pointer font-medium text-muted-foreground hover:text-foreground">
+            Files in other templates ({others.length})
+          </summary>
+          <ul className="mt-1.5 space-y-1">{others.map((f) => <li key={f.id}>{f.node}</li>)}</ul>
         </details>
       ) : null}
     </>
