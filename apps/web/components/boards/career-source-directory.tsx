@@ -37,51 +37,72 @@ export function CareerSourceDirectory({ sources }: { sources: readonly Directory
 
   return (
     <Card id="career-source-directory" aria-labelledby="career-source-directory-title">
-      <CardHeader>
+      <CardHeader className="border-b border-border/70 pb-4">
         <CardTitle id="career-source-directory-title"><h2>Canadian career source directory</h2></CardTitle>
         <CardDescription>Browse employer career pages and job portals. Scheduled sources import jobs into ProRez.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_220px]">
-          <label className="space-y-1.5 text-sm font-medium">
+          <label className="space-y-1.5 text-xs font-medium text-foreground">
             <span>Find a career source</span>
-            <Input type="search" value={query} placeholder="Employer, domain or provider" onChange={(event) => {
-              setQuery(event.target.value);
-              setPage(0);
-            }} />
+            <Input
+              type="search"
+              value={query}
+              placeholder="Employer, domain or provider"
+              onChange={(event) => {
+                setQuery(event.target.value);
+                setPage(0);
+              }}
+            />
           </label>
-          <label className="space-y-1.5 text-sm font-medium">
+          <label className="space-y-1.5 text-xs font-medium text-foreground">
             <span>Coverage</span>
-            <NativeSelect value={geography} onChange={(event) => {
-              setGeography(event.target.value);
-              setPage(0);
-            }}>
+            <NativeSelect
+              value={geography}
+              onChange={(event) => {
+                setGeography(event.target.value);
+                setPage(0);
+              }}
+            >
               <option value="">All sources</option>
               {GEOGRAPHIES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </NativeSelect>
           </label>
         </div>
-        <p aria-live="polite" className="text-sm text-muted-foreground">
+        <p aria-live="polite" className="text-xs text-muted-foreground tabular-nums">
           {matches.length === 0 ? "No matching career sources." : `Showing ${first + 1}–${first + results.length} of ${matches.length} sources`}
         </p>
         {results.length > 0 ? (
-          <ul className="divide-y overflow-hidden rounded-lg border" aria-label="Career sources">
+          <ul className="divide-y divide-border/75 overflow-hidden rounded-lg border border-border" aria-label="Career sources">
             {results.map((source) => (
-              <li key={source.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3">
+              <li
+                key={source.id}
+                className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2.5 transition-colors duration-100 hover:bg-surface-subtle/60"
+              >
                 <div className="min-w-0">
-                  <a className="inline-flex items-center gap-1.5 break-words font-medium text-primary underline-offset-4 hover:underline"
-                    href={source.url} target="_blank" rel="noopener noreferrer">
-                    {source.employer}<ArrowUpRight aria-hidden="true" className="size-3.5 shrink-0" />
+                  <a
+                    className="inline-flex items-center gap-1.5 break-words text-[13.5px] font-semibold text-foreground underline-offset-4 transition-colors hover:text-primary hover:underline"
+                    href={source.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {source.employer}
+                    <ArrowUpRight aria-hidden="true" className="size-3.5 shrink-0 text-primary" />
                   </a>
-                  <p className="break-all text-xs text-muted-foreground">
+                  <p className="break-all font-mono text-[11px] text-muted-foreground">
                     {[geographyLabels.get(source.geography) ?? source.geography, source.provider, source.host].filter(Boolean).join(" · ")}
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
-                  {source.activeJobs !== null ? <span className="text-xs text-muted-foreground">{source.activeJobs} active</span> : null}
+                  {source.activeJobs !== null ? (
+                    <span className="font-mono text-xs text-muted-foreground tabular-nums">{source.activeJobs} active</span>
+                  ) : null}
                   <Badge variant={source.status === "Sync scheduled" ? "success" : "outline"}>{source.status}</Badge>
                   {source.status === "Needs review" ? (
-                    <Link href={`/boards?discoveryStatus=all&discoveryQ=${encodeURIComponent(source.url)}#discovery-title`} className="text-xs text-primary underline underline-offset-4">
+                    <Link
+                      href={`/boards?discoveryStatus=all&discoveryQ=${encodeURIComponent(source.url)}#discovery-title`}
+                      className="text-xs font-medium text-primary underline-offset-4 hover:underline"
+                    >
                       Review source
                     </Link>
                   ) : null}

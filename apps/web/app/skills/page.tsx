@@ -3,6 +3,8 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { PageHeader } from "@/components/page-header";
 import { ActionForm } from "@/components/action-form";
+import { PreviewNotice } from "@/components/states";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, NativeSelect, Textarea } from "@/components/ui/input";
@@ -76,7 +78,13 @@ export default function SkillsPage({ searchParams }: PageProps<"/skills">) {
 }
 
 async function Content({ searchParams }: { searchParams: PageProps<"/skills">["searchParams"] }) {
-  if (resolveDataSource(process.env) !== "database") return <p>Connect a database to manage your professional profile.</p>;
+  if (resolveDataSource(process.env) !== "database") {
+    return (
+      <PreviewNotice title="Database required for Master Skills">
+        Connect a database to manage your professional profile.
+      </PreviewNotice>
+    );
+  }
   await connection();
   const { userId } = await requireOwner();
   const params = await searchParams;
@@ -86,11 +94,31 @@ async function Content({ searchParams }: { searchParams: PageProps<"/skills">["s
   const saving = getMutationAvailability().enabled;
   const allSkills = query || category || verification ? await getPrisma().userSkill.findMany({ where: { userId }, include: { skill: true }, take: 300 }) : skills;
   return <>
-    <div className="flex flex-wrap gap-3 text-sm text-muted-foreground">
-      <span>{allSkills.length} skills</span>
-      <span>{allSkills.filter((row) => supportedSkill(row.verification)).length} confirmed or supported</span>
-      <span>{allSkills.filter((row) => ["unverified", "inferred"].includes(row.verification)).length} to review</span>
-      <span>{experiences.length} experience records</span>
+    <div className="surface-card grid grid-cols-2 divide-y divide-border/80 overflow-hidden rounded-xl border border-border bg-card sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+      <div className="p-3.5">
+        <p className="text-[10.5px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">Total skills</p>
+        <p className="mt-1 font-mono text-2xl font-semibold text-foreground tabular-nums">{allSkills.length}</p>
+        <p className="text-[11px] text-muted-foreground">{allSkills.length} skills</p>
+      </div>
+      <div className="p-3.5">
+        <p className="text-[10.5px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">Confirmed</p>
+        <p className="mt-1 font-mono text-2xl font-semibold text-emerald-700 tabular-nums dark:text-emerald-400">
+          {allSkills.filter((row) => supportedSkill(row.verification)).length}
+        </p>
+        <p className="text-[11px] text-muted-foreground">{allSkills.filter((row) => supportedSkill(row.verification)).length} confirmed or supported</p>
+      </div>
+      <div className="p-3.5">
+        <p className="text-[10.5px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">To review</p>
+        <p className="mt-1 font-mono text-2xl font-semibold text-amber-700 tabular-nums dark:text-amber-400">
+          {allSkills.filter((row) => ["unverified", "inferred"].includes(row.verification)).length}
+        </p>
+        <p className="text-[11px] text-muted-foreground">{allSkills.filter((row) => ["unverified", "inferred"].includes(row.verification)).length} to review</p>
+      </div>
+      <div className="p-3.5">
+        <p className="text-[10.5px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">Experience</p>
+        <p className="mt-1 font-mono text-2xl font-semibold text-foreground tabular-nums">{experiences.length}</p>
+        <p className="text-[11px] text-muted-foreground">{experiences.length} experience records</p>
+      </div>
     </div>
     <Card><CardHeader><CardTitle><h2>Skills</h2></CardTitle></CardHeader><CardContent className="space-y-4">
       <form method="get" action="/skills" className="flex flex-wrap items-end gap-3">
@@ -103,10 +131,14 @@ async function Content({ searchParams }: { searchParams: PageProps<"/skills">["s
       {!skills.length ? <p>No skills match this view.</p> : null}
       <ul className="divide-y">
         {skills.map((skill) => <li key={skill.id} className="space-y-2 py-3">
-          <h3 className="font-medium">{skill.skill.name}</h3>
-          <p className="text-sm text-muted-foreground">{skill.skill.category} · {human(skill.verification)}{skill.learningGoal ? " · Learning goal" : ""}</p>
-          {skill.notes ? <p className="whitespace-pre-wrap text-sm">{skill.notes}</p> : null}
-          {saving ? <details><summary className="cursor-pointer text-sm">Edit {skill.skill.name}</summary><div className="mt-2 space-y-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="font-semibold text-foreground">{skill.skill.name}</h3>
+            <Badge variant="secondary">{skill.skill.category}</Badge>
+            <Badge variant={supportedSkill(skill.verification) ? "success" : "warning"}>{human(skill.verification)}</Badge>
+            {skill.learningGoal ? <Badge variant="info">Learning goal</Badge> : null}
+          </div>
+          {skill.notes ? <p className="whitespace-pre-wrap text-[13px] text-muted-foreground">{skill.notes}</p> : null}
+          {saving ? <details><summary className="cursor-pointer text-xs font-medium text-primary">Edit {skill.skill.name}</summary><div className="mt-2 space-y-3">
             <SkillEditor key={skill.version} catalog={catalog} skill={skill} /><Remove type="skill" id={skill.skillId} />
           </div></details> : null}
         </li>)}

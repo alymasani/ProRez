@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { PageHeader } from "@/components/page-header";
 import { ActionForm } from "@/components/action-form";
+import { PreviewNotice } from "@/components/states";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { getMutationAvailability } from "@/lib/auth/server-actor";
@@ -28,7 +29,13 @@ export default function NotificationsPage() {
 }
 
 async function Content() {
-  if (resolveDataSource(process.env) !== "database") return <p>Connect a database to manage notifications.</p>;
+  if (resolveDataSource(process.env) !== "database") {
+    return (
+      <PreviewNotice title="Database required for notifications">
+        Connect a database to manage notifications.
+      </PreviewNotice>
+    );
+  }
   await connection();
   const { userId } = await requireOwner();
   const db = getPrisma();

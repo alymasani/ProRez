@@ -3,6 +3,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { PageHeader } from "@/components/page-header";
 import { ActionForm } from "@/components/action-form";
+import { PreviewNotice } from "@/components/states";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, NativeSelect } from "@/components/ui/input";
@@ -31,7 +32,13 @@ export default function RecommendationsPage({ searchParams }: PageProps<"/recomm
 }
 
 async function Content({ searchParams }: { searchParams: PageProps<"/recommendations">["searchParams"] }) {
-  if (resolveDataSource(process.env) !== "database") return <p>Connect a database to see recommendations for your profile.</p>;
+  if (resolveDataSource(process.env) !== "database") {
+    return (
+      <PreviewNotice title="Database required for recommendations">
+        Connect a database to see recommendations for your profile.
+      </PreviewNotice>
+    );
+  }
   await connection();
   const { userId } = await requireOwner();
   const db = getPrisma();
@@ -45,9 +52,32 @@ async function Content({ searchParams }: { searchParams: PageProps<"/recommendat
     db.jobSource.findMany({ select: { id: true, label: true } }),
   ]);
   return <>
-    <nav className="flex flex-wrap gap-3 text-sm" aria-label="Recommendation categories">
-      <Link className="underline-offset-4 hover:underline" aria-current={!selected ? "page" : undefined} href="/recommendations">All</Link>
-      {recommendationCategories.map((c) => <Link key={c} className="underline-offset-4 hover:underline" aria-current={selected === c ? "page" : undefined} href={`/recommendations?category=${c}`}>{recommendationLabels[c]}</Link>)}
+    <nav className="flex flex-wrap gap-1.5" aria-label="Recommendation categories">
+      <Link
+        className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+          !selected
+            ? "border-primary bg-primary text-primary-foreground"
+            : "border-border bg-card text-muted-foreground hover:border-foreground/25 hover:text-foreground"
+        }`}
+        aria-current={!selected ? "page" : undefined}
+        href="/recommendations"
+      >
+        All
+      </Link>
+      {recommendationCategories.map((c) => (
+        <Link
+          key={c}
+          className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+            selected === c
+              ? "border-primary bg-primary text-primary-foreground"
+              : "border-border bg-card text-muted-foreground hover:border-foreground/25 hover:text-foreground"
+          }`}
+          aria-current={selected === c ? "page" : undefined}
+          href={`/recommendations?category=${c}`}
+        >
+          {recommendationLabels[c]}
+        </Link>
+      ))}
     </nav>
     {saving ? <Card><CardContent><details>
       <summary className="cursor-pointer font-medium">Recommendation preferences</summary>

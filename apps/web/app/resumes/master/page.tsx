@@ -104,17 +104,25 @@ async function Content() {
           </CardHeader>
           <CardContent className="space-y-3">
             {x.accomplishments.map((a) => (
-              <details key={a.id} className="rounded-md border p-2">
-                <summary className="cursor-pointer text-sm"><Badge variant={a.verification === "verified" ? "success" : a.verification === "unverified" ? "danger" : "warning"}>{VERIFY_LABEL[a.verification]}</Badge>{a.archived ? <Badge variant="muted">Archived</Badge> : null} {a.text}</summary>
-                <ActionForm action={masterAction} submit="Save accomplishment">
-                  <Hidden values={{ intent: "update", id: a.id }} />
-                  <Field label="Text"><Textarea name="text" defaultValue={a.text} rows={2} maxLength={1000} /></Field>
-                  <div className="flex flex-wrap items-end gap-4">
-                    <Field label="Verification"><select name="verification" defaultValue={a.verification} disabled={x.source === "project_builder"} className="h-9 rounded-md border bg-background px-2 text-sm"><option value="verified">Verified</option><option value="needs_verification">Needs verification</option>{x.source === "project_builder" ? <option value="unverified">Unverified</option> : null}</select></Field>
-                    <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="archived" defaultChecked={a.archived} /> Archived (never used)</label>
-                  </div>
-                  <Field label="Note (what to verify or add)"><Input name="note" defaultValue={a.note} maxLength={1000} /></Field>
-                </ActionForm>
+              <details key={a.id} className="rounded-lg border border-border/80 bg-surface-subtle/40 p-3">
+                <summary className="flex cursor-pointer flex-wrap items-center gap-1.5 text-[13.5px] leading-snug">
+                  <Badge variant={a.verification === "verified" ? "success" : a.verification === "unverified" ? "danger" : "warning"}>
+                    {VERIFY_LABEL[a.verification]}
+                  </Badge>
+                  {a.archived ? <Badge variant="muted">Archived</Badge> : null}
+                  <span className="text-foreground">{a.text}</span>
+                </summary>
+                <div className="mt-3 border-t border-border/60 pt-3">
+                  <ActionForm action={masterAction} submit="Save accomplishment">
+                    <Hidden values={{ intent: "update", id: a.id }} />
+                    <Field label="Text"><Textarea name="text" defaultValue={a.text} rows={2} maxLength={1000} /></Field>
+                    <div className="flex flex-wrap items-end gap-4">
+                      <Field label="Verification"><select name="verification" defaultValue={a.verification} disabled={x.source === "project_builder"} className="h-9 rounded-md border border-input bg-card px-2.5 text-xs dark:bg-surface-subtle/60"><option value="verified">Verified</option><option value="needs_verification">Needs verification</option>{x.source === "project_builder" ? <option value="unverified">Unverified</option> : null}</select></Field>
+                      <label className="flex items-center gap-2 text-xs text-muted-foreground"><input type="checkbox" name="archived" defaultChecked={a.archived} className="accent-primary" /> Archived (never used)</label>
+                    </div>
+                    <Field label="Note (what to verify or add)"><Input name="note" defaultValue={a.note} maxLength={1000} /></Field>
+                  </ActionForm>
+                </div>
               </details>
             ))}
             <details>

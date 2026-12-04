@@ -82,7 +82,7 @@ export function SettingsForm({
 
   return (
     <div className="space-y-6">
-      <div className="sticky top-14 z-20 -mx-4 flex flex-col gap-3 border-b bg-background/90 px-4 py-3 backdrop-blur sm:flex-row sm:items-center sm:justify-between lg:top-0 lg:mx-0 lg:rounded-xl lg:border lg:px-4">
+      <div className="surface-card sticky top-14 z-20 -mx-4 flex flex-col gap-3 border-b border-border bg-card/95 px-4 py-3 backdrop-blur-md sm:flex-row sm:items-center sm:justify-between lg:top-2 lg:mx-0 lg:rounded-xl lg:border lg:px-4">
         <p className="text-sm" aria-live="polite">
           {message ? <span>{message}</span> : dirty ? (
             <span className="flex items-center gap-2">
