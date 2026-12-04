@@ -53,9 +53,9 @@ export async function generateMetadata({ params }: PageProps<"/jobs/[jobId]">): 
 
 function Detail({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="space-y-0.5">
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="text-sm">{children}</dd>
+    <div className="space-y-1">
+      <dt className="text-[10.5px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">{label}</dt>
+      <dd className="text-[13.5px] text-foreground">{children}</dd>
     </div>
   );
 }

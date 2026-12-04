@@ -71,26 +71,26 @@ function ApplicationDialogBody({ row, writable }: { row: ApplicationRow; writabl
         <DialogDescription>{job?.company}</DialogDescription>
       </DialogHeader>
 
-      <dl className="grid grid-cols-2 gap-4 text-sm">
+      <dl className="grid grid-cols-2 gap-4 rounded-lg border border-border/80 bg-surface-subtle/50 p-3.5 text-sm">
         <div className="space-y-1">
-          <dt className="text-xs text-muted-foreground">Preparation</dt>
+          <dt className="text-[10.5px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">Preparation</dt>
           <dd>
-          <StatusBadge meta={PREPARATION_STATUS[current.preparationStatus]} />
+            <StatusBadge meta={PREPARATION_STATUS[current.preparationStatus]} />
           </dd>
         </div>
         <div className="space-y-1">
-          <dt className="text-xs text-muted-foreground">Submission</dt>
+          <dt className="text-[10.5px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">Submission</dt>
           <dd>
-          <StatusBadge meta={SUBMISSION_STATUS[current.submissionStatus]} />
+            <StatusBadge meta={SUBMISSION_STATUS[current.submissionStatus]} />
           </dd>
         </div>
         <div className="space-y-1">
-          <dt className="text-xs text-muted-foreground">Submitted on</dt>
-          <dd>{formatDate(current.submittedAt)}</dd>
+          <dt className="text-[10.5px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">Submitted on</dt>
+          <dd className="font-mono text-xs tabular-nums">{formatDate(current.submittedAt)}</dd>
         </div>
         <div className="space-y-1">
-          <dt className="text-xs text-muted-foreground">Last updated</dt>
-          <dd>{formatDate(current.updatedAt)}</dd>
+          <dt className="text-[10.5px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">Last updated</dt>
+          <dd className="font-mono text-xs tabular-nums">{formatDate(current.updatedAt)}</dd>
         </div>
       </dl>
 

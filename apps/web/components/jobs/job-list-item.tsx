@@ -15,7 +15,7 @@ export function JobListItem({ item }: { item: JobWithMatch }) {
     <li>
       <Link
         href={`/jobs/${job.id}`}
-        className="group flex flex-col gap-3 rounded-xl border bg-card p-4 shadow-xs outline-none transition-colors hover:border-primary/40 focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:flex-row sm:items-start sm:justify-between"
+        className="surface-card group relative flex flex-col gap-3 rounded-lg border border-border bg-card px-4 py-3.5 transition-[border-color,background-color,box-shadow] duration-150 outline-none hover:border-primary/45 hover:bg-card hover:shadow-sm focus-visible:ring-2 focus-visible:ring-ring/60 sm:flex-row sm:items-start sm:justify-between"
       >
         <div className="min-w-0 flex-1 space-y-2">
           <div className="flex flex-wrap items-center gap-1.5">
@@ -28,38 +28,51 @@ export function JobListItem({ item }: { item: JobWithMatch }) {
             ))}
             <DemoBadge when={job.isDemo} />
           </div>
-          <div>
-            <h3 className="font-medium group-hover:text-primary">{job.title}</h3>
-            <p className="text-sm text-muted-foreground">{job.company}</p>
+
+          <div className="space-y-0.5">
+            <h3 className="text-[15px] font-semibold tracking-[-0.015em] text-foreground transition-colors group-hover:text-primary">
+              {job.title}
+            </h3>
+            <p className="text-[13.5px] font-medium text-muted-foreground">{job.company}</p>
           </div>
+
           <dl className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-1.5">
               <dt className="sr-only">Location</dt>
-              <MapPin className="size-3.5" aria-hidden="true" />
+              <MapPin className="size-3.5 shrink-0 text-muted-foreground/75" aria-hidden="true" />
               <dd>{job.locations.map(formatLocation).join(" · ")}</dd>
             </div>
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-1.5">
               <dt className="sr-only">Duration</dt>
-              <Clock className="size-3.5" aria-hidden="true" />
+              <Clock className="size-3.5 shrink-0 text-muted-foreground/75" aria-hidden="true" />
               <dd>
                 {formatDuration(job.durationMonths)}
                 {job.term ? ` · ${job.term}` : ""}
               </dd>
             </div>
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-1.5">
               <dt className="sr-only">Discovered</dt>
-              <Calendar className="size-3.5" aria-hidden="true" />
+              <Calendar className="size-3.5 shrink-0 text-muted-foreground/75" aria-hidden="true" />
               <dd>
-                Found <time dateTime={job.discoveredAt}>{formatDate(job.discoveredAt)}</time>
+                Found{" "}
+                <time className="font-mono text-[11px]" dateTime={job.discoveredAt}>
+                  {formatDate(job.discoveredAt)}
+                </time>
               </dd>
             </div>
           </dl>
-          <p className="text-xs text-muted-foreground">
-            {job.disciplines.map((d) => DISCIPLINE_LABELS[d]).join(" · ")}
-          </p>
+
+          {job.disciplines.length > 0 ? (
+            <p className="text-[11.5px] text-muted-foreground/90">
+              {job.disciplines.map((d) => DISCIPLINE_LABELS[d]).join(" · ")}
+            </p>
+          ) : null}
         </div>
-        <div className="flex items-center gap-2 sm:flex-col sm:items-end">
-          <span className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">Fit</span>
+
+        <div className="flex items-center justify-between gap-2 border-t border-border/60 pt-2.5 sm:flex-col sm:items-end sm:border-t-0 sm:pt-0.5">
+          <span className="text-[10px] font-semibold tracking-[0.08em] text-muted-foreground uppercase">
+            Fit
+          </span>
           <FitScore score={match?.fitScore ?? null} />
         </div>
       </Link>

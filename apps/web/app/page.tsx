@@ -2,10 +2,12 @@ import Link from "next/link";
 import type { LucideIcon } from "lucide-react";
 import {
   ArrowRight,
+  ArrowUpRight,
   BriefcaseBusiness,
   CircleCheck,
   ClipboardCheck,
   Hourglass,
+  Plus,
   Send,
   Sparkles,
 } from "lucide-react";
@@ -28,41 +30,65 @@ import { formatDate, formatDateTime, formatPrimaryLocation } from "@/lib/format"
 import { DISCOVERY_STATUS, JOB_TYPE_LABELS } from "@/lib/labels";
 import { MATCH_THRESHOLD, computeOverviewMetrics } from "@/lib/metrics";
 
-function MetricCard({
+function TelemetryCell({
   label,
   value,
   hint,
   icon: Icon,
   href,
+  accent = false,
 }: {
   label: string;
   value: number;
   hint: string;
   icon: LucideIcon;
   href: "/jobs" | "/applications";
+  accent?: boolean;
 }) {
   return (
     <Link
       href={href}
-      className="group rounded-xl outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      className="group relative flex flex-col justify-between gap-3 p-4 transition-colors duration-150 outline-none hover:bg-surface-subtle/70 focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-inset sm:p-5"
     >
-      <Card className="h-full gap-3 transition-colors group-hover:border-primary/40">
-        <CardHeader>
-          <CardDescription className="font-medium">{label}</CardDescription>
-          <CardAction>
-            <span className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
-              <Icon className="size-4" aria-hidden="true" />
-            </span>
-          </CardAction>
-        </CardHeader>
-        <CardContent className="space-y-1">
-          <p className="text-3xl font-semibold tracking-tight tabular-nums">{value}</p>
-          <p className="text-xs text-muted-foreground">{hint}</p>
-        </CardContent>
-      </Card>
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">
+          {label}
+        </span>
+        <span
+          className={`flex size-7 items-center justify-center rounded-md transition-colors ${
+            accent
+              ? "bg-primary/12 text-primary"
+              : "bg-surface-subtle text-muted-foreground group-hover:bg-accent group-hover:text-primary"
+          }`}
+        >
+          <Icon className="size-3.5" aria-hidden="true" />
+        </span>
+      </div>
+      <div className="space-y-1">
+        <div className="flex items-baseline justify-between gap-2">
+          <p className="font-mono text-[28px] font-semibold tracking-[-0.03em] leading-none text-foreground tabular-nums">
+            {value}
+          </p>
+          <ArrowUpRight
+            className="size-3.5 text-muted-foreground/40 transition-all duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-primary"
+            aria-hidden="true"
+          />
+        </div>
+        <p className="text-[11.5px] leading-snug text-muted-foreground">{hint}</p>
+      </div>
     </Link>
   );
 }
+
+const TIMELINE_DOT: Record<string, string> = {
+  success: "bg-emerald-500",
+  info: "bg-sky-500",
+  progress: "bg-indigo-500",
+  warning: "bg-amber-500",
+  danger: "bg-rose-500",
+  neutral: "bg-muted-foreground/50",
+  muted: "bg-muted-foreground/40",
+};
 
 export default async function OverviewPage() {
   const [jobs, approvals, applications, jobIndex, runs] = await Promise.all([
@@ -83,33 +109,69 @@ export default async function OverviewPage() {
   const activity = buildActivityFeed(applications, runs, (id) => jobIndex.get(id));
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <PageHeader
+        eyebrow="Career intelligence"
         title="Overview"
         description="A snapshot of discovered roles and application progress. All figures below are computed from fictional demo fixtures."
         actions={
           <Button asChild>
-            <Link href="/jobs/new">Add a job manually</Link>
+            <Link href="/jobs/new">
+              <Plus aria-hidden="true" />
+              Add a job manually
+            </Link>
           </Button>
         }
       />
 
+      {/* Unified Architectural Telemetry Strip */}
       <section aria-labelledby="metrics-heading">
         <h2 id="metrics-heading" className="sr-only">
           Key metrics
         </h2>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-          <MetricCard label="Discovered jobs" value={metrics.totalDiscovered} hint="All postings in demo data" icon={BriefcaseBusiness} href="/jobs" />
-          <MetricCard label="New matching jobs" value={metrics.newMatching} hint={`New, fit score ≥ ${MATCH_THRESHOLD}`} icon={Sparkles} href="/jobs" />
-          <MetricCard label="Pending approvals" value={metrics.pendingApprovals} hint="Awaiting a build decision" icon={Hourglass} href="/jobs" />
-          <MetricCard label="Prepared applications" value={metrics.preparedNotSubmitted} hint="Materials ready, not submitted" icon={ClipboardCheck} href="/applications" />
-          <MetricCard label="Submitted applications" value={metrics.submitted} hint="Recorded by the user" icon={Send} href="/applications" />
+        <div className="surface-card grid grid-cols-1 divide-y divide-border/80 overflow-hidden rounded-xl border border-border bg-card sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-5 lg:divide-x">
+          <TelemetryCell
+            label="Discovered jobs"
+            value={metrics.totalDiscovered}
+            hint="All postings in demo data"
+            icon={BriefcaseBusiness}
+            href="/jobs"
+          />
+          <TelemetryCell
+            label="New matching jobs"
+            value={metrics.newMatching}
+            hint={`New, fit score ≥ ${MATCH_THRESHOLD}`}
+            icon={Sparkles}
+            href="/jobs"
+            accent
+          />
+          <TelemetryCell
+            label="Pending approvals"
+            value={metrics.pendingApprovals}
+            hint="Awaiting a build decision"
+            icon={Hourglass}
+            href="/jobs"
+          />
+          <TelemetryCell
+            label="Prepared applications"
+            value={metrics.preparedNotSubmitted}
+            hint="Materials ready, not submitted"
+            icon={ClipboardCheck}
+            href="/applications"
+          />
+          <TelemetryCell
+            label="Submitted applications"
+            value={metrics.submitted}
+            hint="Recorded by the user"
+            icon={Send}
+            href="/applications"
+          />
         </div>
       </section>
 
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-5">
-        <Card className="xl:col-span-3 xl:self-start">
-          <CardHeader>
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
+        <Card className="xl:col-span-7 xl:self-start">
+          <CardHeader className="border-b border-border/70 pb-4">
             <CardTitle>Recent job discoveries</CardTitle>
             <CardDescription>Newest postings first.</CardDescription>
             <CardAction>
@@ -120,31 +182,34 @@ export default async function OverviewPage() {
               </Button>
             </CardAction>
           </CardHeader>
-          <CardContent>
+          <CardContent className="pt-1">
             {recentJobs.length === 0 ? (
               <EmptyState title="No jobs discovered yet" />
             ) : (
-              <ul className="-mx-2 divide-y">
+              <ul className="-mx-2.5 divide-y divide-border/70">
                 {recentJobs.map(({ job, match }) => (
                   <li key={job.id}>
                     <Link
                       href={`/jobs/${job.id}`}
-                      className="flex flex-col gap-2 rounded-lg px-2 py-3 outline-none hover:bg-muted/50 focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:flex-row sm:items-center sm:justify-between"
+                      className="group flex flex-col gap-2.5 rounded-lg px-2.5 py-3 transition-colors duration-150 outline-none hover:bg-surface-subtle/75 focus-visible:ring-2 focus-visible:ring-ring/60 sm:flex-row sm:items-center sm:justify-between"
                     >
                       <div className="min-w-0 space-y-1">
-                        <p className="truncate font-medium">{job.title}</p>
-                        <p className="truncate text-sm text-muted-foreground">
-                          {job.company} · {formatPrimaryLocation(job.locations)}
+                        <p className="truncate text-[14px] font-semibold tracking-[-0.01em] text-foreground transition-colors group-hover:text-primary">
+                          {job.title}
                         </p>
-                        <div className="flex flex-wrap items-center gap-1.5">
+                        <p className="truncate text-[13px] text-muted-foreground">
+                          <span className="font-medium text-foreground/80">{job.company}</span> ·{" "}
+                          {formatPrimaryLocation(job.locations)}
+                        </p>
+                        <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
                           <StatusBadge meta={DISCOVERY_STATUS[job.discoveryStatus]} srPrefix="Discovery status:" />
-                          <span className="text-xs text-muted-foreground">
+                          <span className="font-mono text-[11px] text-muted-foreground">
                             {JOB_TYPE_LABELS[job.jobType]} · Found {formatDate(job.discoveredAt)}
                           </span>
                           <DemoBadge when={job.isDemo} />
                         </div>
                       </div>
-                      <FitScore score={match?.fitScore ?? null} />
+                      <FitScore score={match?.fitScore ?? null} className="shrink-0" />
                     </Link>
                   </li>
                 ))}
@@ -153,9 +218,9 @@ export default async function OverviewPage() {
           </CardContent>
         </Card>
 
-        <div className="flex flex-col gap-6 xl:col-span-2">
+        <div className="flex flex-col gap-6 xl:col-span-5">
           <Card>
-            <CardHeader>
+            <CardHeader className="border-b border-border/70 pb-4">
               <CardTitle>Pending approvals</CardTitle>
               <CardDescription>
                 Jobs awaiting a Full Build, Quick Apply, or Skip decision. Decisions open in a later milestone.
@@ -165,21 +230,25 @@ export default async function OverviewPage() {
               {pendingApprovals.length === 0 ? (
                 <EmptyState icon={CircleCheck} title="You're all caught up" />
               ) : (
-                <ul className="space-y-3">
+                <ul className="space-y-2.5">
                   {pendingApprovals.map((approval) => {
                     const job = jobIndex.get(approval.jobId);
                     return (
-                      <li key={approval.id} className="space-y-2 rounded-lg border p-3">
+                      <li
+                        key={approval.id}
+                        className="space-y-2.5 rounded-lg border border-border/80 bg-surface-subtle/40 p-3 transition-colors hover:border-foreground/20"
+                      >
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
                             <Link
                               href={`/jobs/${approval.jobId}`}
-                              className="block truncate text-sm font-medium hover:underline"
+                              className="block truncate text-[13.5px] font-semibold text-foreground hover:text-primary hover:underline"
                             >
                               {job?.title ?? "Unknown job"}
                             </Link>
                             <p className="truncate text-xs text-muted-foreground">
-                              {job?.company} · Requested {formatDate(approval.requestedAt)}
+                              {job?.company} · Requested{" "}
+                              <span className="font-mono text-[11px]">{formatDate(approval.requestedAt)}</span>
                             </p>
                           </div>
                           <DemoBadge when={approval.isDemo} />
@@ -198,7 +267,7 @@ export default async function OverviewPage() {
           </Card>
 
           <Card>
-            <CardHeader>
+            <CardHeader className="border-b border-border/70 pb-4">
               <CardTitle>Recent application activity</CardTitle>
               <CardDescription>Generation runs and recorded submissions.</CardDescription>
             </CardHeader>
@@ -206,22 +275,27 @@ export default async function OverviewPage() {
               {activity.length === 0 ? (
                 <EmptyState title="No activity yet" />
               ) : (
-                <ol className="relative space-y-4 border-l pl-5">
+                <ol className="relative ml-1.5 space-y-4 border-l border-border pl-5">
                   {activity.map((event) => (
                     <li key={event.id} className="relative">
                       <span
                         aria-hidden="true"
-                        className="absolute top-1.5 -left-[24.5px] size-2 rounded-full bg-border ring-4 ring-card"
+                        className={`absolute top-1.5 -left-[25px] size-2 rounded-full ring-4 ring-card ${
+                          TIMELINE_DOT[event.status.tone] ?? "bg-border"
+                        }`}
                       />
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                        <p className="text-sm font-medium">{event.title}</p>
+                        <p className="text-[13.5px] font-semibold text-foreground">{event.title}</p>
                         <StatusBadge meta={event.status} />
                       </div>
-                      <p className="text-sm text-muted-foreground">
+                      <p className="mt-0.5 text-[13px] text-foreground/80">
                         {event.job ? `${event.job.company} — ${event.job.title}` : "Unknown job"}
                       </p>
-                      <p className="text-xs text-muted-foreground">
-                        {event.detail} · <time dateTime={event.at}>{formatDateTime(event.at)}</time>
+                      <p className="mt-0.5 text-xs text-muted-foreground">
+                        {event.detail} ·{" "}
+                        <time className="font-mono text-[11px]" dateTime={event.at}>
+                          {formatDateTime(event.at)}
+                        </time>
                       </p>
                     </li>
                   ))}

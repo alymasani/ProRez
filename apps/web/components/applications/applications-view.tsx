@@ -16,6 +16,14 @@ import { PREPARATION_STATUSES, SUBMISSION_STATUSES, type SubmissionStatus } from
 
 type SubmissionFilter = SubmissionStatus | "all";
 
+const COL_DOT: Record<string, string> = {
+  not_started: "bg-muted-foreground/45",
+  queued: "bg-sky-500",
+  generating: "bg-indigo-500",
+  ready_for_review: "bg-emerald-500",
+  failed: "bg-rose-500",
+};
+
 export function ApplicationsView({ rows, writable }: { rows: ApplicationRow[]; writable: boolean }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [submissionFilter, setSubmissionFilter] = useState<SubmissionFilter>("all");
@@ -36,16 +44,21 @@ export function ApplicationsView({ rows, writable }: { rows: ApplicationRow[]; w
     <>
       <Tabs defaultValue="table" className="space-y-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <TabsList aria-label="Applications view">
-            <TabsTrigger value="table">
-              <Table2 aria-hidden="true" /> Table
-            </TabsTrigger>
-            <TabsTrigger value="board">
-              <Columns3 aria-hidden="true" /> Board
-            </TabsTrigger>
-          </TabsList>
+          <div className="flex items-center gap-3">
+            <TabsList aria-label="Applications view">
+              <TabsTrigger value="table">
+                <Table2 aria-hidden="true" /> Table
+              </TabsTrigger>
+              <TabsTrigger value="board">
+                <Columns3 aria-hidden="true" /> Board
+              </TabsTrigger>
+            </TabsList>
+            <span className="hidden font-mono text-xs text-muted-foreground tabular-nums sm:inline">
+              {visible.length} {visible.length === 1 ? "record" : "records"}
+            </span>
+          </div>
           <div className="flex items-center gap-2">
-            <label htmlFor="submission-filter" className="text-sm whitespace-nowrap text-muted-foreground">
+            <label htmlFor="submission-filter" className="text-xs font-medium whitespace-nowrap text-muted-foreground">
               Submission
             </label>
             <NativeSelect
@@ -68,8 +81,8 @@ export function ApplicationsView({ rows, writable }: { rows: ApplicationRow[]; w
           {visible.length === 0 ? (
             <EmptyState title="No applications with this status" />
           ) : (
-            <div className="rounded-xl border bg-card">
-              <p className="border-b px-3 py-2 text-xs text-muted-foreground md:hidden">
+            <div className="surface-card overflow-hidden rounded-xl border border-border bg-card">
+              <p className="border-b border-border/80 bg-surface-subtle/60 px-3.5 py-2 text-xs text-muted-foreground md:hidden">
                 Scroll the table sideways for submission status, dates, and materials — or use the Board view.
               </p>
               <Table scrollLabel="Applications table">
@@ -90,9 +103,11 @@ export function ApplicationsView({ rows, writable }: { rows: ApplicationRow[]; w
                         <button
                           type="button"
                           onClick={() => setSelectedId(row.application.id)}
-                          className="rounded-sm text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                          className="group rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
                         >
-                          <span className="block font-medium hover:underline">{row.job?.title ?? "Unknown job"}</span>
+                          <span className="block font-semibold text-foreground transition-colors group-hover:text-primary group-hover:underline">
+                            {row.job?.title ?? "Unknown job"}
+                          </span>
                           <span className="block text-xs text-muted-foreground">
                             {row.job?.company} · {MODE_LABELS[row.application.mode]}
                           </span>
@@ -104,7 +119,7 @@ export function ApplicationsView({ rows, writable }: { rows: ApplicationRow[]; w
                       <TableCell>
                         <StatusBadge meta={SUBMISSION_STATUS[row.application.submissionStatus]} />
                       </TableCell>
-                      <TableCell className="whitespace-nowrap text-muted-foreground">
+                      <TableCell className="font-mono text-xs whitespace-nowrap text-muted-foreground tabular-nums">
                         {formatDate(row.application.submittedAt)}
                       </TableCell>
                       <TableCell>
@@ -127,23 +142,29 @@ export function ApplicationsView({ rows, writable }: { rows: ApplicationRow[]; w
             a later milestone.
           </p>
           <div className="-mx-4 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0">
-            <div className="grid auto-cols-[16rem] grid-flow-col gap-3">
+            <div className="grid auto-cols-[16.5rem] grid-flow-col gap-3">
               {PREPARATION_STATUSES.map((status) => {
                 const cards = visible.filter((r) => r.application.preparationStatus === status);
                 return (
                   <section
                     key={status}
                     aria-labelledby={`col-${status}`}
-                    className="flex flex-col gap-2 rounded-xl border bg-muted/40 p-2.5"
+                    className="flex flex-col gap-2.5 rounded-xl border border-border/80 bg-surface-subtle/75 p-2.5"
                   >
-                    <header className="flex items-center justify-between px-1">
-                      <h3 id={`col-${status}`} className="text-sm font-medium">
+                    <header className="flex items-center justify-between px-1 py-0.5">
+                      <h3 id={`col-${status}`} className="flex items-center gap-2 text-[13px] font-semibold text-foreground">
+                        <span
+                          className={`size-2 rounded-full ${COL_DOT[status] ?? "bg-muted-foreground/40"}`}
+                          aria-hidden="true"
+                        />
                         {PREPARATION_STATUS[status].label}
                       </h3>
-                      <Badge variant="muted">{cards.length}</Badge>
+                      <Badge variant="muted" className="font-mono text-[10.5px] tabular-nums">
+                        {cards.length}
+                      </Badge>
                     </header>
                     {cards.length === 0 ? (
-                      <p className="rounded-lg border border-dashed px-3 py-6 text-center text-xs text-muted-foreground">
+                      <p className="rounded-lg border border-dashed border-border bg-card/50 px-3 py-7 text-center text-xs text-muted-foreground">
                         Empty
                       </p>
                     ) : (
@@ -152,18 +173,20 @@ export function ApplicationsView({ rows, writable }: { rows: ApplicationRow[]; w
                           key={row.application.id}
                           type="button"
                           onClick={() => setSelectedId(row.application.id)}
-                          className="space-y-2 rounded-lg border bg-card p-3 text-left shadow-xs outline-none transition-colors hover:border-primary/40 focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                          className="surface-card group space-y-2.5 rounded-lg border border-border bg-card p-3 text-left transition-[border-color,box-shadow] duration-150 outline-none hover:border-primary/45 hover:shadow-sm focus-visible:ring-2 focus-visible:ring-ring/60"
                         >
                           <div>
-                            <p className="text-sm leading-snug font-medium">{row.job?.title}</p>
-                            <p className="text-xs text-muted-foreground">{row.job?.company}</p>
+                            <p className="text-[13.5px] leading-snug font-semibold text-foreground transition-colors group-hover:text-primary">
+                              {row.job?.title}
+                            </p>
+                            <p className="mt-0.5 text-xs text-muted-foreground">{row.job?.company}</p>
                           </div>
                           <div className="flex flex-wrap items-center gap-1.5">
                             <StatusBadge meta={SUBMISSION_STATUS[row.application.submissionStatus]} srPrefix="Submission:" />
                             <DemoBadge when={row.application.isDemo} />
                           </div>
-                          <div className="flex items-center justify-between">
-                            <span className="text-xs text-muted-foreground">{MODE_LABELS[row.application.mode]}</span>
+                          <div className="flex items-center justify-between border-t border-border/60 pt-2">
+                            <span className="text-[11.5px] text-muted-foreground">{MODE_LABELS[row.application.mode]}</span>
                             <MaterialIcons row={row} />
                           </div>
                         </button>
@@ -191,8 +214,16 @@ function MaterialIcons({ row }: { row: ApplicationRow }) {
   return (
     <ul className="flex items-center gap-1.5" aria-label="Linked materials">
       {items.map(({ key, present, icon: Icon, label }) => (
-        <li key={key} title={`${label}: ${present ? "linked" : "none"}`}>
-          <Icon className={present ? "size-4 text-foreground" : "size-4 text-muted-foreground/30"} aria-hidden="true" />
+        <li
+          key={key}
+          title={`${label}: ${present ? "linked" : "none"}`}
+          className={`flex size-6 items-center justify-center rounded-md border ${
+            present
+              ? "border-primary/25 bg-accent/60 text-primary"
+              : "border-transparent bg-surface-subtle/60 text-muted-foreground/35"
+          }`}
+        >
+          <Icon className="size-3.5" aria-hidden="true" />
           <span className="sr-only">
             {label}: {present ? "linked" : "none"}
           </span>
