@@ -21,7 +21,7 @@ export function FutureAction({
   return (
     <Button type="button" variant={variant} size={size} disabled title={reason} className={className}>
       {children}
-      <span className="rounded bg-muted px-1 py-px text-[10px] font-semibold tracking-wide text-muted-foreground uppercase">
+      <span className="rounded-sm bg-muted px-1 py-px font-mono text-[9.5px] font-semibold tracking-wider text-muted-foreground uppercase">
         Soon
       </span>
       <span className="sr-only">({reason})</span>

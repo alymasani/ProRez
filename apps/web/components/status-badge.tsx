@@ -6,10 +6,10 @@ import { cn } from "@/lib/utils";
 const DOT: Record<StatusMeta["tone"], string> = {
   neutral: "bg-muted-foreground/60",
   info: "bg-sky-500",
-  progress: "bg-violet-500 animate-pulse",
+  progress: "bg-indigo-500 animate-pulse motion-reduce:animate-none",
   success: "bg-emerald-500",
   warning: "bg-amber-500",
-  danger: "bg-red-500",
+  danger: "bg-rose-500",
   muted: "bg-muted-foreground/40",
 };
 

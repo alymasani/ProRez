@@ -44,37 +44,40 @@ export function DesktopSidebar({ children }: { children?: ReactNode }) {
   return (
     <aside
       className={cn(
-        "sticky top-0 hidden h-dvh shrink-0 flex-col gap-5 border-r border-sidebar-border bg-sidebar py-4 transition-[width] duration-200 motion-reduce:transition-none lg:flex",
-        collapsed ? "w-16 px-2" : "w-60 px-3",
+        "sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-sidebar-border bg-sidebar transition-[width] duration-200 ease-out motion-reduce:transition-none lg:flex",
+        collapsed ? "w-16 px-2 py-3.5" : "w-60 px-3 py-3.5",
       )}
     >
       {collapsed ? (
-        <div className="flex flex-col items-center gap-2">
+        <div className="flex flex-col items-center gap-2 border-b border-sidebar-border/80 pb-3">
+          <Brand compact />
           <Button
             type="button"
             variant="ghost"
-            size="icon"
+            size="icon-sm"
             onClick={toggle}
             aria-label="Expand sidebar"
             aria-expanded={false}
             title="Expand sidebar"
+            className="text-muted-foreground hover:text-foreground"
           >
             <PanelLeftOpen className="size-4" aria-hidden="true" />
           </Button>
         </div>
       ) : (
-        <div className="flex items-center justify-between gap-1 px-1">
+        <div className="flex items-center justify-between gap-1 border-b border-sidebar-border/80 px-1 pb-3.5">
           <Brand />
           <div className="flex items-center gap-0.5">
             <ThemeToggle />
             <Button
               type="button"
               variant="ghost"
-              size="icon"
+              size="icon-sm"
               onClick={toggle}
               aria-label="Minimize sidebar"
               aria-expanded={true}
               title="Minimize sidebar"
+              className="text-muted-foreground hover:text-foreground"
             >
               <PanelLeftClose className="size-4" aria-hidden="true" />
             </Button>
@@ -82,17 +85,13 @@ export function DesktopSidebar({ children }: { children?: ReactNode }) {
         </div>
       )}
 
-      <div className="flex-1 overflow-y-auto">
+      <div className="flex-1 overflow-y-auto py-4">
         <NavLinks collapsed={collapsed} />
       </div>
 
-      {collapsed ? (
-        <div className="flex justify-center">
-          <ThemeToggle />
-        </div>
-      ) : (
-        children
-      )}
+      <div className={cn("border-t border-sidebar-border/80 pt-3", collapsed && "flex justify-center")}>
+        {collapsed ? <ThemeToggle /> : children}
+      </div>
     </aside>
   );
 }

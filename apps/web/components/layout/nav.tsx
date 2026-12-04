@@ -3,7 +3,23 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { usePathname } from "next/navigation";
-import { Building, BriefcaseBusiness, FilePlus, FileText, FolderGit2, LayoutDashboard, ListFilter, Mail, Settings, SquareKanban, type LucideIcon, Sparkles, FileArchive, Award, Bell } from "lucide-react";
+import {
+  Award,
+  Bell,
+  BriefcaseBusiness,
+  Building,
+  FileArchive,
+  FilePlus,
+  FileText,
+  FolderGit2,
+  LayoutDashboard,
+  ListFilter,
+  Mail,
+  Settings,
+  Sparkles,
+  SquareKanban,
+  type LucideIcon,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface NavItem {
@@ -86,9 +102,21 @@ function ActiveNavList({ onNavigate, collapsed }: { onNavigate?: () => void; col
 function NavList({ pathname, onNavigate, collapsed }: { pathname: string | null; onNavigate?: () => void; collapsed: boolean }) {
   return (
     <nav aria-label="Main" className="flex flex-col gap-5">
-      {NAV_SECTIONS.map((section) => (
-        <div key={section.title} className="flex flex-col gap-0.5">
-          <p className={collapsed ? "sr-only" : "px-2.5 pb-1 text-[11px] font-medium tracking-wider text-muted-foreground/80 uppercase"}>
+      {NAV_SECTIONS.map((section, idx) => (
+        <div
+          key={section.title}
+          className={cn(
+            "flex flex-col gap-0.5",
+            collapsed && idx > 0 && "border-t border-sidebar-border/80 pt-3",
+          )}
+        >
+          <p
+            className={
+              collapsed
+                ? "sr-only"
+                : "px-2.5 pb-1.5 text-[10px] font-semibold tracking-[0.09em] text-muted-foreground/85 uppercase"
+            }
+          >
             {section.title}
           </p>
           {section.items.map(({ href, label, icon: Icon }) => {
@@ -102,13 +130,28 @@ function NavList({ pathname, onNavigate, collapsed }: { pathname: string | null;
                 aria-label={collapsed ? label : undefined}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex items-center rounded-md py-1.5 text-sm font-medium text-sidebar-foreground transition-colors outline-none hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50",
+                  "group relative flex items-center rounded-md py-1.5 text-[13.5px] font-medium text-sidebar-foreground transition-colors duration-150 outline-none hover:bg-sidebar-accent/55 hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-ring/60 motion-reduce:transition-none",
                   collapsed ? "justify-center px-2" : "gap-2.5 px-2.5",
-                  active && "bg-sidebar-accent text-sidebar-accent-foreground",
+                  active &&
+                    "bg-sidebar-accent font-semibold text-sidebar-accent-foreground shadow-[inset_0_0_0_1px_color-mix(in_oklch,var(--primary)_18%,transparent)]",
                 )}
               >
-                <Icon className={cn("size-4 shrink-0", active ? "text-primary" : "text-muted-foreground")} aria-hidden="true" />
-                <span className={collapsed ? "sr-only" : undefined}>{label}</span>
+                {active && !collapsed ? (
+                  <span
+                    aria-hidden="true"
+                    className="absolute top-1.5 bottom-1.5 left-0 w-[2.5px] rounded-r-full bg-primary"
+                  />
+                ) : null}
+                <Icon
+                  className={cn(
+                    "size-4 shrink-0 transition-colors duration-150",
+                    active
+                      ? "text-primary"
+                      : "text-muted-foreground group-hover:text-sidebar-accent-foreground",
+                  )}
+                  aria-hidden="true"
+                />
+                <span className={collapsed ? "sr-only" : "truncate"}>{label}</span>
               </Link>
             );
           })}

@@ -37,33 +37,43 @@ export function Pager({
     const qs = params.toString();
     return qs ? `${pathname}?${qs}` : pathname;
   };
-  const base = "inline-flex h-8 min-w-8 items-center justify-center gap-1 rounded-md border px-2 text-sm transition-colors";
-  const enabled = `${base} bg-background hover:bg-muted focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50`;
-  const disabled = `${base} cursor-not-allowed opacity-50`;
+  const base =
+    "inline-flex h-8 min-w-8 items-center justify-center gap-1 rounded-md border border-border px-2.5 text-xs font-medium transition-colors duration-150 tabular-nums";
+  const enabled = `${base} bg-card text-foreground shadow-xs hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60`;
+  const disabled = `${base} cursor-not-allowed bg-surface-subtle/50 text-muted-foreground opacity-55`;
   return (
     <nav aria-label={label} className="flex flex-wrap items-center gap-2 pt-3">
-      <p className="mr-auto text-sm text-muted-foreground" aria-live="polite">
+      <p className="mr-auto text-xs text-muted-foreground tabular-nums" aria-live="polite">
         {pageRangeLabel({ page, pageSize, total }, noun)} · Page {page} of {pages}
       </p>
       {page > 1 ? (
         <Link href={href(page - 1)} scroll={false} className={enabled} rel="prev">
-          <ChevronLeft aria-hidden="true" className="size-4" /> Previous
+          <ChevronLeft aria-hidden="true" className="size-3.5" /> Previous
         </Link>
       ) : (
         <span className={disabled} aria-disabled="true">
-          <ChevronLeft aria-hidden="true" className="size-4" /> Previous
+          <ChevronLeft aria-hidden="true" className="size-3.5" /> Previous
         </span>
       )}
       <ul className="hidden items-center gap-1 sm:flex">
         {pageNumbers(page, pages).map((n, i) =>
           n === null ? (
-            <li key={`gap-${i}`} aria-hidden="true" className="px-1 text-muted-foreground">…</li>
+            <li key={`gap-${i}`} aria-hidden="true" className="px-1 text-xs text-muted-foreground">
+              …
+            </li>
           ) : (
             <li key={n}>
               {n === page ? (
-                <span aria-current="page" className={cn(base, "border-primary bg-primary text-primary-foreground")}>{n}</span>
+                <span
+                  aria-current="page"
+                  className={cn(base, "border-primary bg-primary text-primary-foreground shadow-xs")}
+                >
+                  {n}
+                </span>
               ) : (
-                <Link href={href(n)} scroll={false} className={enabled} aria-label={`Page ${n}`}>{n}</Link>
+                <Link href={href(n)} scroll={false} className={enabled} aria-label={`Page ${n}`}>
+                  {n}
+                </Link>
               )}
             </li>
           ),
@@ -71,11 +81,11 @@ export function Pager({
       </ul>
       {page < pages ? (
         <Link href={href(page + 1)} scroll={false} className={enabled} rel="next">
-          Next <ChevronRight aria-hidden="true" className="size-4" />
+          Next <ChevronRight aria-hidden="true" className="size-3.5" />
         </Link>
       ) : (
         <span className={disabled} aria-disabled="true">
-          Next <ChevronRight aria-hidden="true" className="size-4" />
+          Next <ChevronRight aria-hidden="true" className="size-3.5" />
         </span>
       )}
     </nav>

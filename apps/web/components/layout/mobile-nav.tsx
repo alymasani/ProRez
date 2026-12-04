@@ -20,13 +20,15 @@ export function MobileNav() {
           <Menu />
         </Button>
       </SheetTrigger>
-      <SheetContent side="left" className="bg-sidebar p-4">
+      <SheetContent side="left" className="border-r border-sidebar-border bg-sidebar p-4">
         <SheetTitle className="sr-only">Navigation</SheetTitle>
         <SheetDescription className="sr-only">Main navigation for ProRez</SheetDescription>
-        <div className="pb-2">
+        <div className="border-b border-sidebar-border/80 pb-3.5">
           <Brand />
         </div>
-        <NavLinks onNavigate={() => setOpen(false)} />
+        <div className="flex-1 overflow-y-auto pt-3">
+          <NavLinks onNavigate={() => setOpen(false)} />
+        </div>
       </SheetContent>
     </Sheet>
   );
