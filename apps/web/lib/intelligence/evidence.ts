@@ -78,6 +78,7 @@ export function evidencePack(evidence: Evidence, job: JobInterpretation, jobText
   const pool = evidence.experiences.filter((x) => x.source !== "project_builder");
   const ranked = pool.map((x) => rankExperience(x, job, jobWords, opts.now)).sort((a, b) => b.score - a.score);
   const active = new Set((opts.current?.entries ?? []).map((e) => e.experienceId));
+  const shown = new Set((opts.current?.entries ?? []).flatMap((e) => e.bullets.flatMap((b) => b.sourceIds)));
   const always = (x: EvidenceExperience) => ["employment", "education", "certification", "training"].includes(x.kind) || active.has(x.id);
   const maxProjects = opts.maxProjects ?? ((opts.pageLimit ?? 1) >= 2 ? 9 : 6);
   const projects = ranked.filter((r) => !always(r.experience)).slice(0, maxProjects);
@@ -99,7 +100,7 @@ export function evidencePack(evidence: Evidence, job: JobInterpretation, jobText
       if (a.archived || a.verification === "unverified") continue;
       const aa = `A${++ai}`;
       toId.set(aa, a.id); toAlias.set(a.id, aa);
-      lines.push(`  ${aa}: ${a.text}${a.verification === "needs_verification" ? " [verify]" : ""}`);
+      lines.push(`  ${aa}: ${a.text}${a.verification === "needs_verification" ? " [verify]" : ""}${shown.has(a.id) ? " (shown)" : ""}`);
     }
   }
   const claimed = evidence.skills.filter((s) => ["user_confirmed", "document_supported", "project_supported"].includes(s.verification)).map((s) => s.name);

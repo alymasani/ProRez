@@ -1,0 +1,40 @@
+Riley Chen
+Computer Engineering Student
+Calgary, AB
+Summary
+Computer engineering student who developed STM32 firmware in C with FreeRTOS for flight data recorders. Built DMA-driven sensor drivers and automated hardware-in-the-loop verification with pytest.
+Education
+BSc Computer Engineering Example Polytechnic University Calgary, AB Sep. 2022 – Apr. 2027 (expected)
+Experience
+Firmware Engineering Intern Northern Avionics Inc. Calgary, AB May 2025 – Dec. 2025
+C, C++, STM32, FreeRTOS, CAN, SPI
+Wrote DMA-driven SPI and I2C drivers in C for STM32F4 sensor boards under FreeRTOS, freeing about 18% of CPU time previously spent polling
+Built a pytest hardware-in-the-loop rig that flashed builds and replayed recorded CAN traffic, catching 6 regressions before release
+Designed a priority-queue CAN scheduler that eliminated dropped frames at 1 Mbit/s bus load in bench tests
+Profiled power draw with a bench supply and logic analyzer, then used tickless sleep for idle tasks to extend logger runtime from 9 to 13 hours on the test battery
+Implemented a CRC-checked dual-bank bootloader update path and documented recovery steps for the test team
+Reviewed 40+ merge requests and added cppcheck static analysis to the team's GitLab CI pipeline
+Software Developer Co-op Prairie Grid Analytics Calgary, AB Jan. 2024 – Aug. 2024
+Python, FastAPI, PostgreSQL, Docker, GitHub Actions, AWS
+Containerized 4 services with Docker and configured GitHub Actions to run unit and integration tests on every pull request
+Wrote a Python ETL job to validate and load 2 million daily meter readings, flagging malformed rows for review
+Rewrote reporting queries with composite indexes and materialized views, cutting p95 dashboard load time from 4.2 s to 0.9 s
+Teaching Assistant Example Polytechnic University Calgary, AB Sep. 2023 – Dec. 2023
+Java, C++
+Led weekly labs for 35 students on trees, graphs and hashing, and wrote autograder tests for 4 assignments
+Projects
+Avionics Lead Polytechnic Rocketry Team Calgary, AB Sep. 2023 – Apr. 2025
+C++, STM32, Python, LoRa, KiCad
+Implemented an extended Kalman filter that fused barometer and IMU data for apogee detection, then validated it in simulation against 12 recorded flights
+Built a LoRa telemetry link and Python ground-station decoder that streamed altitude and state data at 10 Hz during launches
+Led a 5-person student avionics subteam through two competition seasons and owned the flight computer firmware and integration schedule
+Replicated Key-Value Store Distributed Systems course project Calgary, AB Sep. 2025 – Dec. 2025
+Go, gRPC
+Implemented Raft leader election and log replication in Go with gRPC, passing the course's partition and crash tests
+Added snapshotting to bound log growth during a 50k-operation soak test
+Skills
+Languages: C, C++, Python, SQL
+Embedded Systems: STM32, FreeRTOS, CAN, SPI, I2C, LoRa
+Test & Development Tools: pytest, Git, GitHub Actions, Docker
+Awards
+Dean's Honour List, Example Polytechnic University (2023, 2024)

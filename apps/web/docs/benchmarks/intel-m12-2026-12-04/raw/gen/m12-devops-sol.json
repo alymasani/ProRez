@@ -1,0 +1,370 @@
+{
+ "posting": "m12-devops",
+ "writer": "gpt-6.2-sol (medium)",
+ "pipeline": "post-m12",
+ "promptVersion": "resume-generate-v2",
+ "content": {
+  "kind": "resume",
+  "header": {
+   "name": "Riley Chen",
+   "headline": "Computer Engineering Student",
+   "email": "riley.chen@example.com",
+   "phone": "+1 587 555 0199",
+   "location": "Calgary, AB",
+   "links": [
+    {
+     "label": "GitHub",
+     "url": "https://github.com/rileychen-example"
+    }
+   ]
+  },
+  "summary": {
+   "text": "Computer engineering student with platform co-op experience deploying containerized services to AWS ECS and automating pull request tests. Runs a Kubernetes homelab on Linux with Helm, Prometheus and Grafana, and automates rolling deployments with GitHub Actions and Bash.",
+   "sourceIds": [
+    "exp:22222222-0000-0000-0000-000000000010",
+    "exp:22222222-0000-0000-0000-000000000002",
+    "m12-be-3",
+    "m12-be-4",
+    "m12-k8-1",
+    "m12-k8-2"
+   ],
+   "origin": "ai"
+  },
+  "skills": [
+   {
+    "group": "Cloud & Containers",
+    "items": [
+     "Docker",
+     "Kubernetes",
+     "AWS",
+     "Amazon ECS",
+     "Amazon S3",
+     "k3s",
+     "Helm"
+    ]
+   },
+   {
+    "group": "Systems & Scripting",
+    "items": [
+     "Linux",
+     "Bash",
+     "Python",
+     "Go"
+    ]
+   },
+   {
+    "group": "CI/CD & Testing",
+    "items": [
+     "GitHub Actions",
+     "GitLab CI",
+     "pytest",
+     "cppcheck"
+    ]
+   },
+   {
+    "group": "Observability",
+    "items": [
+     "Prometheus",
+     "Grafana",
+     "Amazon CloudWatch"
+    ]
+   },
+   {
+    "group": "APIs & Data",
+    "items": [
+     "FastAPI",
+     "PostgreSQL",
+     "Redis",
+     "SQL"
+    ]
+   }
+  ],
+  "entries": [
+   {
+    "experienceId": "22222222-0000-0000-0000-000000000002",
+    "section": "experience",
+    "title": "Software Developer Co-op",
+    "organization": "Prairie Grid Analytics",
+    "location": "Calgary, AB",
+    "dates": "Jan. 2024 – Aug. 2024",
+    "technologies": "Python, FastAPI, PostgreSQL, Docker, GitHub Actions, AWS",
+    "bullets": [
+     {
+      "id": "b-4479974a",
+      "text": "Containerized 4 services with Docker and configured GitHub Actions to run unit and integration tests on every pull request",
+      "sourceIds": [
+       "m12-be-3"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-a26f8004",
+      "text": "Deployed services to AWS ECS with S3-backed exports and CloudWatch alarms, and wrote the team's on-call runbook",
+      "sourceIds": [
+       "m12-be-4"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-85014361",
+      "text": "Added Redis caching for repeated tariff lookups, reducing database reads on that endpoint by roughly 70%",
+      "sourceIds": [
+       "m12-be-5"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-cd6a18d7",
+      "text": "Wrote a Python ETL job to validate and load 2 million daily meter readings and flag malformed rows for review",
+      "sourceIds": [
+       "m12-be-6"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-d33b5644",
+      "text": "Cut p95 dashboard load time from 4.2 s to 0.9 s by rewriting reporting queries with composite indexes and materialized views",
+      "sourceIds": [
+       "m12-be-2"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-d052a08d",
+      "text": "Built FastAPI services for 3 customer portals with paginated, role-based access to PostgreSQL meter data",
+      "sourceIds": [
+       "m12-be-1"
+      ],
+      "origin": "ai"
+     }
+    ]
+   },
+   {
+    "experienceId": "22222222-0000-0000-0000-000000000001",
+    "section": "experience",
+    "title": "Firmware Engineering Intern",
+    "organization": "Northern Avionics Inc.",
+    "location": "Calgary, AB",
+    "dates": "May 2025 – Dec. 2025",
+    "technologies": "C, C++, STM32, FreeRTOS, CAN, SPI",
+    "bullets": [
+     {
+      "id": "b-f9d2495c",
+      "text": "Added cppcheck static analysis to the team's GitLab CI pipeline and reviewed 40+ merge requests",
+      "sourceIds": [
+       "m12-fw-6"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-2f997ee4",
+      "text": "Built a pytest hardware-in-the-loop rig that flashed builds and replayed recorded CAN traffic, catching 6 regressions before release",
+      "sourceIds": [
+       "m12-fw-3"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-4a8ff0d6",
+      "text": "Implemented a CRC-checked dual-bank bootloader update path and documented the recovery procedure for the test team",
+      "sourceIds": [
+       "m12-fw-5"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-6bc05e75",
+      "text": "Designed a CAN scheduler with priority queues that eliminated dropped frames at 1 Mbit/s bus load in bench tests",
+      "sourceIds": [
+       "m12-fw-2"
+      ],
+      "origin": "ai"
+     }
+    ]
+   },
+   {
+    "experienceId": "22222222-0000-0000-0000-000000000003",
+    "section": "experience",
+    "title": "Teaching Assistant",
+    "organization": "Example Polytechnic University",
+    "location": "Calgary, AB",
+    "dates": "Sep. 2023 – Dec. 2023",
+    "technologies": "Java, C++",
+    "bullets": [
+     {
+      "id": "b-c9859279",
+      "text": "Led weekly labs for 35 students on trees, graphs and hashing and wrote autograder tests for 4 assignments",
+      "sourceIds": [
+       "m12-ta-1"
+      ],
+      "origin": "ai"
+     }
+    ]
+   },
+   {
+    "experienceId": "22222222-0000-0000-0000-000000000007",
+    "section": "projects",
+    "title": "Homelab Kubernetes Cluster",
+    "organization": "Personal project",
+    "location": "Calgary, AB",
+    "dates": "Oct. 2024 – Present",
+    "technologies": "Kubernetes, k3s, Helm, Prometheus, Grafana, Linux",
+    "bullets": [
+     {
+      "id": "b-707b62d5",
+      "text": "Run a 3-node k3s cluster on Linux with Helm-managed services, Prometheus metrics and Grafana dashboards",
+      "sourceIds": [
+       "m12-k8-1"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-ccd525e1",
+      "text": "Automated image builds and rolling deployments with GitHub Actions and Bash scripts, including a rollback step",
+      "sourceIds": [
+       "m12-k8-2"
+      ],
+      "origin": "ai"
+     }
+    ]
+   },
+   {
+    "experienceId": "22222222-0000-0000-0000-000000000008",
+    "section": "projects",
+    "title": "Replicated Key-Value Store",
+    "organization": "Distributed Systems course project",
+    "location": "Calgary, AB",
+    "dates": "Sep. 2025 – Dec. 2025",
+    "technologies": "Go, gRPC",
+    "bullets": [
+     {
+      "id": "b-54c8fcf3",
+      "text": "Implemented Raft leader election and log replication in Go with gRPC, passing the course's partition and crash tests",
+      "sourceIds": [
+       "m12-kv-1"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-a6d0dbc1",
+      "text": "Added snapshotting that bounded log growth during a 50k-operation soak test",
+      "sourceIds": [
+       "m12-kv-2"
+      ],
+      "origin": "ai"
+     }
+    ]
+   },
+   {
+    "experienceId": "22222222-0000-0000-0000-000000000010",
+    "section": "education",
+    "title": "BSc Computer Engineering",
+    "organization": "Example Polytechnic University",
+    "location": "Calgary, AB",
+    "dates": "Sep. 2022 – Apr. 2027 (expected)",
+    "technologies": "",
+    "bullets": []
+   }
+  ],
+  "awards": [
+   "Dean's Honour List, Example Polytechnic University (2023, 2024)"
+  ],
+  "sectionOrder": [
+   "summary",
+   "education",
+   "experience",
+   "projects",
+   "skills",
+   "awards"
+  ],
+  "pageLimit": 1
+ },
+ "pages": {
+  "initial": 1,
+  "final": 1,
+  "target": 1,
+  "basis": "measured",
+  "condensed": false,
+  "unresolved": null,
+  "fill": 0.96,
+  "fillBasis": "measured",
+  "fillStatus": "within_target"
+ },
+ "correction": {
+  "kind": "expand",
+  "status": "accepted",
+  "reasons": [],
+  "before": {
+   "pages": 1,
+   "fill": 0.835,
+   "fillBasis": "measured",
+   "fillStatus": "underfilled",
+   "freeLines": 8,
+   "bullets": 11,
+   "blocking": 3,
+   "ats": 84
+  },
+  "after": {
+   "pages": 1,
+   "fill": 0.96,
+   "fillBasis": "measured",
+   "fillStatus": "within_target",
+   "freeLines": 2,
+   "bullets": 15,
+   "blocking": 3,
+   "ats": 84
+  }
+ },
+ "strategy": {
+  "roleFocus": "This internship calls for maintaining CI/CD and deployment automation, operating Kubernetes and observability tooling, and supporting cloud operations through scripts and runbooks.",
+  "lead": [
+   "E2",
+   "A9",
+   "A10",
+   "E7",
+   "A23",
+   "A24"
+  ],
+  "excluded": [
+   {
+    "entry": "E4",
+    "why": "Avionics leadership and telemetry are less relevant to this role than the platform co-op and Kubernetes homelab."
+   },
+   {
+    "entry": "E5",
+    "why": "Dashboard and ingestion work overlaps with API and integration-testing evidence from employment."
+   },
+   {
+    "entry": "E6",
+    "why": "Machine-learning coursework adds limited coverage beyond the Python and data pipeline work in the co-op."
+   },
+   {
+    "entry": "E8",
+    "why": "Coursework shows resilience testing, but the homelab more directly demonstrates the role's platform tooling."
+   }
+  ],
+  "spacePlan": "Give the platform co-op five bullets, the firmware internship three, the homelab two and teaching one. The template estimate is about 14 bullet lines, with education retained in its fixed block. Expanded: Use the available lines for Redis caching (A11), firmware update and recovery (A5), and two distributed-systems tests under E8. Preserve all existing experience and project bullets and retain the Dean's Honour List in the awards block. The one-page fit is estimated from the supplied line budget.",
+  "risks": [
+   "Keep Kubernetes scope explicit as a personal homelab.",
+   "Describe the on-call contribution as runbook authorship.",
+   "Keep the CAN scheduler result tied to bench tests."
+  ]
+ },
+ "usage": {
+  "provider": "codex",
+  "model": "gpt-6.2-sol",
+  "effort": "medium",
+  "mode": "professional",
+  "inputTokens": 31277,
+  "cachedInputTokens": 0,
+  "outputTokens": 5742,
+  "reasoningTokens": 1428,
+  "durationMs": 92214,
+  "calls": 2,
+  "retries": 0,
+  "costUsd": 0,
+  "costNote": "Runs on your ChatGPT plan through Codex; no per-call charge.",
+  "cache": "miss"
+ },
+ "ms": 92214
+}

@@ -3,6 +3,8 @@
  * no AI calls). Only the selected versions' content is loaded; lists carry
  * metadata only.
  */
+import { latestAtsContext } from "../intelligence/ats-context";
+import { describeFormat, resolveFormat, versionFormat, type FormatPreferences, type FormatSettings } from "./format";
 import type { PrismaClient } from "../generated/prisma/client";
 import { projectConfigFromEnv } from "../projects/config";
 import { aiSpend } from "../projects/usage";
@@ -19,7 +21,7 @@ import { RECOMMEND_SCHEMA_VERSION, type AlignmentOutput, type PlanOutput, type P
 import { REVIEW_PROVIDER, type StoredRecommendations } from "./recommendations";
 import { aiUsageToday, geminiConsent, geminiSettings, providerAvailability } from "./ai-status";
 import { studioAiConfigFromEnv } from "./providers";
-import { DEFAULT_TEMPLATE, TEMPLATE_IDS, TEMPLATES, blocksToHtml, documentTitle, isTemplate, letterBlocks, resumeBlocks, type Block, type TemplateId } from "./render";
+import { TEMPLATE_IDS, TEMPLATES, blocksToHtml, documentTitle, letterBlocks, resumeBlocks, type Block, type TemplateId } from "./render";
 import { letterReview, loadJobContext, ownedLetter, ownedResume, resumeReview } from "./service";
 import { letterIntelView, resumeIntelView } from "../intelligence/service";
 import type { GenerationIntelMeta } from "../intelligence/tasks";
@@ -56,15 +58,32 @@ export async function loadWorkspace(db: PrismaClient, userId: string, jobId: str
   if (!app) return { job, posting, app: null, providers } as const;
   const resumeId = select.resume && resumes.some((r) => r.id === select.resume) ? select.resume : resumes[0]?.id;
   const letterId = select.letter && letters.some((l) => l.id === select.letter) ? select.letter : letters[0]?.id;
-  const [resume, letter, checks] = await Promise.all([
+  // Ancestors (parent chain, nearest first): their checks give the stale context after an edit and the
+  // baseline for the version comparison (never a current result).
+  const ancestry = (list: { id: string; parentId: string | null; version: string }[], id: string | undefined) => {
+    const out: { id: string; version: string | null }[] = [];
+    let cur = list.find((r) => r.id === id)?.parentId ?? null;
+    while (cur && out.length < 8 && !out.some((a) => a.id === cur)) {
+      const row = list.find((r) => r.id === cur);
+      out.push({ id: cur, version: row?.version ?? null });
+      cur = row?.parentId ?? null;
+    }
+    return out;
+  };
+  const resumeAncestors = ancestry(resumes, resumeId), letterAncestors = ancestry(letters, letterId);
+  const [resume, letter, checks, atsContext] = await Promise.all([
     resumeId ? ownedResume(db, userId, resumeId) : null,
     letterId ? ownedLetter(db, userId, letterId) : null,
-    // The parent's checks too: after an edit, its review is shown as stale context (never as current).
-    db.documentCheck.findMany({ where: { userId, applicationId: app.id, artifactId: { in: [resumeId, letterId, resumes.find((r) => r.id === resumeId)?.parentId].filter((x): x is string => !!x) } } }),
+    db.documentCheck.findMany({ where: { userId, applicationId: app.id, artifactId: { in: [resumeId, letterId, ...resumeAncestors.map((a) => a.id), ...letterAncestors.map((a) => a.id)].filter((x): x is string => !!x) } } }),
+    latestAtsContext(db, { userId, jobHash: job.hash, evidenceHash: evidence.hash }).catch(() => null),
   ]);
-  const template: TemplateId = isTemplate(evidence.letterPreferences.template) ? evidence.letterPreferences.template : DEFAULT_TEMPLATE;
-  const previewsFor = (blocks: Block[], title: string, kind: "resume" | "cover_letter") =>
-    Object.fromEntries(TEMPLATE_IDS.map((t) => [t, blocksToHtml(blocks, { title, kind, template: t, preview: true })])) as Record<TemplateId, string>;
+  // M13D hierarchy: global default → application format → approved version snapshot.
+  const prefs = evidence.letterPreferences as FormatPreferences;
+  const appFormat = resolveFormat(prefs, app.id);
+  const template: TemplateId = appFormat.template;
+  const resumeFormat = versionFormat(prefs, app.id, resume), letterFormat = versionFormat(prefs, app.id, letter);
+  const previewsFor = (blocks: Block[], title: string, kind: "resume" | "cover_letter", fmt: FormatSettings) =>
+    Object.fromEntries(TEMPLATE_IDS.map((t) => [t, blocksToHtml(blocks, { title, kind, format: { ...fmt, template: t }, preview: true })])) as Record<TemplateId, string>;
 
   const exportCheck = (artifactId: string | undefined) => {
     const c = checks.find((x) => x.kind === "ats" && x.artifactId === artifactId && x.schemaVersion === ATS_SCHEMA_VERSION);
@@ -143,7 +162,7 @@ export async function loadWorkspace(db: PrismaClient, userId: string, jobId: str
       alignment: localAlignment(job, resumeText(resume.parsed), evidence),
       atsAnalysis,
       writingQuality,
-      previews: previewsFor(resumeBlocks(resume.parsed), documentTitle(resume.parsed.header.name, "resume", job.company), "resume"),
+      previews: previewsFor(resumeBlocks(resume.parsed, { technologies: resumeFormat.technologies }), documentTitle(resume.parsed.header.name, "resume", job.company), "resume", resumeFormat),
       stale: !!resume.jobDescriptionHash && resume.jobDescriptionHash !== job.hash,
       parentVersion: parentMeta?.version ?? null,
       recentChanges,
@@ -151,7 +170,7 @@ export async function loadWorkspace(db: PrismaClient, userId: string, jobId: str
       resolvedFixes,
       appliedFixKeys,
       intel: resumeIntelView({
-        resume: { id: resume.id, parentId: resume.parentId, parsed: resume.parsed }, parentVersion: parentMeta?.version ?? null, evidence, job, userId, checks, runs,
+        format: resumeFormat, atsContext, resume: { id: resume.id, parentId: resume.parentId, parsed: resume.parsed, version: resume.version }, parentVersion: parentMeta?.version ?? null, evidence, job, userId, checks, runs, ancestors: resumeAncestors,
         exportFile: resumeExport ? { checks: resumeExport.checks, pdfText: resumeExport.pdfText, pages: resumeExport.pages } : null,
       }),
       luna: (() => {
@@ -168,8 +187,8 @@ export async function loadWorkspace(db: PrismaClient, userId: string, jobId: str
   const candidateFit = assessCandidateFit(evidence, { description: job.description, qualifications: job.qualifications });
   const letterView = letter ? {
     row: letter, content: letter.parsed as LetterContent, review: letterReview(letter.parsed, evidence, jobForLetter),
-    intel: letterIntelView({ letter: { id: letter.id, parsed: letter.parsed }, resumeId: resume?.id ?? null, resumeHash: resume ? contentHash(resume.parsed) : null, evidence, job, userId, checks, runs }),
-    previews: previewsFor(letterBlocks(letter.parsed), documentTitle(letter.parsed.header.name, "cover_letter", job.company), "cover_letter"),
+    intel: letterIntelView({ format: letterFormat, letter: { id: letter.id, parsed: letter.parsed, version: letter.version }, resumeId: resume?.id ?? null, resumeHash: resume ? contentHash(resume.parsed) : null, evidence, job, userId, checks, runs, ancestors: letterAncestors }),
+    previews: previewsFor(letterBlocks(letter.parsed), documentTitle(letter.parsed.header.name, "cover_letter", job.company), "cover_letter", letterFormat),
   } : null;
 
   const aiAlignment = checks.filter((c) => c.kind === "alignment" && c.provider !== REVIEW_PROVIDER && c.artifactId === resumeId && c.jobDescriptionHash === job.hash && c.schemaVersion === ALIGNMENT_SCHEMA_VERSION)
@@ -179,12 +198,14 @@ export async function loadWorkspace(db: PrismaClient, userId: string, jobId: str
   const proposalData = proposalRun ? (proposalRun.result as unknown as { proposal: Proposal; baseVersionId: string; scope: string; plan?: PlanOutput; intel?: GenerationIntelMeta }) : null;
   // A proposal applies only to the version it was generated from; once a newer version exists it is stale.
   const proposal = proposalRun && proposalData ? { run: proposalRun, ...proposalData, stale: !!resumes[0] && resumes[0].id !== proposalData.baseVersionId } : null;
-  const exportFiles = exports.map((e) => ({ ...e, meta: (e.structuredContent ?? {}) as { artifactId?: string; format?: string; pages?: number; artifactVersion?: string; template?: string } }));
+  const exportFiles = exports.map((e) => ({ ...e, meta: (e.structuredContent ?? {}) as { artifactId?: string; format?: string; pages?: number; artifactVersion?: string; template?: string; formatKey?: string; formatOverride?: boolean } }));
   const lastGaps = runs.map((r) => (r.result as { proposal?: Proposal } | null)?.proposal?.gaps).find((g) => g && g.length) ?? [];
   const project = projectConfigFromEnv();
 
   return {
-    job, posting, app, providers, template, templates: TEMPLATE_IDS.map((t) => ({ id: t, label: TEMPLATES[t].label, description: TEMPLATES[t].description })), resumes, letters, runs, events, exports: exportFiles, spend, budget: { daily: project.dailyBudgetUsd, monthly: project.monthlyBudgetUsd },
+    job, posting, app, providers, template,
+    format: { application: appFormat, resume: resumeFormat, letter: letterFormat, describe: { application: describeFormat(appFormat), resume: describeFormat(resumeFormat), letter: describeFormat(letterFormat) } },
+    templates: TEMPLATE_IDS.map((t) => ({ id: t, label: TEMPLATES[t].label, description: TEMPLATES[t].description })), resumes, letters, runs, events, exports: exportFiles, spend, budget: { daily: project.dailyBudgetUsd, monthly: project.monthlyBudgetUsd },
     resume: resumeView, letter: letterView, candidateFit, aiAlignment, resumeExport, letterExport, proposal, gaps: lastGaps,
     evidence, activeRuns: runs.filter((r) => r.status === "queued" || r.status === "running"),
     ai: { gemini: geminiSettings(config), consent, usageToday: await aiUsageToday(db, userId) },

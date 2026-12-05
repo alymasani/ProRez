@@ -1,0 +1,926 @@
+{
+ "result": {
+  "versions": {
+   "document": "m12-backend-sol-repeat",
+   "documentHash": "536eae340819dd9cd7e5c7a9189460c37ef5f334511e0a4e6ab6e72b524839f7",
+   "job": "hash-m12-backend",
+   "evidence": "bench-m12-master-v1",
+   "prompt": "hiring-review-v2",
+   "template": "jakes",
+   "pageTarget": 1
+  },
+  "ats": {
+   "rubric": {
+    "id": "ats-compat-v1",
+    "version": 1
+   },
+   "score": 89,
+   "categories": {
+    "mandatory": {
+     "score": 75,
+     "weight": 30,
+     "label": "Mandatory qualifications",
+     "detail": "3 of 4 satisfied, 0 partly."
+    },
+    "skills": {
+     "score": 83,
+     "weight": 20,
+     "label": "Relevant skills and terminology",
+     "detail": "8 of 9 posting skill requirements shown (alternatives count once)."
+    },
+    "parsing": {
+     "score": 100,
+     "weight": 20,
+     "label": "Parsing and text extraction",
+     "detail": "8 of 8 file checks passed.",
+     "basis": "rendered_file"
+    },
+    "structure": {
+     "score": 100,
+     "weight": 10,
+     "label": "Section recognition and structure",
+     "detail": "6 of 6 structure checks passed."
+    },
+    "preferred": {
+     "score": 100,
+     "weight": 10,
+     "label": "Preferred qualifications",
+     "detail": "3 of 3 satisfied."
+    },
+    "experienceEducation": {
+     "score": 100,
+     "weight": 10,
+     "label": "Experience and education recognition",
+     "detail": "Titles, employers, dates, education and skills recognition (from the file's text)."
+    }
+   },
+   "checks": [
+    {
+     "id": "pdf_text",
+     "label": "PDF text extraction",
+     "group": "parsing",
+     "status": "pass",
+     "detail": "100% of the document's words were extracted as text. (rendered for this analysis with the export renderer)"
+    },
+    {
+     "id": "docx_text",
+     "label": "DOCX text extraction",
+     "group": "parsing",
+     "status": "pass",
+     "detail": "100% of the document's words are present as editable text. (rendered for this analysis with the export renderer)"
+    },
+    {
+     "id": "reading_order",
+     "label": "Reading order",
+     "group": "parsing",
+     "status": "pass",
+     "detail": "Sections extract in the intended order. (rendered for this analysis with the export renderer)"
+    },
+    {
+     "id": "pdf_contact",
+     "label": "Contact details readable",
+     "group": "parsing",
+     "status": "pass",
+     "detail": "Email and phone extract as text. (rendered for this analysis with the export renderer)"
+    },
+    {
+     "id": "ligatures",
+     "label": "Character encoding",
+     "group": "parsing",
+     "status": "pass",
+     "detail": "Characters extract cleanly. (rendered for this analysis with the export renderer)"
+    },
+    {
+     "id": "pdf_cross_check",
+     "label": "Independent PDF cross-check",
+     "group": "parsing",
+     "status": "pass",
+     "detail": "Both pdf.js (100%) and native PDF parser (100%) agree. (rendered for this analysis with the export renderer)"
+    },
+    {
+     "id": "docx_cross_check",
+     "label": "Independent DOCX cross-check",
+     "group": "parsing",
+     "status": "pass",
+     "detail": "Both OOXML (100%) and mammoth (100%) extracted text cleanly. (rendered for this analysis with the export renderer)"
+    },
+    {
+     "id": "metadata",
+     "label": "File metadata",
+     "group": "parsing",
+     "status": "pass",
+     "detail": "No generation metadata. (rendered for this analysis with the export renderer)"
+    },
+    {
+     "id": "content_contact",
+     "label": "Contact information",
+     "group": "structure",
+     "status": "pass",
+     "detail": "Name, email, phone and location present."
+    },
+    {
+     "id": "content_headings",
+     "label": "Standard section headings",
+     "group": "structure",
+     "status": "pass",
+     "detail": "Standard headings: summary, education, experience, projects, skills, awards."
+    },
+    {
+     "id": "content_order",
+     "label": "Section order",
+     "group": "structure",
+     "status": "pass",
+     "detail": "Each section appears once."
+    },
+    {
+     "id": "content_structure",
+     "label": "Document structure",
+     "group": "structure",
+     "status": "pass",
+     "detail": "Every entry has a title, dates and content."
+    },
+    {
+     "id": "content_formatting",
+     "label": "Formatting risks",
+     "group": "structure",
+     "status": "pass",
+     "detail": "Plain text, standard characters, no placeholders."
+    },
+    {
+     "id": "content_branding",
+     "label": "No tool or AI references",
+     "group": "structure",
+     "status": "pass",
+     "detail": "None found."
+    },
+    {
+     "id": "employment_titles",
+     "group": "recognition",
+     "label": "Employment titles",
+     "status": "pass",
+     "detail": "3 of 3 job titles recognized in the text extracted from the file."
+    },
+    {
+     "id": "employers",
+     "group": "recognition",
+     "label": "Employers",
+     "status": "pass",
+     "detail": "3 of 3 employers found in the text extracted from the file."
+    },
+    {
+     "id": "employment_dates",
+     "group": "recognition",
+     "label": "Employment dates",
+     "status": "pass",
+     "detail": "3 of 3 roles have a date range a parser can read."
+    },
+    {
+     "id": "education",
+     "group": "recognition",
+     "label": "Education",
+     "status": "pass",
+     "detail": "2 education entries recognized."
+    },
+    {
+     "id": "skills_section",
+     "group": "recognition",
+     "label": "Skills section",
+     "status": "pass",
+     "detail": "A skills section is present."
+    }
+   ],
+   "mandatory": [
+    {
+     "id": "r-b7d6c36b42",
+     "text": "Python, Java, or Go",
+     "importance": "required",
+     "kind": "skill",
+     "claimedWithoutEvidence": false,
+     "resumeEvidence": [
+      "Software Developer Co-op | Prairie Grid Analytics | Python, FastAPI, PostgreSQL, Docker, GitHub Actions, AWS | Calgary, AB | Jan. 2024 – Aug. 2024",
+      "Wrote a Python ETL job to validate and load 2 million daily meter readings and flag malformed rows for review",
+      "Languages: Python, SQL, Java, Go, TypeScript"
+     ],
+     "masterEvidence": [],
+     "explanation": "Shown in the résumé.",
+     "confidence": 1,
+     "status": "satisfied"
+    },
+    {
+     "id": "r-5bbb3438bd",
+     "text": "SQL databases such as PostgreSQL or MySQL",
+     "importance": "required",
+     "kind": "skill",
+     "claimedWithoutEvidence": false,
+     "resumeEvidence": [
+      "Languages: Python, SQL, Java, Go, TypeScript",
+      "Software Developer Co-op | Prairie Grid Analytics | Python, FastAPI, PostgreSQL, Docker, GitHub Actions, AWS | Calgary, AB | Jan. 2024 – Aug. 2024",
+      "Built FastAPI services that served PostgreSQL meter readings to 3 customer portals with pagination and role-based access"
+     ],
+     "masterEvidence": [],
+     "explanation": "Shown in the résumé.",
+     "confidence": 1,
+     "status": "satisfied"
+    },
+    {
+     "id": "r-620fb4fa50",
+     "text": "Docker and Git",
+     "importance": "required",
+     "kind": "skill",
+     "claimedWithoutEvidence": false,
+     "resumeEvidence": [
+      "Software Developer Co-op | Prairie Grid Analytics | Python, FastAPI, PostgreSQL, Docker, GitHub Actions, AWS | Calgary, AB | Jan. 2024 – Aug. 2024",
+      "Containerized 4 services with Docker and configured GitHub Actions to run unit and integration tests on every pull request",
+      "Cloud & CI: Docker, Git, AWS ECS, Amazon S3, CloudWatch, GitHub Actions, GitLab CI"
+     ],
+     "masterEvidence": [],
+     "explanation": "Shown in the résumé.",
+     "confidence": 1,
+     "status": "satisfied"
+    },
+    {
+     "id": "r-5d3b77ce6a",
+     "text": "Experience with message queues such as Kafka or RabbitMQ",
+     "importance": "required",
+     "kind": "skill",
+     "claimedWithoutEvidence": false,
+     "resumeEvidence": [],
+     "masterEvidence": [],
+     "explanation": "Missing: Apache Kafka or RabbitMQ.",
+     "confidence": 0.9,
+     "status": "unsupported"
+    }
+   ],
+   "preferred": [
+    {
+     "id": "r-0b243ae12a",
+     "text": "AWS",
+     "importance": "preferred",
+     "kind": "skill",
+     "claimedWithoutEvidence": false,
+     "resumeEvidence": [
+      "Software Developer Co-op | Prairie Grid Analytics | Python, FastAPI, PostgreSQL, Docker, GitHub Actions, AWS | Calgary, AB | Jan. 2024 – Aug. 2024",
+      "Deployed services to AWS ECS with S3 exports and CloudWatch alarms, and wrote the team’s on-call runbook",
+      "Cloud & CI: Docker, Git, AWS ECS, Amazon S3, CloudWatch, GitHub Actions, GitLab CI"
+     ],
+     "masterEvidence": [],
+     "explanation": "Shown in the résumé.",
+     "confidence": 1,
+     "status": "satisfied"
+    },
+    {
+     "id": "r-142b9b50e2",
+     "text": "Redis",
+     "importance": "preferred",
+     "kind": "skill",
+     "claimedWithoutEvidence": false,
+     "resumeEvidence": [
+      "Cached repeated tariff lookups in Redis, reducing database reads on that endpoint by roughly 70%",
+      "APIs & Data: FastAPI, PostgreSQL, Redis, Node.js"
+     ],
+     "masterEvidence": [],
+     "explanation": "Shown in the résumé.",
+     "confidence": 1,
+     "status": "satisfied"
+    },
+    {
+     "id": "r-a6fd9ca2d4",
+     "text": "React or TypeScript for internal tools",
+     "importance": "preferred",
+     "kind": "skill",
+     "claimedWithoutEvidence": false,
+     "resumeEvidence": [
+      "Telemetry Dashboard | Personal project | TypeScript, React, Node.js, PostgreSQL, WebSockets | Calgary, AB | Sep. 2024 – Jan. 2025",
+      "Built a React and TypeScript dashboard to replay flight logs via WebSockets with synced charts and event markers",
+      "Web: React, WebSockets"
+     ],
+     "masterEvidence": [],
+     "explanation": "Shown in the résumé.",
+     "confidence": 1,
+     "status": "satisfied"
+    }
+   ],
+   "eligibility": [],
+   "missingSupported": [],
+   "genuineGaps": [
+    {
+     "id": "r-5d3b77ce6a",
+     "text": "Experience with message queues such as Kafka or RabbitMQ",
+     "importance": "required",
+     "kind": "skill",
+     "claimedWithoutEvidence": false,
+     "resumeEvidence": [],
+     "masterEvidence": [],
+     "explanation": "Missing: Apache Kafka or RabbitMQ.",
+     "confidence": 0.9,
+     "status": "unsupported"
+    }
+   ],
+   "formattingRisks": [],
+   "keywords": {
+    "matched": [
+     "Python",
+     "SQL",
+     "PostgreSQL",
+     "Docker",
+     "Git",
+     "Amazon Web Services",
+     "Redis",
+     "React"
+    ],
+    "missing": [
+     "Apache Kafka"
+    ],
+    "unsupported": []
+   },
+   "findings": [],
+   "confidence": "high",
+   "basis": "rendered_file",
+   "unavailable": [],
+   "versions": {
+    "documentHash": "536eae340819dd9cd7e5c7a9189460c37ef5f334511e0a4e6ab6e72b524839f7",
+    "jobHash": "hash-m12-backend",
+    "rubric": "ats-compat-v1",
+    "engine": "2.2"
+   },
+   "note": "Local ATS compatibility assessment: machine readability of this file and how well it shows the posting's qualifications with your verified evidence. It is not any employer's ATS result and does not predict screening outcomes."
+  },
+  "hiring": {
+   "rubric": {
+    "id": "hiring-review-v2",
+    "version": 2
+   },
+   "score": 77,
+   "categories": {
+    "technical_depth": {
+     "level": 4,
+     "score": 80,
+     "weight": 15,
+     "label": "Technical depth",
+     "rationale": "Composite indexes, materialized views, malformed-row handling, and CAN replay give an engineer specific methods to assess. The API bullet explains access and pagination, while data-model decisions and service failure behavior remain unclear.",
+     "locators": [
+      "X2.1",
+      "X2.2",
+      "X2.6",
+      "X3.1"
+     ]
+    },
+    "ownership_judgment": {
+     "level": 4,
+     "score": 80,
+     "weight": 10,
+     "label": "Ownership and engineering judgment",
+     "rationale": "The candidate's contribution is clear. Indexing for reporting, caching repeated lookups, routing malformed rows for review, and replaying recorded traffic show choices tied to specific problems.",
+     "locators": [
+      "X2.2",
+      "X2.5",
+      "X2.6",
+      "X3.1"
+     ]
+    },
+    "impact": {
+     "level": 4,
+     "score": 80,
+     "weight": 15,
+     "label": "Achievement and impact",
+     "rationale": "The strongest bullets quantify latency, database reads, ingestion volume, and regressions caught. Several other bullets give concrete delivery outcomes, though the workload behind the dashboard benchmark is unspecified.",
+     "locators": [
+      "X2.2",
+      "X2.3",
+      "X2.5",
+      "X2.6",
+      "X3.1"
+     ]
+    },
+    "role_relevance": {
+     "level": 4,
+     "score": 80,
+     "weight": 15,
+     "label": "Role relevance",
+     "rationale": "The lead experience covers Python and PostgreSQL services, Docker, performance tuning, and AWS operations. Automated testing and review are visible. Message-queue experience is the outstanding mandatory gap.",
+     "locators": [
+      "X2",
+      "X3.2",
+      "X5",
+      "SKILLS"
+     ]
+    },
+    "writing_quality": {
+     "level": 4,
+     "score": 80,
+     "weight": 10,
+     "label": "Specificity and writing quality",
+     "rationale": "Bullets are concise and name concrete systems, methods, and results. The broad summary delays the backend pitch, and the latency bullet compresses the engineering work into a list of database techniques.",
+     "locators": [
+      "SUMMARY",
+      "X2.2",
+      "X2.6",
+      "X3.1"
+     ]
+    },
+    "prioritization": {
+     "level": 3,
+     "score": 60,
+     "weight": 10,
+     "label": "Content prioritization",
+     "rationale": "The backend co-op correctly leads Experience, and its API and latency bullets lead the entry. The summary gives equal billing to broader interests, and Projects shows ingestion and replay with no example of testing failure behavior.",
+     "locators": [
+      "SUMMARY",
+      "X2.1",
+      "X2.2",
+      "X5"
+     ]
+    },
+    "credibility": {
+     "level": 4,
+     "score": 80,
+     "weight": 10,
+     "label": "Credibility and authenticity",
+     "rationale": "Counts and performance claims are attached to identifiable services, endpoints, or tests. Hardware-in-the-loop testing and the personal dashboard are clearly scoped. Go appears in Skills without a work sample on the page.",
+     "locators": [
+      "X2.1",
+      "X2.5",
+      "X3.1",
+      "X5",
+      "SKILLS"
+     ]
+    },
+    "information_density": {
+     "level": 3,
+     "score": 60,
+     "weight": 5,
+     "label": "Information density",
+     "rationale": "At about 85% of usable height, the one-page résumé carries substantial detail in short bullets. The broad summary and about 8 free lines leave room for more specific backend evidence.",
+     "locators": [
+      "SUMMARY",
+      "X2",
+      "X5",
+      "SKILLS"
+     ]
+    },
+    "differentiation": {
+     "level": 4,
+     "score": 80,
+     "weight": 5,
+     "label": "Differentiation",
+     "rationale": "The p95 improvement, ingestion of 2 million daily meter readings, and pre-release regressions caught by CAN replay give a reviewer three concrete accomplishments to remember.",
+     "locators": [
+      "X2.2",
+      "X2.6",
+      "X3.1"
+     ]
+    },
+    "visual_presentation": {
+     "level": 4,
+     "score": 80,
+     "weight": 5,
+     "label": "Visual presentation",
+     "rationale": "The rendered file meets the one-page target and uses a standard single-column structure. The measured height and estimated bullet wraps suggest a comfortable reading density.",
+     "locators": [
+      "X1",
+      "X2",
+      "X5",
+      "SKILLS"
+     ]
+    }
+   },
+   "assessment": "A strong backend co-op résumé for a student who has already shipped customer-facing APIs, improved query performance, and supported cloud deployments. The FastAPI and PostgreSQL work gives the team concrete material for a technical interview. Message-queue experience is a genuine mandatory gap and could stop the application at screening. The page shows more about query tuning and test automation than about designing data models or handling service failures.",
+   "strengths": [
+    {
+     "point": "The lead co-op connects API work to 3 customer portals and backs up database performance work with a p95 improvement from 4.2 s to 0.9 s.",
+     "locators": [
+      "X2.1",
+      "X2.2"
+     ]
+    },
+    {
+     "point": "Docker packaging, tests on every pull request, ECS deployment, CloudWatch alarms, and a runbook show experience delivering and supporting services.",
+     "locators": [
+      "X2.3",
+      "X2.4"
+     ]
+    },
+    {
+     "point": "The firmware internship adds transferable validation and review experience through recorded-traffic replay, pre-release regression detection, and 40+ merge requests reviewed.",
+     "locators": [
+      "X3.1",
+      "X3.2"
+     ]
+    }
+   ],
+   "weaknesses": [
+    {
+     "point": "The résumé does not demonstrate the required message-queue experience, and the candidate's records show no qualifying work.",
+     "severity": "major",
+     "locators": [
+      "X2",
+      "X5",
+      "SKILLS"
+     ]
+    },
+    {
+     "point": "The API and ingestion bullets show how data moved, but leave schema ownership, data-model decisions, and service-level failure behavior unclear. Those are relevant to the merchant platform role.",
+     "severity": "major",
+     "locators": [
+      "X2.1",
+      "X2.4",
+      "X2.6",
+      "X5.1"
+     ]
+    },
+    {
+     "point": "The summary uses limited opening space for broad project domains while leaving the candidate's customer-facing API and database performance work for the reader to discover below.",
+     "severity": "minor",
+     "locators": [
+      "SUMMARY",
+      "X2.1",
+      "X2.2"
+     ]
+    },
+    {
+     "point": "Projects leaves the Go skill ungrounded and omits the strongest available project evidence of failure testing despite measured room on the page.",
+     "severity": "minor",
+     "locators": [
+      "X5",
+      "SKILLS"
+     ]
+    },
+    {
+     "point": "The latency bullet names indexes and views but skips the reporting-query rewrite, making the candidate's intervention less explicit than the result.",
+     "severity": "minor",
+     "locators": [
+      "X2.2"
+     ]
+    }
+   ],
+   "underrepresented": [
+    {
+     "point": "The Go distributed systems course project shows personal implementation of Raft leader election and log replication, partition and crash testing, and bounded log growth during a 50k-operation soak test.",
+     "evidence": [
+      {
+       "id": "exp:22222222-0000-0000-0000-000000000008",
+       "text": "Replicated Key-Value Store — Distributed Systems course project"
+      },
+      {
+       "id": "m12-kv-1",
+       "text": "Implemented Raft leader election and log replication in Go with gRPC, passing the course's partition and crash tests"
+      },
+      {
+       "id": "m12-kv-2",
+       "text": "Added snapshotting that bounded log growth during a 50k-operation soak test"
+      }
+     ]
+    },
+    {
+     "point": "The PostgreSQL performance bullet compresses the work enough to omit that the candidate rewrote slow reporting queries.",
+     "evidence": [
+      {
+       "id": "m12-be-2",
+       "text": "Rewrote slow reporting queries with composite indexes and materialized views, cutting the p95 dashboard load time from 4.2 s to 0.9 s"
+      }
+     ]
+    },
+    {
+     "point": "The firmware internship includes a CRC-checked dual-bank bootloader update path and a documented recovery procedure for the test team, a transferable example of recovery design.",
+     "evidence": [
+      {
+       "id": "m12-fw-5",
+       "text": "Implemented a CRC-checked dual-bank bootloader update path and documented the recovery procedure for the test team"
+      }
+     ]
+    }
+   ],
+   "prioritization": [],
+   "writing": [],
+   "technical": [],
+   "uncertainty": "Visual scoring uses the rendered PDF measurements and template description. The page image was unavailable, so typography, alignment, and visual balance could not be checked directly. The supplied records also leave schema ownership and the conditions of the p95 measurement unclear.",
+   "visualBasis": "layout_metrics_measured"
+  },
+  "layout": {
+   "pages": 1,
+   "pagesBasis": "measured",
+   "pageTarget": 1,
+   "fillOfLastPage": 0.85,
+   "fillBasis": "measured",
+   "targetFill": 0.853,
+   "fillStatus": "within_target",
+   "fillRange": {
+    "min": 0.85,
+    "max": 0.97
+   },
+   "freeLines": 8,
+   "bottomWhitespacePt": 107.8,
+   "perPage": [
+    0.853
+   ],
+   "orphanedHeadings": [],
+   "clippedItems": 0,
+   "overlappingItems": 0,
+   "spillLines": null,
+   "bullets": 12,
+   "longBullets": 0,
+   "avgBulletChars": 113,
+   "entries": 5,
+   "skillsItems": 21,
+   "template": "jakes",
+   "wrappedBullets": 0
+  },
+  "recommendations": [
+   {
+    "engines": [
+     "hiring"
+    ],
+    "title": "Add the Go key-value store course project",
+    "issueType": "underrepresented_achievement",
+    "priority": "high",
+    "explanation": "The Projects section establishes API, database, and frontend breadth. The Go project adds the strongest missing example of failure testing and gives the listed Go skill a concrete work sample. The measured page has about 8 free lines for a compact entry.",
+    "operations": [
+     {
+      "op": "include_entry",
+      "entry": {
+       "experienceId": "22222222-0000-0000-0000-000000000008",
+       "section": "projects",
+       "title": "Replicated Key-Value Store",
+       "organization": "Distributed Systems course project",
+       "location": "Calgary, AB",
+       "dates": "Sep. 2025 – Dec. 2025",
+       "technologies": "Go, gRPC"
+      },
+      "bullets": [
+       {
+        "text": "Implemented Raft leader election and log replication in Go with gRPC, passing the course's partition and crash tests",
+        "sourceIds": [
+         "m12-kv-1"
+        ]
+       },
+       {
+        "text": "Added snapshotting that bounded log growth during a 50k-operation soak test",
+        "sourceIds": [
+         "m12-kv-2"
+        ]
+       }
+      ],
+      "afterExperienceId": null
+     }
+    ],
+    "action": null,
+    "evidence": [
+     {
+      "id": "m12-kv-1",
+      "text": "Implemented Raft leader election and log replication in Go with gRPC, passing the course's partition and crash tests"
+     },
+     {
+      "id": "m12-kv-2",
+      "text": "Added snapshotting that bounded log growth during a 50k-operation soak test"
+     }
+    ],
+    "improves": [
+     "technical_depth",
+     "role_relevance",
+     "credibility",
+     "information_density",
+     "differentiation"
+    ],
+    "tradeoffs": "Keep the Telemetry Dashboard for its API and integration-testing example. Check the revised render to confirm both projects fit the one-page target.",
+    "confirmations": [],
+    "id": "rec-a1e3eeedc4a1e8",
+    "documentId": "m12-backend-sol-repeat",
+    "documentVersion": 1,
+    "jobHash": "hash-m12-backend",
+    "preview": [
+     {
+      "label": "Add Replicated Key-Value Store — Distributed Systems course project",
+      "before": [],
+      "after": [
+       "Implemented Raft leader election and log replication in Go with gRPC, passing the course's partition and crash tests",
+       "Added snapshotting that bounded log growth during a 50k-operation soak test"
+      ]
+     }
+    ],
+    "section": "Projects",
+    "spaceImpactLines": 5,
+    "guardIssues": [],
+    "autoApplicable": true,
+    "dependsOn": [],
+    "conflictsWith": []
+   },
+   {
+    "engines": [
+     "hiring"
+    ],
+    "title": "Lead the summary with backend delivery",
+    "issueType": "weak_bullet",
+    "priority": "high",
+    "explanation": "The current summary splits attention across backend, firmware, and projects. Put the platform work first so the recruiter immediately sees Python and PostgreSQL API development, query optimization, and cloud deployment.",
+    "operations": [
+     {
+      "op": "replace_summary",
+      "text": "Computer engineering student in the co-op stream with experience building Python APIs backed by PostgreSQL, optimizing reporting queries, and deploying containerized services to AWS ECS.",
+      "sourceIds": [
+       "exp:22222222-0000-0000-0000-000000000010",
+       "exp:22222222-0000-0000-0000-000000000002",
+       "m12-be-1",
+       "m12-be-2",
+       "m12-be-3",
+       "m12-be-4"
+      ]
+     }
+    ],
+    "action": null,
+    "evidence": [
+     {
+      "id": "exp:22222222-0000-0000-0000-000000000010",
+      "text": "BSc Computer Engineering — Example Polytechnic University"
+     },
+     {
+      "id": "exp:22222222-0000-0000-0000-000000000002",
+      "text": "Software Developer Co-op — Prairie Grid Analytics"
+     },
+     {
+      "id": "m12-be-1",
+      "text": "Built FastAPI services exposing meter-reading data from PostgreSQL, with pagination and role-based access for 3 customer portals"
+     },
+     {
+      "id": "m12-be-2",
+      "text": "Rewrote slow reporting queries with composite indexes and materialized views, cutting the p95 dashboard load time from 4.2 s to 0.9 s"
+     },
+     {
+      "id": "m12-be-3",
+      "text": "Containerized 4 services with Docker and added GitHub Actions pipelines running unit and integration tests on every pull request"
+     },
+     {
+      "id": "m12-be-4",
+      "text": "Deployed the services to AWS ECS with S3-backed exports and CloudWatch alarms; wrote the on-call runbook used by the team"
+     }
+    ],
+    "improves": [
+     "role_relevance",
+     "prioritization",
+     "writing_quality"
+    ],
+    "tradeoffs": null,
+    "confirmations": [],
+    "id": "rec-1b2cf621e63f03",
+    "documentId": "m12-backend-sol-repeat",
+    "documentVersion": 1,
+    "jobHash": "hash-m12-backend",
+    "preview": [
+     {
+      "label": "Rewrite summary",
+      "before": [
+       "Computer engineering student with internship experience in embedded firmware and backend services, plus team projects in avionics, data and infrastructure."
+      ],
+      "after": [
+       "Computer engineering student in the co-op stream with experience building Python APIs backed by PostgreSQL, optimizing reporting queries, and deploying containerized services to AWS ECS."
+      ]
+     }
+    ],
+    "section": "Summary",
+    "spaceImpactLines": 0,
+    "guardIssues": [],
+    "autoApplicable": true,
+    "dependsOn": [],
+    "conflictsWith": []
+   },
+   {
+    "engines": [
+     "hiring"
+    ],
+    "title": "Name the reporting-query rewrite and the runbook's use",
+    "issueType": "missing_context",
+    "priority": "medium",
+    "explanation": "The strongest experience entry can show more of the candidate's work in the same space. The latency bullet should name the query rewrite, and the deployment bullet should show that the team used the runbook.",
+    "operations": [
+     {
+      "op": "replace_bullet",
+      "bulletId": "b-94451ac1",
+      "text": "Rewrote slow reporting queries using composite indexes and materialized views, cutting p95 dashboard load time from 4.2 s to 0.9 s",
+      "sourceIds": [
+       "m12-be-2"
+      ]
+     },
+     {
+      "op": "replace_bullet",
+      "bulletId": "b-1f15aaba",
+      "text": "Deployed services to AWS ECS with S3-backed exports and CloudWatch alarms and wrote the on-call runbook used by the team",
+      "sourceIds": [
+       "m12-be-4"
+      ]
+     }
+    ],
+    "action": null,
+    "evidence": [
+     {
+      "id": "m12-be-2",
+      "text": "Rewrote slow reporting queries with composite indexes and materialized views, cutting the p95 dashboard load time from 4.2 s to 0.9 s"
+     },
+     {
+      "id": "m12-be-4",
+      "text": "Deployed the services to AWS ECS with S3-backed exports and CloudWatch alarms; wrote the on-call runbook used by the team"
+     }
+    ],
+    "improves": [
+     "technical_depth",
+     "ownership_judgment",
+     "impact",
+     "writing_quality"
+    ],
+    "tradeoffs": null,
+    "confirmations": [],
+    "id": "rec-e653621a71036f",
+    "documentId": "m12-backend-sol-repeat",
+    "documentVersion": 1,
+    "jobHash": "hash-m12-backend",
+    "preview": [
+     {
+      "label": "Rewrite bullet",
+      "before": [
+       "Cut p95 dashboard load time from 4.2 s to 0.9 s with composite indexes and materialized views for reporting"
+      ],
+      "after": [
+       "Rewrote slow reporting queries using composite indexes and materialized views, cutting p95 dashboard load time from 4.2 s to 0.9 s"
+      ]
+     },
+     {
+      "label": "Rewrite bullet",
+      "before": [
+       "Deployed services to AWS ECS with S3 exports and CloudWatch alarms, and wrote the team’s on-call runbook"
+      ],
+      "after": [
+       "Deployed services to AWS ECS with S3-backed exports and CloudWatch alarms and wrote the on-call runbook used by the team"
+      ]
+     }
+    ],
+    "section": "Software Developer Co-op",
+    "spaceImpactLines": 2,
+    "guardIssues": [],
+    "autoApplicable": true,
+    "dependsOn": [],
+    "conflictsWith": []
+   },
+   {
+    "engines": [
+     "hiring"
+    ],
+    "title": "Confirm personal ownership of a data-model decision",
+    "issueType": "ambiguous_contribution",
+    "priority": "medium",
+    "explanation": "Data modeling is an explicit responsibility. The API and ETL bullets establish PostgreSQL use and data validation, but the records do not establish whether the candidate designed or changed the underlying model.",
+    "operations": [],
+    "action": "Did you personally design or change a PostgreSQL table, relationship, or constraint for the meter-reading services? If so, record the specific change, the requirement it addressed, and how you validated it so it can be incorporated into X2.1 or X2.6.",
+    "evidence": [],
+    "improves": [
+     "technical_depth",
+     "ownership_judgment",
+     "role_relevance"
+    ],
+    "tradeoffs": null,
+    "confirmations": [],
+    "id": "rec-f9222a9dc930b0",
+    "documentId": "m12-backend-sol-repeat",
+    "documentVersion": 1,
+    "jobHash": "hash-m12-backend",
+    "preview": [],
+    "section": "Whole résumé",
+    "spaceImpactLines": null,
+    "guardIssues": [],
+    "autoApplicable": false,
+    "dependsOn": [],
+    "conflictsWith": []
+   }
+  ],
+  "dropped": [],
+  "factual": {
+   "blocking": 1,
+   "warnings": 0
+  },
+  "interpretation": {
+   "roleFamily": "backend",
+   "seniority": "coop",
+   "hash": "8b17500170ea0d4266e11e8a"
+  },
+  "usage": {
+   "provider": "codex",
+   "model": "gpt-6.2-sol",
+   "effort": "medium",
+   "mode": "professional",
+   "inputTokens": 17510,
+   "cachedInputTokens": 0,
+   "outputTokens": 4250,
+   "reasoningTokens": 799,
+   "durationMs": 72041,
+   "calls": 1,
+   "retries": 0,
+   "costUsd": 0,
+   "costNote": "Runs on your ChatGPT plan through Codex; no per-call charge.",
+   "cache": "miss"
+  },
+  "model": {
+   "provider": "codex",
+   "model": "gpt-6.2-sol",
+   "effort": "medium",
+   "label": "gpt-6.2-sol (medium)"
+  },
+  "createdAt": "2026-12-05T01:32:22.568Z"
+ }
+}

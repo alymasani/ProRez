@@ -189,7 +189,8 @@ describe("hiring review and unified recommendations", () => {
   it("aggregates anchored levels deterministically", () => {
     const cats = Object.fromEntries(HIRING_CATEGORIES.map((k) => [k, { level: 3 }])) as Parameters<typeof hiringScore>[0];
     expect(hiringScore(cats)).toBe(60);
-    expect(hiringScore({ ...cats, technical_depth: { level: 5 }, impact: { level: 5 } })).toBe(76);
+    // hiring-review-v2: technical depth and impact weigh 15 each → 60 + 40 × 30 / 100.
+    expect(hiringScore({ ...cats, technical_depth: { level: 5 }, impact: { level: 5 } })).toBe(72);
     expect(levelScore(1)).toBe(20);
   });
   it("maps locators to ids, rejects superficial or unknown targets, and fact-guards proposed text", () => {

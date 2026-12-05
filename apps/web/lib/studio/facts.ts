@@ -14,6 +14,7 @@
  */
 import { createHash } from "node:crypto";
 import { skillMentions } from "../recommend/engine";
+import { conceptIds, conceptName, relatedTo, satisfiers } from "../ats/taxonomy";
 import { CLAIMED_SKILL_STATES, TO_CONFIRM, accomplishmentIndex, evidenceCorpus, formatDates, type Evidence } from "./master";
 import { LETTER_WORD_TARGETS, wordCount, type LetterContent, type ResumeContent } from "./content";
 
@@ -52,17 +53,48 @@ const SIMULATED_SOURCE = /\b(?:simulat(?:ed|ion|or)?|lab(?:oratory)?|bench[- ]te
 const COMPLETED_CLAIM = /\b(?:completed|launched|shipped|deployed to production)\b/i;
 const WIP_SOURCE = /\b(?:in progress|work in progress|wip|ongoing|planned|prototype only|unreleased)\b/i;
 
-interface Ctx { evidence: Evidence; corpusNumbers: Set<string>; corpusSkills: Set<string>; claimed: Map<string, string>; index: ReturnType<typeof accomplishmentIndex> }
+interface Ctx { evidence: Evidence; corpus: string; corpusNumbers: Set<string>; corpusSkills: Set<string>; corpusConcepts: Set<string>; claimed: Map<string, string>; index: ReturnType<typeof accomplishmentIndex> }
 
 function context(evidence: Evidence): Ctx {
   const corpus = evidenceCorpus(evidence);
   return {
-    evidence,
+    evidence, corpus,
     corpusNumbers: numberSet(corpus),
     corpusSkills: new Set(skillMentions(corpus).map((m) => m.skillId)),
+    corpusConcepts: new Set(conceptIds(corpus)),
     claimed: new Map(evidence.skills.map((s) => [s.skillId, s.verification])),
     index: accomplishmentIndex(evidence),
   };
+}
+
+/**
+ * How the records support a skill/technique concept (M12F):
+ *  "direct"    the records name it (or it is a claimed skill);
+ *  "semantic"  a concrete skill the records name demonstrates it (curated SATISFIES ≥ 0.85:
+ *              pytest/Selenium → automated testing, FastAPI → backend);
+ *  "uncertain" only a weaker or merely related concept appears (needs the owner's confirmation);
+ *  "none"      nothing supports it.
+ */
+export type SupportLevel = "direct" | "semantic" | "uncertain" | "none";
+export function conceptSupport(ctx: Pick<Ctx, "corpusConcepts" | "corpusSkills" | "claimed">, id: string): { level: SupportLevel; via: string[] } {
+  const state = ctx.claimed.get(id);
+  if ((state && CLAIMED_SKILL_STATES.includes(state)) || ctx.corpusSkills.has(id) || ctx.corpusConcepts.has(id)) return { level: "direct", via: [] };
+  const sat = satisfiers(id).filter((s) => ctx.corpusConcepts.has(s.id) || ctx.corpusSkills.has(s.id));
+  const strong = sat.filter((s) => s.confidence >= 0.85);
+  if (strong.length) return { level: "semantic", via: strong.map((s) => conceptName(s.id)) };
+  if (sat.length) return { level: "uncertain", via: sat.map((s) => conceptName(s.id)) };
+  const related = relatedTo(id).filter((r) => ctx.corpusConcepts.has(r));
+  return related.length ? { level: "uncertain", via: related.map(conceptName) } : { level: "none", via: [] };
+}
+
+/** Taxonomy-only concepts too generic to treat as a factual claim in prose ("algorithms", "cloud services"). */
+const GENERIC_CONCEPTS = new Set(["data-structures", "oop", "cloud", "oscilloscope"]);
+
+/** Skill/technique concepts in a text: the skill catalogue plus the ATS taxonomy's specific extra concepts (e.g. hardware-in-the-loop). */
+function conceptsIn(text: string): { id: string; name: string }[] {
+  const out = new Map(skillMentions(text).map((m) => [m.skillId, m.name] as const));
+  for (const id of conceptIds(text)) if (!out.has(id) && !GENERIC_CONCEPTS.has(id)) out.set(id, conceptName(id));
+  return [...out].map(([id, name]) => ({ id, name }));
 }
 
 /** Text of the evidence a piece cites (accomplishment ids or "exp:<experienceId>"). */
@@ -77,16 +109,26 @@ function sourceText(ctx: Ctx, ids: readonly string[]): string {
   }).join("\n");
 }
 
-function checkText(ctx: Ctx, location: string, text: string, allowedNumbers: Set<string>, out: GuardIssue[]) {
+/**
+ * `listed` = the text is a skills-section item: listing a broad discipline as a skill needs the records to
+ * name it; prose may abstract accurately ("pytest suites" → "automated testing") without confirmation.
+ */
+function checkText(ctx: Ctx, location: string, text: string, allowedNumbers: Set<string>, out: GuardIssue[], listed = false) {
   for (const n of new Set(numbersIn(text))) {
     if (!allowedNumbers.has(n) && !allowedNumbers.has(String(Number(n)))) out.push(make("blocking", "unsupported_number", location, text, `"${n}" does not appear in the supporting evidence.`, n));
   }
-  for (const m of skillMentions(text)) {
-    const state = ctx.claimed.get(m.skillId);
-    if (state && CLAIMED_SKILL_STATES.includes(state)) continue;
-    if (ctx.corpusSkills.has(m.skillId)) continue;
-    if (state) out.push(make("blocking", "unsupported_skill", location, text, `${m.name} is marked "${state}" in Master Skills and has no supporting experience.`, m.skillId));
-    else out.push(make("blocking", "unsupported_skill", location, text, `${m.name} is not in your skills or experience records.`, m.skillId));
+  for (const m of conceptsIn(text)) {
+    const state = ctx.claimed.get(m.id);
+    if (state && !CLAIMED_SKILL_STATES.includes(state) && !ctx.corpusSkills.has(m.id) && !ctx.corpusConcepts.has(m.id)) {
+      out.push(make("blocking", "unsupported_skill", location, text, `${m.name} is marked "${state}" in Master Skills and has no supporting experience.`, m.id));
+      continue;
+    }
+    const s = conceptSupport(ctx, m.id);
+    if (s.level === "direct") continue;
+    if (s.level === "semantic" && !listed) continue;
+    if (s.level === "semantic") out.push(make("blocking", "uncertain_claim", location, text, `${m.name} is listed as a skill, but your records show it only through ${s.via.slice(0, 3).join(", ")}. List the concrete skill, or confirm this one.`, m.id));
+    else if (s.level === "uncertain") out.push(make("blocking", "uncertain_claim", location, text, `${m.name} is not stated in your records; only related work (${s.via.slice(0, 3).join(", ")}) is. Confirm it before using it.`, m.id));
+    else out.push(make("blocking", "unsupported_skill", location, text, `${m.name} is not in your skills or experience records.`, m.id));
   }
   if (BRANDING.test(text)) out.push(make("blocking", "branding", location, text, "Employer-facing text mentions an AI tool or ProRez."));
 }
@@ -112,6 +154,19 @@ function checkSources(ctx: Ctx, location: string, text: string, ids: readonly st
   }
 }
 
+/**
+ * An unrecognised skills item appears in the records as written, or without a vendor prefix
+ * ("Amazon S3" when the records say "S3-backed exports", "AWS ECS" ↔ "Amazon ECS"), as a whole word.
+ */
+export function itemInCorpus(corpus: string, item: string): boolean {
+  const lower = corpus.toLowerCase(), it = item.toLowerCase().trim();
+  if (lower.includes(it)) return true;
+  const core = it.replace(/^(?:amazon|aws|microsoft|azure|google|gcp|apache)\s+/, "");
+  if (core === it || core.length < 2) return false;
+  const esc = core.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`(?<![\\p{L}\\p{N}])${esc}(?![\\p{L}\\p{N}])`, "u").test(lower);
+}
+
 export function guardResume(content: ResumeContent, evidence: Evidence): GuardIssue[] {
   const ctx = context(evidence);
   const out: GuardIssue[] = [];
@@ -125,11 +180,13 @@ export function guardResume(content: ResumeContent, evidence: Evidence): GuardIs
   }
   for (const group of content.skills) {
     for (const item of group.items) {
-      const mentions = skillMentions(item);
+      const mentions = conceptsIn(item);
       const known = evidence.skills.find((s) => s.name.toLowerCase() === item.toLowerCase());
       if (known && !CLAIMED_SKILL_STATES.includes(known.verification) && !ctx.corpusSkills.has(known.skillId)) out.push(make("blocking", "unsupported_skill", `Skills › ${group.group}`, item, `${item} is marked "${known.verification}" in Master Skills.`, item));
-      else if (!known && mentions.length) checkText(ctx, `Skills › ${group.group}`, item, ctx.corpusNumbers, out);
-      else if (!known && !mentions.length && !evidenceCorpus(evidence).toLowerCase().includes(item.toLowerCase())) out.push(make("blocking", "unsupported_item", `Skills › ${group.group}`, item, `"${item}" is not in your skills or experience records.`, item));
+      // A recognized concept is judged by concept (so "Hardware-in-the-loop testing" matches a record saying
+      // "hardware-in-the-loop regression checks"); anything else must appear in the records as written.
+      else if (!known && mentions.length) checkText(ctx, `Skills › ${group.group}`, item, ctx.corpusNumbers, out, true);
+      else if (!known && !mentions.length && !itemInCorpus(ctx.corpus, item)) out.push(make("blocking", "unsupported_item", `Skills › ${group.group}`, item, `"${item}" is not in your skills or experience records.`, item));
     }
   }
   for (const entry of content.entries) {

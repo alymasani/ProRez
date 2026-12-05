@@ -1,0 +1,18 @@
+{
+ "m12-h-fullstack": {
+  "A": "sol (gpt-6.2-sol (medium), post-m12)",
+  "B": "luna (gpt-6-luna (medium), post-m12)"
+ },
+ "m12-h-data": {
+  "A": "luna (gpt-6-luna (medium), post-m12)",
+  "B": "sol (gpt-6.2-sol (medium), post-m12)"
+ },
+ "m12-h-sre": {
+  "A": "luna (gpt-6-luna (medium), post-m12)",
+  "B": "sol (gpt-6.2-sol (medium), post-m12)"
+ },
+ "m12-h-robotics": {
+  "A": "luna (gpt-6-luna (medium), post-m12)",
+  "B": "sol (gpt-6.2-sol (medium), post-m12)"
+ }
+}

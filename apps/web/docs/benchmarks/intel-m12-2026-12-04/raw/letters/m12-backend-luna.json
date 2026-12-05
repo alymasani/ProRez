@@ -1,0 +1,85 @@
+{
+ "posting": "m12-backend",
+ "writer": "gpt-6-luna (medium)",
+ "content": {
+  "kind": "cover_letter",
+  "header": {
+   "name": "Riley Chen",
+   "headline": "Computer Engineering Student",
+   "email": "riley.chen@example.com",
+   "phone": "+1 587 555 0199",
+   "location": "Calgary, AB",
+   "links": [
+    {
+     "label": "GitHub",
+     "url": "https://github.com/rileychen-example"
+    }
+   ]
+  },
+  "date": "December 4, 2026",
+  "recipient": {
+   "company": "Synthetic Payments Ltd.",
+   "lines": []
+  },
+  "greeting": "Dear Hiring Team,",
+  "paragraphs": [
+   {
+    "id": "p-7e76e277",
+    "text": "The Backend Software Developer Co-op role calls for REST services, data models, and reliable data access. At Prairie Grid Analytics, I built Python services over PostgreSQL meter data, giving me direct experience with the core API and database work described in the posting.",
+    "sourceIds": [
+     "exp:22222222-0000-0000-0000-000000000002",
+     "m12-be-1"
+    ],
+    "origin": "ai"
+   },
+   {
+    "id": "p-ee7eae20",
+    "text": "That work also involved improving an existing reporting path: I used composite indexes and materialized views to reduce p95 dashboard load time from 4.2 s to 0.9 s. This experience connects to the role’s focus on service performance and reliability, and it taught me to address slow data access through changes at the query and database level.",
+    "sourceIds": [
+     "m12-be-2"
+    ],
+    "origin": "ai"
+   },
+   {
+    "id": "p-29a6870e",
+    "text": "To support dependable changes, I containerized 4 services with Docker and set up GitHub Actions to run unit and integration tests on each pull request. I also deployed the services to AWS ECS with S3-backed exports and CloudWatch alarms, and documented the on-call runbook used by the team. Those practices are relevant to building and maintaining APIs through testing, deployment, and operational handoff.",
+    "sourceIds": [
+     "m12-be-3",
+     "m12-be-4"
+    ],
+    "origin": "ai"
+   },
+   {
+    "id": "p-028298fa",
+    "text": "I would bring experience building and improving data services, along with a careful approach to testing and operations. I would welcome a conversation about contributing to the merchant platform APIs.",
+    "sourceIds": [
+     "exp:22222222-0000-0000-0000-000000000002",
+     "m12-be-1",
+     "m12-be-3",
+     "m12-be-4"
+    ],
+    "origin": "ai"
+   }
+  ],
+  "closing": "Sincerely,",
+  "signature": "Riley Chen",
+  "tone": "formal",
+  "length": "standard"
+ },
+ "usage": {
+  "provider": "codex",
+  "model": "gpt-6-luna",
+  "effort": "medium",
+  "mode": "professional",
+  "inputTokens": 12560,
+  "cachedInputTokens": 0,
+  "outputTokens": 301,
+  "reasoningTokens": 0,
+  "durationMs": 8022,
+  "calls": 1,
+  "retries": 0,
+  "costUsd": 0,
+  "costNote": "Runs on your ChatGPT plan through Codex; no per-call charge.",
+  "cache": "miss"
+ }
+}

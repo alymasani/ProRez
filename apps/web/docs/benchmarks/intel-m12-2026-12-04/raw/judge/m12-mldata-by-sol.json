@@ -1,0 +1,80 @@
+{
+ "posting": "m12-mldata",
+ "judge": "gpt-6.2-sol (medium)",
+ "value": {
+  "documents": [
+   {
+    "label": "A",
+    "scores": {
+     "role_relevance": 4,
+     "technical_depth": 4,
+     "ownership_judgment": 4,
+     "impact_specificity": 5,
+     "credibility": 4,
+     "writing_quality": 4,
+     "information_density": 4
+    },
+    "unsupported_claims": [
+     "The supplied records do not verify the name Riley Chen or the Calgary, AB locations.",
+     "The error analysis traced most false positives to recalibration events. Saying those events caused the false positives overstates the finding."
+    ],
+    "strongest": "The ETL bullet gives both scale and validation behavior. The ML project adds the model architecture, baseline, F1 scores, reproducible notebooks, and error analysis.",
+    "weakest": "The dashboard’s chart and replay bullet takes space that could have shown the verified Redis caching decision and its roughly 70% reduction in database reads."
+   },
+   {
+    "label": "B",
+    "scores": {
+     "role_relevance": 4,
+     "technical_depth": 5,
+     "ownership_judgment": 4,
+     "impact_specificity": 5,
+     "credibility": 4,
+     "writing_quality": 4,
+     "information_density": 4
+    },
+    "unsupported_claims": [
+     "The supplied records do not verify the name Riley Chen or the Calgary, AB locations."
+    ],
+    "strongest": "Pairs ETL validation at 2 million daily readings with AWS deployment ownership, a measured Redis caching result, and a PyTorch model evaluated against a named baseline.",
+    "weakest": "The Avionics Lead entry gives two technical results but omits leadership of five people and ownership of the integration schedule."
+   },
+   {
+    "label": "C",
+    "scores": {
+     "role_relevance": 4,
+     "technical_depth": 4,
+     "ownership_judgment": 3,
+     "impact_specificity": 4,
+     "credibility": 3,
+     "writing_quality": 4,
+     "information_density": 3
+    },
+    "unsupported_claims": [
+     "The supplied records do not verify the name Riley Chen or the Calgary, AB locations.",
+     "The summary implies the candidate built multiple ML models. The records document one trained LSTM autoencoder and an isolation-forest baseline comparison.",
+     "The project claims multiple pandas feature pipelines. The records document one."
+    ],
+    "strongest": "The anomaly detection project quantifies its training set and F1 improvement and identifies the main source of false positives.",
+    "weakest": "AWS appears in technology lists, while the verified ECS deployment, CloudWatch alarms, and on-call runbook are omitted. That costs direct evidence of a preferred skill and operational ownership."
+   }
+  ],
+  "ranking": [
+   "B",
+   "A",
+   "C"
+  ],
+  "margin": "slight",
+  "rationale": "B edges A by adding a measured Redis caching result and sensor-fusion validation while retaining the utility ETL, AWS deployment, and ML evaluation evidence. A adds tested telemetry ingestion and shows more operational ownership than C. C omits the AWS deployment details and broadens two ML claims beyond the records. All three leave the mandatory Spark or Databricks requirement unmet on the page, consistent with the supplied records."
+ },
+ "usage": {
+  "provider": "codex",
+  "model": "gpt-6.2-sol",
+  "inputTokens": 15006,
+  "outputTokens": 1136,
+  "cachedInputTokens": 0,
+  "reasoningTokens": 203,
+  "latencyMs": 21306,
+  "costUsd": 0,
+  "costNote": "Runs on your ChatGPT plan through Codex; no per-call charge."
+ }
+}

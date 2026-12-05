@@ -1,0 +1,648 @@
+{
+ "result": {
+  "versions": {
+   "document": "m12-embedded-pre",
+   "documentHash": "31420fd6c17b4f2f8d441f6c98f2a4e3a1e47c16032a4338bf1740ca9216bb5e",
+   "job": "hash-m12-embedded",
+   "evidence": "bench-m12-master-v1",
+   "prompt": "hiring-review-v2",
+   "template": "jakes",
+   "pageTarget": 1
+  },
+  "ats": {
+   "rubric": {
+    "id": "ats-compat-v1",
+    "version": 1
+   },
+   "score": 81,
+   "categories": {
+    "mandatory": {
+     "score": 75,
+     "weight": 30,
+     "label": "Mandatory qualifications",
+     "detail": "3 of 4 satisfied, 0 partly."
+    },
+    "skills": {
+     "score": 57,
+     "weight": 20,
+     "label": "Relevant skills and terminology",
+     "detail": "8 of 12 posting skill requirements shown (alternatives count once); 1 unsupported skill claim(s) deducted."
+    },
+    "parsing": {
+     "score": 100,
+     "weight": 20,
+     "label": "Parsing and text extraction",
+     "detail": "8 of 8 file checks passed.",
+     "basis": "rendered_file"
+    },
+    "structure": {
+     "score": 100,
+     "weight": 10,
+     "label": "Section recognition and structure",
+     "detail": "6 of 6 structure checks passed."
+    },
+    "preferred": {
+     "score": 67,
+     "weight": 10,
+     "label": "Preferred qualifications",
+     "detail": "2 of 3 satisfied."
+    },
+    "experienceEducation": {
+     "score": 100,
+     "weight": 10,
+     "label": "Experience and education recognition",
+     "detail": "Titles, employers, dates, education and skills recognition (from the file's text)."
+    }
+   },
+   "checks": [
+    {
+     "id": "pdf_text",
+     "label": "PDF text extraction",
+     "group": "parsing",
+     "status": "pass",
+     "detail": "100% of the document's words were extracted as text. (rendered for this analysis with the export renderer)"
+    },
+    {
+     "id": "docx_text",
+     "label": "DOCX text extraction",
+     "group": "parsing",
+     "status": "pass",
+     "detail": "100% of the document's words are present as editable text. (rendered for this analysis with the export renderer)"
+    },
+    {
+     "id": "reading_order",
+     "label": "Reading order",
+     "group": "parsing",
+     "status": "pass",
+     "detail": "Sections extract in the intended order. (rendered for this analysis with the export renderer)"
+    },
+    {
+     "id": "pdf_contact",
+     "label": "Contact details readable",
+     "group": "parsing",
+     "status": "pass",
+     "detail": "Email and phone extract as text. (rendered for this analysis with the export renderer)"
+    },
+    {
+     "id": "ligatures",
+     "label": "Character encoding",
+     "group": "parsing",
+     "status": "pass",
+     "detail": "Characters extract cleanly. (rendered for this analysis with the export renderer)"
+    },
+    {
+     "id": "pdf_cross_check",
+     "label": "Independent PDF cross-check",
+     "group": "parsing",
+     "status": "pass",
+     "detail": "Both pdf.js (100%) and native PDF parser (100%) agree. (rendered for this analysis with the export renderer)"
+    },
+    {
+     "id": "docx_cross_check",
+     "label": "Independent DOCX cross-check",
+     "group": "parsing",
+     "status": "pass",
+     "detail": "Both OOXML (100%) and mammoth (100%) extracted text cleanly. (rendered for this analysis with the export renderer)"
+    },
+    {
+     "id": "metadata",
+     "label": "File metadata",
+     "group": "parsing",
+     "status": "pass",
+     "detail": "No generation metadata. (rendered for this analysis with the export renderer)"
+    },
+    {
+     "id": "content_contact",
+     "label": "Contact information",
+     "group": "structure",
+     "status": "pass",
+     "detail": "Name, email, phone and location present."
+    },
+    {
+     "id": "content_headings",
+     "label": "Standard section headings",
+     "group": "structure",
+     "status": "pass",
+     "detail": "Standard headings: summary, education, experience, projects, skills, awards."
+    },
+    {
+     "id": "content_order",
+     "label": "Section order",
+     "group": "structure",
+     "status": "pass",
+     "detail": "Each section appears once."
+    },
+    {
+     "id": "content_structure",
+     "label": "Document structure",
+     "group": "structure",
+     "status": "pass",
+     "detail": "Every entry has a title, dates and content."
+    },
+    {
+     "id": "content_formatting",
+     "label": "Formatting risks",
+     "group": "structure",
+     "status": "pass",
+     "detail": "Plain text, standard characters, no placeholders."
+    },
+    {
+     "id": "content_branding",
+     "label": "No tool or AI references",
+     "group": "structure",
+     "status": "pass",
+     "detail": "None found."
+    },
+    {
+     "id": "employment_titles",
+     "group": "recognition",
+     "label": "Employment titles",
+     "status": "pass",
+     "detail": "3 of 3 job titles recognized in the text extracted from the file."
+    },
+    {
+     "id": "employers",
+     "group": "recognition",
+     "label": "Employers",
+     "status": "pass",
+     "detail": "3 of 3 employers found in the text extracted from the file."
+    },
+    {
+     "id": "employment_dates",
+     "group": "recognition",
+     "label": "Employment dates",
+     "status": "pass",
+     "detail": "3 of 3 roles have a date range a parser can read."
+    },
+    {
+     "id": "education",
+     "group": "recognition",
+     "label": "Education",
+     "status": "pass",
+     "detail": "2 education entries recognized."
+    },
+    {
+     "id": "skills_section",
+     "group": "recognition",
+     "label": "Skills section",
+     "status": "pass",
+     "detail": "A skills section is present."
+    }
+   ],
+   "mandatory": [
+    {
+     "id": "r-055c16b868",
+     "text": "Programming in C or C++ for microcontrollers",
+     "importance": "required",
+     "kind": "skill",
+     "claimedWithoutEvidence": false,
+     "resumeEvidence": [
+      "Computer engineering student who developed STM32 firmware in C with FreeRTOS for flight data recorders. Built DMA-driven sensor drivers and automated hardware-in-the-loop verification with pytest.",
+      "Firmware Engineering Intern | Northern Avionics Inc. | C, C++, STM32, FreeRTOS, CAN, SPI | Calgary, AB | May 2025 – Dec. 2025",
+      "Wrote DMA-driven SPI and I2C drivers in C for STM32F4 sensor boards under FreeRTOS, freeing about 18% of CPU time previously spent polling"
+     ],
+     "masterEvidence": [],
+     "explanation": "Shown in the résumé.",
+     "confidence": 1,
+     "status": "satisfied"
+    },
+    {
+     "id": "r-2be8886a8d",
+     "text": "Experience with an RTOS such as FreeRTOS or Zephyr",
+     "importance": "required",
+     "kind": "skill",
+     "claimedWithoutEvidence": false,
+     "resumeEvidence": [
+      "Computer engineering student who developed STM32 firmware in C with FreeRTOS for flight data recorders. Built DMA-driven sensor drivers and automated hardware-in-the-loop verification with pytest.",
+      "Firmware Engineering Intern | Northern Avionics Inc. | C, C++, STM32, FreeRTOS, CAN, SPI | Calgary, AB | May 2025 – Dec. 2025",
+      "Wrote DMA-driven SPI and I2C drivers in C for STM32F4 sensor boards under FreeRTOS, freeing about 18% of CPU time previously spent polling"
+     ],
+     "masterEvidence": [],
+     "explanation": "Shown through FreeRTOS → RTOS.",
+     "confidence": 0.95,
+     "status": "satisfied"
+    },
+    {
+     "id": "r-61034ff5f8",
+     "text": "Debugging with oscilloscopes or logic analyzers",
+     "importance": "required",
+     "kind": "skill",
+     "claimedWithoutEvidence": false,
+     "resumeEvidence": [
+      "Profiled power draw with a bench supply and logic analyzer, then used tickless sleep for idle tasks to extend logger runtime from 9 to 13 hours on the test battery"
+     ],
+     "masterEvidence": [],
+     "explanation": "Shown in the résumé.",
+     "confidence": 1,
+     "status": "satisfied"
+    },
+    {
+     "id": "r-aba9590c7a",
+     "text": "Familiarity with DO-178C or ISO 26262 safety processes",
+     "importance": "required",
+     "kind": "skill",
+     "claimedWithoutEvidence": false,
+     "resumeEvidence": [],
+     "masterEvidence": [],
+     "explanation": "Missing: Functional safety standards.",
+     "confidence": 0.9,
+     "status": "unsupported"
+    }
+   ],
+   "preferred": [
+    {
+     "id": "r-0a46044ce4",
+     "text": "Hardware-in-the-loop testing",
+     "importance": "preferred",
+     "kind": "skill",
+     "claimedWithoutEvidence": false,
+     "resumeEvidence": [
+      "Computer engineering student who developed STM32 firmware in C with FreeRTOS for flight data recorders. Built DMA-driven sensor drivers and automated hardware-in-the-loop verification with pytest.",
+      "Built a pytest hardware-in-the-loop rig that flashed builds and replayed recorded CAN traffic, catching 6 regressions before release"
+     ],
+     "masterEvidence": [],
+     "explanation": "Shown in the résumé.",
+     "confidence": 1,
+     "status": "satisfied"
+    },
+    {
+     "id": "r-42a84c8f13",
+     "text": "Rust",
+     "importance": "preferred",
+     "kind": "skill",
+     "claimedWithoutEvidence": false,
+     "resumeEvidence": [],
+     "masterEvidence": [],
+     "explanation": "Missing: Rust.",
+     "confidence": 0.9,
+     "status": "unsupported"
+    },
+    {
+     "id": "r-2b33dba5b7",
+     "text": "Experience with CAN bus",
+     "importance": "preferred",
+     "kind": "skill",
+     "claimedWithoutEvidence": false,
+     "resumeEvidence": [
+      "Built a pytest hardware-in-the-loop rig that flashed builds and replayed recorded CAN traffic, catching 6 regressions before release"
+     ],
+     "masterEvidence": [],
+     "explanation": "Shown in the résumé.",
+     "confidence": 1,
+     "status": "satisfied"
+    }
+   ],
+   "eligibility": [],
+   "missingSupported": [],
+   "genuineGaps": [
+    {
+     "id": "r-aba9590c7a",
+     "text": "Familiarity with DO-178C or ISO 26262 safety processes",
+     "importance": "required",
+     "kind": "skill",
+     "claimedWithoutEvidence": false,
+     "resumeEvidence": [],
+     "masterEvidence": [],
+     "explanation": "Missing: Functional safety standards.",
+     "confidence": 0.9,
+     "status": "unsupported"
+    },
+    {
+     "id": "r-42a84c8f13",
+     "text": "Rust",
+     "importance": "preferred",
+     "kind": "skill",
+     "claimedWithoutEvidence": false,
+     "resumeEvidence": [],
+     "masterEvidence": [],
+     "explanation": "Missing: Rust.",
+     "confidence": 0.9,
+     "status": "unsupported"
+    }
+   ],
+   "formattingRisks": [],
+   "keywords": {
+    "matched": [
+     "C",
+     "SPI",
+     "I2C",
+     "CAN bus",
+     "Python",
+     "FreeRTOS",
+     "Lab instruments",
+     "Hardware-in-the-loop testing"
+    ],
+    "missing": [
+     "ARM Cortex-M",
+     "RTOS",
+     "Functional safety standards",
+     "Rust"
+    ],
+    "unsupported": [
+     "Embedded systems"
+    ]
+   },
+   "findings": [],
+   "confidence": "high",
+   "basis": "rendered_file",
+   "unavailable": [],
+   "versions": {
+    "documentHash": "31420fd6c17b4f2f8d441f6c98f2a4e3a1e47c16032a4338bf1740ca9216bb5e",
+    "jobHash": "hash-m12-embedded",
+    "rubric": "ats-compat-v1",
+    "engine": "2.2"
+   },
+   "note": "Local ATS compatibility assessment: machine readability of this file and how well it shows the posting's qualifications with your verified evidence. It is not any employer's ATS result and does not predict screening outcomes."
+  },
+  "hiring": {
+   "rubric": {
+    "id": "hiring-review-v2",
+    "version": 2
+   },
+   "score": 79,
+   "categories": {
+    "technical_depth": {
+     "level": 4,
+     "score": 80,
+     "weight": 15,
+     "label": "Technical depth",
+     "rationale": "The firmware bullets show implementation choices, timing and power constraints, and bench or HIL validation; most other entries offer less technical detail.",
+     "locators": [
+      "X2.1",
+      "X2.2",
+      "X2.3",
+      "X2.4"
+     ]
+    },
+    "ownership_judgment": {
+     "level": 4,
+     "score": 80,
+     "weight": 10,
+     "label": "Ownership and engineering judgment",
+     "rationale": "Personal ownership is clear across the internship and project, with design and debugging decisions visible. The scope of team-level outcomes is appropriately bounded.",
+     "locators": [
+      "X2.3",
+      "X2.4",
+      "X5.3"
+     ]
+    },
+    "impact": {
+     "level": 4,
+     "score": 80,
+     "weight": 15,
+     "label": "Achievement and impact",
+     "rationale": "Most prominent work has measurable or functional outcomes, with bench tests and the rocket simulation clearly identified.",
+     "locators": [
+      "X2.1",
+      "X2.2",
+      "X2.3",
+      "X2.4",
+      "X5.1"
+     ]
+    },
+    "role_relevance": {
+     "level": 4,
+     "score": 80,
+     "weight": 15,
+     "label": "Role relevance",
+     "rationale": "The summary and leading internship bullets directly address embedded C, FreeRTOS, drivers, HIL, CAN, and logic-analyzer debugging. Safety-process familiarity is absent.",
+     "locators": [
+      "SUMMARY",
+      "X2.1",
+      "X2.2",
+      "X2.3",
+      "X2.4"
+     ]
+    },
+    "writing_quality": {
+     "level": 4,
+     "score": 80,
+     "weight": 10,
+     "label": "Specificity and writing quality",
+     "rationale": "Bullets are concise and concrete, with useful methods and outcomes. Some technical context could be clearer, especially whether the firmware targets ARM Cortex-M.",
+     "locators": [
+      "X2.1",
+      "X2.3",
+      "X2.5"
+     ]
+    },
+    "prioritization": {
+     "level": 4,
+     "score": 80,
+     "weight": 10,
+     "label": "Content prioritization",
+     "rationale": "Relevant firmware experience leads, and the avionics project reinforces the role. The less relevant backend and distributed-systems entries take notable space on a one-page résumé.",
+     "locators": [
+      "X2",
+      "X3",
+      "X5",
+      "X6"
+     ]
+    },
+    "credibility": {
+     "level": 4,
+     "score": 80,
+     "weight": 10,
+     "label": "Credibility and authenticity",
+     "rationale": "Claims are specific and appropriately scoped; bench tests, the test battery, and simulation are stated. No unsupported deployment claim stands out.",
+     "locators": [
+      "X2.3",
+      "X2.4",
+      "X5.1"
+     ]
+    },
+    "information_density": {
+     "level": 3,
+     "score": 60,
+     "weight": 5,
+     "label": "Information density",
+     "rationale": "The page is full and generally substantive, but several lines support less relevant backend or distributed-systems work while role-relevant process familiarity is not established.",
+     "locators": [
+      "X3",
+      "X6"
+     ]
+    },
+    "differentiation": {
+     "level": 4,
+     "score": 80,
+     "weight": 5,
+     "label": "Differentiation",
+     "rationale": "The flight-recorder firmware results and avionics leadership are distinctive for an intern and are prominent enough to make a strong case.",
+     "locators": [
+      "SUMMARY",
+      "X2",
+      "X5"
+     ]
+    },
+    "visual_presentation": {
+     "level": 4,
+     "score": 80,
+     "weight": 5,
+     "label": "Visual presentation",
+     "rationale": "The measured single-column page fits the target, uses nearly all usable height, and has standard skimmable sections. No page image was provided for visual inspection.",
+     "locators": [
+      "X1",
+      "X2",
+      "X5"
+     ]
+    }
+   },
+   "assessment": "Strong fit for an embedded firmware internship: recent STM32 and FreeRTOS work covers drivers, CAN scheduling, HIL verification, and power optimization with concrete results. The résumé is specific and credible. The principal qualification gap is the posting’s required familiarity with DO-178C or ISO 26262, for which the evidence provides no support. ARM Cortex-M is also not named explicitly, though STM32F4 work is shown.",
+   "strengths": [
+    {
+     "point": "Recent embedded internship work directly matches core responsibilities, including SPI/I2C drivers, CAN scheduling, and Python-based HIL testing.",
+     "locators": [
+      "X2.1",
+      "X2.2",
+      "X2.3"
+     ]
+    },
+    {
+     "point": "Several bullets pair engineering methods with concrete outcomes and clearly state bench or test-battery context.",
+     "locators": [
+      "X2.1",
+      "X2.3",
+      "X2.4"
+     ]
+    },
+    {
+     "point": "Avionics project adds sensor fusion, telemetry, and leadership experience relevant to flight systems.",
+     "locators": [
+      "X5.1",
+      "X5.2",
+      "X5.3"
+     ]
+    }
+   ],
+   "weaknesses": [
+    {
+     "point": "The résumé does not establish familiarity with DO-178C or ISO 26262, a mandatory qualification in the posting; the supplied evidence also does not support adding it.",
+     "severity": "major",
+     "locators": []
+    },
+    {
+     "point": "The role calls for ARM Cortex-M work, but the résumé names STM32F4 rather than the MCU core or family; a recruiter may not see an explicit match.",
+     "severity": "minor",
+     "locators": [
+      "X2.1"
+     ]
+    },
+    {
+     "point": "The CAN accomplishment is a scheduler, not a CAN peripheral driver. Avoid implying experience writing CAN drivers when the evidence only supports scheduling and replaying CAN traffic.",
+     "severity": "minor",
+     "locators": [
+      "X2.2",
+      "X2.3"
+     ]
+    },
+    {
+     "point": "Backend services and a Go distributed-systems course project consume limited space but contribute less to this embedded internship than the avionics and firmware work.",
+     "severity": "minor",
+     "locators": [
+      "X3",
+      "X6"
+     ]
+    }
+   ],
+   "underrepresented": [],
+   "prioritization": [],
+   "writing": [],
+   "technical": [],
+   "uncertainty": "No page image was provided, so visual assessment relies on the rendered-layout measurements. The evidence does not establish DO-178C/ISO 26262 familiarity, ARM Cortex-M core details, or CAN peripheral-driver work; these cannot be credited or added without confirmation.",
+   "visualBasis": "layout_metrics_measured"
+  },
+  "layout": {
+   "pages": 1,
+   "pagesBasis": "measured",
+   "pageTarget": 1,
+   "fillOfLastPage": 0.96,
+   "fillBasis": "measured",
+   "targetFill": 0.957,
+   "fillStatus": "within_target",
+   "fillRange": {
+    "min": 0.85,
+    "max": 0.97
+   },
+   "freeLines": 2,
+   "bottomWhitespacePt": 31.3,
+   "perPage": [
+    0.957
+   ],
+   "orphanedHeadings": [],
+   "clippedItems": 0,
+   "overlappingItems": 0,
+   "spillLines": null,
+   "bullets": 15,
+   "longBullets": 0,
+   "avgBulletChars": 120,
+   "entries": 6,
+   "skillsItems": 14,
+   "template": "jakes",
+   "wrappedBullets": 0
+  },
+  "recommendations": [
+   {
+    "engines": [
+     "hiring"
+    ],
+    "title": "Confirm any DO-178C or ISO 26262 familiarity",
+    "issueType": "missing_supported_qualification",
+    "priority": "high",
+    "explanation": "The posting lists safety-process familiarity as mandatory, and neither the résumé nor supplied evidence supports it. If you have relevant coursework or practical exposure, provide the specific process and context; otherwise this remains a genuine qualification gap.",
+    "operations": [],
+    "action": "Have you had coursework or practical exposure to DO-178C or ISO 26262? If so, specify which process and what you did; otherwise leave it off.",
+    "evidence": [],
+    "improves": [
+     "role_relevance",
+     "r-aba9590c7a"
+    ],
+    "tradeoffs": null,
+    "confirmations": [],
+    "id": "rec-cbffe510f129c8",
+    "documentId": "m12-embedded-pre",
+    "documentVersion": 1,
+    "jobHash": "hash-m12-embedded",
+    "preview": [],
+    "section": "Whole résumé",
+    "spaceImpactLines": null,
+    "guardIssues": [],
+    "autoApplicable": false,
+    "dependsOn": [],
+    "conflictsWith": []
+   }
+  ],
+  "dropped": [],
+  "factual": {
+   "blocking": 0,
+   "warnings": 0
+  },
+  "interpretation": {
+   "roleFamily": "embedded",
+   "seniority": "intern",
+   "hash": "60baa3cccd6df840744c3e08"
+  },
+  "usage": {
+   "provider": "codex",
+   "model": "gpt-6-luna",
+   "effort": "medium",
+   "mode": "professional",
+   "inputTokens": 15373,
+   "cachedInputTokens": 0,
+   "outputTokens": 2434,
+   "reasoningTokens": 613,
+   "durationMs": 35672,
+   "calls": 1,
+   "retries": 0,
+   "costUsd": 0,
+   "costNote": "Runs on your ChatGPT plan through Codex; no per-call charge.",
+   "cache": "miss"
+  },
+  "model": {
+   "provider": "codex",
+   "model": "gpt-6-luna",
+   "effort": "medium",
+   "label": "gpt-6-luna (medium)"
+  },
+  "createdAt": "2026-12-05T01:16:17.897Z"
+ }
+}

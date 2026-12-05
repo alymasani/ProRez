@@ -9,6 +9,7 @@
  * ATS extraction), no images, no generation metadata. All text is escaped.
  */
 import { SECTION_TITLES, type LetterContent, type ResumeContent } from "./content";
+import { DEFAULT_TEMPLATE, defaultFormat, isTemplate, marginCss, TEMPLATE_IDS, TEMPLATE_SPECS, textScale, type FormatSettings, type TemplateId } from "./format";
 
 export type Block =
   | { t: "name"; text: string }
@@ -34,7 +35,26 @@ export function fitTech(tech: string, room: number): string {
   return kept.join(", ");
 }
 
-export function resumeBlocks(c: ResumeContent): Block[] {
+/** Technologies a single-line ("fit") entry layout would leave out, per entry (reported, never silent). */
+export function hiddenTechnologies(c: ResumeContent): { entry: string; hidden: string[] }[] {
+  const out: { entry: string; hidden: string[] }[] = [];
+  for (const e of c.entries) {
+    if (!e.technologies || (e.section !== "projects" && e.section !== "experience")) continue;
+    const room = e.section === "projects" ? Math.max(0, 88 - e.title.length - e.dates.length) : Math.max(0, 100 - e.organization.length - e.location.length);
+    const kept = fitTech(e.technologies, room).split(/,\s*/).filter(Boolean);
+    const all = e.technologies.split(/,\s*/).filter(Boolean);
+    if (kept.length < all.length) out.push({ entry: e.title, hidden: all.slice(kept.length) });
+  }
+  return out;
+}
+
+/**
+ * Block model of a résumé. `technologies: "full"` (default since M13) renders every
+ * technology on the entry line, wrapping when long; "fit" is the pre-M13 single-line
+ * truncation, kept only to reproduce documents approved before format snapshots.
+ */
+export function resumeBlocks(c: ResumeContent, opts: { technologies?: "full" | "fit" } = {}): Block[] {
+  const fit = opts.technologies === "fit";
   const b: Block[] = [{ t: "name", text: c.header.name }];
   const contact = [c.header.phone, c.header.email, c.header.location, ...c.header.links.map((l) => l.url)].filter(Boolean);
   if (contact.length) b.push({ t: "contact", parts: contact });
@@ -57,14 +77,14 @@ export function resumeBlocks(c: ResumeContent): Block[] {
       b.push({ t: "heading", text: SECTION_TITLES[section] });
       for (const e of entries) {
         if (section === "projects") {
-          b.push({ t: "entry", left: e.title, leftTail: fitTech(e.technologies, Math.max(0, 88 - e.title.length - e.dates.length)), right: e.dates, subLeft: "", subRight: "" });
+          b.push({ t: "entry", left: e.title, leftTail: fit ? fitTech(e.technologies, Math.max(0, 88 - e.title.length - e.dates.length)) : e.technologies, right: e.dates, subLeft: "", subRight: "" });
         } else if (section === "education") {
           const single = !e.bullets.length && !e.location; // certification-style line: "Title … 2024"
           b.push(single
             ? { t: "entry", left: e.title, leftTail: "", right: e.dates, subLeft: "", subRight: "" }
             : { t: "entry", left: e.organization || e.title, leftTail: "", right: e.location, subLeft: e.organization ? e.title : "", subRight: e.dates });
         } else {
-          const tech = fitTech(e.technologies, Math.max(0, 100 - e.organization.length - e.location.length));
+          const tech = fit ? fitTech(e.technologies, Math.max(0, 100 - e.organization.length - e.location.length)) : e.technologies;
           b.push({ t: "entry", left: e.title, leftTail: "", right: e.dates, subLeft: [e.organization, tech].filter(Boolean).join(" | "), subRight: e.location });
         }
         for (const bullet of e.bullets) b.push({ t: "bullet", text: bullet.text });
@@ -100,10 +120,7 @@ export const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;")
 // (ATS-safe); they differ only in type, header and heading treatment.
 // ---------------------------------------------------------------------------
 
-export const TEMPLATE_IDS = ["jakes", "modern", "classic", "minimal", "compact"] as const;
-export type TemplateId = typeof TEMPLATE_IDS[number];
-export const DEFAULT_TEMPLATE: TemplateId = "jakes";
-export const isTemplate = (v: unknown): v is TemplateId => typeof v === "string" && (TEMPLATE_IDS as readonly string[]).includes(v);
+export { DEFAULT_TEMPLATE, isTemplate, TEMPLATE_IDS, type TemplateId };
 
 interface FontFile { file: string; weight: number; style: "normal" | "italic" }
 interface TemplateDef {
@@ -235,8 +252,9 @@ export function fontFaceCss(template: TemplateId, src: (file: string) => string)
 }
 export const previewFonts = (template: TemplateId) => fontFaceCss(template, (file) => `/fonts/${TEMPLATES[template].dir}/${file}`);
 
-export function blocksToHtml(blocks: readonly Block[], opts: { title: string; kind: "resume" | "cover_letter"; template?: TemplateId; dense?: boolean; preview?: boolean; fonts?: string }): string {
-  const t = TEMPLATES[opts.template ?? DEFAULT_TEMPLATE];
+export function blocksToHtml(blocks: readonly Block[], opts: { title: string; kind: "resume" | "cover_letter"; template?: TemplateId; dense?: boolean; preview?: boolean; fonts?: string; format?: FormatSettings }): string {
+  const fmt: FormatSettings = opts.format ?? { ...defaultFormat(opts.template ?? DEFAULT_TEMPLATE), density: opts.dense ? "compact" : "standard" };
+  const t = TEMPLATES[fmt.template];
   const letter = opts.kind === "cover_letter";
   const body: string[] = [];
   let list: string[] = [];
@@ -257,18 +275,28 @@ export function blocksToHtml(blocks: readonly Block[], opts: { title: string; ki
     }
   }
   flush();
-  const k = opts.dense ? 0.94 : 1;
+  const k = textScale(fmt);
   const pt = (n: number) => `${(n * k).toFixed(2)}pt`;
-  const margin = letter ? t.margins.letter : t.margins.resume;
+  const spec = TEMPLATE_SPECS[t.id];
+  const margin = fmt.marginScale === 1 ? (letter ? t.margins.letter : t.margins.resume) : marginCss(letter ? spec.letterMarginsIn : spec.resumeMarginsIn, fmt.marginScale);
   const base = `@page{size:Letter;margin:${margin}}body{font-family:${t.stack};${NO_LIGATURES};margin:0}`;
   const css = letter
     ? `${base}${t.letterCss}.para{margin:0 0 9pt;text-align:left}.gap{height:4pt}`
-    : `${base}${STRUCTURE}${t.resumeCss(pt)}`;
+    : `${base}${STRUCTURE}${t.resumeCss(pt)}${formatOverrides(fmt, spec, pt)}`;
   // Screen preview: the page at Letter width with the print margins on a transparent background; the
   // preview component splits it into sheets (components/studio/page-preview.tsx).
   const preview = opts.preview ? `@media screen{html{background:transparent;overflow:hidden}body{width:8.5in;box-sizing:border-box;padding:${margin};margin:0;background:transparent;position:relative}}` : "";
   const fonts = opts.fonts ?? (opts.preview ? previewFonts(t.id) : "");
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; font-src 'self' data:"><title>${esc(opts.title)}</title><style>${fonts}${css}${preview}</style></head><body>${body.join("")}</body></html>`;
+}
+
+/** CSS appended for non-default spacing settings (nothing for the defaults, so calibrated layouts are unchanged). */
+function formatOverrides(f: FormatSettings, spec: (typeof TEMPLATE_SPECS)[TemplateId], pt: (n: number) => string): string {
+  let css = "";
+  if (f.lineSpacing !== 1) css += `body{line-height:${+(1.2 * f.lineSpacing).toFixed(3)}}li{line-height:${+(spec.lineHeight * f.lineSpacing).toFixed(3)}}`;
+  if (f.sectionSpacing !== 1) css += `h2{margin-top:${pt(spec.sectionGapPt * f.sectionSpacing)};margin-bottom:${pt(spec.headingGapPt * f.sectionSpacing)}}`;
+  if (f.bulletSpacing !== 1) css += `li{margin-bottom:${pt(spec.bulletGapPt * f.bulletSpacing)}}`;
+  return css;
 }
 
 export const documentTitle = (name: string, kind: "resume" | "cover_letter", company: string) =>

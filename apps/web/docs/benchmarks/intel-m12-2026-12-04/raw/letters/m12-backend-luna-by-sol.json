@@ -1,0 +1,32 @@
+{
+ "summary": {
+  "score": 56,
+  "categories": {
+   "alignment": 3,
+   "persuasiveness": 3,
+   "evidence": 3,
+   "authenticity": 3,
+   "writing_quality": 2,
+   "complements_resume": 2,
+   "structure": 3
+  },
+  "words": 193,
+  "pages": {
+   "count": 1,
+   "basis": "measured"
+  },
+  "checksPassed": 4,
+  "checks": 6,
+  "factual": {
+   "blocking": 0,
+   "warnings": 1
+  },
+  "recommendations": 4,
+  "usage": {
+   "input": 15543,
+   "cached": 0,
+   "output": 3922,
+   "ms": 60212
+  }
+ }
+}

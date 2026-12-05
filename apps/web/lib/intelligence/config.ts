@@ -17,29 +17,54 @@
 /** Bumped when the stored result shape of intelligence checks changes. */
 export const INTEL_SCHEMA_VERSION = 1;
 export const PROMPT_VERSIONS = {
-  generate: "resume-generate-v1",
-  hiringReview: "hiring-review-v1",
-  condense: "resume-condense-v1",
+  generate: "resume-generate-v3",
+  hiringReview: "hiring-review-v2",
+  condense: "resume-condense-v3",
+  expand: "resume-expand-v3",
   letterGenerate: "letter-generate-v1",
   letterReview: "letter-review-v1",
+  atsContext: "ats-context-v1",
 } as const;
 
 // ---------------------------------------------------------------------------
 // ATS Compatibility rubric (deterministic)
 // ---------------------------------------------------------------------------
 
-export const ATS_CATEGORIES = ["mandatory", "skills", "parsing", "structure", "preferred", "experienceEducation"] as const;
+export const ATS_CATEGORIES = ["mandatory", "skills", "parsing", "structure", "preferred", "experienceEducation", "terminology"] as const;
 export type AtsCategory = typeof ATS_CATEGORIES[number];
 export const ATS_RUBRIC = {
   id: "ats-compat-v1",
   version: 1,
-  weights: { mandatory: 30, skills: 20, parsing: 20, structure: 10, preferred: 10, experienceEducation: 10 } satisfies Record<AtsCategory, number>,
+  // terminology (M13) is not part of v1: weight 0, score null, hidden in the UI.
+  weights: { mandatory: 30, skills: 20, parsing: 20, structure: 10, preferred: 10, experienceEducation: 10, terminology: 0 } satisfies Record<AtsCategory, number>,
   labels: {
     mandatory: "Mandatory qualifications", skills: "Relevant skills and terminology", parsing: "Parsing and text extraction",
     structure: "Section recognition and structure", preferred: "Preferred qualifications", experienceEducation: "Experience and education recognition",
+    terminology: "Exact posting terminology",
   } satisfies Record<AtsCategory, string>,
   /** Credit per requirement status inside a qualification category. */
   credit: { satisfied: 1, partially_satisfied: 0.5, not_demonstrated: 0, unsupported: 0, ambiguous: 0.5 },
+} as const;
+
+/**
+ * Contextual ATS rubric (M13A). Provisional weights from the M13 brief; NOT comparable with
+ * ats-compat-v1 scores (different categories, evidence boundary and credit rules).
+ * Requirements are partitioned so nothing is counted twice: every mandatory requirement is
+ * scored once under "mandatory"; non-mandatory technology requirements under "skills";
+ * other non-mandatory requirements under "preferred" (where transferable experience may earn
+ * partial credit). "terminology" measures literal posting terms in the extractable text.
+ * Recognition checks (titles, employers, dates, education) are folded into "structure".
+ */
+export const ATS_CONTEXT_RUBRIC = {
+  id: "ats-context-v1",
+  version: 1,
+  weights: { mandatory: 30, skills: 20, preferred: 10, parsing: 20, terminology: 15, structure: 5, experienceEducation: 0 } satisfies Record<AtsCategory, number>,
+  labels: {
+    mandatory: "Mandatory qualifications", skills: "Technical skills (semantic)", preferred: "Preferred and transferable qualifications",
+    parsing: "Parsing and text extraction", terminology: "Exact posting terminology", structure: "Structure and recognition", experienceEducation: "Experience and education recognition",
+  } satisfies Record<AtsCategory, string>,
+  /** Credit per match level for evidence visible in the document. Transferable never counts toward a mandatory requirement. */
+  credit: { direct: 1, contextual: 0.75, mention_only: 0.35, transferable: 0.4 },
 } as const;
 
 // ---------------------------------------------------------------------------
@@ -47,19 +72,22 @@ export const ATS_RUBRIC = {
 // ---------------------------------------------------------------------------
 
 export const HIRING_CATEGORIES = [
-  "technical_depth", "impact", "role_relevance", "writing_quality", "prioritization", "credibility", "visual_presentation", "conciseness", "differentiation",
+  "technical_depth", "ownership_judgment", "impact", "role_relevance", "writing_quality", "prioritization", "credibility", "information_density", "differentiation", "visual_presentation",
 ] as const;
 export type HiringCategory = typeof HIRING_CATEGORIES[number];
 export const HIRING_RUBRIC = {
-  id: "hiring-review-v1",
-  version: 1,
+  // v2 (M12G): adds ownership and engineering judgment; "conciseness" became "information density", which
+  // penalizes padding AND a sparse page that leaves relevant verified work out. v1 results are not comparable.
+  id: "hiring-review-v2",
+  version: 2,
   weights: {
-    technical_depth: 20, impact: 20, role_relevance: 15, writing_quality: 10, prioritization: 10, credibility: 10, visual_presentation: 5, conciseness: 5, differentiation: 5,
+    technical_depth: 15, ownership_judgment: 10, impact: 15, role_relevance: 15, writing_quality: 10, prioritization: 10, credibility: 10,
+    information_density: 5, differentiation: 5, visual_presentation: 5,
   } satisfies Record<HiringCategory, number>,
   labels: {
-    technical_depth: "Technical depth", impact: "Achievement and impact", role_relevance: "Role relevance", writing_quality: "Writing quality",
-    prioritization: "Content prioritization", credibility: "Credibility and authenticity", visual_presentation: "Visual presentation", conciseness: "Conciseness",
-    differentiation: "Differentiation",
+    technical_depth: "Technical depth", ownership_judgment: "Ownership and engineering judgment", impact: "Achievement and impact", role_relevance: "Role relevance",
+    writing_quality: "Specificity and writing quality", prioritization: "Content prioritization", credibility: "Credibility and authenticity",
+    information_density: "Information density", differentiation: "Differentiation", visual_presentation: "Visual presentation",
   } satisfies Record<HiringCategory, string>,
   /** Anchors for levels 1 (poor) … 5 (exceptional). Level 3 is "adequate", not "average". */
   anchors: {
@@ -77,6 +105,13 @@ export const HIRING_RUBRIC = {
       "Most important bullets end in a concrete, verifiable outcome (measured or functional) with its context.",
       "Outcomes are concrete, scaled appropriately (simulation vs. deployed is clear) and make the candidate's contribution unmistakable.",
     ],
+    ownership_judgment: [
+      "The candidate's own contribution is unclear: bullets read as team activities or duties.",
+      "Some bullets state what the candidate did, but personal contribution and decisions are mostly ambiguous.",
+      "Most bullets make the candidate's own contribution clear; engineering decisions are rarely visible.",
+      "Ownership is clear and accurately scoped; several bullets show why an approach was chosen, a trade-off, debugging or validation judgment.",
+      "Consistently clear, accurately scoped ownership with visible engineering judgment (constraints weighed, alternatives, validation) appropriate to the level.",
+    ],
     role_relevance: [
       "The document reads as unrelated to the role.",
       "Some relevant material, but the role's core needs are buried or missing.",
@@ -87,8 +122,8 @@ export const HIRING_RUBRIC = {
     writing_quality: [
       "Errors, first person, or unreadable bullets.",
       "Generic filler, repeated verbs, empty adjectives or awkward phrasing are common.",
-      "Clear and professional with occasional filler or repetition.",
-      "Concise, varied, specific, and professional throughout.",
+      "Clear and professional with occasional filler, repetition or vague phrasing.",
+      "Specific, varied and professional throughout; bullets name concrete systems, methods and results.",
       "Reads like a skilled technical editor wrote it in the candidate's own credible voice.",
     ],
     prioritization: [
@@ -112,12 +147,12 @@ export const HIRING_RUBRIC = {
       "Clean, balanced, skimmable layout within the page target.",
       "Exemplary layout: balanced density, clear hierarchy, fits the target exactly.",
     ],
-    conciseness: [
-      "Far over length or padded throughout.",
-      "Noticeably padded: long bullets, repeated points, low-value lines.",
-      "Mostly concise with some lines that could be cut or tightened.",
-      "Tight: little redundancy, bullets mostly one to two lines.",
-      "Nothing to cut without losing substance.",
+    information_density: [
+      "Mostly padding, or a sparse page that leaves out substantial relevant work the evidence supports.",
+      "Noticeable waste: long low-value lines or repetition, or clearly unused space while relevant verified evidence is left out or compressed into vague one-liners.",
+      "Reasonable density; some lines could be tightened, or some space and relevant evidence go unused.",
+      "Dense with substance: each line carries specific information and the available space is used for relevant work.",
+      "Every line carries relevant, specific information; space is fully and deliberately used without padding.",
     ],
     differentiation: [
       "Indistinguishable from a generic résumé for the role.",
@@ -198,7 +233,9 @@ export const QUALITY_MODE_LABEL: Record<QualityMode, string> = {
   deep: "Deep (GPT-6.2 Sol, high reasoning)",
 };
 
-export type IntelOperation = "generate" | "hiringReview" | "condense" | "letterGenerate" | "letterReview";
+export type IntelOperation = "generate" | "hiringReview" | "condense" | "letterGenerate" | "letterReview" | "atsContext";
+/** Writing operations vs. critique operations: they can run on different models (M12H allocation). */
+export const isCritic = (op: IntelOperation) => op === "hiringReview" || op === "letterReview";
 
 /**
  * What a mode runs on. "codex" means the Codex CLI on the owner's ChatGPT plan
@@ -207,7 +244,18 @@ export type IntelOperation = "generate" | "hiringReview" | "condense" | "letterG
  */
 export interface ModelChoice { provider: "codex" | "auto"; model: string; effort: "low" | "medium" | "high" | null; label: string }
 
-export interface IntelConfig { solModel: string; defaultMode: QualityMode; quickProvider: "auto" | "codex"; quickCodexModel: string }
+export interface IntelConfig {
+  solModel: string; defaultMode: QualityMode; quickProvider: "auto" | "codex"; quickCodexModel: string;
+  /** Professional-mode model per role; default: solModel for both (see docs/RESUME_INTELLIGENCE.md §2 for the benchmark status). */
+  writerModel: string; criticModel: string;
+  /** M13: contextual ATS interpretation model (PROREZ_INTEL_ATS_MODEL; default: the critic model). */
+  atsModel: string;
+  /**
+   * M13: planning model (PROREZ_INTEL_PLANNER_MODEL). Reserved: planning is deterministic in M13
+   * (lib/intelligence/plan.ts) and makes no model call; the setting is recorded, not used.
+   */
+  plannerModel: string | null;
+}
 
 export function intelConfigFromEnv(env: Readonly<Record<string, string | undefined>> = typeof process === "undefined" ? {} : process.env): IntelConfig {
   return {
@@ -216,17 +264,63 @@ export function intelConfigFromEnv(env: Readonly<Record<string, string | undefin
     // Quick mode: the existing Gemini router by default, or a lighter Codex model when Gemini is not wanted.
     quickProvider: env.PROREZ_INTEL_QUICK_PROVIDER === "codex" ? "codex" : "auto",
     quickCodexModel: env.PROREZ_INTEL_QUICK_CODEX_MODEL?.trim() || "gpt-6-luna",
+    writerModel: env.PROREZ_INTEL_WRITER_MODEL?.trim() || env.PROREZ_INTEL_SOL_MODEL?.trim() || "gpt-6.2-sol",
+    criticModel: env.PROREZ_INTEL_CRITIC_MODEL?.trim() || env.PROREZ_INTEL_SOL_MODEL?.trim() || "gpt-6.2-sol",
+    atsModel: env.PROREZ_INTEL_ATS_MODEL?.trim() || env.PROREZ_INTEL_CRITIC_MODEL?.trim() || env.PROREZ_INTEL_SOL_MODEL?.trim() || "gpt-6.2-sol",
+    plannerModel: env.PROREZ_INTEL_PLANNER_MODEL?.trim() || null,
   };
 }
 
 /** The model a mode uses for an operation. Never escalates on its own: "deep" only when asked. */
 export function modelFor(mode: QualityMode, config: IntelConfig, operation: IntelOperation): ModelChoice {
-  void operation; // one allocation for every high-value operation today; kept in the signature so it can differ later
   if (mode === "quick") {
     return config.quickProvider === "codex"
       ? { provider: "codex", model: config.quickCodexModel, effort: "low", label: `${config.quickCodexModel} (low)` }
       : { provider: "auto", model: "gemini", effort: null, label: "Gemini (free tier router)" };
   }
   const effort = mode === "deep" ? "high" : "medium";
-  return { provider: "codex", model: config.solModel, effort, label: `${config.solModel} (${effort})` };
+  const model = operation === "atsContext" ? config.atsModel : isCritic(operation) ? config.criticModel : config.writerModel;
+  return { provider: "codex", model, effort, label: `${model} (${effort})` };
 }
+
+// ---------------------------------------------------------------------------
+// Page utilization and corrective passes (M12C/M12D)
+// ---------------------------------------------------------------------------
+
+/**
+ * Target share of the usable printable height for the LAST page of a
+ * document at its page target. An engineering hypothesis, not a résumé
+ * standard: below `min` with unused relevant verified evidence, generation may
+ * spend one corrective pass expanding; whitespace is fine when evidence runs out.
+ */
+export interface PageFillConfig { id: string; min: number; max: number; maxCorrectivePasses: number }
+export function pageFillFromEnv(env: Readonly<Record<string, string | undefined>> = typeof process === "undefined" ? {} : process.env): PageFillConfig {
+  const num = (v: string | undefined, d: number, lo: number, hi: number) => { const n = Number(v); return Number.isFinite(n) && v !== undefined && v !== "" ? Math.min(hi, Math.max(lo, n)) : d; };
+  return {
+    id: "page-fill-v1",
+    min: num(env.PROREZ_INTEL_FILL_MIN, 0.85, 0.5, 0.99),
+    max: num(env.PROREZ_INTEL_FILL_MAX, 0.97, 0.6, 1),
+    maxCorrectivePasses: Math.round(num(env.PROREZ_INTEL_CORRECTIVE_PASSES, 1, 0, 2)),
+  };
+}
+
+export type FillStatus = "overflow" | "underfilled" | "within_target" | "full";
+/** Fill relative to the page target: (pages − 1 + last-page utilization) / target. */
+export function fillStatus(pages: number, lastPageUtilization: number, target: number, cfg: Pick<PageFillConfig, "min" | "max">): { fill: number; status: FillStatus } {
+  if (pages > target) return { fill: 1 + (pages - target - 1 + lastPageUtilization) / target, status: "overflow" };
+  const fill = Math.round(((pages - 1 + lastPageUtilization) / target) * 1000) / 1000;
+  return { fill, status: fill < cfg.min ? "underfilled" : fill > cfg.max ? "full" : "within_target" };
+}
+
+// ---------------------------------------------------------------------------
+// Repeat-review variation (M12B)
+// ---------------------------------------------------------------------------
+
+/**
+ * Score changes smaller than these are reported as "within review noise".
+ * Hiring scores move in steps of 0.2 × category weight per level (1–3 points
+ * here); the 2026-12-04 repeat review moved two categories by one level
+ * (net 1 point). Provisional until the M12H repeatability runs refine it
+ * (docs/benchmarks/). ATS is deterministic: any change on the same basis is real.
+ */
+export const REVIEW_NOISE = { id: "noise-v1", hiringPoints: 4, overallPoints: 3, letterPoints: 4, atsPoints: 0 } as const;

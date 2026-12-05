@@ -1,0 +1,73 @@
+{
+ "posting": "m12-mldata",
+ "judge": "gpt-6-luna (medium)",
+ "value": {
+  "documents": [
+   {
+    "label": "A",
+    "scores": {
+     "role_relevance": 4,
+     "technical_depth": 4,
+     "ownership_judgment": 4,
+     "impact_specificity": 5,
+     "credibility": 5,
+     "writing_quality": 4,
+     "information_density": 5
+    },
+    "unsupported_claims": [],
+    "strongest": "Directly pairs the validated meter ETL with the sensor anomaly project, including data volume, model comparison, and error analysis.",
+    "weakest": "Leaves out verified AWS-adjacent Redis impact and the avionics project; no evidence of required Spark or Databricks experience."
+   },
+   {
+    "label": "B",
+    "scores": {
+     "role_relevance": 4,
+     "technical_depth": 4,
+     "ownership_judgment": 4,
+     "impact_specificity": 5,
+     "credibility": 5,
+     "writing_quality": 4,
+     "information_density": 4
+    },
+    "unsupported_claims": [],
+    "strongest": "Combines strong sensor-model evidence with utility data pipeline work, AWS deployment, and a quantified Redis improvement.",
+    "weakest": "The CAN scheduler and avionics telemetry take space from more directly relevant data and ML evidence; Spark or Databricks is absent."
+   },
+   {
+    "label": "C",
+    "scores": {
+     "role_relevance": 4,
+     "technical_depth": 5,
+     "ownership_judgment": 4,
+     "impact_specificity": 5,
+     "credibility": 4,
+     "writing_quality": 4,
+     "information_density": 5
+    },
+    "unsupported_claims": [
+     "“Built pandas feature pipelines” plural; records verify a pandas feature pipeline."
+    ],
+    "strongest": "The sensor project gives concrete model, pipeline, SQL, and error-analysis evidence; the avionics and firmware bullets add detailed technical decisions and measured results.",
+    "weakest": "Omits verified AWS deployment and Redis impact despite AWS being preferred, and provides no Spark or Databricks evidence."
+   }
+  ],
+  "ranking": [
+   "C",
+   "B",
+   "A"
+  ],
+  "margin": "slight",
+  "rationale": "C leads slightly on technical depth and evidence of end-to-end sensor work, though its plural “pipelines” wording exceeds the record. B adds AWS deployment and Redis impact that fit the posting, but uses space on less relevant CAN and avionics details. A is concise and strongly targeted, with the clearest meter ETL evidence, but leaves out some relevant verified experience. None demonstrates the required Spark or Databricks experience."
+ },
+ "usage": {
+  "provider": "codex",
+  "model": "gpt-6-luna",
+  "inputTokens": 12844,
+  "outputTokens": 1153,
+  "cachedInputTokens": 0,
+  "reasoningTokens": 347,
+  "latencyMs": 17582,
+  "costUsd": 0,
+  "costNote": "Runs on your ChatGPT plan through Codex; no per-call charge."
+ }
+}

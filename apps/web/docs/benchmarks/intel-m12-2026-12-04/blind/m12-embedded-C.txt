@@ -1,0 +1,38 @@
+Riley Chen
+Computer Engineering Student
+Calgary, AB
+Summary
+Computer engineering student with internship experience developing embedded C firmware on STM32 microcontrollers with FreeRTOS. Built DMA-driven peripheral drivers, bench-tested CAN scheduling, and automated firmware verification with Python and pytest.
+Education
+BSc Computer Engineering Example Polytechnic University Calgary, AB Sep. 2022 – Apr. 2027 (expected)
+Experience
+Firmware Engineering Intern Northern Avionics Inc. Calgary, AB May 2025 – Dec. 2025
+C, C++, STM32, FreeRTOS, CAN, SPI
+Wrote DMA-driven SPI and I2C drivers in C for STM32F4 sensor boards under FreeRTOS, freeing about 18% of CPU time previously spent polling
+Built a pytest hardware-in-the-loop rig that flashed firmware builds and replayed recorded CAN traffic, catching 6 regressions before release
+Designed a CAN message scheduler with priority queues that eliminated dropped frames at 1 Mbit/s bus load in bench tests
+Profiled power draw with a bench supply and logic analyzer, then moved idle tasks to tickless sleep, extending logger runtime from 9 to 13 hours on the test battery
+Implemented a CRC-checked dual-bank bootloader update path and documented the recovery procedure for the test team
+Reviewed 40+ merge requests and added cppcheck static analysis to the team's GitLab CI pipeline
+Software Developer Co-op Prairie Grid Analytics Calgary, AB Jan. 2024 – Aug. 2024
+Python, FastAPI, PostgreSQL, Docker, GitHub Actions, AWS
+Containerized 4 services with Docker and added GitHub Actions pipelines that ran unit and integration tests on every pull request
+Wrote a Python ETL job that validated and loaded 2 million daily meter readings, flagging malformed rows for review
+Teaching Assistant Example Polytechnic University Calgary, AB Sep. 2023 – Dec. 2023
+Java, C++
+Led weekly labs for 35 students on trees, graphs and hashing, and wrote autograder tests for 4 assignments
+Projects
+Avionics Lead Polytechnic Rocketry Team Calgary, AB Sep. 2023 – Apr. 2025
+C++, STM32, Python, LoRa, KiCad
+Implemented an extended Kalman filter that fused barometer and IMU data for apogee detection, then validated it in simulation against 12 recorded flights
+Built a LoRa telemetry link and Python ground-station decoder that streamed altitude and state data at 10 Hz during launches
+Telemetry Dashboard Personal project Calgary, AB Sep. 2024 – Jan. 2025
+TypeScript, React, Node.js, PostgreSQL, WebSockets
+Built a React and TypeScript dashboard that replays flight logs over WebSockets with synchronized charts and event markers
+Wrote a Node.js ingestion API storing parsed logs in PostgreSQL, with integration tests in Jest
+Skills
+Languages: C, C++, Python
+Embedded systems: FreeRTOS, STM32, CAN bus, SPI, I2C, LoRa
+Testing and development tools: pytest, Hardware-in-the-loop testing, Logic analyzer, cppcheck, Git, GitLab CI, GitHub Actions, Docker
+Awards
+Dean's Honour List, Example Polytechnic University (2023, 2024)

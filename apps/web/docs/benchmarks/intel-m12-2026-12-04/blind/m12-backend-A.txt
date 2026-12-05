@@ -1,0 +1,36 @@
+Riley Chen
+Computer Engineering Student
+Calgary, AB
+Summary
+Computer engineering student with internship experience in embedded firmware and backend services, plus team projects in avionics, data and infrastructure.
+Education
+BSc Computer Engineering Example Polytechnic University Calgary, AB Sep. 2022 – Apr. 2027 (expected)
+Experience
+Software Developer Co-op Prairie Grid Analytics Calgary, AB Jan. 2024 – Aug. 2024
+Python, FastAPI, PostgreSQL, Docker, GitHub Actions, AWS
+Built FastAPI services serving PostgreSQL meter readings to 3 customer portals with pagination and role-based access
+Cut p95 dashboard load time from 4.2 s to 0.9 s using composite indexes and materialized views
+Containerized 4 services with Docker and ran unit and integration tests on every pull request via GitHub Actions
+Deployed services to AWS ECS with S3-backed exports and CloudWatch alarms
+Cached repeated tariff lookups in Redis, reducing database reads on the endpoint by roughly 70%
+Firmware Engineering Intern Northern Avionics Inc. Calgary, AB May 2025 – Dec. 2025
+C, C++, STM32, FreeRTOS, CAN, SPI
+Reviewed 40+ merge requests and added cppcheck static analysis to GitLab CI
+Built a pytest hardware-in-the-loop rig to flash builds and replay recorded CAN traffic, catching 6 regressions before release
+Teaching Assistant Example Polytechnic University Calgary, AB Sep. 2023 – Dec. 2023
+Java, C++
+Led weekly labs for 35 students on trees, graphs, and hashing and wrote autograder tests for 4 assignments
+Projects
+Telemetry Dashboard Personal project Calgary, AB Sep. 2024 – Jan. 2025
+TypeScript, React, Node.js, PostgreSQL, WebSockets
+Wrote a Node.js API to ingest parsed logs into PostgreSQL, with Jest integration tests
+Built a React and TypeScript dashboard that replayed flight logs over WebSockets with synchronized charts and event markers
+Replicated Key-Value Store Distributed Systems course project Calgary, AB Sep. 2025 – Dec. 2025
+Go, gRPC
+Implemented Raft leader election and log replication in Go with gRPC, passing course partition and crash tests
+Skills
+Languages: Python, SQL, Go, Java, TypeScript
+Backend & Data: PostgreSQL, FastAPI, Redis, Node.js, React
+Cloud & DevOps: Docker, Git, AWS, GitHub Actions
+Awards
+Dean's Honour List, Example Polytechnic University (2023, 2024)

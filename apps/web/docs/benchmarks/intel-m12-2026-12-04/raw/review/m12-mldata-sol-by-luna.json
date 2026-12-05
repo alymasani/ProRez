@@ -1,0 +1,842 @@
+{
+ "result": {
+  "versions": {
+   "document": "m12-mldata-sol",
+   "documentHash": "273e8af5f3d938d6677f22cac4b485eab171682776ead1356d73fd227760be56",
+   "job": "hash-m12-mldata",
+   "evidence": "bench-m12-master-v1",
+   "prompt": "hiring-review-v2",
+   "template": "jakes",
+   "pageTarget": 1
+  },
+  "ats": {
+   "rubric": {
+    "id": "ats-compat-v1",
+    "version": 1
+   },
+   "score": 77,
+   "categories": {
+    "mandatory": {
+     "score": 75,
+     "weight": 30,
+     "label": "Mandatory qualifications",
+     "detail": "3 of 4 satisfied, 0 partly."
+    },
+    "skills": {
+     "score": 48,
+     "weight": 20,
+     "label": "Relevant skills and terminology",
+     "detail": "6 of 10 posting skill requirements shown (alternatives count once); 1 unsupported skill claim(s) deducted."
+    },
+    "parsing": {
+     "score": 100,
+     "weight": 20,
+     "label": "Parsing and text extraction",
+     "detail": "8 of 8 file checks passed.",
+     "basis": "rendered_file"
+    },
+    "structure": {
+     "score": 100,
+     "weight": 10,
+     "label": "Section recognition and structure",
+     "detail": "6 of 6 structure checks passed."
+    },
+    "preferred": {
+     "score": 50,
+     "weight": 10,
+     "label": "Preferred qualifications",
+     "detail": "1 of 2 satisfied."
+    },
+    "experienceEducation": {
+     "score": 100,
+     "weight": 10,
+     "label": "Experience and education recognition",
+     "detail": "Titles, employers, dates, education and skills recognition (from the file's text)."
+    }
+   },
+   "checks": [
+    {
+     "id": "pdf_text",
+     "label": "PDF text extraction",
+     "group": "parsing",
+     "status": "pass",
+     "detail": "100% of the document's words were extracted as text. (rendered for this analysis with the export renderer)"
+    },
+    {
+     "id": "docx_text",
+     "label": "DOCX text extraction",
+     "group": "parsing",
+     "status": "pass",
+     "detail": "100% of the document's words are present as editable text. (rendered for this analysis with the export renderer)"
+    },
+    {
+     "id": "reading_order",
+     "label": "Reading order",
+     "group": "parsing",
+     "status": "pass",
+     "detail": "Sections extract in the intended order. (rendered for this analysis with the export renderer)"
+    },
+    {
+     "id": "pdf_contact",
+     "label": "Contact details readable",
+     "group": "parsing",
+     "status": "pass",
+     "detail": "Email and phone extract as text. (rendered for this analysis with the export renderer)"
+    },
+    {
+     "id": "ligatures",
+     "label": "Character encoding",
+     "group": "parsing",
+     "status": "pass",
+     "detail": "Characters extract cleanly. (rendered for this analysis with the export renderer)"
+    },
+    {
+     "id": "pdf_cross_check",
+     "label": "Independent PDF cross-check",
+     "group": "parsing",
+     "status": "pass",
+     "detail": "Both pdf.js (100%) and native PDF parser (100%) agree. (rendered for this analysis with the export renderer)"
+    },
+    {
+     "id": "docx_cross_check",
+     "label": "Independent DOCX cross-check",
+     "group": "parsing",
+     "status": "pass",
+     "detail": "Both OOXML (100%) and mammoth (100%) extracted text cleanly. (rendered for this analysis with the export renderer)"
+    },
+    {
+     "id": "metadata",
+     "label": "File metadata",
+     "group": "parsing",
+     "status": "pass",
+     "detail": "No generation metadata. (rendered for this analysis with the export renderer)"
+    },
+    {
+     "id": "content_contact",
+     "label": "Contact information",
+     "group": "structure",
+     "status": "pass",
+     "detail": "Name, email, phone and location present."
+    },
+    {
+     "id": "content_headings",
+     "label": "Standard section headings",
+     "group": "structure",
+     "status": "pass",
+     "detail": "Standard headings: summary, education, experience, projects, skills, awards."
+    },
+    {
+     "id": "content_order",
+     "label": "Section order",
+     "group": "structure",
+     "status": "pass",
+     "detail": "Each section appears once."
+    },
+    {
+     "id": "content_structure",
+     "label": "Document structure",
+     "group": "structure",
+     "status": "pass",
+     "detail": "Every entry has a title, dates and content."
+    },
+    {
+     "id": "content_formatting",
+     "label": "Formatting risks",
+     "group": "structure",
+     "status": "pass",
+     "detail": "Plain text, standard characters, no placeholders."
+    },
+    {
+     "id": "content_branding",
+     "label": "No tool or AI references",
+     "group": "structure",
+     "status": "pass",
+     "detail": "None found."
+    },
+    {
+     "id": "employment_titles",
+     "group": "recognition",
+     "label": "Employment titles",
+     "status": "pass",
+     "detail": "3 of 3 job titles recognized in the text extracted from the file."
+    },
+    {
+     "id": "employers",
+     "group": "recognition",
+     "label": "Employers",
+     "status": "pass",
+     "detail": "3 of 3 employers found in the text extracted from the file."
+    },
+    {
+     "id": "employment_dates",
+     "group": "recognition",
+     "label": "Employment dates",
+     "status": "pass",
+     "detail": "3 of 3 roles have a date range a parser can read."
+    },
+    {
+     "id": "education",
+     "group": "recognition",
+     "label": "Education",
+     "status": "pass",
+     "detail": "2 education entries recognized."
+    },
+    {
+     "id": "skills_section",
+     "group": "recognition",
+     "label": "Skills section",
+     "status": "pass",
+     "detail": "A skills section is present."
+    }
+   ],
+   "mandatory": [
+    {
+     "id": "r-53e15b8f04",
+     "text": "Python with pandas and NumPy",
+     "importance": "required",
+     "kind": "skill",
+     "claimedWithoutEvidence": false,
+     "resumeEvidence": [
+      "Computer engineering student with co-op experience validating and loading utility meter readings with Python and deploying services on AWS. Trained and evaluated a PyTorch model for industrial sensor fault detection in a machine learning co",
+      "Software Developer Co-op | Prairie Grid Analytics | Python, FastAPI, PostgreSQL, Docker, GitHub Actions, AWS | Calgary, AB | Jan. 2024 – Aug. 2024",
+      "Built a Python ETL job that validated and loaded 2 million daily meter readings, flagging malformed rows for review"
+     ],
+     "masterEvidence": [],
+     "explanation": "Shown in the résumé.",
+     "confidence": 1,
+     "status": "satisfied"
+    },
+    {
+     "id": "r-eb2fcf8916",
+     "text": "PyTorch or TensorFlow",
+     "importance": "required",
+     "kind": "skill",
+     "claimedWithoutEvidence": false,
+     "resumeEvidence": [
+      "Computer engineering student with co-op experience validating and loading utility meter readings with Python and deploying services on AWS. Trained and evaluated a PyTorch model for industrial sensor fault detection in a machine learning co",
+      "Sensor Anomaly Detection | Machine Learning course project | Python, PyTorch, scikit-learn, pandas, NumPy, SQL | Calgary, AB | Jan. 2025 – Apr. 2025",
+      "Trained a PyTorch LSTM autoencoder on 400k sensor windows to flag faults, outperforming an isolation-forest baseline on F1 (0.81 vs 0.67)"
+     ],
+     "masterEvidence": [],
+     "explanation": "Shown in the résumé.",
+     "confidence": 1,
+     "status": "satisfied"
+    },
+    {
+     "id": "r-83e26907d4",
+     "text": "SQL",
+     "importance": "required",
+     "kind": "skill",
+     "claimedWithoutEvidence": false,
+     "resumeEvidence": [
+      "Sensor Anomaly Detection | Machine Learning course project | Python, PyTorch, scikit-learn, pandas, NumPy, SQL | Calgary, AB | Jan. 2025 – Apr. 2025",
+      "Built a pandas feature pipeline and SQL extraction queries and tracked experiments in reproducible notebooks",
+      "Languages: Python, SQL, C"
+     ],
+     "masterEvidence": [],
+     "explanation": "Shown in the résumé.",
+     "confidence": 1,
+     "status": "satisfied"
+    },
+    {
+     "id": "r-ff14e13f74",
+     "text": "Experience with Spark or Databricks",
+     "importance": "required",
+     "kind": "skill",
+     "claimedWithoutEvidence": false,
+     "resumeEvidence": [],
+     "masterEvidence": [],
+     "explanation": "Missing: Apache Spark or Databricks.",
+     "confidence": 0.9,
+     "status": "unsupported"
+    }
+   ],
+   "preferred": [
+    {
+     "id": "r-62bc2d208a",
+     "text": "Airflow",
+     "importance": "preferred",
+     "kind": "skill",
+     "claimedWithoutEvidence": false,
+     "resumeEvidence": [],
+     "masterEvidence": [],
+     "explanation": "Missing: Apache Airflow.",
+     "confidence": 0.9,
+     "status": "unsupported"
+    },
+    {
+     "id": "r-0b243ae12a",
+     "text": "AWS",
+     "importance": "preferred",
+     "kind": "skill",
+     "claimedWithoutEvidence": false,
+     "resumeEvidence": [
+      "Computer engineering student with co-op experience validating and loading utility meter readings with Python and deploying services on AWS. Trained and evaluated a PyTorch model for industrial sensor fault detection in a machine learning co",
+      "Software Developer Co-op | Prairie Grid Analytics | Python, FastAPI, PostgreSQL, Docker, GitHub Actions, AWS | Calgary, AB | Jan. 2024 – Aug. 2024",
+      "Deployed services to AWS ECS with S3-backed exports and CloudWatch alarms and wrote the team's on-call runbook"
+     ],
+     "masterEvidence": [],
+     "explanation": "Shown in the résumé.",
+     "confidence": 1,
+     "status": "satisfied"
+    }
+   ],
+   "eligibility": [],
+   "missingSupported": [],
+   "genuineGaps": [
+    {
+     "id": "r-ff14e13f74",
+     "text": "Experience with Spark or Databricks",
+     "importance": "required",
+     "kind": "skill",
+     "claimedWithoutEvidence": false,
+     "resumeEvidence": [],
+     "masterEvidence": [],
+     "explanation": "Missing: Apache Spark or Databricks.",
+     "confidence": 0.9,
+     "status": "unsupported"
+    },
+    {
+     "id": "r-62bc2d208a",
+     "text": "Airflow",
+     "importance": "preferred",
+     "kind": "skill",
+     "claimedWithoutEvidence": false,
+     "resumeEvidence": [],
+     "masterEvidence": [],
+     "explanation": "Missing: Apache Airflow.",
+     "confidence": 0.9,
+     "status": "unsupported"
+    }
+   ],
+   "formattingRisks": [
+    "Heavy repetition of python (repetition adds no credit and reads as keyword stuffing)."
+   ],
+   "keywords": {
+    "matched": [
+     "Python",
+     "Pandas",
+     "NumPy",
+     "PyTorch",
+     "SQL",
+     "Amazon Web Services"
+    ],
+    "missing": [
+     "Data engineering",
+     "Machine learning",
+     "Apache Spark",
+     "Apache Airflow"
+    ],
+    "unsupported": [
+     "Machine learning"
+    ]
+   },
+   "findings": [
+    {
+     "id": "ats-repetition",
+     "severity": "low",
+     "area": "skills",
+     "title": "Repeated keywords",
+     "detail": "Heavy repetition of python (repetition adds no credit and reads as keyword stuffing).",
+     "action": "Name each skill where it is demonstrated once or twice; remove repeats."
+    }
+   ],
+   "confidence": "high",
+   "basis": "rendered_file",
+   "unavailable": [],
+   "versions": {
+    "documentHash": "273e8af5f3d938d6677f22cac4b485eab171682776ead1356d73fd227760be56",
+    "jobHash": "hash-m12-mldata",
+    "rubric": "ats-compat-v1",
+    "engine": "2.2"
+   },
+   "note": "Local ATS compatibility assessment: machine readability of this file and how well it shows the posting's qualifications with your verified evidence. It is not any employer's ATS result and does not predict screening outcomes."
+  },
+  "hiring": {
+   "rubric": {
+    "id": "hiring-review-v2",
+    "version": 2
+   },
+   "score": 74,
+   "categories": {
+    "technical_depth": {
+     "level": 4,
+     "score": 80,
+     "weight": 15,
+     "label": "Technical depth",
+     "rationale": "Several bullets give an engineer concrete methods and constraints: DMA drivers, a priority-queue CAN scheduler, query indexing, and model evaluation. Model data and evaluation context remain thin.",
+     "locators": [
+      "X3.2",
+      "X3.3",
+      "X2.2",
+      "X5.1"
+     ]
+    },
+    "ownership_judgment": {
+     "level": 4,
+     "score": 80,
+     "weight": 10,
+     "label": "Ownership and engineering judgment",
+     "rationale": "Most bullets identify the candidate’s work, with specific implementation and validation decisions. Rocketry leadership and ownership are undersold in the résumé.",
+     "locators": [
+      "X2.2",
+      "X3.1",
+      "X3.3",
+      "X6.1"
+     ]
+    },
+    "impact": {
+     "level": 4,
+     "score": 80,
+     "weight": 15,
+     "label": "Achievement and impact",
+     "rationale": "Many core bullets include measured outcomes or concrete functional results, and simulation and bench-test context is stated. The ML result lacks detail on data split or evaluation protocol.",
+     "locators": [
+      "X2.1",
+      "X2.2",
+      "X3.1",
+      "X5.1",
+      "X6.1"
+     ]
+    },
+    "role_relevance": {
+     "level": 4,
+     "score": 80,
+     "weight": 15,
+     "label": "Role relevance",
+     "rationale": "The ML project, sensor-data pipeline, Python, pandas, NumPy, PyTorch and SQL map well to the role. Spark or Databricks experience is an unsupported mandatory gap.",
+     "locators": [
+      "SUMMARY",
+      "X2.1",
+      "X5.1",
+      "X5.2",
+      "SKILLS"
+     ]
+    },
+    "writing_quality": {
+     "level": 3,
+     "score": 60,
+     "weight": 10,
+     "label": "Specificity and writing quality",
+     "rationale": "Clear, professional bullets with concrete verbs and outcomes. Repeated “Built” and repeated Python references make the presentation less varied; “trained and evaluated” is more specific in the project bullets than in the summary.",
+     "locators": [
+      "SUMMARY",
+      "X2.1",
+      "X2.4",
+      "X3.1",
+      "X5.1",
+      "X6.2"
+     ]
+    },
+    "prioritization": {
+     "level": 3,
+     "score": 60,
+     "weight": 10,
+     "label": "Content prioritization",
+     "rationale": "Relevant ML work appears under Projects after two detailed engineering roles, while the résumé omits the directly relevant rocket telemetry project leadership context. The current ordering is reasonable but not maximally targeted.",
+     "locators": [
+      "X2",
+      "X3",
+      "X5",
+      "X6"
+     ]
+    },
+    "credibility": {
+     "level": 4,
+     "score": 80,
+     "weight": 10,
+     "label": "Credibility and authenticity",
+     "rationale": "Results are generally concrete and properly scoped; simulation and bench-test claims are labeled. “Deploying services on AWS” is supported, but the summary can make the course project status clearer.",
+     "locators": [
+      "SUMMARY",
+      "X2.3",
+      "X3.3",
+      "X5.1",
+      "X6.1"
+     ]
+    },
+    "information_density": {
+     "level": 3,
+     "score": 60,
+     "weight": 5,
+     "label": "Information density",
+     "rationale": "The page is full and bullets carry useful detail, but the most relevant project lacks problem framing and the résumé omits verified leadership context and the project’s two teammates. Space is limited to about one line.",
+     "locators": [
+      "X5.1",
+      "X5.2",
+      "X6",
+      "X6.1"
+     ]
+    },
+    "differentiation": {
+     "level": 4,
+     "score": 80,
+     "weight": 5,
+     "label": "Differentiation",
+     "rationale": "The combination of sensor anomaly modeling and hands-on avionics/firmware work is distinctive for an ML intern, especially with quantified offline evaluation and test context.",
+     "locators": [
+      "X3.1",
+      "X3.2",
+      "X5.1",
+      "X6.1"
+     ]
+    },
+    "visual_presentation": {
+     "level": 3,
+     "score": 60,
+     "weight": 5,
+     "label": "Visual presentation",
+     "rationale": "The measured single-column layout is standard and skimmable, but near-full page use leaves little breathing room. The page image is unavailable for direct visual inspection.",
+     "locators": [
+      "SUMMARY",
+      "X2",
+      "X3",
+      "X5",
+      "X6"
+     ]
+    }
+   },
+   "assessment": "Strong technical internship candidate with credible Python data-pipeline experience, a relevant sensor anomaly detection project, and unusually useful embedded-systems validation work. The résumé gives concrete methods and outcomes, but leaves the ML project’s data and evaluation design underexplained and omits the rocket team leadership context. Spark or Databricks is a genuine mandatory gap in the available evidence; do not claim it.",
+   "strengths": [
+    {
+     "point": "Relevant sensor anomaly project includes PyTorch, pandas, SQL, a stated F1 comparison, and error analysis.",
+     "locators": [
+      "X5.1",
+      "X5.2",
+      "X5.3"
+     ]
+    },
+    {
+     "point": "Validated sensor and telemetry systems with explicit test conditions and outcomes, including bench tests and simulation.",
+     "locators": [
+      "X3.1",
+      "X3.3",
+      "X6.1"
+     ]
+    },
+    {
+     "point": "Python ETL work describes data volume, validation, and handling of malformed records.",
+     "locators": [
+      "X2.1"
+     ]
+    },
+    {
+     "point": "Backend delivery experience includes measurable query performance improvement and AWS operations.",
+     "locators": [
+      "X2.2",
+      "X2.3"
+     ]
+    }
+   ],
+   "weaknesses": [
+    {
+     "point": "The required Spark or Databricks experience is not supported by the evidence, and Airflow is also unsupported. This is a real qualification gap for this posting.",
+     "severity": "major",
+     "locators": [
+      "SKILLS"
+     ]
+    },
+    {
+     "point": "The ML project does not say what faults or sensor setting the data represents, how train/test evaluation was structured, or whether the reported F1 is offline. This limits an engineer’s ability to assess model rigor.",
+     "severity": "major",
+     "locators": [
+      "X5.1",
+      "X5.2"
+     ]
+    },
+    {
+     "point": "The most role-relevant project sits after two experience entries, and the project bullets omit the two-teammate course context and the candidate’s distinct contribution is visible only in one bullet.",
+     "severity": "minor",
+     "locators": [
+      "X5",
+      "X6"
+     ]
+    },
+    {
+     "point": "Repeated “Built” openings and repeated Python mentions weaken stylistic variety and trigger the reported keyword repetition finding.",
+     "severity": "minor",
+     "locators": [
+      "SUMMARY",
+      "X2.1",
+      "X2.4",
+      "X3.1",
+      "X5.2",
+      "X6.2"
+     ]
+    },
+    {
+     "point": "The summary says “trained and evaluated” but gives no finding or status; the project section contains the actual comparative result and error analysis.",
+     "severity": "minor",
+     "locators": [
+      "SUMMARY",
+      "X5.1",
+      "X5.3"
+     ]
+    }
+   ],
+   "underrepresented": [
+    {
+     "point": "The candidate led a five-person avionics subteam across two competition seasons and owned flight-computer firmware and the integration schedule; that leadership and ownership context is absent.",
+     "evidence": [
+      {
+       "id": "exp:22222222-0000-0000-0000-000000000004",
+       "text": "Avionics Lead — Polytechnic Rocketry Team"
+      },
+      {
+       "id": "m12-rk-1",
+       "text": "Led a 5-person avionics subteam through two competition seasons, owning the flight computer firmware and integration schedule"
+      }
+     ]
+    },
+    {
+     "point": "The firmware internship also includes power profiling and a measured test-battery runtime improvement from 9 to 13 hours.",
+     "evidence": [
+      {
+       "id": "exp:22222222-0000-0000-0000-000000000001",
+       "text": "Firmware Engineering Intern — Northern Avionics Inc."
+      },
+      {
+       "id": "m12-fw-4",
+       "text": "Profiled power draw with a bench supply and logic analyzer, then moved idle tasks to tickless sleep, extending logger runtime from 9 to 13 hours on the test battery"
+      }
+     ]
+    },
+    {
+     "point": "The firmware intern reviewed 40+ merge requests and added cppcheck to GitLab CI, showing review and static-analysis practice.",
+     "evidence": [
+      {
+       "id": "exp:22222222-0000-0000-0000-000000000001",
+       "text": "Firmware Engineering Intern — Northern Avionics Inc."
+      },
+      {
+       "id": "m12-fw-6",
+       "text": "Reviewed 40+ merge requests and added static analysis (cppcheck) to the team's GitLab CI pipeline"
+      }
+     ]
+    }
+   ],
+   "prioritization": [],
+   "writing": [],
+   "technical": [],
+   "uncertainty": "No rendered page image was provided, so visual balance and typography cannot be assessed directly. The evidence does not specify sensor/data-set context, train/test methodology, or whether model metrics are offline; recommendations avoid adding those details without confirmation.",
+   "visualBasis": "layout_metrics_measured"
+  },
+  "layout": {
+   "pages": 1,
+   "pagesBasis": "measured",
+   "pageTarget": 1,
+   "fillOfLastPage": 0.98,
+   "fillBasis": "measured",
+   "targetFill": 0.975,
+   "fillStatus": "full",
+   "fillRange": {
+    "min": 0.85,
+    "max": 0.97
+   },
+   "freeLines": 1,
+   "bottomWhitespacePt": 18.5,
+   "perPage": [
+    0.975
+   ],
+   "orphanedHeadings": [],
+   "clippedItems": 0,
+   "overlappingItems": 0,
+   "spillLines": null,
+   "bullets": 15,
+   "longBullets": 0,
+   "avgBulletChars": 118,
+   "entries": 6,
+   "skillsItems": 13,
+   "template": "jakes",
+   "wrappedBullets": 0
+  },
+  "recommendations": [
+   {
+    "engines": [
+     "hiring"
+    ],
+    "title": "Add the verified rocket subteam ownership context",
+    "issueType": "underrepresented_achievement",
+    "priority": "high",
+    "explanation": "The rocket project is a distinctive bridge between sensor data and engineering systems, but its leadership and integration ownership are absent. A short context bullet makes the candidate’s role clear without implying model deployment.",
+    "operations": [
+     {
+      "op": "add_bullet",
+      "experienceId": "22222222-0000-0000-0000-000000000004",
+      "afterBulletId": null,
+      "text": "Led a 5-person avionics subteam through two competition seasons, owning flight-computer firmware and the integration schedule",
+      "sourceIds": [
+       "m12-rk-1"
+      ]
+     }
+    ],
+    "action": null,
+    "evidence": [
+     {
+      "id": "m12-rk-1",
+      "text": "Led a 5-person avionics subteam through two competition seasons, owning the flight computer firmware and integration schedule"
+     }
+    ],
+    "improves": [
+     "ownership_judgment",
+     "differentiation",
+     "prioritization"
+    ],
+    "tradeoffs": "At roughly one free line, this may require trimming another line if the rendered page overflows.",
+    "confirmations": [],
+    "id": "rec-542c7750a24059",
+    "documentId": "m12-mldata-sol",
+    "documentVersion": 1,
+    "jobHash": "hash-m12-mldata",
+    "preview": [
+     {
+      "label": "Add bullet to Avionics Lead — Polytechnic Rocketry Team",
+      "before": [],
+      "after": [
+       "Led a 5-person avionics subteam through two competition seasons, owning flight-computer firmware and the integration schedule"
+      ]
+     }
+    ],
+    "section": "Avionics Lead",
+    "spaceImpactLines": 2,
+    "guardIssues": [],
+    "autoApplicable": true,
+    "dependsOn": [],
+    "conflictsWith": []
+   },
+   {
+    "engines": [
+     "hiring"
+    ],
+    "title": "Clarify the anomaly model’s evaluation context",
+    "issueType": "missing_context",
+    "priority": "high",
+    "explanation": "F1 is useful evidence, but model rigor is difficult to judge without the sensor/fault context and evaluation setup, including whether the score is offline. Add only details the candidate can substantiate; these cannot be inferred from the records.",
+    "operations": [],
+    "action": "Confirm the sensor setting and fault labels, how train/validation/test data were split, and whether 0.81 vs. 0.67 is an offline test-set F1. Then revise X5.1 with only the confirmed details.",
+    "evidence": [],
+    "improves": [
+     "technical_depth",
+     "credibility",
+     "role_relevance"
+    ],
+    "tradeoffs": null,
+    "confirmations": [],
+    "id": "rec-47a8260caa7594",
+    "documentId": "m12-mldata-sol",
+    "documentVersion": 1,
+    "jobHash": "hash-m12-mldata",
+    "preview": [],
+    "section": "Whole résumé",
+    "spaceImpactLines": null,
+    "guardIssues": [],
+    "autoApplicable": false,
+    "dependsOn": [],
+    "conflictsWith": []
+   },
+   {
+    "engines": [
+     "hiring"
+    ],
+    "title": "Make the summary point to the measured ML result",
+    "issueType": "weak_bullet",
+    "priority": "medium",
+    "explanation": "The summary’s generic claim that the candidate trained and evaluated a model is less informative than the project’s supported comparison and error analysis. Replace it with a concise statement that preserves course-project status.",
+    "operations": [
+     {
+      "op": "replace_summary",
+      "text": "Computer engineering student with co-op experience building Python data pipelines for utility readings and deploying services on AWS. In a machine learning course project, trained a PyTorch LSTM autoencoder on 400k sensor windows, achieving 0.81 F1 versus 0.67 for an isolation-forest baseline and analyzing false positives.",
+      "sourceIds": [
+       "m12-be-6",
+       "m12-be-4",
+       "m12-ml-1",
+       "m12-ml-3"
+      ]
+     }
+    ],
+    "action": null,
+    "evidence": [
+     {
+      "id": "m12-be-6",
+      "text": "Wrote a Python ETL job that validated and loaded 2 million daily meter readings, flagging malformed rows for review"
+     },
+     {
+      "id": "m12-be-4",
+      "text": "Deployed the services to AWS ECS with S3-backed exports and CloudWatch alarms; wrote the on-call runbook used by the team"
+     },
+     {
+      "id": "m12-ml-1",
+      "text": "Trained an LSTM autoencoder in PyTorch on 400k sensor windows to flag faults, beating an isolation-forest baseline on F1 (0.81 vs 0.67)"
+     },
+     {
+      "id": "m12-ml-3",
+      "text": "Presented error analysis showing most false positives came from sensor recalibration events"
+     }
+    ],
+    "improves": [
+     "writing_quality",
+     "role_relevance",
+     "information_density"
+    ],
+    "tradeoffs": "The replacement is longer; if it wraps, remove less relevant wording rather than shrinking project evaluation context.",
+    "confirmations": [],
+    "id": "rec-d3c95340b16d57",
+    "documentId": "m12-mldata-sol",
+    "documentVersion": 1,
+    "jobHash": "hash-m12-mldata",
+    "preview": [
+     {
+      "label": "Rewrite summary",
+      "before": [
+       "Computer engineering student with co-op experience validating and loading utility meter readings with Python and deploying services on AWS. Trained and evaluated a PyTorch model for industrial sensor fault detection in a machine learning course project."
+      ],
+      "after": [
+       "Computer engineering student with co-op experience building Python data pipelines for utility readings and deploying services on AWS. In a machine learning course project, trained a PyTorch LSTM autoencoder on 400k sensor windows, achieving 0.81 F1 versus 0.67 for an isolation-forest baseline and analyzing false positives."
+      ]
+     }
+    ],
+    "section": "Summary",
+    "spaceImpactLines": 0,
+    "guardIssues": [
+     "Summary: Data engineering is not in your skills or experience records."
+    ],
+    "autoApplicable": false,
+    "dependsOn": [],
+    "conflictsWith": []
+   }
+  ],
+  "dropped": [],
+  "factual": {
+   "blocking": 0,
+   "warnings": 0
+  },
+  "interpretation": {
+   "roleFamily": "ml",
+   "seniority": "intern",
+   "hash": "d2363a0ecd59585c934c94ed"
+  },
+  "usage": {
+   "provider": "codex",
+   "model": "gpt-6-luna",
+   "effort": "medium",
+   "mode": "professional",
+   "inputTokens": 15215,
+   "cachedInputTokens": 0,
+   "outputTokens": 1915,
+   "reasoningTokens": 0,
+   "durationMs": 38080,
+   "calls": 1,
+   "retries": 0,
+   "costUsd": 0,
+   "costNote": "Runs on your ChatGPT plan through Codex; no per-call charge.",
+   "cache": "miss"
+  },
+  "model": {
+   "provider": "codex",
+   "model": "gpt-6-luna",
+   "effort": "medium",
+   "label": "gpt-6-luna (medium)"
+  },
+  "createdAt": "2026-12-05T01:24:22.620Z"
+ }
+}

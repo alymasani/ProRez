@@ -1,0 +1,951 @@
+{
+ "result": {
+  "versions": {
+   "document": "m12-h-fullstack-luna",
+   "documentHash": "cb3199ba19a8a8662513b6ff882a4d0da56560185812fd87c05a6c2ec85cae82",
+   "job": "hash-m12-h-fullstack",
+   "evidence": "bench-m12-master-v1",
+   "prompt": "hiring-review-v2",
+   "template": "jakes",
+   "pageTarget": 1
+  },
+  "ats": {
+   "rubric": {
+    "id": "ats-compat-v1",
+    "version": 1
+   },
+   "score": 81,
+   "categories": {
+    "mandatory": {
+     "score": 63,
+     "weight": 30,
+     "label": "Mandatory qualifications",
+     "detail": "2 of 4 satisfied, 1 partly."
+    },
+    "skills": {
+     "score": 61,
+     "weight": 20,
+     "label": "Relevant skills and terminology",
+     "detail": "5 of 7 posting skill requirements shown (alternatives count once); 1 unsupported skill claim(s) deducted."
+    },
+    "parsing": {
+     "score": 100,
+     "weight": 20,
+     "label": "Parsing and text extraction",
+     "detail": "8 of 8 file checks passed.",
+     "basis": "rendered_file"
+    },
+    "structure": {
+     "score": 100,
+     "weight": 10,
+     "label": "Section recognition and structure",
+     "detail": "6 of 6 structure checks passed."
+    },
+    "preferred": {
+     "score": 100,
+     "weight": 10,
+     "label": "Preferred qualifications",
+     "detail": "1 of 1 satisfied."
+    },
+    "experienceEducation": {
+     "score": 100,
+     "weight": 10,
+     "label": "Experience and education recognition",
+     "detail": "Titles, employers, dates, education and skills recognition (from the file's text)."
+    }
+   },
+   "checks": [
+    {
+     "id": "pdf_text",
+     "label": "PDF text extraction",
+     "group": "parsing",
+     "status": "pass",
+     "detail": "100% of the document's words were extracted as text. (rendered for this analysis with the export renderer)"
+    },
+    {
+     "id": "docx_text",
+     "label": "DOCX text extraction",
+     "group": "parsing",
+     "status": "pass",
+     "detail": "100% of the document's words are present as editable text. (rendered for this analysis with the export renderer)"
+    },
+    {
+     "id": "reading_order",
+     "label": "Reading order",
+     "group": "parsing",
+     "status": "pass",
+     "detail": "Sections extract in the intended order. (rendered for this analysis with the export renderer)"
+    },
+    {
+     "id": "pdf_contact",
+     "label": "Contact details readable",
+     "group": "parsing",
+     "status": "pass",
+     "detail": "Email and phone extract as text. (rendered for this analysis with the export renderer)"
+    },
+    {
+     "id": "ligatures",
+     "label": "Character encoding",
+     "group": "parsing",
+     "status": "pass",
+     "detail": "Characters extract cleanly. (rendered for this analysis with the export renderer)"
+    },
+    {
+     "id": "pdf_cross_check",
+     "label": "Independent PDF cross-check",
+     "group": "parsing",
+     "status": "pass",
+     "detail": "Both pdf.js (100%) and native PDF parser (100%) agree. (rendered for this analysis with the export renderer)"
+    },
+    {
+     "id": "docx_cross_check",
+     "label": "Independent DOCX cross-check",
+     "group": "parsing",
+     "status": "pass",
+     "detail": "Both OOXML (100%) and mammoth (100%) extracted text cleanly. (rendered for this analysis with the export renderer)"
+    },
+    {
+     "id": "metadata",
+     "label": "File metadata",
+     "group": "parsing",
+     "status": "pass",
+     "detail": "No generation metadata. (rendered for this analysis with the export renderer)"
+    },
+    {
+     "id": "content_contact",
+     "label": "Contact information",
+     "group": "structure",
+     "status": "pass",
+     "detail": "Name, email, phone and location present."
+    },
+    {
+     "id": "content_headings",
+     "label": "Standard section headings",
+     "group": "structure",
+     "status": "pass",
+     "detail": "Standard headings: summary, education, experience, projects, skills, awards."
+    },
+    {
+     "id": "content_order",
+     "label": "Section order",
+     "group": "structure",
+     "status": "pass",
+     "detail": "Each section appears once."
+    },
+    {
+     "id": "content_structure",
+     "label": "Document structure",
+     "group": "structure",
+     "status": "pass",
+     "detail": "Every entry has a title, dates and content."
+    },
+    {
+     "id": "content_formatting",
+     "label": "Formatting risks",
+     "group": "structure",
+     "status": "pass",
+     "detail": "Plain text, standard characters, no placeholders."
+    },
+    {
+     "id": "content_branding",
+     "label": "No tool or AI references",
+     "group": "structure",
+     "status": "pass",
+     "detail": "None found."
+    },
+    {
+     "id": "employment_titles",
+     "group": "recognition",
+     "label": "Employment titles",
+     "status": "pass",
+     "detail": "3 of 3 job titles recognized in the text extracted from the file."
+    },
+    {
+     "id": "employers",
+     "group": "recognition",
+     "label": "Employers",
+     "status": "pass",
+     "detail": "3 of 3 employers found in the text extracted from the file."
+    },
+    {
+     "id": "employment_dates",
+     "group": "recognition",
+     "label": "Employment dates",
+     "status": "pass",
+     "detail": "3 of 3 roles have a date range a parser can read."
+    },
+    {
+     "id": "education",
+     "group": "recognition",
+     "label": "Education",
+     "status": "pass",
+     "detail": "2 education entries recognized."
+    },
+    {
+     "id": "skills_section",
+     "group": "recognition",
+     "label": "Skills section",
+     "status": "pass",
+     "detail": "A skills section is present."
+    }
+   ],
+   "mandatory": [
+    {
+     "id": "r-5dbae65877",
+     "text": "TypeScript with React",
+     "importance": "required",
+     "kind": "skill",
+     "claimedWithoutEvidence": false,
+     "resumeEvidence": [
+      "Computer engineering student with experience building React and TypeScript interfaces and Node.js APIs backed by PostgreSQL, plus backend services for utility customer portals.",
+      "Telemetry Dashboard | Personal project | TypeScript, React, Node.js, PostgreSQL, WebSockets | Calgary, AB | Sep. 2024 – Jan. 2025",
+      "Built a React and TypeScript dashboard that replays flight logs over WebSockets with synchronized charts and event markers"
+     ],
+     "masterEvidence": [],
+     "explanation": "Shown in the résumé.",
+     "confidence": 1,
+     "status": "satisfied"
+    },
+    {
+     "id": "r-ba8a344fe6",
+     "text": "Node.js REST APIs",
+     "importance": "required",
+     "kind": "skill",
+     "claimedWithoutEvidence": false,
+     "resumeEvidence": [
+      "Computer engineering student with experience building React and TypeScript interfaces and Node.js APIs backed by PostgreSQL, plus backend services for utility customer portals.",
+      "Telemetry Dashboard | Personal project | TypeScript, React, Node.js, PostgreSQL, WebSockets | Calgary, AB | Sep. 2024 – Jan. 2025",
+      "Wrote a Node.js ingestion API storing parsed logs in PostgreSQL, with integration tests in Jest"
+     ],
+     "masterEvidence": [],
+     "explanation": "Shown: Node.js. Missing: REST APIs.",
+     "confidence": 1,
+     "status": "partially_satisfied"
+    },
+    {
+     "id": "r-e656c8944a",
+     "text": "PostgreSQL",
+     "importance": "required",
+     "kind": "skill",
+     "claimedWithoutEvidence": false,
+     "resumeEvidence": [
+      "Computer engineering student with experience building React and TypeScript interfaces and Node.js APIs backed by PostgreSQL, plus backend services for utility customer portals.",
+      "Software Developer Co-op | Prairie Grid Analytics | Python, FastAPI, PostgreSQL, Docker, GitHub Actions, AWS | Calgary, AB | Jan. 2024 – Aug. 2024",
+      "Built FastAPI services exposing PostgreSQL meter data with pagination and role-based access for 3 customer portals"
+     ],
+     "masterEvidence": [],
+     "explanation": "Shown in the résumé.",
+     "confidence": 1,
+     "status": "satisfied"
+    },
+    {
+     "id": "r-958b94cc4e",
+     "text": "GraphQL",
+     "importance": "required",
+     "kind": "skill",
+     "claimedWithoutEvidence": false,
+     "resumeEvidence": [],
+     "masterEvidence": [],
+     "explanation": "Missing: GraphQL.",
+     "confidence": 0.9,
+     "status": "unsupported"
+    }
+   ],
+   "preferred": [
+    {
+     "id": "r-af5a01f77e",
+     "text": "Docker",
+     "importance": "preferred",
+     "kind": "skill",
+     "claimedWithoutEvidence": false,
+     "resumeEvidence": [
+      "Software Developer Co-op | Prairie Grid Analytics | Python, FastAPI, PostgreSQL, Docker, GitHub Actions, AWS | Calgary, AB | Jan. 2024 – Aug. 2024",
+      "Containerized 4 services with Docker and added GitHub Actions pipelines for unit and integration tests on every pull request",
+      "Tools: Docker, WebSockets, GitHub Actions"
+     ],
+     "masterEvidence": [],
+     "explanation": "Shown in the résumé.",
+     "confidence": 1,
+     "status": "satisfied"
+    }
+   ],
+   "eligibility": [],
+   "missingSupported": [],
+   "genuineGaps": [
+    {
+     "id": "r-958b94cc4e",
+     "text": "GraphQL",
+     "importance": "required",
+     "kind": "skill",
+     "claimedWithoutEvidence": false,
+     "resumeEvidence": [],
+     "masterEvidence": [],
+     "explanation": "Missing: GraphQL.",
+     "confidence": 0.9,
+     "status": "unsupported"
+    }
+   ],
+   "formattingRisks": [
+    "Heavy repetition of postgresql (repetition adds no credit and reads as keyword stuffing)."
+   ],
+   "keywords": {
+    "matched": [
+     "TypeScript",
+     "React",
+     "Node.js",
+     "PostgreSQL",
+     "Docker"
+    ],
+    "missing": [
+     "REST APIs",
+     "GraphQL"
+    ],
+    "unsupported": [
+     "JavaScript"
+    ]
+   },
+   "findings": [
+    {
+     "id": "ats-partial-r-ba8a344fe6",
+     "severity": "medium",
+     "area": "mandatory",
+     "title": "Mandatory qualification only partly shown",
+     "detail": "Node.js REST APIs — Shown: Node.js. Missing: REST APIs.",
+     "action": null,
+     "requirementId": "r-ba8a344fe6"
+    },
+    {
+     "id": "ats-repetition",
+     "severity": "low",
+     "area": "skills",
+     "title": "Repeated keywords",
+     "detail": "Heavy repetition of postgresql (repetition adds no credit and reads as keyword stuffing).",
+     "action": "Name each skill where it is demonstrated once or twice; remove repeats."
+    }
+   ],
+   "confidence": "high",
+   "basis": "rendered_file",
+   "unavailable": [],
+   "versions": {
+    "documentHash": "cb3199ba19a8a8662513b6ff882a4d0da56560185812fd87c05a6c2ec85cae82",
+    "jobHash": "hash-m12-h-fullstack",
+    "rubric": "ats-compat-v1",
+    "engine": "2.2"
+   },
+   "note": "Local ATS compatibility assessment: machine readability of this file and how well it shows the posting's qualifications with your verified evidence. It is not any employer's ATS result and does not predict screening outcomes."
+  },
+  "hiring": {
+   "rubric": {
+    "id": "hiring-review-v2",
+    "version": 2
+   },
+   "score": 72,
+   "categories": {
+    "technical_depth": {
+     "level": 4,
+     "score": 80,
+     "weight": 15,
+     "label": "Technical depth",
+     "rationale": "Composite indexes, materialized views, endpoint caching and Raft failure tests give an engineer concrete methods to assess. The dashboard gives less detail about UI state, API contracts and what its tests validate.",
+     "locators": [
+      "X2.2",
+      "X2.5",
+      "X7.1",
+      "X5.1",
+      "X5.2"
+     ]
+    },
+    "ownership_judgment": {
+     "level": 4,
+     "score": 80,
+     "weight": 10,
+     "label": "Ownership and engineering judgment",
+     "rationale": "The bullets identify what Riley built, changed and deployed. Reporting query changes, targeted caching and replaying CAN traffic for regression testing show engineering judgment. The dashboard bullets establish implementation ownership with little design rationale.",
+     "locators": [
+      "X2.2",
+      "X2.4",
+      "X2.5",
+      "X3.1",
+      "X5.1",
+      "X5.2"
+     ]
+    },
+    "impact": {
+     "level": 4,
+     "score": 80,
+     "weight": 15,
+     "label": "Achievement and impact",
+     "rationale": "The co-op ties specific changes to latency, database reads and processing scale. The firmware internship reports regressions caught before release. The dashboard describes working features, with little evidence of behavior under load or failure.",
+     "locators": [
+      "X2.2",
+      "X2.5",
+      "X2.6",
+      "X3.1",
+      "X5.1",
+      "X5.2"
+     ]
+    },
+    "role_relevance": {
+     "level": 3,
+     "score": 60,
+     "weight": 15,
+     "label": "Role relevance",
+     "rationale": "The summary surfaces React, TypeScript, Node.js and PostgreSQL, and the dashboard puts them in one project. The Node.js bullet leaves REST unestablished, GraphQL is absent, and the strongest web experience leans toward backend work.",
+     "locators": [
+      "SUMMARY",
+      "X5.1",
+      "X5.2",
+      "X2.1",
+      "X2.3",
+      "SKILLS"
+     ]
+    },
+    "writing_quality": {
+     "level": 3,
+     "score": 60,
+     "weight": 10,
+     "label": "Specificity and writing quality",
+     "rationale": "Bullets are clear and generally specific. Repeating PostgreSQL across the summary, tech lines, bullets and skills adds little. 'With integration tests in Jest' names the tool but leaves the scope of testing vague.",
+     "locators": [
+      "SUMMARY",
+      "X2.1",
+      "X5.2",
+      "SKILLS"
+     ]
+    },
+    "prioritization": {
+     "level": 3,
+     "score": 60,
+     "weight": 10,
+     "label": "Content prioritization",
+     "rationale": "The co-op leads Experience and the dashboard leads Projects. The reader still reaches the closest full-stack match after three Experience entries, and the course project with explicit failure testing follows the less role-aligned rocketry entry.",
+     "locators": [
+      "X2",
+      "X3",
+      "X4",
+      "X5",
+      "X6",
+      "X7"
+     ]
+    },
+    "credibility": {
+     "level": 4,
+     "score": 80,
+     "weight": 10,
+     "label": "Credibility and authenticity",
+     "rationale": "Performance claims name the affected dashboard or endpoint, the Raft results are scoped to course tests, and the web dashboard is labeled a personal project. The Node.js description stays within what the bullet actually demonstrates.",
+     "locators": [
+      "X2.2",
+      "X2.5",
+      "X5",
+      "X5.2",
+      "X7.1"
+     ]
+    },
+    "information_density": {
+     "level": 3,
+     "score": 60,
+     "weight": 5,
+     "label": "Information density",
+     "rationale": "The measured page uses about 90% of its usable height, and no bullet is estimated to wrap to three lines. Most bullets carry substance, but repeated stack names consume some of the space available for engineering detail.",
+     "locators": [
+      "SUMMARY",
+      "X2",
+      "X5",
+      "SKILLS"
+     ]
+    },
+    "differentiation": {
+     "level": 4,
+     "score": 80,
+     "weight": 5,
+     "label": "Differentiation",
+     "rationale": "A p95 dashboard improvement from 4.2 s to 0.9 s and a hardware-in-the-loop rig that caught 6 regressions are memorable at intern level. Synchronized flight-log replay also gives the React project a specific use case.",
+     "locators": [
+      "X2.2",
+      "X3.1",
+      "X5.1"
+     ]
+    },
+    "visual_presentation": {
+     "level": 4,
+     "score": 80,
+     "weight": 5,
+     "label": "Visual presentation",
+     "rationale": "The measured PDF fits one page with about 90% usable-height occupancy. Its single-column structure, standard headings and short bullets support a quick scan.",
+     "locators": [
+      "SECTIONS",
+      "X2",
+      "X5",
+      "SKILLS"
+     ]
+    }
+   },
+   "assessment": "Riley shows credible intern-level full-stack potential through a React and TypeScript project with Node.js and PostgreSQL, backed by co-op work on data APIs, query performance, CI and deployment. The dashboard is the closest match for Synthetic Logistics, but the résumé gives the reader more detail on backend performance than on frontend decisions and Node.js API design. REST remains unestablished and GraphQL is absent, leaving two mandatory qualifications unresolved at screening.",
+   "strengths": [
+    {
+     "point": "The dashboard demonstrates work across a React and TypeScript UI, WebSocket replay, a Node.js ingestion API and PostgreSQL storage in one project.",
+     "locators": [
+      "X5.1",
+      "X5.2"
+     ]
+    },
+    {
+     "point": "The co-op names the database methods behind the p95 improvement from 4.2 s to 0.9 s and scopes the roughly 70% reduction in database reads to one endpoint.",
+     "locators": [
+      "X2.2",
+      "X2.5"
+     ]
+    },
+    {
+     "point": "Docker, pull-request testing, ECS deployment, CloudWatch alarms and an on-call runbook show experience carrying changes through delivery and operations.",
+     "locators": [
+      "X2.3",
+      "X2.4"
+     ]
+    },
+    {
+     "point": "The firmware internship and distributed systems project describe concrete validation through hardware-in-the-loop replay and course partition and crash tests.",
+     "locators": [
+      "X3.1",
+      "X7.1"
+     ]
+    }
+   ],
+   "weaknesses": [
+    {
+     "point": "GraphQL is mandatory and absent. No evidence supports adding it.",
+     "severity": "major",
+     "locators": [
+      "SUMMARY",
+      "X5",
+      "SKILLS"
+     ]
+    },
+    {
+     "point": "The Node.js ingestion bullet identifies storage and the test framework, but gives no API surface or tested behavior that would establish REST experience.",
+     "severity": "major",
+     "locators": [
+      "X5.2"
+     ]
+    },
+    {
+     "point": "The closest full-stack match comes after three Experience entries. The summary previews its stack, but the reader must scan farther to see how Riley used it.",
+     "severity": "major",
+     "locators": [
+      "SUMMARY",
+      "X2",
+      "X3",
+      "X4",
+      "X5"
+     ]
+    },
+    {
+     "point": "The frontend bullet names the visible features without explaining how replay state and chart synchronization were handled. It gives limited insight into the hardest React work.",
+     "severity": "minor",
+     "locators": [
+      "X5.1"
+     ]
+    },
+    {
+     "point": "Repeated PostgreSQL mentions add little once the dashboard explains what it stores and the co-op shows query optimization. The summary and co-op service bullet can carry that context more efficiently.",
+     "severity": "minor",
+     "locators": [
+      "SUMMARY",
+      "X2.1",
+      "X2.2",
+      "X5.2",
+      "SKILLS"
+     ]
+    }
+   ],
+   "underrepresented": [
+    {
+     "point": "The firmware entry omits the candidate's review of 40+ merge requests and addition of cppcheck to GitLab CI, both relevant to how Riley contributes to shared code quality.",
+     "evidence": [
+      {
+       "id": "m12-fw-6",
+       "text": "Reviewed 40+ merge requests and added static analysis (cppcheck) to the team's GitLab CI pipeline"
+      }
+     ]
+    },
+    {
+     "point": "The Raft project omits snapshotting and the 50k-operation soak test, which show how Riley bounded log growth during a sustained workload.",
+     "evidence": [
+      {
+       "id": "m12-kv-2",
+       "text": "Added snapshotting that bounded log growth during a 50k-operation soak test"
+      }
+     ]
+    },
+    {
+     "point": "The Avionics Lead title leaves its scope implicit. The candidate led a 5-person subteam through two competition seasons and owned the firmware and integration schedule.",
+     "evidence": [
+      {
+       "id": "m12-rk-1",
+       "text": "Led a 5-person avionics subteam through two competition seasons, owning the flight computer firmware and integration schedule"
+      }
+     ]
+    }
+   ],
+   "prioritization": [],
+   "writing": [],
+   "technical": [],
+   "uncertainty": "The layout score uses the supplied PDF measurements and template description. I could not inspect typography, alignment or how section breaks look on the page. The material does not establish whether the Node.js ingestion API was RESTful or what its Jest tests exercised.",
+   "visualBasis": "layout_metrics_measured"
+  },
+  "layout": {
+   "pages": 1,
+   "pagesBasis": "measured",
+   "pageTarget": 1,
+   "fillOfLastPage": 0.9,
+   "fillBasis": "measured",
+   "targetFill": 0.895,
+   "fillStatus": "within_target",
+   "fillRange": {
+    "min": 0.85,
+    "max": 0.97
+   },
+   "freeLines": 5,
+   "bottomWhitespacePt": 77,
+   "perPage": [
+    0.895
+   ],
+   "orphanedHeadings": [],
+   "clippedItems": 0,
+   "overlappingItems": 0,
+   "spillLines": null,
+   "bullets": 12,
+   "longBullets": 0,
+   "avgBulletChars": 114,
+   "entries": 7,
+   "skillsItems": 13,
+   "template": "jakes",
+   "wrappedBullets": 0
+  },
+  "recommendations": [
+   {
+    "engines": [
+     "hiring",
+     "ats"
+    ],
+    "title": "Confirm the Node.js API design and what Jest tested",
+    "issueType": "missing_context",
+    "priority": "high",
+    "explanation": "The posting requires Node.js REST API experience, and the submitted bullet establishes only the Node.js ingestion API. A concrete route and an integration test tied to its behavior would let a reviewer assess the implementation and determine whether REST is supported.",
+    "operations": [],
+    "action": "Was the Node.js ingestion API RESTful? If so, provide one representative HTTP method and route, the resource it operated on, and what a Jest integration test verified. If it used a different interface, identify that interface and the tested behavior.",
+    "evidence": [],
+    "improves": [
+     "ats-partial-r-ba8a344fe6",
+     "role_relevance",
+     "technical_depth"
+    ],
+    "tradeoffs": null,
+    "confirmations": [],
+    "id": "rec-f84a17dad1fa56",
+    "documentId": "m12-h-fullstack-luna",
+    "documentVersion": 1,
+    "jobHash": "hash-m12-h-fullstack",
+    "preview": [],
+    "section": "Whole résumé",
+    "spaceImpactLines": null,
+    "guardIssues": [],
+    "autoApplicable": false,
+    "dependsOn": [],
+    "conflictsWith": []
+   },
+   {
+    "engines": [
+     "hiring"
+    ],
+    "title": "Put the Telemetry Dashboard immediately after Education",
+    "issueType": "section_order",
+    "priority": "high",
+    "explanation": "The dashboard is the only entry that connects React and TypeScript to Node.js and PostgreSQL. Move Projects ahead of Experience so that work is visible sooner, and put the Raft project's explicit failure testing ahead of the less directly relevant telemetry hardware.",
+    "operations": [
+     {
+      "op": "reorder_sections",
+      "order": [
+       "summary",
+       "education",
+       "projects",
+       "experience",
+       "skills",
+       "awards"
+      ]
+     },
+     {
+      "op": "reorder_entries",
+      "section": "projects",
+      "experienceIds": [
+       "22222222-0000-0000-0000-000000000005",
+       "22222222-0000-0000-0000-000000000008",
+       "22222222-0000-0000-0000-000000000004"
+      ]
+     }
+    ],
+    "action": null,
+    "evidence": [],
+    "improves": [
+     "prioritization",
+     "role_relevance"
+    ],
+    "tradeoffs": "The co-op moves lower on the page and still leads Experience.",
+    "confirmations": [],
+    "id": "rec-9d3b664664c44f",
+    "documentId": "m12-h-fullstack-luna",
+    "documentVersion": 1,
+    "jobHash": "hash-m12-h-fullstack",
+    "preview": [
+     {
+      "label": "Reorder sections",
+      "before": [
+       "summary",
+       "education",
+       "experience",
+       "projects",
+       "skills",
+       "awards"
+      ],
+      "after": [
+       "summary",
+       "education",
+       "projects",
+       "experience",
+       "skills",
+       "awards"
+      ]
+     },
+     {
+      "label": "Reorder projects",
+      "before": [
+       "Telemetry Dashboard — Personal project",
+       "Avionics Lead — Polytechnic Rocketry Team",
+       "Replicated Key-Value Store — Distributed Systems course project"
+      ],
+      "after": [
+       "Telemetry Dashboard — Personal project",
+       "Replicated Key-Value Store — Distributed Systems course project",
+       "Avionics Lead — Polytechnic Rocketry Team"
+      ]
+     }
+    ],
+    "section": "Section order",
+    "spaceImpactLines": 0,
+    "guardIssues": [],
+    "autoApplicable": true,
+    "dependsOn": [],
+    "conflictsWith": []
+   },
+   {
+    "engines": [
+     "hiring",
+     "ats"
+    ],
+    "title": "Give PostgreSQL fewer mentions and keep the concrete storage example",
+    "issueType": "repetition",
+    "priority": "medium",
+    "explanation": "The summary and co-op API bullet repeat stack terms already visible in the tech lines and Skills. Use the summary to connect the flight-log UI to the ingestion API, and keep the co-op bullet focused on the data, access controls and customer scope.",
+    "operations": [
+     {
+      "op": "replace_summary",
+      "text": "Computer engineering student who built a React and TypeScript flight-log dashboard with a Node.js ingestion API and developed data APIs for utility customer portals during a software co-op.",
+      "sourceIds": [
+       "exp:22222222-0000-0000-0000-000000000010",
+       "m12-wd-1",
+       "m12-wd-2",
+       "exp:22222222-0000-0000-0000-000000000002",
+       "m12-be-1"
+      ]
+     },
+     {
+      "op": "replace_bullet",
+      "bulletId": "b-cb9c4c23",
+      "text": "Built FastAPI services that exposed meter readings to 3 customer portals with pagination and role-based access.",
+      "sourceIds": [
+       "m12-be-1"
+      ]
+     }
+    ],
+    "action": null,
+    "evidence": [
+     {
+      "id": "exp:22222222-0000-0000-0000-000000000010",
+      "text": "BSc Computer Engineering — Example Polytechnic University"
+     },
+     {
+      "id": "m12-wd-1",
+      "text": "Built a React and TypeScript dashboard that replays flight logs over WebSockets with synchronized charts and event markers"
+     },
+     {
+      "id": "m12-wd-2",
+      "text": "Wrote a Node.js ingestion API storing parsed logs in PostgreSQL, with integration tests in Jest"
+     },
+     {
+      "id": "exp:22222222-0000-0000-0000-000000000002",
+      "text": "Software Developer Co-op — Prairie Grid Analytics"
+     },
+     {
+      "id": "m12-be-1",
+      "text": "Built FastAPI services exposing meter-reading data from PostgreSQL, with pagination and role-based access for 3 customer portals"
+     }
+    ],
+    "improves": [
+     "ats-repetition",
+     "writing_quality",
+     "information_density",
+     "role_relevance"
+    ],
+    "tradeoffs": null,
+    "confirmations": [],
+    "id": "rec-469f338141fafd",
+    "documentId": "m12-h-fullstack-luna",
+    "documentVersion": 1,
+    "jobHash": "hash-m12-h-fullstack",
+    "preview": [
+     {
+      "label": "Rewrite summary",
+      "before": [
+       "Computer engineering student with experience building React and TypeScript interfaces and Node.js APIs backed by PostgreSQL, plus backend services for utility customer portals."
+      ],
+      "after": [
+       "Computer engineering student who built a React and TypeScript flight-log dashboard with a Node.js ingestion API and developed data APIs for utility customer portals during a software co-op."
+      ]
+     },
+     {
+      "label": "Rewrite bullet",
+      "before": [
+       "Built FastAPI services exposing PostgreSQL meter data with pagination and role-based access for 3 customer portals"
+      ],
+      "after": [
+       "Built FastAPI services that exposed meter readings to 3 customer portals with pagination and role-based access."
+      ]
+     }
+    ],
+    "section": "Summary",
+    "spaceImpactLines": -1,
+    "guardIssues": [],
+    "autoApplicable": true,
+    "dependsOn": [],
+    "conflictsWith": []
+   },
+   {
+    "engines": [
+     "hiring"
+    ],
+    "title": "Show one React decision behind synchronized replay",
+    "issueType": "missing_context",
+    "priority": "medium",
+    "explanation": "The dashboard bullet describes what the user sees. One concrete implementation decision about playback state or synchronization would show how Riley handled a frontend engineering problem and could fit in the existing bullet.",
+    "operations": [],
+    "action": "Describe how you kept the charts and event markers synchronized during replay. Identify the part you implemented, the state or timing decision you made, and one behavior you checked.",
+    "evidence": [],
+    "improves": [
+     "technical_depth",
+     "ownership_judgment",
+     "role_relevance"
+    ],
+    "tradeoffs": null,
+    "confirmations": [],
+    "id": "rec-e33c44e9e43dd8",
+    "documentId": "m12-h-fullstack-luna",
+    "documentVersion": 1,
+    "jobHash": "hash-m12-h-fullstack",
+    "preview": [],
+    "section": "Whole résumé",
+    "spaceImpactLines": null,
+    "guardIssues": [],
+    "autoApplicable": false,
+    "dependsOn": [],
+    "conflictsWith": []
+   },
+   {
+    "engines": [
+     "hiring"
+    ],
+    "title": "Add code review and CI ownership to the firmware internship",
+    "issueType": "underrepresented_achievement",
+    "priority": "medium",
+    "explanation": "The firmware entry shows validation through a hardware test rig. The review volume and static analysis change add evidence of working on shared code and improving a team CI pipeline. The measured layout has room for a short bullet.",
+    "operations": [
+     {
+      "op": "add_bullet",
+      "experienceId": "22222222-0000-0000-0000-000000000001",
+      "afterBulletId": null,
+      "text": "Reviewed 40+ merge requests and added cppcheck static analysis to the team's GitLab CI pipeline.",
+      "sourceIds": [
+       "m12-fw-6"
+      ]
+     }
+    ],
+    "action": null,
+    "evidence": [
+     {
+      "id": "m12-fw-6",
+      "text": "Reviewed 40+ merge requests and added static analysis (cppcheck) to the team's GitLab CI pipeline"
+     }
+    ],
+    "improves": [
+     "ownership_judgment",
+     "information_density",
+     "role_relevance"
+    ],
+    "tradeoffs": "Uses some of the measured space available on the one-page layout.",
+    "confirmations": [],
+    "id": "rec-ea86ad968157e2",
+    "documentId": "m12-h-fullstack-luna",
+    "documentVersion": 1,
+    "jobHash": "hash-m12-h-fullstack",
+    "preview": [
+     {
+      "label": "Add bullet to Firmware Engineering Intern — Northern Avionics Inc.",
+      "before": [],
+      "after": [
+       "Reviewed 40+ merge requests and added cppcheck static analysis to the team's GitLab CI pipeline."
+      ]
+     }
+    ],
+    "section": "Firmware Engineering Intern",
+    "spaceImpactLines": 1,
+    "guardIssues": [],
+    "autoApplicable": true,
+    "dependsOn": [],
+    "conflictsWith": []
+   }
+  ],
+  "dropped": [],
+  "factual": {
+   "blocking": 1,
+   "warnings": 0
+  },
+  "interpretation": {
+   "roleFamily": "fullstack",
+   "seniority": "intern",
+   "hash": "eaccdbc04628d2ec2213e53d"
+  },
+  "usage": {
+   "provider": "codex",
+   "model": "gpt-6.2-sol",
+   "effort": "medium",
+   "mode": "professional",
+   "inputTokens": 17387,
+   "cachedInputTokens": 11392,
+   "outputTokens": 5114,
+   "reasoningTokens": 1077,
+   "durationMs": 84297,
+   "calls": 1,
+   "retries": 0,
+   "costUsd": 0,
+   "costNote": "Runs on your ChatGPT plan through Codex; no per-call charge.",
+   "cache": "miss"
+  },
+  "model": {
+   "provider": "codex",
+   "model": "gpt-6.2-sol",
+   "effort": "medium",
+   "label": "gpt-6.2-sol (medium)"
+  },
+  "createdAt": "2026-12-05T01:53:15.968Z"
+ }
+}

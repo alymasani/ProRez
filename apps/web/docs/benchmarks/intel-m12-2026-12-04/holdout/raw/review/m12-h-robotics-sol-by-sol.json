@@ -1,0 +1,982 @@
+{
+ "result": {
+  "versions": {
+   "document": "m12-h-robotics-sol",
+   "documentHash": "053c64cd246cde658480d786373448834d81f3128bb587ef30ef127ca48c32da",
+   "job": "hash-m12-h-robotics",
+   "evidence": "bench-m12-master-v1",
+   "prompt": "hiring-review-v2",
+   "template": "jakes",
+   "pageTarget": 1
+  },
+  "ats": {
+   "rubric": {
+    "id": "ats-compat-v1",
+    "version": 1
+   },
+   "score": 77,
+   "categories": {
+    "mandatory": {
+     "score": 67,
+     "weight": 30,
+     "label": "Mandatory qualifications",
+     "detail": "2 of 3 satisfied, 0 partly."
+    },
+    "skills": {
+     "score": 35,
+     "weight": 20,
+     "label": "Relevant skills and terminology",
+     "detail": "3 of 5 posting skill requirements shown (alternatives count once); 2 unsupported skill claim(s) deducted."
+    },
+    "parsing": {
+     "score": 100,
+     "weight": 20,
+     "label": "Parsing and text extraction",
+     "detail": "8 of 8 file checks passed.",
+     "basis": "rendered_file"
+    },
+    "structure": {
+     "score": 100,
+     "weight": 10,
+     "label": "Section recognition and structure",
+     "detail": "6 of 6 structure checks passed."
+    },
+    "preferred": {
+     "score": 100,
+     "weight": 10,
+     "label": "Preferred qualifications",
+     "detail": "2 of 2 satisfied."
+    },
+    "experienceEducation": {
+     "score": 100,
+     "weight": 10,
+     "label": "Experience and education recognition",
+     "detail": "Titles, employers, dates, education and skills recognition (from the file's text)."
+    }
+   },
+   "checks": [
+    {
+     "id": "pdf_text",
+     "label": "PDF text extraction",
+     "group": "parsing",
+     "status": "pass",
+     "detail": "100% of the document's words were extracted as text. (rendered for this analysis with the export renderer)"
+    },
+    {
+     "id": "docx_text",
+     "label": "DOCX text extraction",
+     "group": "parsing",
+     "status": "pass",
+     "detail": "100% of the document's words are present as editable text. (rendered for this analysis with the export renderer)"
+    },
+    {
+     "id": "reading_order",
+     "label": "Reading order",
+     "group": "parsing",
+     "status": "pass",
+     "detail": "Sections extract in the intended order. (rendered for this analysis with the export renderer)"
+    },
+    {
+     "id": "pdf_contact",
+     "label": "Contact details readable",
+     "group": "parsing",
+     "status": "pass",
+     "detail": "Email and phone extract as text. (rendered for this analysis with the export renderer)"
+    },
+    {
+     "id": "ligatures",
+     "label": "Character encoding",
+     "group": "parsing",
+     "status": "pass",
+     "detail": "Characters extract cleanly. (rendered for this analysis with the export renderer)"
+    },
+    {
+     "id": "pdf_cross_check",
+     "label": "Independent PDF cross-check",
+     "group": "parsing",
+     "status": "pass",
+     "detail": "Both pdf.js (100%) and native PDF parser (100%) agree. (rendered for this analysis with the export renderer)"
+    },
+    {
+     "id": "docx_cross_check",
+     "label": "Independent DOCX cross-check",
+     "group": "parsing",
+     "status": "pass",
+     "detail": "Both OOXML (100%) and mammoth (100%) extracted text cleanly. (rendered for this analysis with the export renderer)"
+    },
+    {
+     "id": "metadata",
+     "label": "File metadata",
+     "group": "parsing",
+     "status": "pass",
+     "detail": "No generation metadata. (rendered for this analysis with the export renderer)"
+    },
+    {
+     "id": "content_contact",
+     "label": "Contact information",
+     "group": "structure",
+     "status": "pass",
+     "detail": "Name, email, phone and location present."
+    },
+    {
+     "id": "content_headings",
+     "label": "Standard section headings",
+     "group": "structure",
+     "status": "pass",
+     "detail": "Standard headings: summary, education, experience, projects, skills, awards."
+    },
+    {
+     "id": "content_order",
+     "label": "Section order",
+     "group": "structure",
+     "status": "pass",
+     "detail": "Each section appears once."
+    },
+    {
+     "id": "content_structure",
+     "label": "Document structure",
+     "group": "structure",
+     "status": "pass",
+     "detail": "Every entry has a title, dates and content."
+    },
+    {
+     "id": "content_formatting",
+     "label": "Formatting risks",
+     "group": "structure",
+     "status": "pass",
+     "detail": "Plain text, standard characters, no placeholders."
+    },
+    {
+     "id": "content_branding",
+     "label": "No tool or AI references",
+     "group": "structure",
+     "status": "pass",
+     "detail": "None found."
+    },
+    {
+     "id": "employment_titles",
+     "group": "recognition",
+     "label": "Employment titles",
+     "status": "pass",
+     "detail": "3 of 3 job titles recognized in the text extracted from the file."
+    },
+    {
+     "id": "employers",
+     "group": "recognition",
+     "label": "Employers",
+     "status": "pass",
+     "detail": "3 of 3 employers found in the text extracted from the file."
+    },
+    {
+     "id": "employment_dates",
+     "group": "recognition",
+     "label": "Employment dates",
+     "status": "pass",
+     "detail": "3 of 3 roles have a date range a parser can read."
+    },
+    {
+     "id": "education",
+     "group": "recognition",
+     "label": "Education",
+     "status": "pass",
+     "detail": "2 education entries recognized."
+    },
+    {
+     "id": "skills_section",
+     "group": "recognition",
+     "label": "Skills section",
+     "status": "pass",
+     "detail": "A skills section is present."
+    }
+   ],
+   "mandatory": [
+    {
+     "id": "r-3c26fd2d8c",
+     "text": "C++",
+     "importance": "required",
+     "kind": "skill",
+     "claimedWithoutEvidence": false,
+     "resumeEvidence": [
+      "Computer engineering student with STM32 firmware internship experience and C++ experience on a student avionics team. Implemented barometer and IMU sensor fusion for apogee detection and built a Python ground-station decoder for launch tele",
+      "Firmware Engineering Intern | Northern Avionics Inc. | C, C++, STM32, FreeRTOS, CAN, SPI | Calgary, AB | May 2025 – Dec. 2025",
+      "Teaching Assistant | Example Polytechnic University | Java, C++ | Calgary, AB | Sep. 2023 – Dec. 2023"
+     ],
+     "masterEvidence": [],
+     "explanation": "Shown in the résumé.",
+     "confidence": 1,
+     "status": "satisfied"
+    },
+    {
+     "id": "r-62fa596d01",
+     "text": "ROS or ROS 2",
+     "importance": "required",
+     "kind": "skill",
+     "claimedWithoutEvidence": false,
+     "resumeEvidence": [],
+     "masterEvidence": [
+      "ROS (Autonomous Rover Navigation, AI-assisted Project Builder draft)"
+     ],
+     "explanation": "Missing: ROS. (In your master résumé, not in this version.)",
+     "confidence": 0.9,
+     "status": "not_demonstrated"
+    },
+    {
+     "id": "r-833d7bfc97",
+     "text": "Sensor fusion or state estimation",
+     "importance": "required",
+     "kind": "skill",
+     "claimedWithoutEvidence": false,
+     "resumeEvidence": [
+      "Computer engineering student with STM32 firmware internship experience and C++ experience on a student avionics team. Implemented barometer and IMU sensor fusion for apogee detection and built a Python ground-station decoder for launch tele"
+     ],
+     "masterEvidence": [],
+     "explanation": "Shown in the résumé.",
+     "confidence": 1,
+     "status": "satisfied"
+    }
+   ],
+   "preferred": [
+    {
+     "id": "r-4c64947e98",
+     "text": "Python",
+     "importance": "preferred",
+     "kind": "skill",
+     "claimedWithoutEvidence": false,
+     "resumeEvidence": [
+      "Computer engineering student with STM32 firmware internship experience and C++ experience on a student avionics team. Implemented barometer and IMU sensor fusion for apogee detection and built a Python ground-station decoder for launch tele",
+      "Software Developer Co-op | Prairie Grid Analytics | Python, FastAPI, PostgreSQL, Docker, GitHub Actions, AWS | Calgary, AB | Jan. 2024 – Aug. 2024",
+      "Wrote a Python ETL job that validated and loaded 2 million daily meter readings, flagging malformed rows for review"
+     ],
+     "masterEvidence": [],
+     "explanation": "Shown in the résumé.",
+     "confidence": 1,
+     "status": "satisfied"
+    },
+    {
+     "id": "r-e783297e4a",
+     "text": "Embedded Linux",
+     "importance": "preferred",
+     "kind": "skill",
+     "claimedWithoutEvidence": false,
+     "resumeEvidence": [
+      "Tools: Linux, pytest, Git"
+     ],
+     "masterEvidence": [],
+     "explanation": "Shown in the résumé, but only in the skills list.",
+     "confidence": 1,
+     "status": "satisfied"
+    }
+   ],
+   "eligibility": [],
+   "missingSupported": [
+    {
+     "id": "r-62fa596d01",
+     "text": "ROS or ROS 2",
+     "importance": "required",
+     "kind": "skill",
+     "claimedWithoutEvidence": false,
+     "resumeEvidence": [],
+     "masterEvidence": [
+      "ROS (Autonomous Rover Navigation, AI-assisted Project Builder draft)"
+     ],
+     "explanation": "Missing: ROS. (In your master résumé, not in this version.)",
+     "confidence": 0.9,
+     "status": "not_demonstrated"
+    }
+   ],
+   "genuineGaps": [],
+   "formattingRisks": [
+    "Heavy repetition of python (repetition adds no credit and reads as keyword stuffing)."
+   ],
+   "keywords": {
+    "matched": [
+     "C++",
+     "Python",
+     "Linux"
+    ],
+    "missing": [
+     "ROS",
+     "Sensor fusion"
+    ],
+    "unsupported": [
+     "Sensor fusion",
+     "Embedded systems"
+    ]
+   },
+   "findings": [
+    {
+     "id": "ats-missing-r-62fa596d01",
+     "severity": "high",
+     "area": "mandatory",
+     "title": "Mandatory qualification you have but do not show",
+     "detail": "ROS or ROS 2",
+     "action": "Show it where your records support it: ROS (Autonomous Rover Navigation, AI-assisted Project Builder draft)",
+     "requirementId": "r-62fa596d01",
+     "evidence": [
+      "ROS (Autonomous Rover Navigation, AI-assisted Project Builder draft)"
+     ]
+    },
+    {
+     "id": "ats-repetition",
+     "severity": "low",
+     "area": "skills",
+     "title": "Repeated keywords",
+     "detail": "Heavy repetition of python (repetition adds no credit and reads as keyword stuffing).",
+     "action": "Name each skill where it is demonstrated once or twice; remove repeats."
+    }
+   ],
+   "confidence": "high",
+   "basis": "rendered_file",
+   "unavailable": [],
+   "versions": {
+    "documentHash": "053c64cd246cde658480d786373448834d81f3128bb587ef30ef127ca48c32da",
+    "jobHash": "hash-m12-h-robotics",
+    "rubric": "ats-compat-v1",
+    "engine": "2.2"
+   },
+   "note": "Local ATS compatibility assessment: machine readability of this file and how well it shows the posting's qualifications with your verified evidence. It is not any employer's ATS result and does not predict screening outcomes."
+  },
+  "hiring": {
+   "rubric": {
+    "id": "hiring-review-v2",
+    "version": 2
+   },
+   "score": 72,
+   "categories": {
+    "technical_depth": {
+     "level": 4,
+     "score": 80,
+     "weight": 15,
+     "label": "Technical depth",
+     "rationale": "DMA, CAN scheduling, tickless sleep, hardware-in-the-loop replay, and the Kalman filter show concrete design and test choices. The filter bullet gives the validation scope but leaves the success criterion unclear.",
+     "locators": [
+      "X2.1",
+      "X2.2",
+      "X2.3",
+      "X2.4",
+      "X5.1"
+     ]
+    },
+    "ownership_judgment": {
+     "level": 4,
+     "score": 80,
+     "weight": 10,
+     "label": "Ownership and engineering judgment",
+     "rationale": "The candidate's contributions are clear. Profiling before changing idle behavior and replaying recorded bus traffic show engineering judgment. The avionics lead bullet defines both firmware and integration ownership.",
+     "locators": [
+      "X2.3",
+      "X2.4",
+      "X5.3"
+     ]
+    },
+    "impact": {
+     "level": 4,
+     "score": 80,
+     "weight": 15,
+     "label": "Achievement and impact",
+     "rationale": "The strongest bullets quantify CPU time recovered, regressions caught, and battery runtime. The filter bullet gives the number of recorded flights used in simulation but leaves detection performance unstated.",
+     "locators": [
+      "X2.1",
+      "X2.3",
+      "X2.4",
+      "X5.1"
+     ]
+    },
+    "role_relevance": {
+     "level": 3,
+     "score": 60,
+     "weight": 15,
+     "label": "Role relevance",
+     "rationale": "The summary surfaces C++ and sensor fusion, and the firmware work fits the domain. ROS or ROS 2 is absent, C++ lacks an implementation-level example, and the Linux listing does not establish Embedded Linux experience.",
+     "locators": [
+      "SUMMARY",
+      "X2",
+      "X5",
+      "X5.1",
+      "SKILLS"
+     ]
+    },
+    "writing_quality": {
+     "level": 4,
+     "score": 80,
+     "weight": 10,
+     "label": "Specificity and writing quality",
+     "rationale": "Bullets are concise and name systems, methods, and results. Python recurs across the summary, entry technology lists, bullets, and skills. The CAN bullet could identify 1 Mbit/s explicitly as the tested bus load.",
+     "locators": [
+      "SUMMARY",
+      "X2.2",
+      "X3",
+      "X3.1",
+      "X5",
+      "X5.2",
+      "SKILLS"
+     ]
+    },
+    "prioritization": {
+     "level": 3,
+     "score": 60,
+     "weight": 10,
+     "label": "Content prioritization",
+     "rationale": "The firmware internship leads Experience and the summary flags sensor fusion. The detailed avionics project still comes after the backend co-op and teaching entry, slowing access to the strongest direct robotics evidence.",
+     "locators": [
+      "SUMMARY",
+      "X2",
+      "X3",
+      "X4",
+      "X5"
+     ]
+    },
+    "credibility": {
+     "level": 4,
+     "score": 80,
+     "weight": 10,
+     "label": "Credibility and authenticity",
+     "rationale": "Bench, test battery, and simulation qualifiers keep results appropriately scoped. The stated bus rate and simulation scope are concrete, though the CAN test conditions and filter evaluation criterion remain sparse.",
+     "locators": [
+      "X2.2",
+      "X2.4",
+      "X5.1",
+      "X5.2"
+     ]
+    },
+    "information_density": {
+     "level": 2,
+     "score": 40,
+     "weight": 5,
+     "label": "Information density",
+     "rationale": "The rendered page uses about 83% of usable height and leaves about 9 free lines. The bullets are generally substantive, but the unused space leaves verified firmware recovery and sensor-validation work off the page.",
+     "locators": [
+      "X2",
+      "X5"
+     ]
+    },
+    "differentiation": {
+     "level": 4,
+     "score": 80,
+     "weight": 5,
+     "label": "Differentiation",
+     "rationale": "Recorded CAN replay that caught regressions and a student flight-computer filter evaluated against recorded flights are memorable, specific accomplishments for an intern.",
+     "locators": [
+      "SUMMARY",
+      "X2.3",
+      "X5.1",
+      "X5.3"
+     ]
+    },
+    "visual_presentation": {
+     "level": 3,
+     "score": 60,
+     "weight": 5,
+     "label": "Visual presentation",
+     "rationale": "The single-column layout and standard headings support skimming. The rendered PDF fits one page, with about 83% of usable height filled against the supplied 85%–97% target range.",
+     "locators": []
+    }
+   },
+   "assessment": "Riley shows credible intern-level firmware experience and a direct sensor-fusion example. The driver, CAN, and hardware-in-the-loop bullets show how Riley worked within CPU and bus constraints and tested changes. ROS or ROS 2 is the main screening risk. The résumé gives no example and the supplied evidence does not substantiate the ATS claim that Riley has it. The avionics project deserves earlier placement, and the available space can show firmware recovery and sensor fault analysis.",
+   "strengths": [
+    {
+     "point": "The driver and tickless-sleep bullets tie specific firmware changes to CPU time recovered and longer runtime on the test battery.",
+     "locators": [
+      "X2.1",
+      "X2.4"
+     ]
+    },
+    {
+     "point": "The hardware-in-the-loop rig shows personal ownership of a repeatable test workflow and reports the regressions it caught.",
+     "locators": [
+      "X2.3"
+     ]
+    },
+    {
+     "point": "The avionics entry identifies the estimation method, input sensors, and simulation scope. It also makes firmware and integration ownership explicit.",
+     "locators": [
+      "X5.1",
+      "X5.3"
+     ]
+    }
+   ],
+   "weaknesses": [
+    {
+     "point": "ROS or ROS 2 is mandatory and absent from the résumé. The ATS finding says the candidate has it, but the supplied evidence gives no basis for that claim.",
+     "severity": "major",
+     "locators": [
+      "SUMMARY",
+      "SKILLS"
+     ]
+    },
+    {
+     "point": "C++ appears in the summary and technology lists, but the reader cannot identify a particular component the candidate implemented in C++. The generic Linux skill also leaves the preferred Embedded Linux qualification unestablished.",
+     "severity": "major",
+     "locators": [
+      "SUMMARY",
+      "X2",
+      "X5",
+      "SKILLS"
+     ]
+    },
+    {
+     "point": "The strongest sensor-fusion detail sits below the backend and teaching roles, and the page leaves about 9 lines unused while relevant firmware recovery and sensor fault analysis are omitted.",
+     "severity": "major",
+     "locators": [
+      "X2",
+      "X3",
+      "X4",
+      "X5"
+     ]
+    },
+    {
+     "point": "The filter bullet reports simulation coverage without saying what was compared or how success was judged. The CAN bullet leaves the reader to infer that 1 Mbit/s refers to the tested bus load.",
+     "severity": "minor",
+     "locators": [
+      "X2.2",
+      "X5.1"
+     ]
+    },
+    {
+     "point": "The summary spends space restating the Python decoder, while the ETL bullet repeats the language already listed in its entry.",
+     "severity": "minor",
+     "locators": [
+      "SUMMARY",
+      "X3",
+      "X3.1",
+      "X5.2"
+     ]
+    }
+   ],
+   "underrepresented": [
+    {
+     "point": "The CRC-checked dual-bank bootloader update path and documented recovery procedure would show firmware reliability work.",
+     "evidence": [
+      {
+       "id": "exp:22222222-0000-0000-0000-000000000001",
+       "text": "Firmware Engineering Intern — Northern Avionics Inc."
+      },
+      {
+       "id": "m12-fw-5",
+       "text": "Implemented a CRC-checked dual-bank bootloader update path and documented the recovery procedure for the test team"
+      }
+     ]
+    },
+    {
+     "point": "Reviewing 40+ merge requests and adding cppcheck to the team's GitLab CI pipeline would show contribution to shared firmware quality practices.",
+     "evidence": [
+      {
+       "id": "exp:22222222-0000-0000-0000-000000000001",
+       "text": "Firmware Engineering Intern — Northern Avionics Inc."
+      },
+      {
+       "id": "m12-fw-6",
+       "text": "Reviewed 40+ merge requests and added static analysis (cppcheck) to the team's GitLab CI pipeline"
+      }
+     ]
+    },
+    {
+     "point": "The sensor anomaly detection course project adds a baseline comparison and error analysis that linked most false positives to sensor recalibration events.",
+     "evidence": [
+      {
+       "id": "exp:22222222-0000-0000-0000-000000000006",
+       "text": "Sensor Anomaly Detection — Machine Learning course project"
+      },
+      {
+       "id": "m12-ml-1",
+       "text": "Trained an LSTM autoencoder in PyTorch on 400k sensor windows to flag faults, beating an isolation-forest baseline on F1 (0.81 vs 0.67)"
+      },
+      {
+       "id": "m12-ml-3",
+       "text": "Presented error analysis showing most false positives came from sensor recalibration events"
+      }
+     ]
+    }
+   ],
+   "prioritization": [],
+   "writing": [],
+   "technical": [],
+   "uncertainty": "I had rendered PDF measurements but no page image, so I could judge fill and page count but could not verify typography, alignment, or the edited page fit. The records leave ROS or ROS 2, Embedded Linux, the implementation language of specific avionics components, and the filter's validation criterion unconfirmed.",
+   "visualBasis": "layout_metrics_measured"
+  },
+  "layout": {
+   "pages": 1,
+   "pagesBasis": "measured",
+   "pageTarget": 1,
+   "fillOfLastPage": 0.83,
+   "fillBasis": "measured",
+   "targetFill": 0.831,
+   "fillStatus": "underfilled",
+   "fillRange": {
+    "min": 0.85,
+    "max": 0.97
+   },
+   "freeLines": 9,
+   "bottomWhitespacePt": 123.5,
+   "perPage": [
+    0.831
+   ],
+   "orphanedHeadings": [],
+   "clippedItems": 0,
+   "overlappingItems": 0,
+   "spillLines": null,
+   "bullets": 10,
+   "longBullets": 0,
+   "avgBulletChars": 127,
+   "entries": 5,
+   "skillsItems": 12,
+   "template": "jakes",
+   "wrappedBullets": 0
+  },
+  "recommendations": [
+   {
+    "engines": [
+     "hiring",
+     "ats"
+    ],
+    "title": "Verify hands-on ROS or ROS 2 experience",
+    "issueType": "missing_supported_qualification",
+    "priority": "high",
+    "explanation": "The ATS flag identifies a mandatory screen, but its assertion that the candidate has this skill is unsupported by the records. An entry-level example would let a reviewer assess the qualification and the candidate's personal contribution.",
+    "operations": [],
+    "action": "Confirm whether you used ROS or ROS 2. If so, identify the project, what you personally implemented or integrated, and how you tested it.",
+    "evidence": [],
+    "improves": [
+     "role_relevance",
+     "credibility",
+     "ats-missing-r-62fa596d01"
+    ],
+    "tradeoffs": null,
+    "confirmations": [],
+    "id": "rec-12526502ba72c0",
+    "documentId": "m12-h-robotics-sol",
+    "documentVersion": 1,
+    "jobHash": "hash-m12-h-robotics",
+    "preview": [],
+    "section": "Whole résumé",
+    "spaceImpactLines": null,
+    "guardIssues": [],
+    "autoApplicable": false,
+    "dependsOn": [],
+    "conflictsWith": []
+   },
+   {
+    "engines": [
+     "hiring",
+     "ats"
+    ],
+    "title": "Put avionics first and surface state estimation in the summary",
+    "issueType": "section_order",
+    "priority": "high",
+    "explanation": "The first project contains the clearest evidence for the posting's state-estimation requirement. Move Projects ahead of Experience and let the summary connect C++ to avionics while introducing the filter and its simulation scope. Trim repeated Python mentions where the entry already identifies the language.",
+    "operations": [
+     {
+      "op": "replace_summary",
+      "text": "Computer engineering student with STM32 firmware internship experience and C++ experience on a student avionics team. Implemented an extended Kalman filter for apogee detection using barometer and IMU data and validated it in simulation against 12 recorded flights.",
+      "sourceIds": [
+       "exp:22222222-0000-0000-0000-000000000001",
+       "exp:22222222-0000-0000-0000-000000000004",
+       "m12-rk-2"
+      ]
+     },
+     {
+      "op": "reorder_sections",
+      "order": [
+       "projects",
+       "experience",
+       "education",
+       "skills",
+       "awards"
+      ]
+     },
+     {
+      "op": "replace_bullet",
+      "bulletId": "b-0529818a",
+      "text": "Wrote an ETL job that validated and loaded 2 million daily meter readings, flagging malformed rows for review",
+      "sourceIds": [
+       "m12-be-6"
+      ]
+     }
+    ],
+    "action": null,
+    "evidence": [
+     {
+      "id": "exp:22222222-0000-0000-0000-000000000001",
+      "text": "Firmware Engineering Intern — Northern Avionics Inc."
+     },
+     {
+      "id": "exp:22222222-0000-0000-0000-000000000004",
+      "text": "Avionics Lead — Polytechnic Rocketry Team"
+     },
+     {
+      "id": "m12-rk-2",
+      "text": "Implemented an extended Kalman filter fusing barometer and IMU data for apogee detection, validated in simulation against 12 recorded flights"
+     },
+     {
+      "id": "m12-be-6",
+      "text": "Wrote a Python ETL job that validated and loaded 2 million daily meter readings, flagging malformed rows for review"
+     }
+    ],
+    "improves": [
+     "prioritization",
+     "role_relevance",
+     "writing_quality",
+     "ats-repetition"
+    ],
+    "tradeoffs": "The internship and degree move lower in the section order. The summary retains both the student status and firmware internship.",
+    "confirmations": [],
+    "id": "rec-0105410d7c9983",
+    "documentId": "m12-h-robotics-sol",
+    "documentVersion": 1,
+    "jobHash": "hash-m12-h-robotics",
+    "preview": [
+     {
+      "label": "Rewrite summary",
+      "before": [
+       "Computer engineering student with STM32 firmware internship experience and C++ experience on a student avionics team. Implemented barometer and IMU sensor fusion for apogee detection and built a Python ground-station decoder for launch telemetry."
+      ],
+      "after": [
+       "Computer engineering student with STM32 firmware internship experience and C++ experience on a student avionics team. Implemented an extended Kalman filter for apogee detection using barometer and IMU data and validated it in simulation against 12 recorded flights."
+      ]
+     },
+     {
+      "label": "Reorder sections",
+      "before": [
+       "summary",
+       "education",
+       "experience",
+       "projects",
+       "skills",
+       "awards"
+      ],
+      "after": [
+       "projects",
+       "experience",
+       "education",
+       "skills",
+       "awards"
+      ]
+     },
+     {
+      "label": "Rewrite bullet",
+      "before": [
+       "Wrote a Python ETL job that validated and loaded 2 million daily meter readings, flagging malformed rows for review"
+      ],
+      "after": [
+       "Wrote an ETL job that validated and loaded 2 million daily meter readings, flagging malformed rows for review"
+      ]
+     }
+    ],
+    "section": "Summary",
+    "spaceImpactLines": -1,
+    "guardIssues": [],
+    "autoApplicable": true,
+    "dependsOn": [],
+    "conflictsWith": []
+   },
+   {
+    "engines": [
+     "hiring"
+    ],
+    "title": "Show firmware recovery and clarify the CAN bench result",
+    "issueType": "underrepresented_achievement",
+    "priority": "high",
+    "explanation": "The internship shows timing, CPU, power, and testing. Use some of the measured free space to show how the candidate handled firmware update recovery, and specify what the CAN speed measures.",
+    "operations": [
+     {
+      "op": "add_bullet",
+      "experienceId": "22222222-0000-0000-0000-000000000001",
+      "afterBulletId": null,
+      "text": "Implemented a CRC-checked dual-bank bootloader update path and documented the recovery procedure for the test team",
+      "sourceIds": [
+       "m12-fw-5"
+      ]
+     },
+     {
+      "op": "replace_bullet",
+      "bulletId": "b-359111c2",
+      "text": "Designed a CAN message scheduler with priority queues that eliminated dropped frames at 1 Mbit/s bus load in bench tests",
+      "sourceIds": [
+       "m12-fw-2"
+      ]
+     }
+    ],
+    "action": null,
+    "evidence": [
+     {
+      "id": "m12-fw-5",
+      "text": "Implemented a CRC-checked dual-bank bootloader update path and documented the recovery procedure for the test team"
+     },
+     {
+      "id": "m12-fw-2",
+      "text": "Designed a CAN message scheduler with priority queues that removed dropped frames at 1 Mbit/s bus load in bench tests"
+     }
+    ],
+    "improves": [
+     "technical_depth",
+     "ownership_judgment",
+     "information_density",
+     "writing_quality"
+    ],
+    "tradeoffs": null,
+    "confirmations": [],
+    "id": "rec-55866805756de1",
+    "documentId": "m12-h-robotics-sol",
+    "documentVersion": 1,
+    "jobHash": "hash-m12-h-robotics",
+    "preview": [
+     {
+      "label": "Add bullet to Firmware Engineering Intern — Northern Avionics Inc.",
+      "before": [],
+      "after": [
+       "Implemented a CRC-checked dual-bank bootloader update path and documented the recovery procedure for the test team"
+      ]
+     },
+     {
+      "label": "Rewrite bullet",
+      "before": [
+       "Designed a priority-queue CAN scheduler that eliminated dropped frames at 1 Mbit/s in bench tests"
+      ],
+      "after": [
+       "Designed a CAN message scheduler with priority queues that eliminated dropped frames at 1 Mbit/s bus load in bench tests"
+      ]
+     }
+    ],
+    "section": "Firmware Engineering Intern",
+    "spaceImpactLines": 3,
+    "guardIssues": [],
+    "autoApplicable": true,
+    "dependsOn": [],
+    "conflictsWith": []
+   },
+   {
+    "engines": [
+     "hiring"
+    ],
+    "title": "Identify the C++ implementation and filter validation criterion",
+    "issueType": "missing_context",
+    "priority": "medium",
+    "explanation": "The résumé lists C++ without tying it to a component. The estimator bullet gives the method and simulation scope but omits the reference or criterion used to assess detection. Confirming those details would make the core qualifications easier to evaluate.",
+    "operations": [],
+    "action": "Name a firmware or avionics component you personally implemented in C++. For the apogee filter, identify what the simulated detections were compared with and any recorded success criterion or result.",
+    "evidence": [],
+    "improves": [
+     "technical_depth",
+     "role_relevance",
+     "credibility"
+    ],
+    "tradeoffs": null,
+    "confirmations": [],
+    "id": "rec-94bf3001ab3522",
+    "documentId": "m12-h-robotics-sol",
+    "documentVersion": 1,
+    "jobHash": "hash-m12-h-robotics",
+    "preview": [],
+    "section": "Whole résumé",
+    "spaceImpactLines": null,
+    "guardIssues": [],
+    "autoApplicable": false,
+    "dependsOn": [],
+    "conflictsWith": []
+   },
+   {
+    "engines": [
+     "hiring"
+    ],
+    "title": "Add the sensor anomaly detection course project",
+    "issueType": "project_selection",
+    "priority": "medium",
+    "explanation": "The project adds a second sensor-data example with a measured baseline comparison and an explanation of false positives. Keep the course-project context and use a single bullet to stay within the one-page target.",
+    "operations": [
+     {
+      "op": "include_entry",
+      "entry": {
+       "experienceId": "22222222-0000-0000-0000-000000000006",
+       "section": "projects",
+       "title": "Sensor Anomaly Detection",
+       "organization": "Machine Learning course project",
+       "location": "Calgary, AB",
+       "dates": "Jan. 2025 – Apr. 2025",
+       "technologies": "Python, PyTorch, scikit-learn, pandas, NumPy, SQL"
+      },
+      "bullets": [
+       {
+        "text": "Trained a PyTorch LSTM autoencoder on 400k sensor windows to flag faults, beating an isolation-forest baseline on F1 (0.81 vs 0.67). Presented error analysis showing most false positives came from sensor recalibration events.",
+        "sourceIds": [
+         "m12-ml-1",
+         "m12-ml-3"
+        ]
+       }
+      ],
+      "afterExperienceId": null
+     }
+    ],
+    "action": null,
+    "evidence": [
+     {
+      "id": "m12-ml-1",
+      "text": "Trained an LSTM autoencoder in PyTorch on 400k sensor windows to flag faults, beating an isolation-forest baseline on F1 (0.81 vs 0.67)"
+     },
+     {
+      "id": "m12-ml-3",
+      "text": "Presented error analysis showing most false positives came from sensor recalibration events"
+     }
+    ],
+    "improves": [
+     "technical_depth",
+     "information_density",
+     "differentiation"
+    ],
+    "tradeoffs": "This secondary project should follow avionics. Check the one-page fit after rendering the revised layout.",
+    "confirmations": [],
+    "id": "rec-849e0303d03188",
+    "documentId": "m12-h-robotics-sol",
+    "documentVersion": 1,
+    "jobHash": "hash-m12-h-robotics",
+    "preview": [
+     {
+      "label": "Add Sensor Anomaly Detection — Machine Learning course project",
+      "before": [],
+      "after": [
+       "Trained a PyTorch LSTM autoencoder on 400k sensor windows to flag faults, beating an isolation-forest baseline on F1 (0.81 vs 0.67). Presented error analysis showing most false positives came from sensor recalibration events."
+      ]
+     }
+    ],
+    "section": "Projects",
+    "spaceImpactLines": 4,
+    "guardIssues": [],
+    "autoApplicable": true,
+    "dependsOn": [],
+    "conflictsWith": []
+   }
+  ],
+  "dropped": [],
+  "factual": {
+   "blocking": 0,
+   "warnings": 0
+  },
+  "interpretation": {
+   "roleFamily": "embedded",
+   "seniority": "intern",
+   "hash": "35dc5722abba828ea46519d7"
+  },
+  "usage": {
+   "provider": "codex",
+   "model": "gpt-6.2-sol",
+   "effort": "medium",
+   "mode": "professional",
+   "inputTokens": 17278,
+   "cachedInputTokens": 0,
+   "outputTokens": 4539,
+   "reasoningTokens": 778,
+   "durationMs": 78313,
+   "calls": 1,
+   "retries": 0,
+   "costUsd": 0,
+   "costNote": "Runs on your ChatGPT plan through Codex; no per-call charge.",
+   "cache": "miss"
+  },
+  "model": {
+   "provider": "codex",
+   "model": "gpt-6.2-sol",
+   "effort": "medium",
+   "label": "gpt-6.2-sol (medium)"
+  },
+  "createdAt": "2026-12-05T01:57:21.135Z"
+ }
+}

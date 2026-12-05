@@ -1,0 +1,42 @@
+Riley Chen
+Computer Engineering Student
+Calgary, AB
+Summary
+Computer engineering student with platform co-op experience deploying containerized services to AWS ECS and automating pull request tests. Runs a Kubernetes homelab on Linux with Helm, Prometheus and Grafana, and automates rolling deployments with GitHub Actions and Bash.
+Education
+BSc Computer Engineering Example Polytechnic University Calgary, AB Sep. 2022 – Apr. 2027 (expected)
+Experience
+Software Developer Co-op Prairie Grid Analytics Calgary, AB Jan. 2024 – Aug. 2024
+Python, FastAPI, PostgreSQL, Docker, GitHub Actions, AWS
+Containerized 4 services with Docker and configured GitHub Actions to run unit and integration tests on every pull request
+Deployed services to AWS ECS with S3-backed exports and CloudWatch alarms, and wrote the team's on-call runbook
+Added Redis caching for repeated tariff lookups, reducing database reads on that endpoint by roughly 70%
+Wrote a Python ETL job to validate and load 2 million daily meter readings and flag malformed rows for review
+Cut p95 dashboard load time from 4.2 s to 0.9 s by rewriting reporting queries with composite indexes and materialized views
+Built FastAPI services for 3 customer portals with paginated, role-based access to PostgreSQL meter data
+Firmware Engineering Intern Northern Avionics Inc. Calgary, AB May 2025 – Dec. 2025
+C, C++, STM32, FreeRTOS, CAN, SPI
+Added cppcheck static analysis to the team's GitLab CI pipeline and reviewed 40+ merge requests
+Built a pytest hardware-in-the-loop rig that flashed builds and replayed recorded CAN traffic, catching 6 regressions before release
+Implemented a CRC-checked dual-bank bootloader update path and documented the recovery procedure for the test team
+Designed a CAN scheduler with priority queues that eliminated dropped frames at 1 Mbit/s bus load in bench tests
+Teaching Assistant Example Polytechnic University Calgary, AB Sep. 2023 – Dec. 2023
+Java, C++
+Led weekly labs for 35 students on trees, graphs and hashing and wrote autograder tests for 4 assignments
+Projects
+Homelab Kubernetes Cluster Personal project Calgary, AB Oct. 2024 – Present
+Kubernetes, k3s, Helm, Prometheus, Grafana, Linux
+Run a 3-node k3s cluster on Linux with Helm-managed services, Prometheus metrics and Grafana dashboards
+Automated image builds and rolling deployments with GitHub Actions and Bash scripts, including a rollback step
+Replicated Key-Value Store Distributed Systems course project Calgary, AB Sep. 2025 – Dec. 2025
+Go, gRPC
+Implemented Raft leader election and log replication in Go with gRPC, passing the course's partition and crash tests
+Added snapshotting that bounded log growth during a 50k-operation soak test
+Skills
+Cloud & Containers: Docker, Kubernetes, AWS, Amazon ECS, Amazon S3, k3s, Helm
+Systems & Scripting: Linux, Bash, Python, Go
+CI/CD & Testing: GitHub Actions, GitLab CI, pytest, cppcheck
+Observability: Prometheus, Grafana, Amazon CloudWatch
+APIs & Data: FastAPI, PostgreSQL, Redis, SQL
+Awards
+Dean's Honour List, Example Polytechnic University (2023, 2024)

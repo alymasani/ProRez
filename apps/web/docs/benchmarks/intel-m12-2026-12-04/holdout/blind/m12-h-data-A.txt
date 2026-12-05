@@ -1,0 +1,34 @@
+Riley Chen
+Computer Engineering Student
+Calgary, AB
+Summary
+Computer engineering student with co-op experience building Python data services and validating meter-reading data with SQL-backed systems. Built data pipelines for sensor fault analysis and APIs for ingesting flight logs.
+Education
+BSc Computer Engineering Example Polytechnic University Calgary, AB Sep. 2022 – Apr. 2027 (expected)
+Experience
+Software Developer Co-op Prairie Grid Analytics Calgary, AB Jan. 2024 – Aug. 2024
+Python, FastAPI, PostgreSQL, Docker, GitHub Actions, AWS
+Wrote a Python ETL job to validate and load 2 million daily meter readings, flagging malformed rows for review
+Built FastAPI services exposing PostgreSQL meter data with pagination and role-based access for 3 customer portals
+Reworked reporting queries with composite indexes and materialized views, cutting p95 dashboard load time from 4.2 s to 0.9 s
+Containerized 4 services with Docker and added GitHub Actions pipelines running unit and integration tests on every pull request
+Deployed services to AWS ECS with S3-backed exports and CloudWatch alarms; wrote the team's on-call runbook
+Added Redis caching for repeated tariff lookups, reducing database reads on that endpoint by roughly 70%
+Firmware Engineering Intern Northern Avionics Inc. Calgary, AB May 2025 – Dec. 2025
+C, C++, STM32, FreeRTOS, CAN, SPI
+Built a Python and pytest hardware-in-the-loop rig to flash firmware and replay CAN traffic, catching 6 regressions before release
+Projects
+Sensor Anomaly Detection Machine Learning course project Calgary, AB Jan. 2025 – Apr. 2025
+Python, PyTorch, scikit-learn, pandas, NumPy, SQL
+Built a pandas feature pipeline and SQL extraction queries for an industrial sensor fault detection project
+Trained a PyTorch LSTM autoencoder on 400k sensor windows, beating the isolation-forest baseline on F1 (0.81 vs 0.67)
+Presented error analysis showing most false positives came from sensor recalibration events
+Telemetry Dashboard Personal project Calgary, AB Sep. 2024 – Jan. 2025
+TypeScript, React, Node.js, PostgreSQL, WebSockets
+Wrote a Node.js ingestion API that stored parsed flight logs in PostgreSQL, with integration tests in Jest
+Skills
+Languages & Data: Python, SQL, PostgreSQL, pandas
+Cloud & Tools: AWS, Docker, GitHub Actions
+Machine Learning: PyTorch, scikit-learn, NumPy
+Awards
+Dean's Honour List, Example Polytechnic University (2023, 2024)

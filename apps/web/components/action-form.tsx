@@ -12,8 +12,8 @@ export function ActionForm({ action, children, submit, danger = false, confirmat
   confirmation?: string;
   reset?: boolean;
   onSuccess?: (value: unknown) => void;
-  /** Message shown after a successful submit (default "Saved."). */
-  successText?: string;
+  /** Message shown after a successful submit (default "Saved."), or built from the action's result. */
+  successText?: string | ((value: unknown) => string);
   /** Disables only the submit button (fields stay editable); a string is shown as the button's tooltip. */
   disabled?: boolean | string;
 }) {
@@ -31,7 +31,7 @@ export function ActionForm({ action, children, submit, danger = false, confirmat
           const result = await action(data);
           if (result.ok && reset) form.reset();
           if (result.ok) onSuccess?.(result.value);
-          setNotice({ ok: result.ok, text: result.ok ? successText : result.message });
+          setNotice({ ok: result.ok, text: result.ok ? (typeof successText === "function" ? successText(result.value) : successText) : result.message });
         } catch {
           setNotice({ ok: false, text: "The request could not be completed. Try again." });
         }

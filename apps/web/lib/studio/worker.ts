@@ -7,6 +7,7 @@
  * A task writes its output only at the end, in one transaction, so a failure
  * or cancellation never changes existing versions.
  */
+import { applicationFormat, approvedFormat, describeFormat, formatKey, type FormatPreferences, type FormatSettings } from "./format";
 import type { PrismaClient } from "../generated/prisma/client";
 import { uploadDocument } from "../documents/service";
 import { storeFromEnv, type ObjectStore } from "../documents/store";
@@ -24,10 +25,11 @@ import {
 import { geminiRequestsToday } from "./ai-status";
 import { REVIEW_PROVIDER, planFromItems, toStoredRecommendations, type PlanItem } from "./recommendations";
 import { isProviderName, PROVIDER_LABEL, providerFor, studioAiConfigFromEnv, type ProviderName, type StudioProvider, type Usage } from "./providers";
-import { DEFAULT_TEMPLATE, TEMPLATES, blocksText, blocksToHtml, documentTitle, exportFilename, isTemplate, letterBlocks, resumeBlocks, type TemplateId } from "./render";
+import { TEMPLATES, blocksText, blocksToHtml, documentTitle, exportFilename, letterBlocks, resumeBlocks, type TemplateId } from "./render";
 import { loadSkill, withSkill } from "./writing-skills";
 import { isIntelPayload, runIntelTask } from "../intelligence/tasks";
-import { createLetterVersion, hasGeminiConsent, letterScaffold, loadJobContext, ownedLetter, ownedResume, saveLetterPreferences, setPreparation } from "./service";
+import { createLetterVersion, hasGeminiConsent, letterScaffold, loadJobContext, ownedLetter, ownedResume, planFollowUpReview, saveLetterPreferences, scheduleFollowUpReview, setPreparation } from "./service";
+import { intelConfigFromEnv } from "../intelligence/config";
 
 type Log = (event: string, fields: Record<string, unknown>) => void;
 const MAX_ATTEMPTS = 3;
@@ -215,11 +217,13 @@ async function runTask(db: PrismaClient, run: RunRow, signal: AbortSignal, deps:
       if (!r.ok) return r;
       const { paragraphs, dropped } = toParagraphs(r.value.paragraphs, aliases);
       const content = letterScaffold(evidence, job, options, paragraphs);
-      const v = await db.$transaction(async (tx) => {
+      const plan = await planFollowUpReview(db, userId, { kind: "cover_letter", mode: intelConfigFromEnv().defaultMode, trigger: "letter_generation", resumeVersionId: resume?.id ?? null });
+      const { v, review } = await db.$transaction(async (tx) => {
         await saveLetterPreferences(tx, userId, options);
-        return createLetterVersion(tx, { userId, applicationId: app.id, jobId: job.id, content, source: "ai", parentId: (payload.parentId as string | undefined) ?? null, jobDescriptionHash: job.hash });
+        const v = await createLetterVersion(tx, { userId, applicationId: app.id, jobId: job.id, content, source: "ai", parentId: (payload.parentId as string | undefined) ?? null, jobDescriptionHash: job.hash });
+        return { v, review: v.unchanged ? null : await scheduleFollowUpReview(tx, { userId, applicationId: app.id, artifactId: v.id, plan }) };
       });
-      return { ok: true, summary: `Cover letter version created${dropped ? ` (${dropped} paragraph(s) cited unknown evidence; review them)` : ""}.${via(r.usage)}`, result: { versionId: v.id, usage: r.usage } };
+      return { ok: true, summary: `Cover letter version created${dropped ? ` (${dropped} paragraph(s) cited unknown evidence; review them)` : ""}.${via(r.usage)}${review?.scheduled ? " Its review is queued." : ""}`, result: { versionId: v.id, usage: r.usage, review } };
     }
     const current = await ownedLetter(db, userId, String(payload.letterVersionId ?? ""));
     const index = Number(payload.index);
@@ -230,8 +234,13 @@ async function runTask(db: PrismaClient, run: RunRow, signal: AbortSignal, deps:
     if (!r.ok) return r;
     const [paragraph] = toParagraphs([r.value], aliases).paragraphs;
     const content: LetterContent = { ...current.parsed, paragraphs: current.parsed.paragraphs.map((p, i) => (i === index ? paragraph : p)) };
-    const v = await createLetterVersion(db, { userId, applicationId: app.id, jobId: job.id, content, source: "ai_paragraph", parentId: current.id, jobDescriptionHash: job.hash });
-    return { ok: true, summary: `Paragraph ${index + 1} regenerated.${via(r.usage)}`, result: { versionId: v.id, usage: r.usage } };
+    const latestResume = await db.resumeArtifact.findFirst({ where: { userId, applicationId: app.id }, orderBy: { createdAt: "desc" }, select: { id: true } });
+    const plan = await planFollowUpReview(db, userId, { kind: "cover_letter", mode: intelConfigFromEnv().defaultMode, trigger: "paragraph_revision", resumeVersionId: latestResume?.id ?? null });
+    const { v, review } = await db.$transaction(async (tx) => {
+      const v = await createLetterVersion(tx, { userId, applicationId: app.id, jobId: job.id, content, source: "ai_paragraph", parentId: current.id, jobDescriptionHash: job.hash });
+      return { v, review: v.unchanged ? null : await scheduleFollowUpReview(tx, { userId, applicationId: app.id, artifactId: v.id, plan }) };
+    });
+    return { ok: true, summary: `Paragraph ${index + 1} regenerated.${via(r.usage)}${review?.scheduled ? " Its review is queued." : ""}`, result: { versionId: v.id, usage: r.usage, review } };
   }
 
   if (run.task === "alignment" && payload.kind !== "recommendations") {
@@ -323,43 +332,44 @@ async function exportTask(db: PrismaClient, userId: string, applicationId: strin
   const artifact = kind === "resume" ? await ownedResume(db, userId, String(payload.artifactId ?? "")) : await ownedLetter(db, userId, String(payload.artifactId ?? ""));
   if (!artifact || artifact.applicationId !== applicationId) return { ok: false, error: "The version to export no longer exists." };
   if (!artifact.approvedAt) return { ok: false, error: "Approve this version before exporting it." };
-  const template: TemplateId = isTemplate(payload.template) ? payload.template : DEFAULT_TEMPLATE;
-  // One PDF + DOCX per version and template (exports made before templates existed count as a different layout).
+  // M13D: approved versions export with their formatting snapshot. Another format (e.g. the
+  // application's current one) is used only when the owner explicitly asks for it.
+  const prefs = (await db.masterResume.findUnique({ where: { userId }, select: { letterPreferences: true } }))?.letterPreferences as FormatPreferences | null;
+  const appFormat = applicationFormat(prefs, applicationId);
+  const snapshot = approvedFormat(artifact.approval, appFormat);
+  const fmt: FormatSettings = payload.useCurrentFormat === true ? appFormat : snapshot;
+  const overridden = formatKey(fmt) !== formatKey(snapshot);
+  const template: TemplateId = fmt.template;
+  const key = formatKey(fmt);
+  // One PDF + DOCX per version and format (exports from before format keys are not reused).
   const existing = (await db.careerDocumentVersion.findMany({ where: { document: { userId }, structuredContent: { path: ["artifactId"], equals: artifact.id } }, select: { id: true, structuredContent: true } }))
-    .filter((e) => (e.structuredContent as { template?: string }).template === template);
+    .filter((e) => (e.structuredContent as { formatKey?: string }).formatKey === key);
   if (existing.length >= 2) return { ok: true, summary: "Already exported.", result: { exports: existing.map((e) => ({ versionId: e.id, format: (e.structuredContent as { format: string }).format })), cached: true } };
 
   const content = artifact.parsed as ResumeContent | LetterContent;
-  const blocks = content.kind === "resume" ? resumeBlocks(content) : letterBlocks(content);
+  const blocks = content.kind === "resume" ? resumeBlocks(content, { technologies: fmt.technologies }) : letterBlocks(content);
   const name = content.header.name;
   const title = documentTitle(name, kind, job.company);
-  let dense = content.kind === "resume" && payload.dense === true;
   const pageLimit = content.kind === "resume" ? content.pageLimit : 1;
   const fonts = await inlineFonts(template);
   const renderer = await (deps.renderer ?? createChromiumRenderer)();
   let pdf: Uint8Array;
   let info: Awaited<ReturnType<typeof extractPdf>>;
-  let compacted = false;
   try {
     if (signal.aborted) return { ok: false, error: "Cancelled.", cancelled: true };
-    pdf = await renderer.render(blocksToHtml(blocks, { title, kind, template, dense, fonts }));
+    // No silent fallback: the format is exactly the recorded one (the former automatic compact retry is gone).
+    pdf = await renderer.render(blocksToHtml(blocks, { title, kind, format: fmt, fonts }));
     info = await extractPdf(pdf);
-    // Over the limit: try the compact text size once (formatting only; content is never changed).
-    if (info.pages > pageLimit && content.kind === "resume" && !dense) {
-      const compact = await renderer.render(blocksToHtml(blocks, { title, kind, template, dense: true, fonts }));
-      const compactInfo = await extractPdf(compact);
-      if (compactInfo.pages <= pageLimit) { pdf = compact; info = compactInfo; dense = true; compacted = true; }
-    }
   } finally {
     await renderer.close().catch(() => undefined);
   }
-  const docx = buildDocx(blocks, { title, author: name, kind, template, dense });
+  const docx = buildDocx(blocks, { title, author: name, kind, format: fmt });
   const expectedText = blocksText(blocks);
   const [pdfCross, docxCross] = await Promise.all([crossValidatePdf(pdf, expectedText), crossValidateDocx(docx, expectedText)]);
   const headings = content.kind === "resume" ? content.sectionOrder.filter((s) => blocks.some((b) => b.t === "heading" && b.text === SECTION_TITLES[s])).map((s) => SECTION_TITLES[s]) : [];
   const checks = exportChecks({ kind, expected: expectedText, headings, email: content.header.email, phone: content.header.phone, pageLimit, pdf: info, docx: docxText(docx), pdfCross, docxCross });
   const failed = checks.filter((c) => c.status === "fail");
-  if (failed.length) return { ok: false, error: `Export checks failed: ${failed.map((c) => `${c.label} (${c.detail})`).join("; ")}${failed.some((c) => c.id === "pages") ? ` Even compact text does not fit; remove an entry or bullets, or choose a 2-page limit.` : ""}` };
+  if (failed.length) return { ok: false, error: `Export checks failed: ${failed.map((c) => `${c.label} (${c.detail})`).join("; ")}${failed.some((c) => c.id === "pages") ? (fmt.density === "compact" ? " Even compact density does not fit; remove an entry or bullets, or choose a 2-page limit." : " Choose Compact density in the template settings (formatting only, then re-approve or export with the current format), remove an entry or bullets, or choose a 2-page limit.") : ""}` };
   if (signal.aborted) return { ok: false, error: "Cancelled.", cancelled: true };
 
   const store = deps.store ?? storeFromEnv();
@@ -369,7 +379,7 @@ async function exportTask(db: PrismaClient, userId: string, applicationId: strin
   for (const [format, bytes, mime] of [["pdf", pdf, "application/pdf"], ["docx", docx, "application/vnd.openxmlformats-officedocument.wordprocessingml.document"]] as const) {
     const filename = exportFilename(name, kind, job.company, format);
     const r = await uploadDocument(db, store, { userId, documentId: document?.id ?? null, kind, title: docTitle, jobId: job.id, applicationId, filename, declaredType: mime, bytes, status: "saved", source: "generated",
-      structured: { artifactId: artifact.id, artifactVersion: artifact.version, template, format, pages: format === "pdf" ? info.pages : null, jobDescriptionHash: job.hash, checks: checks.map((c) => ({ id: c.id, status: c.status })) } });
+      structured: { artifactId: artifact.id, artifactVersion: artifact.version, template, formatKey: key, formatSettings: fmt, formatOverride: overridden, format, pages: format === "pdf" ? info.pages : null, jobDescriptionHash: job.hash, checks: checks.map((c) => ({ id: c.id, status: c.status })) } });
     if (!r.ok) return { ok: false, error: `Storing the ${format.toUpperCase()} failed: ${r.message}` };
     document = { id: r.value.documentId };
     exports.push({ format, versionId: r.value.versionId, filename });
@@ -384,7 +394,7 @@ async function exportTask(db: PrismaClient, userId: string, applicationId: strin
     create: { userId, applicationId, artifactKind: kind, artifactId: artifact.id, kind: "ats", provider: "export", jobDescriptionHash: job.hash, schemaVersion: ATS_SCHEMA_VERSION, result: checkPayload as object },
     update: { result: checkPayload as object },
   });
-  return { ok: true, summary: `Exported ${TEMPLATES[template].label} PDF (${info.pages} page${info.pages === 1 ? "" : "s"}${compacted ? ", compact text to fit the page limit" : ""}) and DOCX.`, result: { exports, checks, compacted } };
+  return { ok: true, summary: `Exported ${TEMPLATES[template].label}${describeFormat(fmt) ? ` (${describeFormat(fmt)})` : ""} PDF (${info.pages} page${info.pages === 1 ? "" : "s"}) and DOCX${overridden ? " with the current format instead of the approved one" : " with the approved format"}.`, result: { exports, checks, format: fmt, formatKey: key, overridden } };
 }
 
 /** Deterministic alignment for display (no task needed; cheap). */

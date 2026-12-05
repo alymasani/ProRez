@@ -7,11 +7,20 @@
  */
 import { crc32, deflateRawSync, inflateRawSync } from "node:zlib";
 import { DEFAULT_TEMPLATE, TEMPLATES, type Block, type TemplateId } from "./render";
+import { defaultFormat, TEMPLATE_SPECS, textScale, type FormatSettings } from "./format";
 
 const x = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "");
 const run = (text: string, props = "") => `<w:r>${props ? `<w:rPr>${props}</w:rPr>` : ""}<w:t xml:space="preserve">${x(text)}</w:t></w:r>`;
 
-interface Layout { margins: { top: number; bottom: number; left: number; right: number }; body: number; resume: boolean; template: TemplateId }
+/**
+ * Word layout from the shared template spec (lib/studio/format.ts): margins, sizes and spacing in
+ * twips / half-points. Word substitutes its own fonts and line breaking, so line wrapping and page
+ * fill can differ from the PDF (documented in RESUME_INTELLIGENCE.md §10); content and order do not.
+ */
+interface Layout {
+  margins: { top: number; bottom: number; left: number; right: number }; body: number; resume: boolean; template: TemplateId;
+  line: number; h1: number; h2: number; contact: number; sub: number; before: number; after: number; entry: number; bullet: number; indent: number;
+}
 
 function paragraph(b: Block, l: Layout): string {
   const textWidth = 12240 - l.margins.left - l.margins.right;
@@ -51,27 +60,38 @@ function styles(l: Layout): string {
   const sz = l.body;
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
-<w:docDefaults><w:rPrDefault><w:rPr>${font}<w:sz w:val="${sz}"/><w:szCs w:val="${sz}"/><w:lang w:val="en-CA"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="${l.resume ? 20 : 180}" w:line="${l.resume ? 252 : 276}" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>
+<w:docDefaults><w:rPrDefault><w:rPr>${font}<w:sz w:val="${sz}"/><w:szCs w:val="${sz}"/><w:lang w:val="en-CA"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="${l.resume ? 20 : 180}" w:line="${l.line}" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>
 <w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style>
-<w:style w:type="paragraph" w:styleId="Title"><w:name w:val="Title"/><w:basedOn w:val="Normal"/><w:qFormat/><w:pPr><w:spacing w:after="40"/></w:pPr><w:rPr>${look.title}<w:sz w:val="${l.resume ? 48 : 38}"/></w:rPr></w:style>
-<w:style w:type="paragraph" w:styleId="Contact"><w:name w:val="Contact"/><w:basedOn w:val="Normal"/><w:pPr><w:spacing w:after="80"/></w:pPr><w:rPr><w:sz w:val="18"/></w:rPr></w:style>
-<w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/><w:pPr><w:keepNext/><w:spacing w:before="140" w:after="60"/><w:pBdr><w:bottom w:val="single" w:sz="6" w:space="1" w:color="${look.border}"/></w:pBdr><w:outlineLvl w:val="0"/></w:pPr><w:rPr>${look.heading}<w:sz w:val="${l.template === "jakes" ? 25 : 23}"/></w:rPr></w:style>
-<w:style w:type="paragraph" w:styleId="EntryLine"><w:name w:val="Entry Line"/><w:basedOn w:val="Normal"/><w:pPr><w:spacing w:before="50" w:after="0"/><w:ind w:left="160"/></w:pPr></w:style>
-<w:style w:type="paragraph" w:styleId="EntrySub"><w:name w:val="Entry Subline"/><w:basedOn w:val="EntryLine"/><w:pPr><w:spacing w:before="0" w:after="0"/></w:pPr><w:rPr><w:sz w:val="19"/></w:rPr></w:style>
-<w:style w:type="paragraph" w:styleId="Compact"><w:name w:val="Compact"/><w:basedOn w:val="Normal"/><w:pPr><w:spacing w:after="20"/><w:ind w:left="160"/></w:pPr><w:rPr><w:sz w:val="20"/></w:rPr></w:style>
-<w:style w:type="paragraph" w:styleId="ListBullet"><w:name w:val="List Bullet"/><w:basedOn w:val="Normal"/><w:pPr><w:spacing w:after="10"/><w:ind w:left="480" w:hanging="200"/></w:pPr><w:rPr><w:sz w:val="20"/></w:rPr></w:style>
+<w:style w:type="paragraph" w:styleId="Title"><w:name w:val="Title"/><w:basedOn w:val="Normal"/><w:qFormat/><w:pPr><w:spacing w:after="40"/></w:pPr><w:rPr>${look.title}<w:sz w:val="${l.h1}"/></w:rPr></w:style>
+<w:style w:type="paragraph" w:styleId="Contact"><w:name w:val="Contact"/><w:basedOn w:val="Normal"/><w:pPr><w:spacing w:after="80"/></w:pPr><w:rPr><w:sz w:val="${l.contact}"/></w:rPr></w:style>
+<w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/><w:pPr><w:keepNext/><w:spacing w:before="${l.before}" w:after="${l.after}"/><w:pBdr><w:bottom w:val="single" w:sz="6" w:space="1" w:color="${look.border}"/></w:pBdr><w:outlineLvl w:val="0"/></w:pPr><w:rPr>${look.heading}<w:sz w:val="${l.h2}"/></w:rPr></w:style>
+<w:style w:type="paragraph" w:styleId="EntryLine"><w:name w:val="Entry Line"/><w:basedOn w:val="Normal"/><w:pPr><w:spacing w:before="${l.entry}" w:after="0"/><w:ind w:left="${l.indent}"/></w:pPr></w:style>
+<w:style w:type="paragraph" w:styleId="EntrySub"><w:name w:val="Entry Subline"/><w:basedOn w:val="EntryLine"/><w:pPr><w:spacing w:before="0" w:after="0"/></w:pPr><w:rPr><w:sz w:val="${l.sub}"/></w:rPr></w:style>
+<w:style w:type="paragraph" w:styleId="Compact"><w:name w:val="Compact"/><w:basedOn w:val="Normal"/><w:pPr><w:spacing w:after="${l.bullet}"/><w:ind w:left="${l.indent}"/></w:pPr><w:rPr><w:sz w:val="${l.body}"/></w:rPr></w:style>
+<w:style w:type="paragraph" w:styleId="ListBullet"><w:name w:val="List Bullet"/><w:basedOn w:val="Normal"/><w:pPr><w:spacing w:after="${l.bullet}"/><w:ind w:left="${l.indent + 320}" w:hanging="200"/></w:pPr><w:rPr><w:sz w:val="${l.body}"/></w:rPr></w:style>
 </w:styles>`;
 }
 
-const numbering = (face: string) => `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<w:numbering xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:abstractNum w:abstractNumId="0"><w:multiLevelType w:val="singleLevel"/><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="bullet"/><w:lvlText w:val="•"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="480" w:hanging="200"/></w:pPr><w:rPr><w:rFonts w:ascii="${face}" w:hAnsi="${face}"/></w:rPr></w:lvl></w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num></w:numbering>`;
+const numbering = (face: string, left: number) => `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:numbering xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:abstractNum w:abstractNumId="0"><w:multiLevelType w:val="singleLevel"/><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="bullet"/><w:lvlText w:val="•"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="${left}" w:hanging="200"/></w:pPr><w:rPr><w:rFonts w:ascii="${face}" w:hAnsi="${face}"/></w:rPr></w:lvl></w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num></w:numbering>`;
 
-export function buildDocx(blocks: readonly Block[], opts: { title: string; author: string; kind: "resume" | "cover_letter"; template?: TemplateId; dense?: boolean; createdAt?: Date }): Uint8Array {
+export function buildDocx(blocks: readonly Block[], opts: { title: string; author: string; kind: "resume" | "cover_letter"; template?: TemplateId; dense?: boolean; createdAt?: Date; format?: FormatSettings }): Uint8Array {
   const resume = opts.kind === "resume";
-  const template = opts.template ?? DEFAULT_TEMPLATE;
-  const l: Layout = resume
-    ? { margins: { top: 720, bottom: 720, left: 792, right: 792 }, body: opts.dense ? 19 : 21, resume, template }
-    : { margins: { top: 1296, bottom: 1296, left: 1440, right: 1440 }, body: 22, resume, template };
+  const fmt: FormatSettings = opts.format ?? { ...defaultFormat(opts.template ?? DEFAULT_TEMPLATE), density: opts.dense ? "compact" : "standard" };
+  const template = fmt.template;
+  const spec = TEMPLATE_SPECS[template];
+  const k = textScale(fmt);
+  const tw = (inches: number) => Math.round(inches * 1440 * fmt.marginScale);
+  const hp = (pt: number) => Math.max(14, Math.round(pt * k * 2));
+  const tp = (pt: number) => Math.round(pt * 20);
+  const mm = resume ? spec.resumeMarginsIn : spec.letterMarginsIn;
+  const l: Layout = {
+    margins: { top: tw(mm.top), bottom: tw(mm.bottom), left: tw(mm.left), right: tw(mm.right) }, resume, template,
+    body: hp(resume ? spec.bodyPt : spec.letterBodyPt), line: Math.round(240 * (resume ? spec.lineHeight : spec.letterLineHeight) * fmt.lineSpacing),
+    h1: hp(resume ? spec.h1Pt : spec.h1Pt * 0.8), h2: hp(spec.h2Pt), contact: hp(spec.contactPt), sub: hp(spec.subPt),
+    before: tp(spec.sectionGapPt * fmt.sectionSpacing * k), after: tp(spec.headingGapPt * fmt.sectionSpacing * k), entry: tp(spec.entryGapPt * k), bullet: tp(spec.bulletGapPt * fmt.bulletSpacing * k),
+    indent: Math.round(spec.indentIn * 1440),
+  };
   const created = (opts.createdAt ?? new Date()).toISOString().replace(/\.\d{3}Z$/, "Z");
   const document = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${blocks.map((b) => paragraph(b, l)).join("")}<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="${l.margins.top}" w:right="${l.margins.right}" w:bottom="${l.margins.bottom}" w:left="${l.margins.left}" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr></w:body></w:document>`;
@@ -84,7 +104,7 @@ export function buildDocx(blocks: readonly Block[], opts: { title: string; autho
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering" Target="numbering.xml"/></Relationships>`],
     ["word/document.xml", document],
     ["word/styles.xml", styles(l)],
-    ["word/numbering.xml", numbering(TEMPLATES[template].docxFont)],
+    ["word/numbering.xml", numbering(TEMPLATES[template].docxFont, l.indent + 320)],
     ["docProps/core.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${x(opts.title)}</dc:title><dc:creator>${x(opts.author)}</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${created}</dcterms:created></cp:coreProperties>`],
   ];

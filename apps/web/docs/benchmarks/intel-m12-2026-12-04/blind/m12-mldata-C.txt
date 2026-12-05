@@ -1,0 +1,38 @@
+Riley Chen
+Computer Engineering Student
+Calgary, AB
+Summary
+Computer Engineering student with experience building machine-learning models and data pipelines for sensor data. Trained a PyTorch LSTM autoencoder and built pandas and SQL workflows to extract and prepare data, evaluate faults, and analyze model errors.
+Education
+BSc Computer Engineering Example Polytechnic University Calgary, AB Sep. 2022 – Apr. 2027 (expected)
+Experience
+Software Developer Co-op Prairie Grid Analytics Calgary, AB Jan. 2024 – Aug. 2024
+Python, FastAPI, PostgreSQL, Docker, GitHub Actions, AWS
+Built a Python ETL job that validated and loaded 2 million daily meter readings, flagging malformed rows for review
+Rewrote reporting queries with composite indexes and materialized views, reducing p95 dashboard load time from 4.2 s to 0.9 s
+Built FastAPI services exposing PostgreSQL meter data with pagination and role-based access for 3 customer portals
+Firmware Engineering Intern Northern Avionics Inc. Calgary, AB May 2025 – Dec. 2025
+C, C++, STM32, FreeRTOS, CAN, SPI
+Built a pytest hardware-in-the-loop rig that flashed builds and replayed recorded CAN traffic, catching 6 regressions before release
+Wrote DMA-driven SPI and I2C drivers in C for STM32F4 sensor boards under FreeRTOS, freeing about 18% of CPU time
+Profiled power draw with a bench supply and logic analyzer, then moved idle tasks to tickless sleep; test-battery runtime rose from 9 to 13 hours
+Teaching Assistant Example Polytechnic University Calgary, AB Sep. 2023 – Dec. 2023
+Java, C++
+Led weekly labs for 35 students on trees, graphs and hashing, and wrote autograder tests for 4 assignments
+Projects
+Sensor Anomaly Detection Machine Learning course project Calgary, AB Jan. 2025 – Apr. 2025
+Python, PyTorch, scikit-learn, pandas, NumPy, SQL
+Trained a PyTorch LSTM autoencoder on 400k sensor windows to flag faults, beating an isolation-forest baseline on F1 (0.81 vs 0.67)
+Built pandas feature pipelines and SQL extraction queries, tracking experiments in reproducible notebooks
+Presented error analysis showing most false positives came from sensor recalibration events
+Avionics Lead Polytechnic Rocketry Team Calgary, AB Sep. 2023 – Apr. 2025
+C++, STM32, Python, LoRa, KiCad
+Implemented an extended Kalman filter fusing barometer and IMU data for apogee detection, validated in simulation against 12 recorded flights
+Built a LoRa telemetry link and Python ground-station decoder that streamed altitude and state data at 10 Hz during launches
+Skills
+Languages & Data: Python, SQL, pandas, NumPy
+Machine Learning: PyTorch, scikit-learn
+Cloud & Infrastructure: AWS, Docker
+Embedded & Hardware: STM32, FreeRTOS
+Awards
+Dean's Honour List, Example Polytechnic University (2023, 2024)

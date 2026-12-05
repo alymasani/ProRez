@@ -1,0 +1,1550 @@
+{
+  "generatedAt": "2026-12-05T03:17:43.610Z",
+  "fixtures": "richBenchmarkEvidence + M12 postings (synthetic)",
+  "models": {
+    "atsContext": "gpt-6.2-sol (medium)",
+    "writer": "gpt-6.2-sol (medium)",
+    "critic": "gpt-6.2-sol (medium)"
+  },
+  "total": {
+    "calls": 5,
+    "budget": 8,
+    "failed": 0,
+    "inputTokens": 75447,
+    "outputTokens": 14699,
+    "ms": 263709
+  },
+  "calls": [
+    {
+      "step": "A:ats-context",
+      "ok": true,
+      "model": "gpt-6.2-sol (medium)",
+      "inputTokens": 13508,
+      "cachedInputTokens": 0,
+      "outputTokens": 3489,
+      "reasoningTokens": 263,
+      "ms": 67753
+    },
+    {
+      "step": "A:generate",
+      "ok": true,
+      "model": "gpt-6.2-sol (medium)",
+      "inputTokens": 15633,
+      "cachedInputTokens": 0,
+      "outputTokens": 2289,
+      "reasoningTokens": 516,
+      "ms": 41607
+    },
+    {
+      "step": "A:review",
+      "ok": true,
+      "model": "gpt-6.2-sol (medium)",
+      "inputTokens": 17558,
+      "cachedInputTokens": 0,
+      "outputTokens": 4391,
+      "reasoningTokens": 706,
+      "ms": 76319
+    },
+    {
+      "step": "B:ats-context",
+      "ok": true,
+      "model": "gpt-6.2-sol (medium)",
+      "inputTokens": 13375,
+      "cachedInputTokens": 0,
+      "outputTokens": 1400,
+      "reasoningTokens": 141,
+      "ms": 27819
+    },
+    {
+      "step": "B:generate",
+      "ok": true,
+      "model": "gpt-6.2-sol (medium)",
+      "inputTokens": 15373,
+      "cachedInputTokens": 0,
+      "outputTokens": 3130,
+      "reasoningTokens": 886,
+      "ms": 47625
+    }
+  ],
+  "results": [
+    {
+      "id": "A",
+      "posting": "m12-backend",
+      "holdout": false,
+      "atsContext": {
+        "model": "gpt-6.2-sol (medium)",
+        "requirements": 14,
+        "mandatory": 5,
+        "unknown": [],
+        "ungrounded": 0,
+        "validation": {
+          "droppedMatches": 0,
+          "downgraded": 6,
+          "ungrounded": 0,
+          "droppedTerms": 0
+        },
+        "requirementsDetail": [
+          {
+            "id": "R1",
+            "text": "Python, Java, or Go",
+            "importance": "mandatory",
+            "kind": "technology",
+            "terms": [
+              "Python",
+              "Java",
+              "Go"
+            ],
+            "alternatives": [
+              [
+                "Python",
+                "Java",
+                "Go"
+              ]
+            ],
+            "years": null,
+            "known": true,
+            "grounded": true,
+            "matches": [
+              {
+                "ref": {
+                  "type": "accomplishment",
+                  "id": "m12-be-6",
+                  "label": "Wrote a Python ETL job that validated and loaded 2 million daily meter readings, flagging  (Software Developer Co-op)",
+                  "text": "Wrote a Python ETL job that validated and loaded 2 million daily meter readings, flagging malformed rows for review Python, FastAPI, PostgreSQL, Docker, GitHub Actions, AWS, Redis, Linux"
+                },
+                "level": "direct",
+                "explanation": "Wrote a Python ETL job that validated and loaded 2 million daily meter readings.",
+                "confidence": 1
+              },
+              {
+                "ref": {
+                  "type": "accomplishment",
+                  "id": "m12-kv-1",
+                  "label": "Implemented Raft leader election and log replication in Go with gRPC, passing the course's (Replicated Key-Value Store)",
+                  "text": "Implemented Raft leader election and log replication in Go with gRPC, passing the course's partition and crash tests Go, gRPC"
+                },
+                "level": "direct",
+                "explanation": "Implemented Raft leader election and log replication in Go for a course project.",
+                "confidence": 1
+              },
+              {
+                "ref": {
+                  "type": "experience",
+                  "id": "22222222-0000-0000-0000-000000000003",
+                  "label": "Teaching Assistant",
+                  "text": "Teaching Assistant Teaching Assistant, Data Structures and Algorithms Example Polytechnic University Part-time teaching assistant for a second-year course. Java, C++ Led weekly labs for 35 students on trees, graphs and hashing, and wrote autograder tests for 4 assignments"
+                },
+                "level": "mention_only",
+                "explanation": "Java appears in the teaching assistant technology list. A13 does not identify the language used for the autograder tests.",
+                "confidence": 1
+              }
+            ],
+            "gap": null,
+            "uncertainty": null,
+            "action": "Feature A12 in the Prairie Grid Analytics experience entry to demonstrate Python."
+          },
+          {
+            "id": "R2",
+            "text": "SQL databases such as PostgreSQL or MySQL",
+            "importance": "mandatory",
+            "kind": "technology",
+            "terms": [
+              "SQL databases",
+              "PostgreSQL",
+              "MySQL"
+            ],
+            "alternatives": [
+              [
+                "PostgreSQL",
+                "MySQL"
+              ]
+            ],
+            "years": null,
+            "known": true,
+            "grounded": true,
+            "matches": [
+              {
+                "ref": {
+                  "type": "accomplishment",
+                  "id": "m12-be-1",
+                  "label": "Built FastAPI services exposing meter-reading data from PostgreSQL, with pagination and ro (Software Developer Co-op)",
+                  "text": "Built FastAPI services exposing meter-reading data from PostgreSQL, with pagination and role-based access for 3 customer portals Python, FastAPI, PostgreSQL, Docker, GitHub Actions, AWS, Redis, Linux"
+                },
+                "level": "direct",
+                "explanation": "Built FastAPI services backed by PostgreSQL for 3 customer portals.",
+                "confidence": 1
+              },
+              {
+                "ref": {
+                  "type": "accomplishment",
+                  "id": "m12-wd-2",
+                  "label": "Wrote a Node.js ingestion API storing parsed logs in PostgreSQL, with integration tests in (Telemetry Dashboard)",
+                  "text": "Wrote a Node.js ingestion API storing parsed logs in PostgreSQL, with integration tests in Jest TypeScript, React, Node.js, PostgreSQL, WebSockets"
+                },
+                "level": "direct",
+                "explanation": "Wrote a Node.js ingestion API that stored parsed flight logs in PostgreSQL for a personal project.",
+                "confidence": 1
+              }
+            ],
+            "gap": null,
+            "uncertainty": null,
+            "action": "Name PostgreSQL in the Prairie Grid Analytics API bullet using A7."
+          },
+          {
+            "id": "R3",
+            "text": "Docker",
+            "importance": "mandatory",
+            "kind": "technology",
+            "terms": [
+              "Docker"
+            ],
+            "alternatives": [],
+            "years": null,
+            "known": true,
+            "grounded": true,
+            "matches": [
+              {
+                "ref": {
+                  "type": "accomplishment",
+                  "id": "m12-be-3",
+                  "label": "Containerized 4 services with Docker and added GitHub Actions pipelines running unit and i (Software Developer Co-op)",
+                  "text": "Containerized 4 services with Docker and added GitHub Actions pipelines running unit and integration tests on every pull request Python, FastAPI, PostgreSQL, Docker, GitHub Actions, AWS, Redis, Linux"
+                },
+                "level": "direct",
+                "explanation": "Containerized 4 services with Docker.",
+                "confidence": 1
+              }
+            ],
+            "gap": null,
+            "uncertainty": null,
+            "action": "Include A9 in the Prairie Grid Analytics experience entry with Docker named explicitly."
+          },
+          {
+            "id": "R4",
+            "text": "Git",
+            "importance": "mandatory",
+            "kind": "technology",
+            "terms": [
+              "Git"
+            ],
+            "alternatives": [],
+            "years": null,
+            "known": true,
+            "grounded": true,
+            "matches": [
+              {
+                "ref": {
+                  "type": "experience",
+                  "id": "22222222-0000-0000-0000-000000000001",
+                  "label": "Firmware Engineering Intern",
+                  "text": "Firmware Engineering Intern Firmware Engineering Intern Northern Avionics Inc. Eight-month internship on the flight-data recorder team, writing and testing STM32 firmware. C, C++, STM32, FreeRTOS, CAN, SPI, I2C, Python, pytest, Git, Jira Wrote DMA-driven SPI and I2C drivers in C for STM32F4 sensor boards under FreeRTOS, freeing about 18% of CPU time previously spent polling Designed a CAN message scheduler with priority queues that removed dropped frames at 1 Mbit/s bus load in bench tests Built a pytest-driven hardware-in-the-loop rig that flashed builds and replayed recorded CAN traffic, catching 6 regressions before release Profiled power draw with a bench supply and logic analyzer, then moved idle tasks to tickless sleep, extending logger runtime from 9 to 13 hours on the test battery Implemented a CRC-checked dual-bank bootloader update path and documented the recovery procedure for the test team Reviewed 40+ merge requests and added static analysis (cppcheck) to the team's GitLab CI pipeline"
+                },
+                "level": "mention_only",
+                "explanation": "Git appears in the internship technology list.",
+                "confidence": 1
+              },
+              {
+                "ref": {
+                  "type": "accomplishment",
+                  "id": "m12-fw-6",
+                  "label": "Reviewed 40+ merge requests and added static analysis (cppcheck) to the team's GitLab CI p (Firmware Engineering Intern)",
+                  "text": "Reviewed 40+ merge requests and added static analysis (cppcheck) to the team's GitLab CI pipeline C, C++, STM32, FreeRTOS, CAN, SPI, I2C, Python, pytest, Git, Jira"
+                },
+                "level": "contextual",
+                "explanation": "Reviewed 40+ merge requests and added static analysis to GitLab CI, demonstrating work in a Git-based collaboration workflow.",
+                "confidence": 0.96
+              }
+            ],
+            "gap": null,
+            "uncertainty": "E1 names Git and A6 documents the collaboration workflow. Specific Git operations are unspecified.",
+            "action": "List Git under the Northern Avionics internship using E1."
+          },
+          {
+            "id": "R5",
+            "text": "Experience with message queues such as Kafka or RabbitMQ",
+            "importance": "mandatory",
+            "kind": "technology",
+            "terms": [
+              "message queues",
+              "Kafka",
+              "RabbitMQ"
+            ],
+            "alternatives": [
+              [
+                "Kafka",
+                "RabbitMQ"
+              ]
+            ],
+            "years": null,
+            "known": true,
+            "grounded": true,
+            "matches": [
+              {
+                "ref": {
+                  "type": "accomplishment",
+                  "id": "m12-fw-2",
+                  "label": "Designed a CAN message scheduler with priority queues that removed dropped frames at 1 Mbi (Firmware Engineering Intern)",
+                  "text": "Designed a CAN message scheduler with priority queues that removed dropped frames at 1 Mbit/s bus load in bench tests C, C++, STM32, FreeRTOS, CAN, SPI, I2C, Python, pytest, Git, Jira"
+                },
+                "level": "transferable",
+                "explanation": "Designed a CAN message scheduler with priority queues and validated it in bench tests. This demonstrates queue-based message scheduling in firmware.",
+                "confidence": 0.92
+              }
+            ],
+            "gap": null,
+            "uncertainty": "Experience with Kafka, RabbitMQ, or a comparable backend message queue is unverified.",
+            "action": "Include A2 in the Northern Avionics entry as a bench-tested example of CAN message scheduling with priority queues."
+          },
+          {
+            "id": "R6",
+            "text": "AWS",
+            "importance": "preferred",
+            "kind": "technology",
+            "terms": [
+              "AWS"
+            ],
+            "alternatives": [],
+            "years": null,
+            "known": true,
+            "grounded": true,
+            "matches": [
+              {
+                "ref": {
+                  "type": "accomplishment",
+                  "id": "m12-be-4",
+                  "label": "Deployed the services to AWS ECS with S3-backed exports and CloudWatch alarms; wrote the o (Software Developer Co-op)",
+                  "text": "Deployed the services to AWS ECS with S3-backed exports and CloudWatch alarms; wrote the on-call runbook used by the team Python, FastAPI, PostgreSQL, Docker, GitHub Actions, AWS, Redis, Linux"
+                },
+                "level": "direct",
+                "explanation": "Deployed services to AWS ECS with S3-backed exports and CloudWatch alarms.",
+                "confidence": 1
+              }
+            ],
+            "gap": null,
+            "uncertainty": null,
+            "action": "Include the AWS ECS deployment from A10 in the Prairie Grid Analytics experience entry."
+          },
+          {
+            "id": "R7",
+            "text": "Redis",
+            "importance": "preferred",
+            "kind": "technology",
+            "terms": [
+              "Redis"
+            ],
+            "alternatives": [],
+            "years": null,
+            "known": true,
+            "grounded": true,
+            "matches": [
+              {
+                "ref": {
+                  "type": "accomplishment",
+                  "id": "m12-be-5",
+                  "label": "Added Redis caching for repeated tariff lookups, reducing database reads on that endpoint  (Software Developer Co-op)",
+                  "text": "Added Redis caching for repeated tariff lookups, reducing database reads on that endpoint by roughly 70% Python, FastAPI, PostgreSQL, Docker, GitHub Actions, AWS, Redis, Linux"
+                },
+                "level": "direct",
+                "explanation": "Added Redis caching for tariff lookups, reducing database reads on that endpoint by roughly 70%.",
+                "confidence": 1
+              }
+            ],
+            "gap": null,
+            "uncertainty": null,
+            "action": "Include A11 in the Prairie Grid Analytics experience entry with the endpoint-specific result."
+          },
+          {
+            "id": "R8",
+            "text": "React or TypeScript for internal tools",
+            "importance": "preferred",
+            "kind": "technology",
+            "terms": [
+              "React",
+              "TypeScript",
+              "internal tools"
+            ],
+            "alternatives": [
+              [
+                "React",
+                "TypeScript"
+              ]
+            ],
+            "years": null,
+            "known": true,
+            "grounded": true,
+            "matches": [
+              {
+                "ref": {
+                  "type": "accomplishment",
+                  "id": "m12-wd-1",
+                  "label": "Built a React and TypeScript dashboard that replays flight logs over WebSockets with synch (Telemetry Dashboard)",
+                  "text": "Built a React and TypeScript dashboard that replays flight logs over WebSockets with synchronized charts and event markers TypeScript, React, Node.js, PostgreSQL, WebSockets"
+                },
+                "level": "direct",
+                "explanation": "Built a React and TypeScript dashboard for replaying flight logs in a personal project.",
+                "confidence": 1
+              }
+            ],
+            "gap": null,
+            "uncertainty": "A18 demonstrates both technologies. Use in an organizational internal tool is unverified.",
+            "action": "Show React and TypeScript in the Telemetry Dashboard project entry using A18."
+          },
+          {
+            "id": "R9",
+            "text": "Design and build REST services",
+            "importance": "preferred",
+            "kind": "responsibility",
+            "terms": [
+              "REST services"
+            ],
+            "alternatives": [],
+            "years": null,
+            "known": true,
+            "grounded": true,
+            "matches": [
+              {
+                "ref": {
+                  "type": "accomplishment",
+                  "id": "m12-be-1",
+                  "label": "Built FastAPI services exposing meter-reading data from PostgreSQL, with pagination and ro (Software Developer Co-op)",
+                  "text": "Built FastAPI services exposing meter-reading data from PostgreSQL, with pagination and role-based access for 3 customer portals Python, FastAPI, PostgreSQL, Docker, GitHub Actions, AWS, Redis, Linux"
+                },
+                "level": "contextual",
+                "explanation": "Built FastAPI services that exposed meter readings with pagination and role-based access for 3 customer portals.",
+                "confidence": 0.95
+              }
+            ],
+            "gap": null,
+            "uncertainty": "The posting lists this under both duties and nice-to-haves. A7 demonstrates API implementation, while the REST architecture is unspecified.",
+            "action": "Lead with A7 in the Prairie Grid Analytics entry and describe the FastAPI services, pagination, and role-based access."
+          },
+          {
+            "id": "R10",
+            "text": "Design and build data models",
+            "importance": "preferred",
+            "kind": "responsibility",
+            "terms": [
+              "data models"
+            ],
+            "alternatives": [],
+            "years": null,
+            "known": true,
+            "grounded": true,
+            "matches": [
+              {
+                "ref": {
+                  "type": "accomplishment",
+                  "id": "m12-be-2",
+                  "label": "Rewrote slow reporting queries with composite indexes and materialized views, cutting the  (Software Developer Co-op)",
+                  "text": "Rewrote slow reporting queries with composite indexes and materialized views, cutting the p95 dashboard load time from 4.2 s to 0.9 s Python, FastAPI, PostgreSQL, Docker, GitHub Actions, AWS, Redis, Linux"
+                },
+                "level": "transferable",
+                "explanation": "Used composite indexes and materialized views to improve reporting queries, demonstrating physical database design relevant to data modeling.",
+                "confidence": 0.94
+              }
+            ],
+            "gap": null,
+            "uncertainty": "The posting lists this under both duties and nice-to-haves. Ownership of logical data models or schemas is unverified.",
+            "action": "Show the composite indexes and materialized views from A8 in the Prairie Grid Analytics experience entry."
+          },
+          {
+            "id": "R11",
+            "text": "Improve performance of production services",
+            "importance": "preferred",
+            "kind": "responsibility",
+            "terms": [
+              "performance",
+              "production services"
+            ],
+            "alternatives": [],
+            "years": null,
+            "known": true,
+            "grounded": true,
+            "matches": [
+              {
+                "ref": {
+                  "type": "accomplishment",
+                  "id": "m12-be-2",
+                  "label": "Rewrote slow reporting queries with composite indexes and materialized views, cutting the  (Software Developer Co-op)",
+                  "text": "Rewrote slow reporting queries with composite indexes and materialized views, cutting the p95 dashboard load time from 4.2 s to 0.9 s Python, FastAPI, PostgreSQL, Docker, GitHub Actions, AWS, Redis, Linux"
+                },
+                "level": "contextual",
+                "explanation": "Cut p95 dashboard load time from 4.2 s to 0.9 s by rewriting reporting queries with composite indexes and materialized views.",
+                "confidence": 1,
+                "downgraded": "the evidence does not contain the posting's term literally"
+              },
+              {
+                "ref": {
+                  "type": "accomplishment",
+                  "id": "m12-be-5",
+                  "label": "Added Redis caching for repeated tariff lookups, reducing database reads on that endpoint  (Software Developer Co-op)",
+                  "text": "Added Redis caching for repeated tariff lookups, reducing database reads on that endpoint by roughly 70% Python, FastAPI, PostgreSQL, Docker, GitHub Actions, AWS, Redis, Linux"
+                },
+                "level": "contextual",
+                "explanation": "Introduced Redis caching that reduced database reads on one endpoint by roughly 70%.",
+                "confidence": 1,
+                "downgraded": "the evidence does not contain the posting's term literally"
+              },
+              {
+                "ref": {
+                  "type": "accomplishment",
+                  "id": "m12-be-4",
+                  "label": "Deployed the services to AWS ECS with S3-backed exports and CloudWatch alarms; wrote the o (Software Developer Co-op)",
+                  "text": "Deployed the services to AWS ECS with S3-backed exports and CloudWatch alarms; wrote the on-call runbook used by the team Python, FastAPI, PostgreSQL, Docker, GitHub Actions, AWS, Redis, Linux"
+                },
+                "level": "contextual",
+                "explanation": "Documents AWS ECS deployment and operational alarms for the co-op services.",
+                "confidence": 0.96
+              }
+            ],
+            "gap": null,
+            "uncertainty": "The posting lists this under both duties and nice-to-haves. The environment where the performance results were measured is unspecified.",
+            "action": "Include the p95 dashboard load-time improvement from A8 in the Prairie Grid Analytics experience entry."
+          },
+          {
+            "id": "R12",
+            "text": "Improve reliability of production services",
+            "importance": "preferred",
+            "kind": "responsibility",
+            "terms": [
+              "reliability",
+              "production services"
+            ],
+            "alternatives": [],
+            "years": null,
+            "known": true,
+            "grounded": true,
+            "matches": [
+              {
+                "ref": {
+                  "type": "accomplishment",
+                  "id": "m12-be-4",
+                  "label": "Deployed the services to AWS ECS with S3-backed exports and CloudWatch alarms; wrote the o (Software Developer Co-op)",
+                  "text": "Deployed the services to AWS ECS with S3-backed exports and CloudWatch alarms; wrote the on-call runbook used by the team Python, FastAPI, PostgreSQL, Docker, GitHub Actions, AWS, Redis, Linux"
+                },
+                "level": "contextual",
+                "explanation": "Configured CloudWatch alarms for deployed AWS ECS services and wrote the runbook used by the team.",
+                "confidence": 0.98
+              },
+              {
+                "ref": {
+                  "type": "accomplishment",
+                  "id": "m12-be-3",
+                  "label": "Containerized 4 services with Docker and added GitHub Actions pipelines running unit and i (Software Developer Co-op)",
+                  "text": "Containerized 4 services with Docker and added GitHub Actions pipelines running unit and integration tests on every pull request Python, FastAPI, PostgreSQL, Docker, GitHub Actions, AWS, Redis, Linux"
+                },
+                "level": "contextual",
+                "explanation": "Added unit and integration test pipelines that ran on every pull request, supporting regression prevention.",
+                "confidence": 0.96
+              }
+            ],
+            "gap": null,
+            "uncertainty": "The posting lists this under both duties and nice-to-haves. The deployment environment and measured reliability outcomes are unspecified.",
+            "action": "Highlight the CloudWatch alarms and team runbook from A10 in the Prairie Grid Analytics experience entry."
+          },
+          {
+            "id": "R13",
+            "text": "Write automated tests",
+            "importance": "preferred",
+            "kind": "responsibility",
+            "terms": [
+              "automated tests"
+            ],
+            "alternatives": [],
+            "years": null,
+            "known": true,
+            "grounded": true,
+            "matches": [
+              {
+                "ref": {
+                  "type": "accomplishment",
+                  "id": "m12-wd-2",
+                  "label": "Wrote a Node.js ingestion API storing parsed logs in PostgreSQL, with integration tests in (Telemetry Dashboard)",
+                  "text": "Wrote a Node.js ingestion API storing parsed logs in PostgreSQL, with integration tests in Jest TypeScript, React, Node.js, PostgreSQL, WebSockets"
+                },
+                "level": "contextual",
+                "explanation": "Wrote a Node.js ingestion API with integration tests in Jest for a personal project.",
+                "confidence": 0.98,
+                "downgraded": "the evidence does not contain the posting's term literally"
+              },
+              {
+                "ref": {
+                  "type": "accomplishment",
+                  "id": "m12-ta-1",
+                  "label": "Led weekly labs for 35 students on trees, graphs and hashing, and wrote autograder tests f (Teaching Assistant)",
+                  "text": "Led weekly labs for 35 students on trees, graphs and hashing, and wrote autograder tests for 4 assignments Java, C++"
+                },
+                "level": "contextual",
+                "explanation": "Wrote autograder tests for 4 assignments.",
+                "confidence": 1,
+                "downgraded": "the evidence does not contain the posting's term literally"
+              },
+              {
+                "ref": {
+                  "type": "accomplishment",
+                  "id": "m12-fw-3",
+                  "label": "Built a pytest-driven hardware-in-the-loop rig that flashed builds and replayed recorded C (Firmware Engineering Intern)",
+                  "text": "Built a pytest-driven hardware-in-the-loop rig that flashed builds and replayed recorded CAN traffic, catching 6 regressions before release C, C++, STM32, FreeRTOS, CAN, SPI, I2C, Python, pytest, Git, Jira"
+                },
+                "level": "contextual",
+                "explanation": "Built a pytest-driven hardware-in-the-loop rig that caught 6 regressions before release.",
+                "confidence": 1,
+                "downgraded": "the evidence does not contain the posting's term literally"
+              }
+            ],
+            "gap": null,
+            "uncertainty": "The posting lists this under both duties and nice-to-haves.",
+            "action": "Include the Jest integration tests from A19 in the Telemetry Dashboard project entry."
+          },
+          {
+            "id": "R14",
+            "text": "Participate in code review",
+            "importance": "preferred",
+            "kind": "responsibility",
+            "terms": [
+              "code review"
+            ],
+            "alternatives": [],
+            "years": null,
+            "known": true,
+            "grounded": true,
+            "matches": [
+              {
+                "ref": {
+                  "type": "accomplishment",
+                  "id": "m12-fw-6",
+                  "label": "Reviewed 40+ merge requests and added static analysis (cppcheck) to the team's GitLab CI p (Firmware Engineering Intern)",
+                  "text": "Reviewed 40+ merge requests and added static analysis (cppcheck) to the team's GitLab CI pipeline C, C++, STM32, FreeRTOS, CAN, SPI, I2C, Python, pytest, Git, Jira"
+                },
+                "level": "contextual",
+                "explanation": "Reviewed 40+ merge requests during the firmware internship.",
+                "confidence": 1,
+                "downgraded": "the evidence does not contain the posting's term literally"
+              }
+            ],
+            "gap": null,
+            "uncertainty": "The posting lists this under both duties and nice-to-haves.",
+            "action": "Include the 40+ merge requests reviewed from A6 in the Northern Avionics experience entry."
+          }
+        ]
+      },
+      "generation": {
+        "pages": {
+          "initial": 1,
+          "final": 1,
+          "target": 1,
+          "basis": "measured",
+          "condensed": false,
+          "unresolved": null,
+          "fill": 0.866,
+          "fillBasis": "measured",
+          "fillStatus": "within_target"
+        },
+        "correction": {
+          "kind": null,
+          "status": "not_needed",
+          "reasons": []
+        },
+        "layout": {
+          "basis": "measured",
+          "freeLines": 7,
+          "remainingPx": 113,
+          "usablePx": 960,
+          "sections": [
+            {
+              "heading": "SUMMARY",
+              "share": 0.1
+            },
+            {
+              "heading": "EDUCATION",
+              "share": 0.08
+            },
+            {
+              "heading": "EXPERIENCE",
+              "share": 0.45
+            },
+            {
+              "heading": "PROJECTS",
+              "share": 0.12
+            },
+            {
+              "heading": "TECHNICAL SKILLS",
+              "share": 0.13
+            },
+            {
+              "heading": "AWARDS",
+              "share": 0.05
+            }
+          ],
+          "shortLastLines": 6,
+          "longBullets": 0,
+          "wrappedEntryRows": 0,
+          "orphanedHeadings": [],
+          "clippedItems": 0,
+          "overlappingItems": 0,
+          "status": "ok"
+        },
+        "retention": {
+          "counts": {
+            "included": 7,
+            "omitted_relevance": 3,
+            "omitted_space": 11,
+            "lost_in_revision": 0,
+            "lost_in_rendering": 0,
+            "not_planned_included": 4,
+            "planned": 9,
+            "inventory": 25
+          },
+          "strongDropped": [
+            "A20"
+          ],
+          "capacityLines": 17
+        },
+        "blockingIssues": 0,
+        "ats": {
+          "v1Rendered": 89,
+          "contextualRendered": 83,
+          "note": "different rubrics; not comparable"
+        },
+        "usage": {
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "effort": "medium",
+          "mode": "professional",
+          "inputTokens": 15633,
+          "cachedInputTokens": 0,
+          "outputTokens": 2289,
+          "reasoningTokens": 516,
+          "durationMs": 42796,
+          "calls": 1,
+          "retries": 0,
+          "costUsd": 0,
+          "costNote": "Runs on your ChatGPT plan through Codex; no per-call charge.",
+          "cache": "miss"
+        },
+        "content": {
+          "kind": "resume",
+          "header": {
+            "name": "Riley Chen",
+            "headline": "Computer Engineering Student",
+            "email": "riley.chen@example.com",
+            "phone": "+1 587 555 0199",
+            "location": "Calgary, AB",
+            "links": [
+              {
+                "label": "GitHub",
+                "url": "https://github.com/rileychen-example"
+              }
+            ]
+          },
+          "summary": {
+            "text": "Computer engineering co-op student with experience building data APIs for utility customers and testing embedded firmware. Built FastAPI services backed by PostgreSQL, tuned reporting queries, and automated tests for containerized services.",
+            "sourceIds": [
+              "exp:22222222-0000-0000-0000-000000000010",
+              "exp:22222222-0000-0000-0000-000000000002",
+              "exp:22222222-0000-0000-0000-000000000001",
+              "m12-be-1",
+              "m12-be-2",
+              "m12-be-3"
+            ],
+            "origin": "ai"
+          },
+          "skills": [
+            {
+              "group": "Languages",
+              "items": [
+                "Python",
+                "SQL",
+                "Java",
+                "TypeScript"
+              ]
+            },
+            {
+              "group": "APIs & Data",
+              "items": [
+                "FastAPI",
+                "PostgreSQL",
+                "Redis",
+                "Node.js",
+                "React",
+                "WebSockets"
+              ]
+            },
+            {
+              "group": "Cloud & Delivery",
+              "items": [
+                "Docker",
+                "Git",
+                "AWS ECS",
+                "Amazon S3",
+                "Amazon CloudWatch",
+                "GitHub Actions",
+                "GitLab CI"
+              ]
+            },
+            {
+              "group": "Testing & Analysis",
+              "items": [
+                "pytest",
+                "Jest",
+                "cppcheck"
+              ]
+            }
+          ],
+          "entries": [
+            {
+              "experienceId": "22222222-0000-0000-0000-000000000002",
+              "section": "experience",
+              "title": "Software Developer Co-op",
+              "organization": "Prairie Grid Analytics",
+              "location": "Calgary, AB",
+              "dates": "Jan. 2024 – Aug. 2024",
+              "technologies": "Python, FastAPI, PostgreSQL, Docker, GitHub Actions, AWS",
+              "bullets": [
+                {
+                  "id": "b-a5ebdc9f",
+                  "text": "Built FastAPI services serving PostgreSQL meter readings with pagination and role-based access for 3 customer portals",
+                  "sourceIds": [
+                    "m12-be-1"
+                  ],
+                  "origin": "ai"
+                },
+                {
+                  "id": "b-cf818b3b",
+                  "text": "Rewrote reporting queries using composite indexes and materialized views, cutting p95 dashboard load time from 4.2 s to 0.9 s",
+                  "sourceIds": [
+                    "m12-be-2"
+                  ],
+                  "origin": "ai"
+                },
+                {
+                  "id": "b-2bd3c5c0",
+                  "text": "Containerized 4 services with Docker and added GitHub Actions pipelines to run unit and integration tests on every pull request",
+                  "sourceIds": [
+                    "m12-be-3"
+                  ],
+                  "origin": "ai"
+                },
+                {
+                  "id": "b-5a11ca42",
+                  "text": "Wrote a Python ETL job to validate and load 2 million daily meter readings and flag malformed rows for review",
+                  "sourceIds": [
+                    "m12-be-6"
+                  ],
+                  "origin": "ai"
+                },
+                {
+                  "id": "b-996a0ab1",
+                  "text": "Deployed services to AWS ECS with S3-backed exports and CloudWatch alarms, and wrote the team's on-call runbook",
+                  "sourceIds": [
+                    "m12-be-4"
+                  ],
+                  "origin": "ai"
+                },
+                {
+                  "id": "b-d71ec708",
+                  "text": "Cached repeated tariff lookups in Redis, reducing database reads on that endpoint by roughly 70%",
+                  "sourceIds": [
+                    "m12-be-5"
+                  ],
+                  "origin": "ai"
+                }
+              ]
+            },
+            {
+              "experienceId": "22222222-0000-0000-0000-000000000001",
+              "section": "experience",
+              "title": "Firmware Engineering Intern",
+              "organization": "Northern Avionics Inc.",
+              "location": "Calgary, AB",
+              "dates": "May 2025 – Dec. 2025",
+              "technologies": "C, C++, STM32, FreeRTOS, CAN, SPI",
+              "bullets": [
+                {
+                  "id": "b-24622626",
+                  "text": "Reviewed 40+ merge requests and added cppcheck static analysis to the team's GitLab CI pipeline",
+                  "sourceIds": [
+                    "m12-fw-6"
+                  ],
+                  "origin": "ai"
+                },
+                {
+                  "id": "b-030d469d",
+                  "text": "Built a pytest hardware-in-the-loop rig that flashed builds and replayed recorded CAN traffic, catching 6 regressions before release",
+                  "sourceIds": [
+                    "m12-fw-3"
+                  ],
+                  "origin": "ai"
+                }
+              ]
+            },
+            {
+              "experienceId": "22222222-0000-0000-0000-000000000003",
+              "section": "experience",
+              "title": "Teaching Assistant",
+              "organization": "Example Polytechnic University",
+              "location": "Calgary, AB",
+              "dates": "Sep. 2023 – Dec. 2023",
+              "technologies": "Java, C++",
+              "bullets": [
+                {
+                  "id": "b-ae3f366c",
+                  "text": "Led weekly labs for 35 students on trees, graphs, and hashing and wrote autograder tests for 4 assignments",
+                  "sourceIds": [
+                    "m12-ta-1"
+                  ],
+                  "origin": "ai"
+                }
+              ]
+            },
+            {
+              "experienceId": "22222222-0000-0000-0000-000000000005",
+              "section": "projects",
+              "title": "Telemetry Dashboard",
+              "organization": "Personal project",
+              "location": "Calgary, AB",
+              "dates": "Sep. 2024 – Jan. 2025",
+              "technologies": "TypeScript, React, Node.js, PostgreSQL, WebSockets",
+              "bullets": [
+                {
+                  "id": "b-1a243647",
+                  "text": "Wrote a Node.js ingestion API to store parsed flight logs in PostgreSQL and added Jest integration tests",
+                  "sourceIds": [
+                    "m12-wd-2"
+                  ],
+                  "origin": "ai"
+                },
+                {
+                  "id": "b-586d635e",
+                  "text": "Built a React and TypeScript dashboard that replayed flight logs over WebSockets with synchronized charts and event markers",
+                  "sourceIds": [
+                    "m12-wd-1"
+                  ],
+                  "origin": "ai"
+                }
+              ]
+            },
+            {
+              "experienceId": "22222222-0000-0000-0000-000000000010",
+              "section": "education",
+              "title": "BSc Computer Engineering",
+              "organization": "Example Polytechnic University",
+              "location": "Calgary, AB",
+              "dates": "Sep. 2022 – Apr. 2027 (expected)",
+              "technologies": "",
+              "bullets": []
+            }
+          ],
+          "awards": [
+            "Dean's Honour List, Example Polytechnic University (2023, 2024)"
+          ],
+          "sectionOrder": [
+            "summary",
+            "education",
+            "experience",
+            "projects",
+            "skills",
+            "awards"
+          ],
+          "pageLimit": 1
+        }
+      },
+      "review": {
+        "hiring": 75,
+        "ats": 83,
+        "atsRubric": "ats-context-v1",
+        "recommendations": 5,
+        "autoApplicable": 3,
+        "impacts": [
+          {
+            "atsDelta": 0,
+            "regressions": []
+          },
+          {
+            "atsDelta": 0,
+            "regressions": [
+              "minor:terms",
+              "minor:conflict"
+            ]
+          },
+          {
+            "atsDelta": 0,
+            "regressions": []
+          }
+        ],
+        "usage": {
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "effort": "medium",
+          "mode": "professional",
+          "inputTokens": 17558,
+          "cachedInputTokens": 0,
+          "outputTokens": 4391,
+          "reasoningTokens": 706,
+          "durationMs": 76769,
+          "calls": 1,
+          "retries": 0,
+          "costUsd": 0,
+          "costNote": "Runs on your ChatGPT plan through Codex; no per-call charge.",
+          "cache": "miss"
+        }
+      }
+    },
+    {
+      "id": "B",
+      "posting": "m12-h-robotics",
+      "holdout": false,
+      "atsContext": {
+        "model": "gpt-6.2-sol (medium)",
+        "requirements": 5,
+        "mandatory": 3,
+        "unknown": [],
+        "ungrounded": 0,
+        "validation": {
+          "droppedMatches": 0,
+          "downgraded": 1,
+          "ungrounded": 0,
+          "droppedTerms": 0
+        },
+        "requirementsDetail": [
+          {
+            "id": "R1",
+            "text": "C++",
+            "importance": "mandatory",
+            "kind": "technology",
+            "terms": [
+              "C++"
+            ],
+            "alternatives": [],
+            "years": null,
+            "known": true,
+            "grounded": true,
+            "matches": [
+              {
+                "ref": {
+                  "type": "experience",
+                  "id": "22222222-0000-0000-0000-000000000004",
+                  "label": "Avionics Lead",
+                  "text": "Avionics Lead Flight Computer and Telemetry Polytechnic Rocketry Team Student team; led a five-person avionics subteam for two competition seasons. C++, STM32, Python, LoRa, KiCad Led a 5-person avionics subteam through two competition seasons, owning the flight computer firmware and integration schedule Implemented an extended Kalman filter fusing barometer and IMU data for apogee detection, validated in simulation against 12 recorded flights Built a LoRa telemetry link and Python ground-station decoder that streamed altitude and state data at 10 Hz during launches Designed the flight computer's power and sensor board in KiCad with the electrical subteam"
+                },
+                "level": "mention_only",
+                "explanation": "C++ appears in the avionics project's technology list.",
+                "confidence": 1
+              },
+              {
+                "ref": {
+                  "type": "experience",
+                  "id": "22222222-0000-0000-0000-000000000001",
+                  "label": "Firmware Engineering Intern",
+                  "text": "Firmware Engineering Intern Firmware Engineering Intern Northern Avionics Inc. Eight-month internship on the flight-data recorder team, writing and testing STM32 firmware. C, C++, STM32, FreeRTOS, CAN, SPI, I2C, Python, pytest, Git, Jira Wrote DMA-driven SPI and I2C drivers in C for STM32F4 sensor boards under FreeRTOS, freeing about 18% of CPU time previously spent polling Designed a CAN message scheduler with priority queues that removed dropped frames at 1 Mbit/s bus load in bench tests Built a pytest-driven hardware-in-the-loop rig that flashed builds and replayed recorded CAN traffic, catching 6 regressions before release Profiled power draw with a bench supply and logic analyzer, then moved idle tasks to tickless sleep, extending logger runtime from 9 to 13 hours on the test battery Implemented a CRC-checked dual-bank bootloader update path and documented the recovery procedure for the test team Reviewed 40+ merge requests and added static analysis (cppcheck) to the team's GitLab CI pipeline"
+                },
+                "level": "mention_only",
+                "explanation": "C++ appears in the firmware internship's technology list.",
+                "confidence": 1
+              },
+              {
+                "ref": {
+                  "type": "experience",
+                  "id": "22222222-0000-0000-0000-000000000003",
+                  "label": "Teaching Assistant",
+                  "text": "Teaching Assistant Teaching Assistant, Data Structures and Algorithms Example Polytechnic University Part-time teaching assistant for a second-year course. Java, C++ Led weekly labs for 35 students on trees, graphs and hashing, and wrote autograder tests for 4 assignments"
+                },
+                "level": "mention_only",
+                "explanation": "C++ appears in the teaching assistant entry's technology list.",
+                "confidence": 1
+              }
+            ],
+            "gap": null,
+            "uncertainty": "The dated entries list C++, but no accomplishment identifies it as the implementation language.",
+            "action": "Keep C++ in the technology line for the avionics project (E4)."
+          },
+          {
+            "id": "R2",
+            "text": "ROS or ROS 2",
+            "importance": "mandatory",
+            "kind": "technology",
+            "terms": [
+              "ROS",
+              "ROS 2"
+            ],
+            "alternatives": [
+              [
+                "ROS",
+                "ROS 2"
+              ]
+            ],
+            "years": null,
+            "known": true,
+            "grounded": true,
+            "matches": [],
+            "gap": "The evidence contains no ROS or ROS 2 experience.",
+            "uncertainty": null,
+            "action": null
+          },
+          {
+            "id": "R3",
+            "text": "Sensor fusion or state estimation",
+            "importance": "mandatory",
+            "kind": "domain",
+            "terms": [
+              "Sensor fusion",
+              "state estimation"
+            ],
+            "alternatives": [
+              [
+                "Sensor fusion",
+                "state estimation"
+              ]
+            ],
+            "years": null,
+            "known": true,
+            "grounded": true,
+            "matches": [
+              {
+                "ref": {
+                  "type": "accomplishment",
+                  "id": "m12-rk-2",
+                  "label": "Implemented an extended Kalman filter fusing barometer and IMU data for apogee detection,  (Avionics Lead)",
+                  "text": "Implemented an extended Kalman filter fusing barometer and IMU data for apogee detection, validated in simulation against 12 recorded flights C++, STM32, Python, LoRa, KiCad"
+                },
+                "level": "contextual",
+                "explanation": "Implemented an extended Kalman filter that fused barometer and IMU data for apogee detection, validated in simulation against 12 recorded flights.",
+                "confidence": 1,
+                "downgraded": "the evidence does not contain the posting's term literally"
+              }
+            ],
+            "gap": null,
+            "uncertainty": null,
+            "action": "Use A15 as a sensor fusion bullet under the avionics project and retain the simulation validation detail."
+          },
+          {
+            "id": "R4",
+            "text": "Python",
+            "importance": "preferred",
+            "kind": "technology",
+            "terms": [
+              "Python"
+            ],
+            "alternatives": [],
+            "years": null,
+            "known": true,
+            "grounded": true,
+            "matches": [
+              {
+                "ref": {
+                  "type": "accomplishment",
+                  "id": "m12-rk-3",
+                  "label": "Built a LoRa telemetry link and Python ground-station decoder that streamed altitude and s (Avionics Lead)",
+                  "text": "Built a LoRa telemetry link and Python ground-station decoder that streamed altitude and state data at 10 Hz during launches C++, STM32, Python, LoRa, KiCad"
+                },
+                "level": "direct",
+                "explanation": "Built a Python ground-station decoder for a LoRa telemetry link that streamed altitude and state data at 10 Hz during launches.",
+                "confidence": 1
+              },
+              {
+                "ref": {
+                  "type": "accomplishment",
+                  "id": "m12-be-6",
+                  "label": "Wrote a Python ETL job that validated and loaded 2 million daily meter readings, flagging  (Software Developer Co-op)",
+                  "text": "Wrote a Python ETL job that validated and loaded 2 million daily meter readings, flagging malformed rows for review Python, FastAPI, PostgreSQL, Docker, GitHub Actions, AWS, Redis, Linux"
+                },
+                "level": "direct",
+                "explanation": "Wrote a Python ETL job that validated and loaded 2 million daily meter readings and flagged malformed rows.",
+                "confidence": 1
+              },
+              {
+                "ref": {
+                  "type": "accomplishment",
+                  "id": "m12-fw-3",
+                  "label": "Built a pytest-driven hardware-in-the-loop rig that flashed builds and replayed recorded C (Firmware Engineering Intern)",
+                  "text": "Built a pytest-driven hardware-in-the-loop rig that flashed builds and replayed recorded CAN traffic, catching 6 regressions before release C, C++, STM32, FreeRTOS, CAN, SPI, I2C, Python, pytest, Git, Jira"
+                },
+                "level": "contextual",
+                "explanation": "Built a pytest-driven hardware-in-the-loop rig that flashed builds and replayed recorded CAN traffic, catching 6 regressions before release.",
+                "confidence": 0.95
+              }
+            ],
+            "gap": null,
+            "uncertainty": null,
+            "action": "Feature the Python ground-station decoder from A16 under the avionics project."
+          },
+          {
+            "id": "R5",
+            "text": "Embedded Linux",
+            "importance": "preferred",
+            "kind": "technology",
+            "terms": [
+              "Embedded Linux"
+            ],
+            "alternatives": [],
+            "years": null,
+            "known": true,
+            "grounded": true,
+            "matches": [
+              {
+                "ref": {
+                  "type": "accomplishment",
+                  "id": "m12-fw-1",
+                  "label": "Wrote DMA-driven SPI and I2C drivers in C for STM32F4 sensor boards under FreeRTOS, freein (Firmware Engineering Intern)",
+                  "text": "Wrote DMA-driven SPI and I2C drivers in C for STM32F4 sensor boards under FreeRTOS, freeing about 18% of CPU time previously spent polling C, C++, STM32, FreeRTOS, CAN, SPI, I2C, Python, pytest, Git, Jira"
+                },
+                "level": "transferable",
+                "explanation": "Wrote DMA-driven C drivers for STM32F4 sensor boards under FreeRTOS, demonstrating embedded driver development.",
+                "confidence": 0.95
+              },
+              {
+                "ref": {
+                  "type": "accomplishment",
+                  "id": "m12-k8-1",
+                  "label": "Run a 3-node k3s cluster on Linux with Helm-managed services, Prometheus metrics and Grafa (Homelab Kubernetes Cluster)",
+                  "text": "Run a 3-node k3s cluster on Linux with Helm-managed services, Prometheus metrics and Grafana dashboards Kubernetes, k3s, Helm, Prometheus, Grafana, Linux, Bash, GitHub Actions"
+                },
+                "level": "transferable",
+                "explanation": "Runs a 3-node k3s home cluster on Linux, demonstrating Linux infrastructure experience.",
+                "confidence": 0.95
+              }
+            ],
+            "gap": null,
+            "uncertainty": "The evidence shows FreeRTOS firmware development and Linux cluster operation in separate settings. Embedded Linux work is unverified.",
+            "action": "Feature the STM32F4 and FreeRTOS driver work from A1 under the firmware internship."
+          }
+        ]
+      },
+      "generation": {
+        "pages": {
+          "initial": 1,
+          "final": 1,
+          "target": 1,
+          "basis": "measured",
+          "condensed": false,
+          "unresolved": null,
+          "fill": 0.91,
+          "fillBasis": "measured",
+          "fillStatus": "within_target"
+        },
+        "correction": {
+          "kind": null,
+          "status": "not_needed",
+          "reasons": []
+        },
+        "layout": {
+          "basis": "measured",
+          "freeLines": 4,
+          "remainingPx": 71,
+          "usablePx": 960,
+          "sections": [
+            {
+              "heading": "SUMMARY",
+              "share": 0.09
+            },
+            {
+              "heading": "EDUCATION",
+              "share": 0.08
+            },
+            {
+              "heading": "EXPERIENCE",
+              "share": 0.31
+            },
+            {
+              "heading": "PROJECTS",
+              "share": 0.28
+            },
+            {
+              "heading": "TECHNICAL SKILLS",
+              "share": 0.12
+            },
+            {
+              "heading": "AWARDS",
+              "share": 0.05
+            }
+          ],
+          "shortLastLines": 5,
+          "longBullets": 0,
+          "wrappedEntryRows": 0,
+          "orphanedHeadings": [],
+          "clippedItems": 0,
+          "overlappingItems": 0,
+          "status": "ok"
+        },
+        "retention": {
+          "counts": {
+            "included": 8,
+            "omitted_relevance": 4,
+            "omitted_space": 10,
+            "lost_in_revision": 0,
+            "lost_in_rendering": 0,
+            "not_planned_included": 3,
+            "planned": 8,
+            "inventory": 25
+          },
+          "strongDropped": [],
+          "capacityLines": 17
+        },
+        "blockingIssues": 0,
+        "ats": {
+          "v1Rendered": 82,
+          "contextualRendered": 62,
+          "note": "different rubrics; not comparable"
+        },
+        "usage": {
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "effort": "medium",
+          "mode": "professional",
+          "inputTokens": 15373,
+          "cachedInputTokens": 0,
+          "outputTokens": 3130,
+          "reasoningTokens": 886,
+          "durationMs": 47936,
+          "calls": 1,
+          "retries": 0,
+          "costUsd": 0,
+          "costNote": "Runs on your ChatGPT plan through Codex; no per-call charge.",
+          "cache": "miss"
+        },
+        "content": {
+          "kind": "resume",
+          "header": {
+            "name": "Riley Chen",
+            "headline": "Computer Engineering Student",
+            "email": "riley.chen@example.com",
+            "phone": "+1 587 555 0199",
+            "location": "Calgary, AB",
+            "links": [
+              {
+                "label": "GitHub",
+                "url": "https://github.com/rileychen-example"
+              }
+            ]
+          },
+          "summary": {
+            "text": "Computer engineering student with experience writing and testing STM32 firmware and using C++ on a student avionics team. Implemented an extended Kalman filter for apogee detection, validated it in simulation, and built a Python decoder for launch telemetry.",
+            "sourceIds": [
+              "exp:22222222-0000-0000-0000-000000000010",
+              "exp:22222222-0000-0000-0000-000000000001",
+              "exp:22222222-0000-0000-0000-000000000004",
+              "m12-rk-2",
+              "m12-rk-3"
+            ],
+            "origin": "ai"
+          },
+          "skills": [
+            {
+              "group": "Languages",
+              "items": [
+                "C++",
+                "Python",
+                "C",
+                "SQL"
+              ]
+            },
+            {
+              "group": "Embedded & Hardware",
+              "items": [
+                "STM32",
+                "FreeRTOS",
+                "CAN",
+                "SPI",
+                "I2C",
+                "LoRa"
+              ]
+            },
+            {
+              "group": "Testing & Data Tools",
+              "items": [
+                "pytest",
+                "PyTorch",
+                "PostgreSQL"
+              ]
+            },
+            {
+              "group": "Systems",
+              "items": [
+                "Linux",
+                "k3s"
+              ]
+            }
+          ],
+          "entries": [
+            {
+              "experienceId": "22222222-0000-0000-0000-000000000001",
+              "section": "experience",
+              "title": "Firmware Engineering Intern",
+              "organization": "Northern Avionics Inc.",
+              "location": "Calgary, AB",
+              "dates": "May 2025 – Dec. 2025",
+              "technologies": "C, C++, STM32, FreeRTOS, CAN, SPI",
+              "bullets": [
+                {
+                  "id": "b-f27e1e22",
+                  "text": "Built a pytest hardware-in-the-loop rig that flashed firmware builds and replayed recorded CAN traffic, catching 6 regressions before release",
+                  "sourceIds": [
+                    "m12-fw-3"
+                  ],
+                  "origin": "ai"
+                },
+                {
+                  "id": "b-d72cee19",
+                  "text": "Wrote DMA-driven SPI and I2C drivers in C for STM32F4 sensor boards under FreeRTOS, freeing about 18% of CPU time previously spent polling",
+                  "sourceIds": [
+                    "m12-fw-1"
+                  ],
+                  "origin": "ai"
+                },
+                {
+                  "id": "b-3fe88b99",
+                  "text": "Used priority queues to schedule CAN messages and eliminate dropped frames at 1 Mbit/s bus load in bench tests",
+                  "sourceIds": [
+                    "m12-fw-2"
+                  ],
+                  "origin": "ai"
+                }
+              ]
+            },
+            {
+              "experienceId": "22222222-0000-0000-0000-000000000002",
+              "section": "experience",
+              "title": "Software Developer Co-op",
+              "organization": "Prairie Grid Analytics",
+              "location": "Calgary, AB",
+              "dates": "Jan. 2024 – Aug. 2024",
+              "technologies": "Python, FastAPI, PostgreSQL, Docker, GitHub Actions, AWS",
+              "bullets": [
+                {
+                  "id": "b-656ef89e",
+                  "text": "Validated and loaded 2 million daily meter readings with a Python ETL job that flagged malformed rows",
+                  "sourceIds": [
+                    "m12-be-6"
+                  ],
+                  "origin": "ai"
+                },
+                {
+                  "id": "b-2a7603b0",
+                  "text": "Built FastAPI services with pagination and role-based access to PostgreSQL meter data for 3 customer portals",
+                  "sourceIds": [
+                    "m12-be-1"
+                  ],
+                  "origin": "ai"
+                }
+              ]
+            },
+            {
+              "experienceId": "22222222-0000-0000-0000-000000000003",
+              "section": "experience",
+              "title": "Teaching Assistant",
+              "organization": "Example Polytechnic University",
+              "location": "Calgary, AB",
+              "dates": "Sep. 2023 – Dec. 2023",
+              "technologies": "Java, C++",
+              "bullets": [
+                {
+                  "id": "b-m12-ta-1",
+                  "text": "Led weekly labs for 35 students on trees, graphs and hashing, and wrote autograder tests for 4 assignments",
+                  "sourceIds": [
+                    "m12-ta-1"
+                  ],
+                  "origin": "master"
+                }
+              ]
+            },
+            {
+              "experienceId": "22222222-0000-0000-0000-000000000004",
+              "section": "projects",
+              "title": "Avionics Lead",
+              "organization": "Polytechnic Rocketry Team",
+              "location": "Calgary, AB",
+              "dates": "Sep. 2023 – Apr. 2025",
+              "technologies": "C++, STM32, Python, LoRa, KiCad",
+              "bullets": [
+                {
+                  "id": "b-77670043",
+                  "text": "Implemented an extended Kalman filter that fused barometer and IMU data for apogee detection, validating it in simulation against 12 recorded flights",
+                  "sourceIds": [
+                    "m12-rk-2"
+                  ],
+                  "origin": "ai"
+                },
+                {
+                  "id": "b-3351cce9",
+                  "text": "Built a LoRa telemetry link and Python ground-station decoder to stream altitude and state data at 10 Hz during launches",
+                  "sourceIds": [
+                    "m12-rk-3"
+                  ],
+                  "origin": "ai"
+                },
+                {
+                  "id": "b-9d8e36eb",
+                  "text": "Led a 5-person avionics subteam through two competition seasons and owned flight computer firmware and integration scheduling",
+                  "sourceIds": [
+                    "m12-rk-1"
+                  ],
+                  "origin": "ai"
+                }
+              ]
+            },
+            {
+              "experienceId": "22222222-0000-0000-0000-000000000006",
+              "section": "projects",
+              "title": "Sensor Anomaly Detection",
+              "organization": "Machine Learning course project",
+              "location": "Calgary, AB",
+              "dates": "Jan. 2025 – Apr. 2025",
+              "technologies": "Python, PyTorch, scikit-learn, pandas, NumPy, SQL",
+              "bullets": [
+                {
+                  "id": "b-d08c2e97",
+                  "text": "Trained a PyTorch LSTM autoencoder on 400k sensor windows to flag faults, beating an isolation-forest baseline on F1 (0.81 vs 0.67)",
+                  "sourceIds": [
+                    "m12-ml-1"
+                  ],
+                  "origin": "ai"
+                }
+              ]
+            },
+            {
+              "experienceId": "22222222-0000-0000-0000-000000000007",
+              "section": "projects",
+              "title": "Homelab Kubernetes Cluster",
+              "organization": "Personal project",
+              "location": "Calgary, AB",
+              "dates": "Oct. 2024 – Present",
+              "technologies": "Kubernetes, k3s, Helm, Prometheus, Grafana, Linux",
+              "bullets": [
+                {
+                  "id": "b-f9796305",
+                  "text": "Ran a 3-node k3s cluster on Linux with Helm-managed services, Prometheus metrics and Grafana dashboards",
+                  "sourceIds": [
+                    "m12-k8-1"
+                  ],
+                  "origin": "ai"
+                }
+              ]
+            },
+            {
+              "experienceId": "22222222-0000-0000-0000-000000000010",
+              "section": "education",
+              "title": "BSc Computer Engineering",
+              "organization": "Example Polytechnic University",
+              "location": "Calgary, AB",
+              "dates": "Sep. 2022 – Apr. 2027 (expected)",
+              "technologies": "",
+              "bullets": []
+            }
+          ],
+          "awards": [
+            "Dean's Honour List, Example Polytechnic University (2023, 2024)"
+          ],
+          "sectionOrder": [
+            "summary",
+            "education",
+            "experience",
+            "projects",
+            "skills",
+            "awards"
+          ],
+          "pageLimit": 1
+        }
+      }
+    }
+  ]
+}

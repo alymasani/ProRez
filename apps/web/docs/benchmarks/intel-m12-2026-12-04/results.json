@@ -1,0 +1,2632 @@
+{
+ "startedAt": "2026-12-05T01:11:00.072Z",
+ "budget": 90,
+ "fixtures": "richBenchmarkEvidence (bench-m12-master-v1) + M12_POSTINGS",
+ "template": "jakes",
+ "pageTarget": 1,
+ "base": {
+  "m12-embedded": {
+   "ats": 68,
+   "mandatory": "2/4",
+   "genuineGaps": 2,
+   "missingSupported": 2,
+   "pages": 1,
+   "fill": 0.93,
+   "fillStatus": "within_target",
+   "fillBasis": "measured",
+   "freeLines": 3,
+   "clipped": 0,
+   "overlapping": 0,
+   "orphanedHeadings": [],
+   "blocking": [],
+   "warnings": 0,
+   "entries": 7,
+   "bullets": 11,
+   "avgBulletChars": 120,
+   "unusedVerified": 10,
+   "skills": 14
+  },
+  "m12-backend": {
+   "ats": 79,
+   "mandatory": "2/4",
+   "genuineGaps": 1,
+   "missingSupported": 1,
+   "pages": 1,
+   "fill": 0.95,
+   "fillStatus": "within_target",
+   "fillBasis": "measured",
+   "freeLines": 2,
+   "clipped": 0,
+   "overlapping": 0,
+   "orphanedHeadings": [],
+   "blocking": [],
+   "warnings": 0,
+   "entries": 7,
+   "bullets": 11,
+   "avgBulletChars": 121,
+   "unusedVerified": 10,
+   "skills": 13
+  },
+  "m12-mldata": {
+   "ats": 78,
+   "mandatory": "3/4",
+   "genuineGaps": 2,
+   "missingSupported": 0,
+   "pages": 1,
+   "fill": 0.93,
+   "fillStatus": "within_target",
+   "fillBasis": "measured",
+   "freeLines": 3,
+   "clipped": 0,
+   "overlapping": 0,
+   "orphanedHeadings": [],
+   "blocking": [],
+   "warnings": 0,
+   "entries": 7,
+   "bullets": 11,
+   "avgBulletChars": 119,
+   "unusedVerified": 10,
+   "skills": 14
+  },
+  "m12-devops": {
+   "ats": 86,
+   "mandatory": "4/5",
+   "genuineGaps": 1,
+   "missingSupported": 0,
+   "pages": 1,
+   "fill": 0.96,
+   "fillStatus": "within_target",
+   "fillBasis": "measured",
+   "freeLines": 2,
+   "clipped": 0,
+   "overlapping": 0,
+   "orphanedHeadings": [],
+   "blocking": [],
+   "warnings": 0,
+   "entries": 7,
+   "bullets": 12,
+   "avgBulletChars": 121,
+   "unusedVerified": 9,
+   "skills": 14
+  }
+ },
+ "documents": {
+  "m12-embedded/pre": {
+   "writer": "gpt-6.2-sol (medium)",
+   "pipeline": "pre-m12@4d2482c",
+   "ats": 81,
+   "mandatory": "3/4",
+   "genuineGaps": 2,
+   "missingSupported": 0,
+   "pages": 1,
+   "fill": 0.96,
+   "fillStatus": "within_target",
+   "fillBasis": "measured",
+   "freeLines": 2,
+   "clipped": 0,
+   "overlapping": 0,
+   "orphanedHeadings": [],
+   "blocking": [],
+   "warnings": 0,
+   "entries": 6,
+   "bullets": 15,
+   "avgBulletChars": 120,
+   "unusedVerified": 3,
+   "skills": 14
+  },
+  "m12-embedded/luna": {
+   "writer": "gpt-6-luna (medium)",
+   "pipeline": "post-m12",
+   "ats": 81,
+   "mandatory": "3/4",
+   "genuineGaps": 2,
+   "missingSupported": 0,
+   "pages": 1,
+   "fill": 0.88,
+   "fillStatus": "within_target",
+   "fillBasis": "measured",
+   "freeLines": 6,
+   "clipped": 0,
+   "overlapping": 0,
+   "orphanedHeadings": [],
+   "blocking": [],
+   "warnings": 0,
+   "entries": 5,
+   "bullets": 11,
+   "avgBulletChars": 120,
+   "unusedVerified": 5,
+   "skills": 10
+  },
+  "m12-embedded/sol": {
+   "writer": "gpt-6.2-sol (medium)",
+   "pipeline": "post-m12",
+   "ats": 79,
+   "mandatory": "3/4",
+   "genuineGaps": 2,
+   "missingSupported": 0,
+   "pages": 1,
+   "fill": 0.97,
+   "fillStatus": "full",
+   "fillBasis": "measured",
+   "freeLines": 1,
+   "clipped": 0,
+   "overlapping": 0,
+   "orphanedHeadings": [],
+   "blocking": [
+    "Device drivers is not in your skills or experience records."
+   ],
+   "warnings": 0,
+   "entries": 6,
+   "bullets": 13,
+   "avgBulletChars": 124,
+   "unusedVerified": 5,
+   "skills": 17
+  },
+  "m12-backend/pre": {
+   "writer": "gpt-6.2-sol (medium)",
+   "pipeline": "pre-m12@4d2482c",
+   "ats": 89,
+   "mandatory": "3/4",
+   "genuineGaps": 1,
+   "missingSupported": 0,
+   "pages": 1,
+   "fill": 0.79,
+   "fillStatus": "underfilled",
+   "fillBasis": "measured",
+   "freeLines": 10,
+   "clipped": 0,
+   "overlapping": 0,
+   "orphanedHeadings": [],
+   "blocking": [],
+   "warnings": 0,
+   "entries": 6,
+   "bullets": 11,
+   "avgBulletChars": 101,
+   "unusedVerified": 6,
+   "skills": 14
+  },
+  "m12-backend/luna": {
+   "writer": "gpt-6-luna (medium)",
+   "pipeline": "post-m12",
+   "ats": 90,
+   "mandatory": "3/4",
+   "genuineGaps": 1,
+   "missingSupported": 0,
+   "pages": 1,
+   "fill": 0.87,
+   "fillStatus": "within_target",
+   "fillBasis": "measured",
+   "freeLines": 6,
+   "clipped": 0,
+   "overlapping": 0,
+   "orphanedHeadings": [],
+   "blocking": [],
+   "warnings": 0,
+   "entries": 6,
+   "bullets": 14,
+   "avgBulletChars": 108,
+   "unusedVerified": 5,
+   "skills": 11
+  },
+  "m12-backend/sol": {
+   "writer": "gpt-6.2-sol (medium)",
+   "pipeline": "post-m12",
+   "ats": 89,
+   "mandatory": "3/4",
+   "genuineGaps": 1,
+   "missingSupported": 0,
+   "pages": 1,
+   "fill": 0.85,
+   "fillStatus": "within_target",
+   "fillBasis": "measured",
+   "freeLines": 8,
+   "clipped": 0,
+   "overlapping": 0,
+   "orphanedHeadings": [],
+   "blocking": [
+    "\"Amazon S3\" is not in your skills or experience records."
+   ],
+   "warnings": 0,
+   "entries": 5,
+   "bullets": 12,
+   "avgBulletChars": 113,
+   "unusedVerified": 3,
+   "skills": 21
+  },
+  "m12-mldata/pre": {
+   "writer": "gpt-6.2-sol (medium)",
+   "pipeline": "pre-m12@4d2482c",
+   "ats": 75,
+   "mandatory": "3/4",
+   "genuineGaps": 2,
+   "missingSupported": 0,
+   "pages": 1,
+   "fill": 0.96,
+   "fillStatus": "within_target",
+   "fillBasis": "measured",
+   "freeLines": 2,
+   "clipped": 0,
+   "overlapping": 0,
+   "orphanedHeadings": [],
+   "blocking": [],
+   "warnings": 0,
+   "entries": 6,
+   "bullets": 14,
+   "avgBulletChars": 118,
+   "unusedVerified": 4,
+   "skills": 11
+  },
+  "m12-mldata/luna": {
+   "writer": "gpt-6-luna (medium)",
+   "pipeline": "post-m12",
+   "ats": 75,
+   "mandatory": "3/4",
+   "genuineGaps": 2,
+   "missingSupported": 0,
+   "pages": 1,
+   "fill": 0.92,
+   "fillStatus": "within_target",
+   "fillBasis": "measured",
+   "freeLines": 4,
+   "clipped": 0,
+   "overlapping": 0,
+   "orphanedHeadings": [],
+   "blocking": [
+    "Data engineering is not in your skills or experience records."
+   ],
+   "warnings": 0,
+   "entries": 6,
+   "bullets": 12,
+   "avgBulletChars": 120,
+   "unusedVerified": 7,
+   "skills": 10
+  },
+  "m12-mldata/sol": {
+   "writer": "gpt-6.2-sol (medium)",
+   "pipeline": "post-m12",
+   "ats": 77,
+   "mandatory": "3/4",
+   "genuineGaps": 2,
+   "missingSupported": 0,
+   "pages": 1,
+   "fill": 0.98,
+   "fillStatus": "full",
+   "fillBasis": "measured",
+   "freeLines": 1,
+   "clipped": 0,
+   "overlapping": 0,
+   "orphanedHeadings": [],
+   "blocking": [],
+   "warnings": 0,
+   "entries": 6,
+   "bullets": 15,
+   "avgBulletChars": 118,
+   "unusedVerified": 4,
+   "skills": 13
+  },
+  "m12-devops/pre": {
+   "writer": "gpt-6.2-sol (medium)",
+   "pipeline": "pre-m12@4d2482c",
+   "ats": 83,
+   "mandatory": "4/5",
+   "genuineGaps": 1,
+   "missingSupported": 0,
+   "pages": 1,
+   "fill": 0.96,
+   "fillStatus": "within_target",
+   "fillBasis": "measured",
+   "freeLines": 2,
+   "clipped": 0,
+   "overlapping": 0,
+   "orphanedHeadings": [],
+   "blocking": [
+    "\"Amazon ECS\" is not in your skills or experience records.",
+    "\"Amazon S3\" is not in your skills or experience records.",
+    "\"Amazon CloudWatch\" is not in your skills or experience records."
+   ],
+   "warnings": 0,
+   "entries": 6,
+   "bullets": 14,
+   "avgBulletChars": 114,
+   "unusedVerified": 3,
+   "skills": 19
+  },
+  "m12-devops/luna": {
+   "writer": "gpt-6-luna (medium)",
+   "pipeline": "post-m12",
+   "ats": 79,
+   "mandatory": "4/5",
+   "genuineGaps": 1,
+   "missingSupported": 0,
+   "pages": 1,
+   "fill": 0.71,
+   "fillStatus": "underfilled",
+   "fillBasis": "measured",
+   "freeLines": 14,
+   "clipped": 0,
+   "overlapping": 0,
+   "orphanedHeadings": [],
+   "blocking": [],
+   "warnings": 0,
+   "entries": 5,
+   "bullets": 7,
+   "avgBulletChars": 108,
+   "unusedVerified": 8,
+   "skills": 12
+  },
+  "m12-devops/sol": {
+   "writer": "gpt-6.2-sol (medium)",
+   "pipeline": "post-m12",
+   "ats": 84,
+   "mandatory": "4/5",
+   "genuineGaps": 1,
+   "missingSupported": 0,
+   "pages": 1,
+   "fill": 0.96,
+   "fillStatus": "within_target",
+   "fillBasis": "measured",
+   "freeLines": 2,
+   "clipped": 0,
+   "overlapping": 0,
+   "orphanedHeadings": [],
+   "blocking": [
+    "\"Amazon ECS\" is not in your skills or experience records.",
+    "\"Amazon S3\" is not in your skills or experience records.",
+    "\"Amazon CloudWatch\" is not in your skills or experience records."
+   ],
+   "warnings": 0,
+   "entries": 6,
+   "bullets": 15,
+   "avgBulletChars": 109,
+   "unusedVerified": 2,
+   "skills": 22
+  }
+ },
+ "reviews": {
+  "m12-embedded/pre by luna": {
+   "hiring": 79,
+   "ats": 81,
+   "overall": 80,
+   "categories": {
+    "technical_depth": 4,
+    "ownership_judgment": 4,
+    "impact": 4,
+    "role_relevance": 4,
+    "writing_quality": 4,
+    "prioritization": 4,
+    "credibility": 4,
+    "information_density": 3,
+    "differentiation": 4,
+    "visual_presentation": 4
+   },
+   "recommendations": 1,
+   "dropped": 0,
+   "inputTokens": 15373,
+   "cachedInputTokens": 0,
+   "outputTokens": 2434,
+   "ms": 35672
+  },
+  "m12-embedded/luna by luna": {
+   "hiring": 75,
+   "ats": 81,
+   "overall": 77,
+   "categories": {
+    "technical_depth": 4,
+    "ownership_judgment": 4,
+    "impact": 4,
+    "role_relevance": 4,
+    "writing_quality": 4,
+    "prioritization": 3,
+    "credibility": 3,
+    "information_density": 3,
+    "differentiation": 4,
+    "visual_presentation": 4
+   },
+   "recommendations": 3,
+   "dropped": 0,
+   "inputTokens": 15185,
+   "cachedInputTokens": 0,
+   "outputTokens": 1713,
+   "ms": 33630
+  },
+  "m12-embedded/pre by sol": {
+   "hiring": 78,
+   "ats": 81,
+   "overall": 79,
+   "categories": {
+    "technical_depth": 4,
+    "ownership_judgment": 4,
+    "impact": 4,
+    "role_relevance": 4,
+    "writing_quality": 4,
+    "prioritization": 3,
+    "credibility": 4,
+    "information_density": 4,
+    "differentiation": 4,
+    "visual_presentation": 4
+   },
+   "recommendations": 5,
+   "dropped": 0,
+   "inputTokens": 17824,
+   "cachedInputTokens": 0,
+   "outputTokens": 6511,
+   "ms": 97861
+  },
+  "m12-embedded/luna by sol": {
+   "hiring": 79,
+   "ats": 81,
+   "overall": 80,
+   "categories": {
+    "technical_depth": 4,
+    "ownership_judgment": 4,
+    "impact": 4,
+    "role_relevance": 4,
+    "writing_quality": 4,
+    "prioritization": 4,
+    "credibility": 4,
+    "information_density": 3,
+    "differentiation": 4,
+    "visual_presentation": 4
+   },
+   "recommendations": 4,
+   "dropped": 0,
+   "inputTokens": 17636,
+   "cachedInputTokens": 0,
+   "outputTokens": 4334,
+   "ms": 74797
+  },
+  "m12-embedded/sol by luna": {
+   "hiring": 77,
+   "ats": 79,
+   "overall": 78,
+   "categories": {
+    "technical_depth": 4,
+    "ownership_judgment": 4,
+    "impact": 4,
+    "role_relevance": 4,
+    "writing_quality": 4,
+    "prioritization": 3,
+    "credibility": 4,
+    "information_density": 3,
+    "differentiation": 4,
+    "visual_presentation": 4
+   },
+   "recommendations": 4,
+   "dropped": 0,
+   "inputTokens": 15357,
+   "cachedInputTokens": 0,
+   "outputTokens": 2901,
+   "ms": 46742
+  },
+  "m12-backend/pre by luna": {
+   "hiring": 65,
+   "ats": 89,
+   "overall": 75,
+   "categories": {
+    "technical_depth": 3,
+    "ownership_judgment": 3,
+    "impact": 4,
+    "role_relevance": 4,
+    "writing_quality": 3,
+    "prioritization": 2,
+    "credibility": 4,
+    "information_density": 2,
+    "differentiation": 3,
+    "visual_presentation": 3
+   },
+   "recommendations": 4,
+   "dropped": 0,
+   "inputTokens": 15009,
+   "cachedInputTokens": 0,
+   "outputTokens": 2002,
+   "ms": 39856
+  },
+  "m12-embedded/sol by sol": {
+   "hiring": 77,
+   "ats": 79,
+   "overall": 78,
+   "categories": {
+    "technical_depth": 4,
+    "ownership_judgment": 4,
+    "impact": 4,
+    "role_relevance": 4,
+    "writing_quality": 4,
+    "prioritization": 3,
+    "credibility": 4,
+    "information_density": 3,
+    "differentiation": 4,
+    "visual_presentation": 4
+   },
+   "recommendations": 5,
+   "dropped": 0,
+   "inputTokens": 17808,
+   "cachedInputTokens": 0,
+   "outputTokens": 6467,
+   "ms": 97976
+  },
+  "m12-backend/pre by sol": {
+   "hiring": 75,
+   "ats": 89,
+   "overall": 81,
+   "categories": {
+    "technical_depth": 4,
+    "ownership_judgment": 4,
+    "impact": 4,
+    "role_relevance": 4,
+    "writing_quality": 4,
+    "prioritization": 3,
+    "credibility": 4,
+    "information_density": 2,
+    "differentiation": 4,
+    "visual_presentation": 3
+   },
+   "recommendations": 5,
+   "dropped": 0,
+   "inputTokens": 17460,
+   "cachedInputTokens": 0,
+   "outputTokens": 3899,
+   "ms": 69871
+  },
+  "m12-backend/luna by luna": {
+   "hiring": 74,
+   "ats": 90,
+   "overall": 80,
+   "categories": {
+    "technical_depth": 4,
+    "ownership_judgment": 3,
+    "impact": 4,
+    "role_relevance": 4,
+    "writing_quality": 4,
+    "prioritization": 3,
+    "credibility": 4,
+    "information_density": 3,
+    "differentiation": 3,
+    "visual_presentation": 4
+   },
+   "recommendations": 5,
+   "dropped": 0,
+   "inputTokens": 15170,
+   "cachedInputTokens": 0,
+   "outputTokens": 5373,
+   "ms": 74114
+  },
+  "m12-backend/luna by sol": {
+   "hiring": 77,
+   "ats": 90,
+   "overall": 82,
+   "categories": {
+    "technical_depth": 4,
+    "ownership_judgment": 4,
+    "impact": 4,
+    "role_relevance": 4,
+    "writing_quality": 4,
+    "prioritization": 3,
+    "credibility": 4,
+    "information_density": 3,
+    "differentiation": 4,
+    "visual_presentation": 4
+   },
+   "recommendations": 5,
+   "dropped": 0,
+   "inputTokens": 17621,
+   "cachedInputTokens": 0,
+   "outputTokens": 5464,
+   "ms": 87535
+  },
+  "m12-backend/sol by luna": {
+   "hiring": 70,
+   "ats": 89,
+   "overall": 78,
+   "categories": {
+    "technical_depth": 4,
+    "ownership_judgment": 3,
+    "impact": 4,
+    "role_relevance": 4,
+    "writing_quality": 3,
+    "prioritization": 3,
+    "credibility": 3,
+    "information_density": 3,
+    "differentiation": 3,
+    "visual_presentation": 4
+   },
+   "recommendations": 4,
+   "dropped": 0,
+   "inputTokens": 15059,
+   "cachedInputTokens": 0,
+   "outputTokens": 2117,
+   "ms": 40910
+  },
+  "m12-mldata/pre by luna": {
+   "hiring": 73,
+   "ats": 75,
+   "overall": 74,
+   "categories": {
+    "technical_depth": 4,
+    "ownership_judgment": 3,
+    "impact": 4,
+    "role_relevance": 4,
+    "writing_quality": 3,
+    "prioritization": 3,
+    "credibility": 4,
+    "information_density": 3,
+    "differentiation": 4,
+    "visual_presentation": 4
+   },
+   "recommendations": 5,
+   "dropped": 1,
+   "inputTokens": 15179,
+   "cachedInputTokens": 0,
+   "outputTokens": 2237,
+   "ms": 43672
+  },
+  "m12-backend/sol by sol": {
+   "hiring": 77,
+   "ats": 89,
+   "overall": 82,
+   "categories": {
+    "technical_depth": 4,
+    "ownership_judgment": 4,
+    "impact": 4,
+    "role_relevance": 4,
+    "writing_quality": 4,
+    "prioritization": 3,
+    "credibility": 4,
+    "information_density": 3,
+    "differentiation": 4,
+    "visual_presentation": 4
+   },
+   "recommendations": 4,
+   "dropped": 1,
+   "inputTokens": 17510,
+   "cachedInputTokens": 0,
+   "outputTokens": 3792,
+   "ms": 66875
+  },
+  "m12-mldata/luna by luna": {
+   "hiring": 71,
+   "ats": 75,
+   "overall": 73,
+   "categories": {
+    "technical_depth": 4,
+    "ownership_judgment": 3,
+    "impact": 4,
+    "role_relevance": 4,
+    "writing_quality": 3,
+    "prioritization": 3,
+    "credibility": 3,
+    "information_density": 3,
+    "differentiation": 4,
+    "visual_presentation": 4
+   },
+   "recommendations": 3,
+   "dropped": 1,
+   "inputTokens": 15176,
+   "cachedInputTokens": 8704,
+   "outputTokens": 3659,
+   "ms": 58874
+  },
+  "m12-mldata/pre by sol": {
+   "hiring": 75,
+   "ats": 75,
+   "overall": 75,
+   "categories": {
+    "technical_depth": 4,
+    "ownership_judgment": 4,
+    "impact": 4,
+    "role_relevance": 3,
+    "writing_quality": 4,
+    "prioritization": 3,
+    "credibility": 4,
+    "information_density": 4,
+    "differentiation": 4,
+    "visual_presentation": 4
+   },
+   "recommendations": 6,
+   "dropped": 0,
+   "inputTokens": 17630,
+   "cachedInputTokens": 0,
+   "outputTokens": 4951,
+   "ms": 81529
+  },
+  "m12-mldata/sol by luna": {
+   "hiring": 74,
+   "ats": 77,
+   "overall": 75,
+   "categories": {
+    "technical_depth": 4,
+    "ownership_judgment": 4,
+    "impact": 4,
+    "role_relevance": 4,
+    "writing_quality": 3,
+    "prioritization": 3,
+    "credibility": 4,
+    "information_density": 3,
+    "differentiation": 4,
+    "visual_presentation": 3
+   },
+   "recommendations": 3,
+   "dropped": 0,
+   "inputTokens": 15215,
+   "cachedInputTokens": 0,
+   "outputTokens": 1915,
+   "ms": 38080
+  },
+  "m12-mldata/luna by sol": {
+   "hiring": 72,
+   "ats": 75,
+   "overall": 73,
+   "categories": {
+    "technical_depth": 4,
+    "ownership_judgment": 4,
+    "impact": 4,
+    "role_relevance": 3,
+    "writing_quality": 3,
+    "prioritization": 3,
+    "credibility": 4,
+    "information_density": 3,
+    "differentiation": 4,
+    "visual_presentation": 4
+   },
+   "recommendations": 5,
+   "dropped": 0,
+   "inputTokens": 17627,
+   "cachedInputTokens": 0,
+   "outputTokens": 4238,
+   "ms": 72197
+  },
+  "m12-devops/pre by luna": {
+   "hiring": 77,
+   "ats": 83,
+   "overall": 79,
+   "categories": {
+    "technical_depth": 4,
+    "ownership_judgment": 4,
+    "impact": 4,
+    "role_relevance": 4,
+    "writing_quality": 4,
+    "prioritization": 3,
+    "credibility": 4,
+    "information_density": 3,
+    "differentiation": 4,
+    "visual_presentation": 4
+   },
+   "recommendations": 4,
+   "dropped": 0,
+   "inputTokens": 15235,
+   "cachedInputTokens": 8704,
+   "outputTokens": 2024,
+   "ms": 39379
+  },
+  "m12-mldata/sol by sol": {
+   "hiring": 71,
+   "ats": 77,
+   "overall": 73,
+   "categories": {
+    "technical_depth": 4,
+    "ownership_judgment": 4,
+    "impact": 4,
+    "role_relevance": 3,
+    "writing_quality": 3,
+    "prioritization": 3,
+    "credibility": 4,
+    "information_density": 3,
+    "differentiation": 4,
+    "visual_presentation": 3
+   },
+   "recommendations": 5,
+   "dropped": 0,
+   "inputTokens": 17666,
+   "cachedInputTokens": 0,
+   "outputTokens": 4870,
+   "ms": 81703
+  },
+  "m12-devops/luna by luna": {
+   "hiring": 60,
+   "ats": 79,
+   "overall": 68,
+   "categories": {
+    "technical_depth": 3,
+    "ownership_judgment": 3,
+    "impact": 3,
+    "role_relevance": 4,
+    "writing_quality": 3,
+    "prioritization": 2,
+    "credibility": 3,
+    "information_density": 2,
+    "differentiation": 3,
+    "visual_presentation": 3
+   },
+   "recommendations": 6,
+   "dropped": 0,
+   "inputTokens": 14958,
+   "cachedInputTokens": 0,
+   "outputTokens": 2364,
+   "ms": 45206
+  },
+  "m12-devops/pre by sol": {
+   "hiring": 77,
+   "ats": 83,
+   "overall": 79,
+   "categories": {
+    "technical_depth": 4,
+    "ownership_judgment": 4,
+    "impact": 4,
+    "role_relevance": 4,
+    "writing_quality": 4,
+    "prioritization": 3,
+    "credibility": 4,
+    "information_density": 3,
+    "differentiation": 4,
+    "visual_presentation": 4
+   },
+   "recommendations": 5,
+   "dropped": 0,
+   "inputTokens": 17686,
+   "cachedInputTokens": 0,
+   "outputTokens": 4889,
+   "ms": 79912
+  },
+  "m12-devops/sol by luna": {
+   "hiring": 78,
+   "ats": 84,
+   "overall": 80,
+   "categories": {
+    "technical_depth": 4,
+    "ownership_judgment": 4,
+    "impact": 4,
+    "role_relevance": 4,
+    "writing_quality": 4,
+    "prioritization": 3,
+    "credibility": 4,
+    "information_density": 4,
+    "differentiation": 4,
+    "visual_presentation": 4
+   },
+   "recommendations": 4,
+   "dropped": 0,
+   "inputTokens": 15263,
+   "cachedInputTokens": 0,
+   "outputTokens": 1926,
+   "ms": 37577
+  },
+  "m12-devops/luna by sol": {
+   "hiring": 70,
+   "ats": 79,
+   "overall": 74,
+   "categories": {
+    "technical_depth": 3,
+    "ownership_judgment": 3,
+    "impact": 4,
+    "role_relevance": 4,
+    "writing_quality": 4,
+    "prioritization": 3,
+    "credibility": 4,
+    "information_density": 2,
+    "differentiation": 4,
+    "visual_presentation": 3
+   },
+   "recommendations": 5,
+   "dropped": 0,
+   "inputTokens": 17409,
+   "cachedInputTokens": 0,
+   "outputTokens": 4784,
+   "ms": 81298
+  },
+  "m12-devops/sol by sol": {
+   "hiring": 78,
+   "ats": 84,
+   "overall": 80,
+   "categories": {
+    "technical_depth": 4,
+    "ownership_judgment": 4,
+    "impact": 4,
+    "role_relevance": 4,
+    "writing_quality": 4,
+    "prioritization": 3,
+    "credibility": 4,
+    "information_density": 4,
+    "differentiation": 4,
+    "visual_presentation": 4
+   },
+   "recommendations": 4,
+   "dropped": 0,
+   "inputTokens": 17714,
+   "cachedInputTokens": 0,
+   "outputTokens": 5136,
+   "ms": 81753
+  }
+ },
+ "repeatability": {
+  "m12-embedded/sol by luna": {
+   "first": {
+    "hiring": 77,
+    "ats": 79,
+    "overall": 78,
+    "categories": {
+     "technical_depth": 4,
+     "ownership_judgment": 4,
+     "impact": 4,
+     "role_relevance": 4,
+     "writing_quality": 4,
+     "prioritization": 3,
+     "credibility": 4,
+     "information_density": 3,
+     "differentiation": 4,
+     "visual_presentation": 4
+    },
+    "recommendations": 4,
+    "dropped": 0,
+    "inputTokens": 15357,
+    "cachedInputTokens": 0,
+    "outputTokens": 2901,
+    "ms": 46742
+   },
+   "second": {
+    "hiring": 77,
+    "ats": 79,
+    "overall": 78,
+    "categories": {
+     "technical_depth": 4,
+     "ownership_judgment": 4,
+     "impact": 4,
+     "role_relevance": 4,
+     "writing_quality": 4,
+     "prioritization": 3,
+     "credibility": 4,
+     "information_density": 3,
+     "differentiation": 4,
+     "visual_presentation": 4
+    },
+    "recommendations": 3,
+    "dropped": 0,
+    "inputTokens": 15357,
+    "cachedInputTokens": 0,
+    "outputTokens": 1806,
+    "ms": 35942
+   }
+  },
+  "m12-embedded/sol by sol": {
+   "first": {
+    "hiring": 77,
+    "ats": 79,
+    "overall": 78,
+    "categories": {
+     "technical_depth": 4,
+     "ownership_judgment": 4,
+     "impact": 4,
+     "role_relevance": 4,
+     "writing_quality": 4,
+     "prioritization": 3,
+     "credibility": 4,
+     "information_density": 3,
+     "differentiation": 4,
+     "visual_presentation": 4
+    },
+    "recommendations": 5,
+    "dropped": 0,
+    "inputTokens": 17808,
+    "cachedInputTokens": 0,
+    "outputTokens": 6467,
+    "ms": 97976
+   },
+   "second": {
+    "hiring": 77,
+    "ats": 79,
+    "overall": 78,
+    "categories": {
+     "technical_depth": 4,
+     "ownership_judgment": 4,
+     "impact": 4,
+     "role_relevance": 4,
+     "writing_quality": 4,
+     "prioritization": 3,
+     "credibility": 4,
+     "information_density": 3,
+     "differentiation": 4,
+     "visual_presentation": 4
+    },
+    "recommendations": 4,
+    "dropped": 0,
+    "inputTokens": 17808,
+    "cachedInputTokens": 0,
+    "outputTokens": 4486,
+    "ms": 72240
+   }
+  },
+  "m12-backend/sol by luna": {
+   "first": {
+    "hiring": 70,
+    "ats": 89,
+    "overall": 78,
+    "categories": {
+     "technical_depth": 4,
+     "ownership_judgment": 3,
+     "impact": 4,
+     "role_relevance": 4,
+     "writing_quality": 3,
+     "prioritization": 3,
+     "credibility": 3,
+     "information_density": 3,
+     "differentiation": 3,
+     "visual_presentation": 4
+    },
+    "recommendations": 4,
+    "dropped": 0,
+    "inputTokens": 15059,
+    "cachedInputTokens": 0,
+    "outputTokens": 2117,
+    "ms": 40910
+   },
+   "second": {
+    "hiring": 74,
+    "ats": 89,
+    "overall": 80,
+    "categories": {
+     "technical_depth": 4,
+     "ownership_judgment": 3,
+     "impact": 4,
+     "role_relevance": 4,
+     "writing_quality": 4,
+     "prioritization": 3,
+     "credibility": 4,
+     "information_density": 3,
+     "differentiation": 3,
+     "visual_presentation": 4
+    },
+    "recommendations": 4,
+    "dropped": 0,
+    "inputTokens": 15059,
+    "cachedInputTokens": 14848,
+    "outputTokens": 2261,
+    "ms": 44156
+   }
+  },
+  "m12-backend/sol by sol": {
+   "first": {
+    "hiring": 77,
+    "ats": 89,
+    "overall": 82,
+    "categories": {
+     "technical_depth": 4,
+     "ownership_judgment": 4,
+     "impact": 4,
+     "role_relevance": 4,
+     "writing_quality": 4,
+     "prioritization": 3,
+     "credibility": 4,
+     "information_density": 3,
+     "differentiation": 4,
+     "visual_presentation": 4
+    },
+    "recommendations": 4,
+    "dropped": 1,
+    "inputTokens": 17510,
+    "cachedInputTokens": 0,
+    "outputTokens": 3792,
+    "ms": 66875
+   },
+   "second": {
+    "hiring": 77,
+    "ats": 89,
+    "overall": 82,
+    "categories": {
+     "technical_depth": 4,
+     "ownership_judgment": 4,
+     "impact": 4,
+     "role_relevance": 4,
+     "writing_quality": 4,
+     "prioritization": 3,
+     "credibility": 4,
+     "information_density": 3,
+     "differentiation": 4,
+     "visual_presentation": 4
+    },
+    "recommendations": 4,
+    "dropped": 0,
+    "inputTokens": 17510,
+    "cachedInputTokens": 0,
+    "outputTokens": 4250,
+    "ms": 72041
+   }
+  }
+ },
+ "applyLoop": {
+  "m12-embedded/luna": {
+   "applied": [
+    "Name the flight-data recorder and surface verified firmware qualifications",
+    "Specify that the runtime gain was measured on the logger",
+    "Recover Docker ownership and add the Python validation example"
+   ],
+   "before": {
+    "hiring": 79,
+    "ats": 81,
+    "overall": 80,
+    "categories": {
+     "technical_depth": 4,
+     "ownership_judgment": 4,
+     "impact": 4,
+     "role_relevance": 4,
+     "writing_quality": 4,
+     "prioritization": 4,
+     "credibility": 4,
+     "information_density": 3,
+     "differentiation": 4,
+     "visual_presentation": 4
+    },
+    "recommendations": 4,
+    "dropped": 0,
+    "inputTokens": 17636,
+    "cachedInputTokens": 0,
+    "outputTokens": 4334,
+    "ms": 74797
+   },
+   "after": {
+    "hiring": 78,
+    "ats": 79,
+    "overall": 78,
+    "categories": {
+     "technical_depth": 4,
+     "ownership_judgment": 4,
+     "impact": 4,
+     "role_relevance": 4,
+     "writing_quality": 4,
+     "prioritization": 3,
+     "credibility": 4,
+     "information_density": 4,
+     "differentiation": 4,
+     "visual_presentation": 4
+    },
+    "recommendations": 4,
+    "dropped": 0,
+    "inputTokens": 17669,
+    "cachedInputTokens": 0,
+    "outputTokens": 4353,
+    "ms": 71920
+   },
+   "metricsAfter": {
+    "ats": 79,
+    "mandatory": "3/4",
+    "genuineGaps": 2,
+    "missingSupported": 0,
+    "pages": 1,
+    "fill": 0.92,
+    "fillStatus": "within_target",
+    "fillBasis": "measured",
+    "freeLines": 4,
+    "clipped": 0,
+    "overlapping": 0,
+    "orphanedHeadings": [],
+    "blocking": [],
+    "warnings": 0,
+    "entries": 5,
+    "bullets": 12,
+    "avgBulletChars": 123,
+    "unusedVerified": 4,
+    "skills": 12
+   },
+   "comparison": [
+    {
+     "label": "ATS Compatibility",
+     "before": 81,
+     "after": 79,
+     "delta": -2,
+     "verdict": "regressed",
+     "noise": 0
+    },
+    {
+     "label": "Hiring Manager Review",
+     "before": 79,
+     "after": 78,
+     "delta": -1,
+     "verdict": "within_noise",
+     "noise": 4
+    },
+    {
+     "label": "Overall Resume Score",
+     "before": 80,
+     "after": 78,
+     "delta": -2,
+     "verdict": "within_noise",
+     "noise": 3
+    }
+   ]
+  },
+  "m12-embedded/sol": {
+   "applied": [
+    "Show flight-computer ownership and reclaim the dashboard space",
+    "Name the recorder team and tie Python to firmware verification",
+    "Describe 1 Mbit/s as the CAN bit rate"
+   ],
+   "before": {
+    "hiring": 77,
+    "ats": 79,
+    "overall": 78,
+    "categories": {
+     "technical_depth": 4,
+     "ownership_judgment": 4,
+     "impact": 4,
+     "role_relevance": 4,
+     "writing_quality": 4,
+     "prioritization": 3,
+     "credibility": 4,
+     "information_density": 3,
+     "differentiation": 4,
+     "visual_presentation": 4
+    },
+    "recommendations": 5,
+    "dropped": 0,
+    "inputTokens": 17808,
+    "cachedInputTokens": 0,
+    "outputTokens": 6467,
+    "ms": 97976
+   },
+   "after": {
+    "hiring": 81,
+    "ats": 77,
+    "overall": 79,
+    "categories": {
+     "technical_depth": 4,
+     "ownership_judgment": 4,
+     "impact": 4,
+     "role_relevance": 4,
+     "writing_quality": 4,
+     "prioritization": 4,
+     "credibility": 4,
+     "information_density": 4,
+     "differentiation": 5,
+     "visual_presentation": 4
+    },
+    "recommendations": 5,
+    "dropped": 0,
+    "inputTokens": 17739,
+    "cachedInputTokens": 0,
+    "outputTokens": 5429,
+    "ms": 85233
+   },
+   "metricsAfter": {
+    "ats": 77,
+    "mandatory": "3/4",
+    "genuineGaps": 2,
+    "missingSupported": 0,
+    "pages": 1,
+    "fill": 0.93,
+    "fillStatus": "within_target",
+    "fillBasis": "measured",
+    "freeLines": 3,
+    "clipped": 0,
+    "overlapping": 0,
+    "orphanedHeadings": [],
+    "blocking": [
+     "Device drivers is not in your skills or experience records."
+    ],
+    "warnings": 0,
+    "entries": 5,
+    "bullets": 12,
+    "avgBulletChars": 127,
+    "unusedVerified": 4,
+    "skills": 17
+   },
+   "comparison": [
+    {
+     "label": "ATS Compatibility",
+     "before": 79,
+     "after": 77,
+     "delta": -2,
+     "verdict": "regressed",
+     "noise": 0
+    },
+    {
+     "label": "Hiring Manager Review",
+     "before": 77,
+     "after": 81,
+     "delta": 4,
+     "verdict": "within_noise",
+     "noise": 4
+    },
+    {
+     "label": "Overall Resume Score",
+     "before": 78,
+     "after": 79,
+     "delta": 1,
+     "verdict": "within_noise",
+     "noise": 3
+    }
+   ]
+  }
+ },
+ "letters": {
+  "m12-embedded/luna by luna": {
+   "score": 73,
+   "categories": {
+    "alignment": 4,
+    "persuasiveness": 4,
+    "evidence": 4,
+    "authenticity": 3,
+    "writing_quality": 4,
+    "complements_resume": 2,
+    "structure": 4
+   },
+   "words": 205,
+   "pages": {
+    "count": 1,
+    "basis": "measured"
+   },
+   "checksPassed": 4,
+   "checks": 6,
+   "factual": {
+    "blocking": 1,
+    "warnings": 0
+   },
+   "recommendations": 2,
+   "usage": {
+    "input": 13414,
+    "cached": 0,
+    "output": 1103,
+    "ms": 24601
+   }
+  },
+  "m12-embedded/luna by sol": {
+   "score": 69,
+   "categories": {
+    "alignment": 4,
+    "persuasiveness": 4,
+    "evidence": 4,
+    "authenticity": 3,
+    "writing_quality": 3,
+    "complements_resume": 2,
+    "structure": 3
+   },
+   "words": 205,
+   "pages": {
+    "count": 1,
+    "basis": "measured"
+   },
+   "checksPassed": 4,
+   "checks": 6,
+   "factual": {
+    "blocking": 1,
+    "warnings": 0
+   },
+   "recommendations": 4,
+   "usage": {
+    "input": 15702,
+    "cached": 0,
+    "output": 2923,
+    "ms": 50130
+   }
+  },
+  "m12-embedded/sol by luna": {
+   "score": 76,
+   "categories": {
+    "alignment": 4,
+    "persuasiveness": 4,
+    "evidence": 4,
+    "authenticity": 4,
+    "writing_quality": 4,
+    "complements_resume": 2,
+    "structure": 4
+   },
+   "words": 236,
+   "pages": {
+    "count": 1,
+    "basis": "measured"
+   },
+   "checksPassed": 5,
+   "checks": 6,
+   "factual": {
+    "blocking": 1,
+    "warnings": 0
+   },
+   "recommendations": 1,
+   "usage": {
+    "input": 13479,
+    "cached": 0,
+    "output": 851,
+    "ms": 19153
+   }
+  },
+  "m12-embedded/sol by sol": {
+   "score": 71,
+   "categories": {
+    "alignment": 4,
+    "persuasiveness": 4,
+    "evidence": 4,
+    "authenticity": 3,
+    "writing_quality": 3,
+    "complements_resume": 3,
+    "structure": 3
+   },
+   "words": 236,
+   "pages": {
+    "count": 1,
+    "basis": "measured"
+   },
+   "checksPassed": 5,
+   "checks": 6,
+   "factual": {
+    "blocking": 1,
+    "warnings": 0
+   },
+   "recommendations": 4,
+   "usage": {
+    "input": 15767,
+    "cached": 0,
+    "output": 2806,
+    "ms": 49809
+   }
+  },
+  "m12-backend/luna by luna": {
+   "score": 54,
+   "categories": {
+    "alignment": 3,
+    "persuasiveness": 3,
+    "evidence": 3,
+    "authenticity": 3,
+    "writing_quality": 2,
+    "complements_resume": 2,
+    "structure": 2
+   },
+   "words": 193,
+   "pages": {
+    "count": 1,
+    "basis": "measured"
+   },
+   "checksPassed": 4,
+   "checks": 6,
+   "factual": {
+    "blocking": 0,
+    "warnings": 1
+   },
+   "recommendations": 3,
+   "usage": {
+    "input": 13255,
+    "cached": 0,
+    "output": 1023,
+    "ms": 21424
+   }
+  },
+  "m12-backend/luna by sol": {
+   "score": 56,
+   "categories": {
+    "alignment": 3,
+    "persuasiveness": 3,
+    "evidence": 3,
+    "authenticity": 3,
+    "writing_quality": 2,
+    "complements_resume": 2,
+    "structure": 3
+   },
+   "words": 193,
+   "pages": {
+    "count": 1,
+    "basis": "measured"
+   },
+   "checksPassed": 4,
+   "checks": 6,
+   "factual": {
+    "blocking": 0,
+    "warnings": 1
+   },
+   "recommendations": 4,
+   "usage": {
+    "input": 15543,
+    "cached": 0,
+    "output": 3922,
+    "ms": 60212
+   }
+  },
+  "m12-backend/sol by luna": {
+   "score": 56,
+   "categories": {
+    "alignment": 3,
+    "persuasiveness": 3,
+    "evidence": 3,
+    "authenticity": 3,
+    "writing_quality": 2,
+    "complements_resume": 2,
+    "structure": 3
+   },
+   "words": 262,
+   "pages": {
+    "count": 1,
+    "basis": "measured"
+   },
+   "checksPassed": 5,
+   "checks": 6,
+   "factual": {
+    "blocking": 0,
+    "warnings": 0
+   },
+   "recommendations": 3,
+   "usage": {
+    "input": 13280,
+    "cached": 0,
+    "output": 1068,
+    "ms": 22495
+   }
+  },
+  "m12-backend/sol by sol": {
+   "score": 54,
+   "categories": {
+    "alignment": 3,
+    "persuasiveness": 3,
+    "evidence": 3,
+    "authenticity": 3,
+    "writing_quality": 1,
+    "complements_resume": 3,
+    "structure": 2
+   },
+   "words": 262,
+   "pages": {
+    "count": 1,
+    "basis": "measured"
+   },
+   "checksPassed": 5,
+   "checks": 6,
+   "factual": {
+    "blocking": 0,
+    "warnings": 0
+   },
+   "recommendations": 4,
+   "usage": {
+    "input": 15568,
+    "cached": 0,
+    "output": 3107,
+    "ms": 49678
+   }
+  }
+ },
+ "solHigh": {
+  "m12-embedded/sol by sol-high": {
+   "hiring": 80,
+   "ats": 79,
+   "overall": 80,
+   "categories": {
+    "technical_depth": 4,
+    "ownership_judgment": 4,
+    "impact": 5,
+    "role_relevance": 4,
+    "writing_quality": 4,
+    "prioritization": 3,
+    "credibility": 4,
+    "information_density": 3,
+    "differentiation": 4,
+    "visual_presentation": 4
+   },
+   "recommendations": 5,
+   "dropped": 0,
+   "inputTokens": 17808,
+   "cachedInputTokens": 0,
+   "outputTokens": 12072,
+   "ms": 152773
+  },
+  "m12-backend/luna by sol-high": {
+   "hiring": 75,
+   "ats": 90,
+   "overall": 81,
+   "categories": {
+    "technical_depth": 4,
+    "ownership_judgment": 4,
+    "impact": 4,
+    "role_relevance": 4,
+    "writing_quality": 3,
+    "prioritization": 3,
+    "credibility": 4,
+    "information_density": 3,
+    "differentiation": 4,
+    "visual_presentation": 4
+   },
+   "recommendations": 6,
+   "dropped": 0,
+   "inputTokens": 17621,
+   "cachedInputTokens": 0,
+   "outputTokens": 10406,
+   "ms": 138688
+  }
+ },
+ "calls": 65,
+ "stopped": null,
+ "finishedAt": "2026-12-05T01:45:40.378Z",
+ "log": [
+  {
+   "step": "gen",
+   "key": "m12-embedded/luna",
+   "ok": true,
+   "ms": 30937,
+   "usage": [
+    {
+     "model": "gpt-6-luna",
+     "inputTokens": 13308,
+     "cachedInputTokens": 0,
+     "outputTokens": 1884,
+     "reasoningTokens": 470,
+     "latencyMs": 29475
+    }
+   ]
+  },
+  {
+   "step": "gen",
+   "key": "m12-backend/luna",
+   "ok": true,
+   "ms": 56666,
+   "usage": [
+    {
+     "model": "gpt-6-luna",
+     "inputTokens": 13168,
+     "cachedInputTokens": 0,
+     "outputTokens": 1793,
+     "reasoningTokens": 483,
+     "latencyMs": 26498
+    },
+    {
+     "model": "gpt-6-luna",
+     "inputTokens": 13651,
+     "cachedInputTokens": 0,
+     "outputTokens": 1951,
+     "reasoningTokens": 487,
+     "latencyMs": 29061
+    }
+   ]
+  },
+  {
+   "step": "gen",
+   "key": "m12-embedded/sol",
+   "ok": true,
+   "ms": 111071,
+   "usage": [
+    {
+     "model": "gpt-6.2-sol",
+     "inputTokens": 15466,
+     "cachedInputTokens": 9856,
+     "outputTokens": 4390,
+     "reasoningTokens": 1601,
+     "latencyMs": 58492
+    },
+    {
+     "model": "gpt-6.2-sol",
+     "inputTokens": 15860,
+     "cachedInputTokens": 0,
+     "outputTokens": 2967,
+     "reasoningTokens": 691,
+     "latencyMs": 50398
+    }
+   ]
+  },
+  {
+   "step": "gen",
+   "key": "m12-mldata/luna",
+   "ok": true,
+   "ms": 20516,
+   "usage": [
+    {
+     "model": "gpt-6-luna",
+     "inputTokens": 13125,
+     "cachedInputTokens": 0,
+     "outputTokens": 984,
+     "reasoningTokens": 0,
+     "latencyMs": 20073
+    }
+   ]
+  },
+  {
+   "step": "gen",
+   "key": "m12-backend/sol",
+   "ok": true,
+   "ms": 55481,
+   "usage": [
+    {
+     "model": "gpt-6.2-sol",
+     "inputTokens": 15326,
+     "cachedInputTokens": 0,
+     "outputTokens": 3881,
+     "reasoningTokens": 1299,
+     "latencyMs": 54828
+    }
+   ]
+  },
+  {
+   "step": "gen",
+   "key": "m12-devops/luna",
+   "ok": true,
+   "ms": 42683,
+   "usage": [
+    {
+     "model": "gpt-6-luna",
+     "inputTokens": 13220,
+     "cachedInputTokens": 0,
+     "outputTokens": 849,
+     "reasoningTokens": 0,
+     "latencyMs": 18745
+    },
+    {
+     "model": "gpt-6-luna",
+     "inputTokens": 13644,
+     "cachedInputTokens": 0,
+     "outputTokens": 1048,
+     "reasoningTokens": 0,
+     "latencyMs": 23197
+    }
+   ]
+  },
+  {
+   "step": "gen",
+   "key": "m12-mldata/sol",
+   "ok": true,
+   "ms": 104141,
+   "usage": [
+    {
+     "model": "gpt-6.2-sol",
+     "inputTokens": 15283,
+     "cachedInputTokens": 0,
+     "outputTokens": 3701,
+     "reasoningTokens": 1214,
+     "latencyMs": 52575
+    },
+    {
+     "model": "gpt-6.2-sol",
+     "inputTokens": 15779,
+     "cachedInputTokens": 0,
+     "outputTokens": 3313,
+     "reasoningTokens": 900,
+     "latencyMs": 50574
+    }
+   ]
+  },
+  {
+   "step": "gen",
+   "key": "m12-devops/sol",
+   "ok": true,
+   "ms": 92214,
+   "usage": [
+    {
+     "model": "gpt-6.2-sol",
+     "inputTokens": 15378,
+     "cachedInputTokens": 0,
+     "outputTokens": 3572,
+     "reasoningTokens": 1110,
+     "latencyMs": 52151
+    },
+    {
+     "model": "gpt-6.2-sol",
+     "inputTokens": 15899,
+     "cachedInputTokens": 0,
+     "outputTokens": 2170,
+     "reasoningTokens": 318,
+     "latencyMs": 39382
+    }
+   ]
+  },
+  {
+   "step": "review",
+   "key": "m12-embedded/pre by luna",
+   "ok": true,
+   "ms": 35672,
+   "usage": [
+    {
+     "model": "gpt-6-luna",
+     "inputTokens": 15373,
+     "cachedInputTokens": 0,
+     "outputTokens": 2434,
+     "reasoningTokens": 613,
+     "latencyMs": 35359
+    }
+   ]
+  },
+  {
+   "step": "review",
+   "key": "m12-embedded/luna by luna",
+   "ok": true,
+   "ms": 33630,
+   "usage": [
+    {
+     "model": "gpt-6-luna",
+     "inputTokens": 15185,
+     "cachedInputTokens": 0,
+     "outputTokens": 1713,
+     "reasoningTokens": 0,
+     "latencyMs": 33305
+    }
+   ]
+  },
+  {
+   "step": "review",
+   "key": "m12-embedded/pre by sol",
+   "ok": true,
+   "ms": 97862,
+   "usage": [
+    {
+     "model": "gpt-6.2-sol",
+     "inputTokens": 17824,
+     "cachedInputTokens": 0,
+     "outputTokens": 6511,
+     "reasoningTokens": 1779,
+     "latencyMs": 97500
+    }
+   ]
+  },
+  {
+   "step": "review",
+   "key": "m12-embedded/luna by sol",
+   "ok": true,
+   "ms": 74797,
+   "usage": [
+    {
+     "model": "gpt-6.2-sol",
+     "inputTokens": 17636,
+     "cachedInputTokens": 0,
+     "outputTokens": 4334,
+     "reasoningTokens": 746,
+     "latencyMs": 74516
+    }
+   ]
+  },
+  {
+   "step": "review",
+   "key": "m12-embedded/sol by luna",
+   "ok": true,
+   "ms": 46742,
+   "usage": [
+    {
+     "model": "gpt-6-luna",
+     "inputTokens": 15357,
+     "cachedInputTokens": 0,
+     "outputTokens": 2901,
+     "reasoningTokens": 504,
+     "latencyMs": 46086
+    }
+   ]
+  },
+  {
+   "step": "review",
+   "key": "m12-backend/pre by luna",
+   "ok": true,
+   "ms": 39856,
+   "usage": [
+    {
+     "model": "gpt-6-luna",
+     "inputTokens": 15009,
+     "cachedInputTokens": 0,
+     "outputTokens": 2002,
+     "reasoningTokens": 0,
+     "latencyMs": 39587
+    }
+   ]
+  },
+  {
+   "step": "review",
+   "key": "m12-embedded/sol by sol",
+   "ok": true,
+   "ms": 97976,
+   "usage": [
+    {
+     "model": "gpt-6.2-sol",
+     "inputTokens": 17808,
+     "cachedInputTokens": 0,
+     "outputTokens": 6467,
+     "reasoningTokens": 1718,
+     "latencyMs": 97690
+    }
+   ]
+  },
+  {
+   "step": "review",
+   "key": "m12-backend/pre by sol",
+   "ok": true,
+   "ms": 69871,
+   "usage": [
+    {
+     "model": "gpt-6.2-sol",
+     "inputTokens": 17460,
+     "cachedInputTokens": 0,
+     "outputTokens": 3899,
+     "reasoningTokens": 542,
+     "latencyMs": 69549
+    }
+   ]
+  },
+  {
+   "step": "review",
+   "key": "m12-backend/luna by luna",
+   "ok": true,
+   "ms": 74114,
+   "usage": [
+    {
+     "model": "gpt-6-luna",
+     "inputTokens": 15170,
+     "cachedInputTokens": 0,
+     "outputTokens": 5373,
+     "reasoningTokens": 1425,
+     "latencyMs": 73812
+    }
+   ]
+  },
+  {
+   "step": "review",
+   "key": "m12-backend/luna by sol",
+   "ok": true,
+   "ms": 87535,
+   "usage": [
+    {
+     "model": "gpt-6.2-sol",
+     "inputTokens": 17621,
+     "cachedInputTokens": 0,
+     "outputTokens": 5464,
+     "reasoningTokens": 1249,
+     "latencyMs": 87242
+    }
+   ]
+  },
+  {
+   "step": "review",
+   "key": "m12-backend/sol by luna",
+   "ok": true,
+   "ms": 40910,
+   "usage": [
+    {
+     "model": "gpt-6-luna",
+     "inputTokens": 15059,
+     "cachedInputTokens": 0,
+     "outputTokens": 2117,
+     "reasoningTokens": 0,
+     "latencyMs": 40563
+    }
+   ]
+  },
+  {
+   "step": "review",
+   "key": "m12-mldata/pre by luna",
+   "ok": true,
+   "ms": 43672,
+   "usage": [
+    {
+     "model": "gpt-6-luna",
+     "inputTokens": 15179,
+     "cachedInputTokens": 0,
+     "outputTokens": 2237,
+     "reasoningTokens": 0,
+     "latencyMs": 43341
+    }
+   ]
+  },
+  {
+   "step": "review",
+   "key": "m12-backend/sol by sol",
+   "ok": true,
+   "ms": 66875,
+   "usage": [
+    {
+     "model": "gpt-6.2-sol",
+     "inputTokens": 17510,
+     "cachedInputTokens": 0,
+     "outputTokens": 3792,
+     "reasoningTokens": 618,
+     "latencyMs": 66523
+    }
+   ]
+  },
+  {
+   "step": "review",
+   "key": "m12-mldata/luna by luna",
+   "ok": true,
+   "ms": 58874,
+   "usage": [
+    {
+     "model": "gpt-6-luna",
+     "inputTokens": 15176,
+     "cachedInputTokens": 8704,
+     "outputTokens": 3659,
+     "reasoningTokens": 619,
+     "latencyMs": 58586
+    }
+   ]
+  },
+  {
+   "step": "review",
+   "key": "m12-mldata/pre by sol",
+   "ok": true,
+   "ms": 81529,
+   "usage": [
+    {
+     "model": "gpt-6.2-sol",
+     "inputTokens": 17630,
+     "cachedInputTokens": 0,
+     "outputTokens": 4951,
+     "reasoningTokens": 1034,
+     "latencyMs": 81245
+    }
+   ]
+  },
+  {
+   "step": "review",
+   "key": "m12-mldata/sol by luna",
+   "ok": true,
+   "ms": 38080,
+   "usage": [
+    {
+     "model": "gpt-6-luna",
+     "inputTokens": 15215,
+     "cachedInputTokens": 0,
+     "outputTokens": 1915,
+     "reasoningTokens": 0,
+     "latencyMs": 37780
+    }
+   ]
+  },
+  {
+   "step": "review",
+   "key": "m12-mldata/luna by sol",
+   "ok": true,
+   "ms": 72197,
+   "usage": [
+    {
+     "model": "gpt-6.2-sol",
+     "inputTokens": 17627,
+     "cachedInputTokens": 0,
+     "outputTokens": 4238,
+     "reasoningTokens": 775,
+     "latencyMs": 71912
+    }
+   ]
+  },
+  {
+   "step": "review",
+   "key": "m12-devops/pre by luna",
+   "ok": true,
+   "ms": 39379,
+   "usage": [
+    {
+     "model": "gpt-6-luna",
+     "inputTokens": 15235,
+     "cachedInputTokens": 8704,
+     "outputTokens": 2024,
+     "reasoningTokens": 0,
+     "latencyMs": 39046
+    }
+   ]
+  },
+  {
+   "step": "review",
+   "key": "m12-mldata/sol by sol",
+   "ok": true,
+   "ms": 81703,
+   "usage": [
+    {
+     "model": "gpt-6.2-sol",
+     "inputTokens": 17666,
+     "cachedInputTokens": 0,
+     "outputTokens": 4870,
+     "reasoningTokens": 1034,
+     "latencyMs": 81345
+    }
+   ]
+  },
+  {
+   "step": "review",
+   "key": "m12-devops/luna by luna",
+   "ok": true,
+   "ms": 45206,
+   "usage": [
+    {
+     "model": "gpt-6-luna",
+     "inputTokens": 14958,
+     "cachedInputTokens": 0,
+     "outputTokens": 2364,
+     "reasoningTokens": 0,
+     "latencyMs": 44935
+    }
+   ]
+  },
+  {
+   "step": "review",
+   "key": "m12-devops/pre by sol",
+   "ok": true,
+   "ms": 79912,
+   "usage": [
+    {
+     "model": "gpt-6.2-sol",
+     "inputTokens": 17686,
+     "cachedInputTokens": 0,
+     "outputTokens": 4889,
+     "reasoningTokens": 1034,
+     "latencyMs": 79560
+    }
+   ]
+  },
+  {
+   "step": "review",
+   "key": "m12-devops/sol by luna",
+   "ok": true,
+   "ms": 37577,
+   "usage": [
+    {
+     "model": "gpt-6-luna",
+     "inputTokens": 15263,
+     "cachedInputTokens": 0,
+     "outputTokens": 1926,
+     "reasoningTokens": 0,
+     "latencyMs": 37264
+    }
+   ]
+  },
+  {
+   "step": "review",
+   "key": "m12-devops/luna by sol",
+   "ok": true,
+   "ms": 81298,
+   "usage": [
+    {
+     "model": "gpt-6.2-sol",
+     "inputTokens": 17409,
+     "cachedInputTokens": 0,
+     "outputTokens": 4784,
+     "reasoningTokens": 865,
+     "latencyMs": 81008
+    }
+   ]
+  },
+  {
+   "step": "review",
+   "key": "m12-devops/sol by sol",
+   "ok": true,
+   "ms": 81753,
+   "usage": [
+    {
+     "model": "gpt-6.2-sol",
+     "inputTokens": 17714,
+     "cachedInputTokens": 0,
+     "outputTokens": 5136,
+     "reasoningTokens": 1229,
+     "latencyMs": 81286
+    }
+   ]
+  },
+  {
+   "step": "judge",
+   "key": "m12-embedded by luna",
+   "ok": true,
+   "ms": 10871,
+   "usage": [
+    {
+     "model": "gpt-6-luna",
+     "inputTokens": 12877,
+     "cachedInputTokens": 0,
+     "outputTokens": 461,
+     "reasoningTokens": 0,
+     "latencyMs": 10863
+    }
+   ]
+  },
+  {
+   "step": "judge",
+   "key": "m12-embedded by sol",
+   "ok": true,
+   "ms": 21728,
+   "usage": [
+    {
+     "model": "gpt-6.2-sol",
+     "inputTokens": 15039,
+     "cachedInputTokens": 0,
+     "outputTokens": 1199,
+     "reasoningTokens": 283,
+     "latencyMs": 21726
+    }
+   ]
+  },
+  {
+   "step": "judge",
+   "key": "m12-backend by luna",
+   "ok": true,
+   "ms": 11901,
+   "usage": [
+    {
+     "model": "gpt-6-luna",
+     "inputTokens": 12591,
+     "cachedInputTokens": 0,
+     "outputTokens": 447,
+     "reasoningTokens": 0,
+     "latencyMs": 11900
+    }
+   ]
+  },
+  {
+   "step": "judge",
+   "key": "m12-mldata by luna",
+   "ok": true,
+   "ms": 17584,
+   "usage": [
+    {
+     "model": "gpt-6-luna",
+     "inputTokens": 12844,
+     "cachedInputTokens": 0,
+     "outputTokens": 1153,
+     "reasoningTokens": 347,
+     "latencyMs": 17582
+    }
+   ]
+  },
+  {
+   "step": "judge",
+   "key": "m12-backend by sol",
+   "ok": true,
+   "ms": 19318,
+   "usage": [
+    {
+     "model": "gpt-6.2-sol",
+     "inputTokens": 14753,
+     "cachedInputTokens": 0,
+     "outputTokens": 949,
+     "reasoningTokens": 137,
+     "latencyMs": 19317
+    }
+   ]
+  },
+  {
+   "step": "judge",
+   "key": "m12-devops by luna",
+   "ok": true,
+   "ms": 11069,
+   "usage": [
+    {
+     "model": "gpt-6-luna",
+     "inputTokens": 12713,
+     "cachedInputTokens": 7296,
+     "outputTokens": 458,
+     "reasoningTokens": 0,
+     "latencyMs": 11067
+    }
+   ]
+  },
+  {
+   "step": "judge",
+   "key": "m12-mldata by sol",
+   "ok": true,
+   "ms": 21307,
+   "usage": [
+    {
+     "model": "gpt-6.2-sol",
+     "inputTokens": 15006,
+     "cachedInputTokens": 0,
+     "outputTokens": 1136,
+     "reasoningTokens": 203,
+     "latencyMs": 21306
+    }
+   ]
+  },
+  {
+   "step": "judge",
+   "key": "m12-devops by sol",
+   "ok": true,
+   "ms": 25469,
+   "usage": [
+    {
+     "model": "gpt-6.2-sol",
+     "inputTokens": 14875,
+     "cachedInputTokens": 0,
+     "outputTokens": 1423,
+     "reasoningTokens": 283,
+     "latencyMs": 25468
+    }
+   ]
+  },
+  {
+   "step": "review",
+   "key": "m12-embedded/sol by luna-repeat",
+   "ok": true,
+   "ms": 35942,
+   "usage": [
+    {
+     "model": "gpt-6-luna",
+     "inputTokens": 15357,
+     "cachedInputTokens": 0,
+     "outputTokens": 1806,
+     "reasoningTokens": 0,
+     "latencyMs": 35412
+    }
+   ]
+  },
+  {
+   "step": "review",
+   "key": "m12-embedded/sol by sol-repeat",
+   "ok": true,
+   "ms": 72240,
+   "usage": [
+    {
+     "model": "gpt-6.2-sol",
+     "inputTokens": 17808,
+     "cachedInputTokens": 0,
+     "outputTokens": 4486,
+     "reasoningTokens": 1019,
+     "latencyMs": 71740
+    }
+   ]
+  },
+  {
+   "step": "review",
+   "key": "m12-backend/sol by luna-repeat",
+   "ok": true,
+   "ms": 44156,
+   "usage": [
+    {
+     "model": "gpt-6-luna",
+     "inputTokens": 15059,
+     "cachedInputTokens": 14848,
+     "outputTokens": 2261,
+     "reasoningTokens": 0,
+     "latencyMs": 43825
+    }
+   ]
+  },
+  {
+   "step": "review",
+   "key": "m12-backend/sol by sol-repeat",
+   "ok": true,
+   "ms": 72041,
+   "usage": [
+    {
+     "model": "gpt-6.2-sol",
+     "inputTokens": 17510,
+     "cachedInputTokens": 0,
+     "outputTokens": 4250,
+     "reasoningTokens": 799,
+     "latencyMs": 71706
+    }
+   ]
+  },
+  {
+   "step": "review",
+   "key": "m12-embedded/luna by sol-applied",
+   "ok": true,
+   "ms": 71920,
+   "usage": [
+    {
+     "model": "gpt-6.2-sol",
+     "inputTokens": 17669,
+     "cachedInputTokens": 0,
+     "outputTokens": 4353,
+     "reasoningTokens": 909,
+     "latencyMs": 71625
+    }
+   ]
+  },
+  {
+   "step": "review",
+   "key": "m12-embedded/sol by sol-applied",
+   "ok": true,
+   "ms": 85233,
+   "usage": [
+    {
+     "model": "gpt-6.2-sol",
+     "inputTokens": 17739,
+     "cachedInputTokens": 0,
+     "outputTokens": 5429,
+     "reasoningTokens": 1325,
+     "latencyMs": 84957
+    }
+   ]
+  },
+  {
+   "step": "letter",
+   "key": "m12-embedded/luna",
+   "ok": true,
+   "ms": 13987,
+   "usage": [
+    {
+     "model": "gpt-6-luna",
+     "inputTokens": 12616,
+     "cachedInputTokens": 0,
+     "outputTokens": 891,
+     "reasoningTokens": 269,
+     "latencyMs": 13983
+    }
+   ]
+  },
+  {
+   "step": "letter-review",
+   "key": "m12-embedded/luna by luna",
+   "ok": true,
+   "ms": 24601,
+   "usage": [
+    {
+     "model": "gpt-6-luna",
+     "inputTokens": 13414,
+     "cachedInputTokens": 0,
+     "outputTokens": 1103,
+     "reasoningTokens": 0,
+     "latencyMs": 24406
+    }
+   ]
+  },
+  {
+   "step": "letter-review",
+   "key": "m12-embedded/luna by sol",
+   "ok": true,
+   "ms": 50130,
+   "usage": [
+    {
+     "model": "gpt-6.2-sol",
+     "inputTokens": 15702,
+     "cachedInputTokens": 0,
+     "outputTokens": 2923,
+     "reasoningTokens": 564,
+     "latencyMs": 49922
+    }
+   ]
+  },
+  {
+   "step": "letter",
+   "key": "m12-embedded/sol",
+   "ok": true,
+   "ms": 14738,
+   "usage": [
+    {
+     "model": "gpt-6.2-sol",
+     "inputTokens": 14801,
+     "cachedInputTokens": 0,
+     "outputTokens": 706,
+     "reasoningTokens": 138,
+     "latencyMs": 14731
+    }
+   ]
+  },
+  {
+   "step": "letter-review",
+   "key": "m12-embedded/sol by luna",
+   "ok": true,
+   "ms": 19153,
+   "usage": [
+    {
+     "model": "gpt-6-luna",
+     "inputTokens": 13479,
+     "cachedInputTokens": 0,
+     "outputTokens": 851,
+     "reasoningTokens": 0,
+     "latencyMs": 18896
+    }
+   ]
+  },
+  {
+   "step": "letter-review",
+   "key": "m12-embedded/sol by sol",
+   "ok": true,
+   "ms": 49809,
+   "usage": [
+    {
+     "model": "gpt-6.2-sol",
+     "inputTokens": 15767,
+     "cachedInputTokens": 0,
+     "outputTokens": 2806,
+     "reasoningTokens": 475,
+     "latencyMs": 49565
+    }
+   ]
+  },
+  {
+   "step": "letter",
+   "key": "m12-backend/luna",
+   "ok": true,
+   "ms": 8022,
+   "usage": [
+    {
+     "model": "gpt-6-luna",
+     "inputTokens": 12560,
+     "cachedInputTokens": 0,
+     "outputTokens": 301,
+     "reasoningTokens": 0,
+     "latencyMs": 8016
+    }
+   ]
+  },
+  {
+   "step": "letter-review",
+   "key": "m12-backend/luna by luna",
+   "ok": true,
+   "ms": 21424,
+   "usage": [
+    {
+     "model": "gpt-6-luna",
+     "inputTokens": 13255,
+     "cachedInputTokens": 0,
+     "outputTokens": 1023,
+     "reasoningTokens": 0,
+     "latencyMs": 21186
+    }
+   ]
+  },
+  {
+   "step": "letter-review",
+   "key": "m12-backend/luna by sol",
+   "ok": true,
+   "ms": 60212,
+   "usage": [
+    {
+     "model": "gpt-6.2-sol",
+     "inputTokens": 15543,
+     "cachedInputTokens": 0,
+     "outputTokens": 3922,
+     "reasoningTokens": 1081,
+     "latencyMs": 59942
+    }
+   ]
+  },
+  {
+   "step": "letter",
+   "key": "m12-backend/sol",
+   "ok": true,
+   "ms": 14399,
+   "usage": [
+    {
+     "model": "gpt-6.2-sol",
+     "inputTokens": 14571,
+     "cachedInputTokens": 0,
+     "outputTokens": 679,
+     "reasoningTokens": 98,
+     "latencyMs": 14393
+    }
+   ]
+  },
+  {
+   "step": "letter-review",
+   "key": "m12-backend/sol by luna",
+   "ok": true,
+   "ms": 22495,
+   "usage": [
+    {
+     "model": "gpt-6-luna",
+     "inputTokens": 13280,
+     "cachedInputTokens": 0,
+     "outputTokens": 1068,
+     "reasoningTokens": 0,
+     "latencyMs": 22246
+    }
+   ]
+  },
+  {
+   "step": "letter-review",
+   "key": "m12-backend/sol by sol",
+   "ok": true,
+   "ms": 49678,
+   "usage": [
+    {
+     "model": "gpt-6.2-sol",
+     "inputTokens": 15568,
+     "cachedInputTokens": 0,
+     "outputTokens": 3107,
+     "reasoningTokens": 769,
+     "latencyMs": 49430
+    }
+   ]
+  },
+  {
+   "step": "review",
+   "key": "m12-embedded/sol by sol-high-high",
+   "ok": true,
+   "ms": 152773,
+   "usage": [
+    {
+     "model": "gpt-6.2-sol",
+     "inputTokens": 17808,
+     "cachedInputTokens": 0,
+     "outputTokens": 12072,
+     "reasoningTokens": 4579,
+     "latencyMs": 152417
+    }
+   ]
+  },
+  {
+   "step": "review",
+   "key": "m12-backend/luna by sol-high-high",
+   "ok": true,
+   "ms": 138688,
+   "usage": [
+    {
+     "model": "gpt-6.2-sol",
+     "inputTokens": 17621,
+     "cachedInputTokens": 0,
+     "outputTokens": 10406,
+     "reasoningTokens": 3624,
+     "latencyMs": 138383
+    }
+   ]
+  }
+ ]
+}

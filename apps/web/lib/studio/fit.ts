@@ -9,13 +9,15 @@
  */
 import type { ResumeContent } from "./content";
 import { resumeBlocks, TEMPLATES, DEFAULT_TEMPLATE, type TemplateId } from "./render";
+import { TEMPLATE_SPECS, textScale, toFormat as fmtOf, type Layout } from "./format";
+export type { Layout } from "./format";
 
 /**
  * Heights in px measured from the previous element's bottom to this element's
  * bottom (so the gap above an element belongs to it), for one-line blocks;
  * `*Line` is each additional wrapped line. `cpl` = characters per line.
  */
-interface Metrics {
+export interface Metrics {
   h1: number; contact: number; h2: number; entry1: number; entry2: number;
   liFirst: number; li: number; liLine: number;
   skill: number; skillLine: number; para: number; paraLine: number;
@@ -37,27 +39,53 @@ const METRICS: Record<TemplateId, Metrics> = {
 const PAGE_H = 1056;
 const inches = (v: string) => parseFloat(v) * 96;
 /** Top and bottom print margins (px) from a CSS margin shorthand such as "0.45in 0.5in 0.4in". */
-function verticalMargins(template: TemplateId): { top: number; bottom: number } {
-  const p = TEMPLATES[template].margins.resume.trim().split(/\s+/);
+function verticalMargins(layout: Layout): { top: number; bottom: number } {
+  const f = fmtOf(layout);
+  const p = TEMPLATES[f.template].margins.resume.trim().split(/\s+/);
   const top = inches(p[0]);
   const bottom = inches(p.length >= 3 ? p[2] : p[0]);
-  return { top, bottom };
+  return { top: top * f.marginScale, bottom: bottom * f.marginScale };
+}
+
+/**
+ * Calibrated metrics adjusted for format settings (estimate): heights scale with text size and
+ * line spacing, gaps with the spacing settings, characters per line inversely with text size and
+ * with the change in text width from margins.
+ */
+export function metricsFor(layout: Layout): Metrics {
+  const f = fmtOf(layout);
+  const base = METRICS[f.template];
+  const k = textScale(f);
+  if (k === 1 && f.lineSpacing === 1 && f.marginScale === 1 && f.sectionSpacing === 1 && f.bulletSpacing === 1) return base;
+  const spec = TEMPLATE_SPECS[f.template];
+  const width = 8.5 - spec.resumeMarginsIn.left - spec.resumeMarginsIn.right;
+  const widthK = (8.5 - (spec.resumeMarginsIn.left + spec.resumeMarginsIn.right) * f.marginScale) / width;
+  const v = k * f.lineSpacing, c = widthK / k;
+  const px = (pt: number) => (pt * 96) / 72;
+  const secExtra = px((spec.sectionGapPt + spec.headingGapPt) * k * (f.sectionSpacing - 1));
+  const bulExtra = px(spec.bulletGapPt * k * (f.bulletSpacing - 1));
+  return {
+    h1: base.h1 * k, contact: base.contact * v, h2: base.h2 * k + secExtra, entry1: base.entry1 * v, entry2: base.entry2 * v,
+    liFirst: base.liFirst * v + bulExtra, li: base.li * v + bulExtra, liLine: base.liLine * v, skill: base.skill * v, skillLine: base.skillLine * v,
+    para: base.para * v, paraLine: base.paraLine * v, cpl: base.cpl * c, skillCpl: base.skillCpl * c, paraCpl: base.paraCpl * c, contactCpl: base.contactCpl * c,
+  };
 }
 
 const lines = (len: number, cpl: number) => Math.max(1, Math.ceil(len / cpl));
 
 /** Estimated printed content height in px (one continuous column, no page breaks). */
-export function estimateHeight(content: ResumeContent, template: TemplateId = DEFAULT_TEMPLATE): number {
-  const m = METRICS[template];
+export function estimateHeight(content: ResumeContent, layout: Layout = DEFAULT_TEMPLATE): number {
+  const m = metricsFor(layout);
   let h = 0;
   let inList = false;
-  for (const b of resumeBlocks(content)) {
+  for (const b of resumeBlocks(content, { technologies: fmtOf(layout).technologies })) {
     if (b.t !== "bullet") inList = false;
     switch (b.t) {
       case "name": h += m.h1; break;
       case "contact": h += m.contact + (lines(b.parts.join(" | ").length, m.contactCpl) - 1) * m.paraLine; break;
       case "heading": h += m.h2; break;
-      case "entry": h += b.subLeft || b.subRight ? m.entry2 : m.entry1; break;
+      // Long technology lists wrap since M13 (no truncation): extra lines on the title or sub row.
+      case "entry": h += (b.subLeft || b.subRight ? m.entry2 : m.entry1) + (lines(b.left.length + b.leftTail.length + b.right.length + 6, m.cpl) - 1 + lines(b.subLeft.length + b.subRight.length + 4, m.cpl) - 1) * m.paraLine; break;
       case "bullet": h += (inList ? m.li : m.liFirst) + (lines(b.text.length, m.cpl) - 1) * m.liLine; inList = true; break;
       case "skill": h += m.skill + (lines(b.label.length + 2 + b.text.length, m.skillCpl) - 1) * m.skillLine; break;
       case "para": h += m.para + (lines(b.text.length, m.paraCpl) - 1) * m.paraLine; break;
@@ -68,16 +96,16 @@ export function estimateHeight(content: ResumeContent, template: TemplateId = DE
 }
 
 /** Usable height for `pages` pages; later pages lose some space to keep-together page breaks. */
-export function pageBudget(pages: number, template: TemplateId = DEFAULT_TEMPLATE): number {
-  const { top, bottom } = verticalMargins(template);
+export function pageBudget(pages: number, layout: Layout = DEFAULT_TEMPLATE): number {
+  const { top, bottom } = verticalMargins(layout);
   const usable = PAGE_H - top - bottom;
   // ~1.5% (about one line) safety on estimation error; 40 px per extra page for keep-together breaks.
   return usable * pages * 0.985 - (pages - 1) * 40;
 }
 
-export function estimatePages(content: ResumeContent, template: TemplateId = DEFAULT_TEMPLATE): number {
-  const h = estimateHeight(content, template);
-  for (let p = 1; p < 6; p++) if (h <= pageBudget(p, template)) return p;
+export function estimatePages(content: ResumeContent, layout: Layout = DEFAULT_TEMPLATE): number {
+  const h = estimateHeight(content, layout);
+  for (let p = 1; p < 6; p++) if (h <= pageBudget(p, layout)) return p;
   return 6;
 }
 
@@ -90,7 +118,7 @@ export interface FitResult { content: ResumeContent; removedBullets: number; rem
  * beyond the first two can be dropped last. Locked entries and sections are
  * never touched. Returns `fits: false` if that is not enough.
  */
-export function fitResumeToPages(content: ResumeContent, template: TemplateId = DEFAULT_TEMPLATE, pages: number = content.pageLimit, budgetPx?: number): FitResult {
+export function fitResumeToPages(content: ResumeContent, template: Layout = DEFAULT_TEMPLATE, pages: number = content.pageLimit, budgetPx?: number): FitResult {
   // budgetPx: an explicit height budget, e.g. calibrated against a measured render that disagrees with the estimate.
   const budget = budgetPx ?? pageBudget(pages, template);
   let c: ResumeContent = { ...content, entries: content.entries.map((e) => ({ ...e, bullets: [...e.bullets] })) };
@@ -124,4 +152,19 @@ export function fitResumeToPages(content: ResumeContent, template: TemplateId = 
     break;
   }
   return { content: c, removedBullets, removedEntries, fits: estimateHeight(c, template) <= budget };
+}
+
+/**
+ * Space planning for generation (M12D, estimate): how many lines of bullets fit
+ * in `pages` pages at a target fill, after the parts the writer does not
+ * control (header, summary, skills, education, the current entries' header
+ * rows). Also the cost in lines of one more entry's header row.
+ */
+export function bulletLineCapacity(content: ResumeContent, template: Layout = DEFAULT_TEMPLATE, pages: number = content.pageLimit, fill = 0.92): { lines: number; entryHeaderLines: number; charsPerLine: number } {
+  const m = metricsFor(template);
+  const { top, bottom } = verticalMargins(template);
+  const usable = (PAGE_H - top - bottom) * pages - (pages - 1) * 40;
+  const bare: ResumeContent = { ...content, entries: content.entries.map((e) => ({ ...e, bullets: [] })) };
+  const avail = usable * fill - estimateHeight(bare, template);
+  return { lines: Math.max(0, Math.floor(avail / m.liLine)), entryHeaderLines: Math.max(1, Math.round(m.entry2 / m.liLine)), charsPerLine: m.cpl };
 }

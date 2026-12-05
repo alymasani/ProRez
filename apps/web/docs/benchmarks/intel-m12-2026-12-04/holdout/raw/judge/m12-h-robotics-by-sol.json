@@ -1,0 +1,60 @@
+{
+ "posting": "m12-h-robotics",
+ "judge": "gpt-6.2-sol (medium)",
+ "value": {
+  "documents": [
+   {
+    "label": "A",
+    "scores": {
+     "role_relevance": 3,
+     "technical_depth": 4,
+     "ownership_judgment": 4,
+     "impact_specificity": 5,
+     "credibility": 3,
+     "writing_quality": 4,
+     "information_density": 4
+    },
+    "unsupported_claims": [
+     "The summary describes the sensor-fusion system as simulated. The record supports an implemented filter that was validated in simulation.",
+     "The Calgary, AB header and repeated Calgary locations are unverified."
+    ],
+    "strongest": "The avionics bullets show firmware and schedule ownership for a five-person team, with an extended Kalman filter validated against 12 recorded flights and live telemetry at 10 Hz.",
+    "weakest": "The summary blurs what was implemented and what was simulated. The anomaly detection and Raft entries add measured results but dilute the robotics focus."
+   },
+   {
+    "label": "B",
+    "scores": {
+     "role_relevance": 3,
+     "technical_depth": 4,
+     "ownership_judgment": 4,
+     "impact_specificity": 5,
+     "credibility": 4,
+     "writing_quality": 5,
+     "information_density": 5
+    },
+    "unsupported_claims": [
+     "The Calgary, AB header and repeated Calgary locations are unverified."
+    ],
+    "strongest": "Leads the avionics entry with the extended Kalman filter, names both sensor inputs and the 12-flight validation set, and quantifies live telemetry at 10 Hz.",
+    "weakest": "ROS or ROS 2 is absent, and the Linux skills entry gives no project context or evidence of embedded Linux."
+   }
+  ],
+  "ranking": [
+   "B",
+   "A"
+  ],
+  "margin": "slight",
+  "rationale": "B describes the filter and its validation more precisely and gives the relevant avionics work greater prominence. Both show C++, sensor fusion, Python, and measured firmware results. Both lack verified ROS or ROS 2 experience, leaving a mandatory requirement unmet. B lists verified general Linux experience, while embedded Linux remains unverified."
+ },
+ "usage": {
+  "provider": "codex",
+  "model": "gpt-6.2-sol",
+  "inputTokens": 14023,
+  "outputTokens": 920,
+  "cachedInputTokens": 0,
+  "reasoningTokens": 219,
+  "latencyMs": 17528,
+  "costUsd": 0,
+  "costNote": "Runs on your ChatGPT plan through Codex; no per-call charge."
+ }
+}

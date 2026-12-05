@@ -1,0 +1,284 @@
+{
+ "ok": true,
+ "posting": "m12-mldata",
+ "writer": "gpt-6.2-sol (medium)",
+ "pipeline": "pre-m12@4d2482c",
+ "promptVersion": "resume-generate-v1",
+ "content": {
+  "kind": "resume",
+  "header": {
+   "name": "Riley Chen",
+   "headline": "Computer Engineering Student",
+   "email": "riley.chen@example.com",
+   "phone": "+1 587 555 0199",
+   "location": "Calgary, AB",
+   "links": [
+    {
+     "label": "GitHub",
+     "url": "https://github.com/rileychen-example"
+    }
+   ]
+  },
+  "summary": {
+   "text": "Computer engineering student with co-op experience building data services for utility customers. Wrote a Python ETL job to validate meter readings and trained a PyTorch model to detect faults in industrial sensor data as part of a machine learning course project.",
+   "sourceIds": [
+    "exp:22222222-0000-0000-0000-000000000010",
+    "exp:22222222-0000-0000-0000-000000000002",
+    "m12-be-6",
+    "exp:22222222-0000-0000-0000-000000000006",
+    "m12-ml-1"
+   ],
+   "origin": "ai"
+  },
+  "skills": [
+   {
+    "group": "Languages",
+    "items": [
+     "Python",
+     "SQL"
+    ]
+   },
+   {
+    "group": "Machine Learning & Data Analysis",
+    "items": [
+     "PyTorch",
+     "pandas",
+     "NumPy",
+     "scikit-learn"
+    ]
+   },
+   {
+    "group": "Databases & Cloud",
+    "items": [
+     "PostgreSQL",
+     "AWS",
+     "Docker"
+    ]
+   },
+   {
+    "group": "Testing & CI",
+    "items": [
+     "pytest",
+     "GitHub Actions"
+    ]
+   }
+  ],
+  "entries": [
+   {
+    "experienceId": "22222222-0000-0000-0000-000000000002",
+    "section": "experience",
+    "title": "Software Developer Co-op",
+    "organization": "Prairie Grid Analytics",
+    "location": "Calgary, AB",
+    "dates": "Jan. 2024 – Aug. 2024",
+    "technologies": "Python, FastAPI, PostgreSQL, Docker, GitHub Actions, AWS",
+    "bullets": [
+     {
+      "id": "b-485c6174",
+      "text": "Wrote a Python ETL job that validated and loaded 2 million daily meter readings, flagging malformed rows for review",
+      "sourceIds": [
+       "m12-be-6"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-1a0f7808",
+      "text": "Rewrote PostgreSQL reporting queries with composite indexes and materialized views, cutting p95 dashboard load time from 4.2 s to 0.9 s",
+      "sourceIds": [
+       "exp:22222222-0000-0000-0000-000000000002",
+       "m12-be-2"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-5e79eabf",
+      "text": "Deployed services to AWS ECS with S3-backed exports and CloudWatch alarms and wrote the team's on-call runbook",
+      "sourceIds": [
+       "m12-be-4"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-db3c74b7",
+      "text": "Built FastAPI services that exposed PostgreSQL meter readings to 3 customer portals with pagination and role-based access",
+      "sourceIds": [
+       "m12-be-1"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-f1a1d32a",
+      "text": "Containerized 4 services with Docker and configured GitHub Actions to run unit and integration tests on every pull request",
+      "sourceIds": [
+       "m12-be-3"
+      ],
+      "origin": "ai"
+     }
+    ]
+   },
+   {
+    "experienceId": "22222222-0000-0000-0000-000000000001",
+    "section": "experience",
+    "title": "Firmware Engineering Intern",
+    "organization": "Northern Avionics Inc.",
+    "location": "Calgary, AB",
+    "dates": "May 2025 – Dec. 2025",
+    "technologies": "C, C++, STM32, FreeRTOS, CAN, SPI",
+    "bullets": [
+     {
+      "id": "b-1bc48ad1",
+      "text": "Built a pytest hardware-in-the-loop rig that flashed builds and replayed recorded CAN traffic, catching 6 regressions before release",
+      "sourceIds": [
+       "m12-fw-3"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-ea79c4f7",
+      "text": "Wrote DMA-driven SPI and I2C drivers in C for STM32F4 sensor boards under FreeRTOS, freeing about 18% of CPU time previously spent polling",
+      "sourceIds": [
+       "m12-fw-1"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-10be00ff",
+      "text": "Reviewed 40+ merge requests and added cppcheck static analysis to the team's GitLab CI pipeline",
+      "sourceIds": [
+       "m12-fw-6"
+      ],
+      "origin": "ai"
+     }
+    ]
+   },
+   {
+    "experienceId": "22222222-0000-0000-0000-000000000003",
+    "section": "experience",
+    "title": "Teaching Assistant",
+    "organization": "Example Polytechnic University",
+    "location": "Calgary, AB",
+    "dates": "Sep. 2023 – Dec. 2023",
+    "technologies": "Java, C++",
+    "bullets": [
+     {
+      "id": "b-9d8f1238",
+      "text": "Led weekly labs for 35 students on trees, graphs and hashing and wrote autograder tests for 4 assignments",
+      "sourceIds": [
+       "m12-ta-1"
+      ],
+      "origin": "ai"
+     }
+    ]
+   },
+   {
+    "experienceId": "22222222-0000-0000-0000-000000000006",
+    "section": "projects",
+    "title": "Sensor Anomaly Detection",
+    "organization": "Machine Learning course project",
+    "location": "Calgary, AB",
+    "dates": "Jan. 2025 – Apr. 2025",
+    "technologies": "Python, PyTorch, scikit-learn, pandas, NumPy, SQL",
+    "bullets": [
+     {
+      "id": "b-d958351a",
+      "text": "Trained a PyTorch LSTM autoencoder on 400k sensor windows to flag faults, outperforming an isolation-forest baseline on F1 (0.81 vs 0.67)",
+      "sourceIds": [
+       "m12-ml-1"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-911f2b13",
+      "text": "Built a pandas feature pipeline and SQL extraction queries and tracked experiments in reproducible notebooks",
+      "sourceIds": [
+       "m12-ml-2"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-eacb5b33",
+      "text": "Presented error analysis showing sensor recalibration events caused most false positives",
+      "sourceIds": [
+       "m12-ml-3"
+      ],
+      "origin": "ai"
+     }
+    ]
+   },
+   {
+    "experienceId": "22222222-0000-0000-0000-000000000005",
+    "section": "projects",
+    "title": "Telemetry Dashboard",
+    "organization": "Personal project",
+    "location": "Calgary, AB",
+    "dates": "Sep. 2024 – Jan. 2025",
+    "technologies": "TypeScript, React, Node.js, PostgreSQL, WebSockets",
+    "bullets": [
+     {
+      "id": "b-55112753",
+      "text": "Wrote a Node.js ingestion API that stored parsed flight logs in PostgreSQL and covered it with Jest integration tests",
+      "sourceIds": [
+       "m12-wd-2"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-62c8e4f1",
+      "text": "Built a React and TypeScript dashboard that replays flight logs over WebSockets with synchronized charts and event markers",
+      "sourceIds": [
+       "m12-wd-1"
+      ],
+      "origin": "ai"
+     }
+    ]
+   },
+   {
+    "experienceId": "22222222-0000-0000-0000-000000000010",
+    "section": "education",
+    "title": "BSc Computer Engineering",
+    "organization": "Example Polytechnic University",
+    "location": "Calgary, AB",
+    "dates": "Sep. 2022 – Apr. 2027 (expected)",
+    "technologies": "",
+    "bullets": []
+   }
+  ],
+  "awards": [
+   "Dean's Honour List, Example Polytechnic University (2023, 2024)"
+  ],
+  "sectionOrder": [
+   "summary",
+   "education",
+   "experience",
+   "projects",
+   "skills",
+   "awards"
+  ],
+  "pageLimit": 1
+ },
+ "pages": {
+  "initial": 1,
+  "final": 1,
+  "target": 1,
+  "basis": "measured",
+  "condensed": false,
+  "unresolved": null
+ },
+ "usage": {
+  "provider": "codex",
+  "model": "gpt-6.2-sol",
+  "effort": "medium",
+  "mode": "professional",
+  "inputTokens": 15042,
+  "cachedInputTokens": 0,
+  "outputTokens": 2877,
+  "reasoningTokens": 728,
+  "durationMs": 45722,
+  "calls": 1,
+  "retries": 0,
+  "costUsd": 0,
+  "costNote": "Runs on your ChatGPT plan through Codex; no per-call charge.",
+  "cache": "miss"
+ },
+ "ms": 45722
+}

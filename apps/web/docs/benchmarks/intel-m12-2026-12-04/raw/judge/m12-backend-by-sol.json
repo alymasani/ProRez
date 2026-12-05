@@ -1,0 +1,77 @@
+{
+ "posting": "m12-backend",
+ "judge": "gpt-6.2-sol (medium)",
+ "value": {
+  "documents": [
+   {
+    "label": "A",
+    "scores": {
+     "role_relevance": 4,
+     "technical_depth": 4,
+     "ownership_judgment": 4,
+     "impact_specificity": 4,
+     "credibility": 4,
+     "writing_quality": 4,
+     "information_density": 4
+    },
+    "unsupported_claims": [
+     "Calgary, AB is listed for the candidate and every entry. The records establish none of those locations."
+    ],
+    "strongest": "Shows how composite indexes and materialized views cut p95 dashboard load time from 4.2 s to 0.9 s, and backs up reliability claims with tests and code review.",
+    "weakest": "The generic summary and teaching entry take space that could have shown the verified 2-million-reading daily ETL job, on-call runbook, or Raft snapshotting."
+   },
+   {
+    "label": "B",
+    "scores": {
+     "role_relevance": 4,
+     "technical_depth": 4,
+     "ownership_judgment": 5,
+     "impact_specificity": 5,
+     "credibility": 4,
+     "writing_quality": 4,
+     "information_density": 4
+    },
+    "unsupported_claims": [
+     "Calgary, AB is listed for the candidate and every entry. The records establish none of those locations."
+    ],
+    "strongest": "Shows ownership across API delivery and operations through access controls, testing on every pull request, AWS deployment, the on-call runbook, and daily ETL at scale.",
+    "weakest": "The expanded skills section repeats tools already shown in the bullets, while omitting the Go project leaves the listed Go skill without a concrete example."
+   },
+   {
+    "label": "C",
+    "scores": {
+     "role_relevance": 4,
+     "technical_depth": 5,
+     "ownership_judgment": 5,
+     "impact_specificity": 5,
+     "credibility": 4,
+     "writing_quality": 4,
+     "information_density": 4
+    },
+    "unsupported_claims": [
+     "Calgary, AB is listed for the candidate and every entry. The records establish none of those locations."
+    ],
+    "strongest": "Pairs the full backend co-op record with Go reliability work that passed partition and crash tests and bounded log growth during a 50,000-operation soak test.",
+    "weakest": "The summary repeats several technologies from the body, and the anomaly-detection entry lists six technologies while describing only the data pipeline and experiment tracking."
+   }
+  ],
+  "ranking": [
+   "C",
+   "B",
+   "A"
+  ],
+  "margin": "slight",
+  "rationale": "C narrowly leads B because it keeps the full backend co-op record and adds tested Go reliability work. B captures the ETL scale and on-call ownership that A omits. A still shows strong SQL performance, automated testing, and code review. All three leave the mandatory message-queue requirement unmet, and the verified records establish no qualifying experience."
+ },
+ "usage": {
+  "provider": "codex",
+  "model": "gpt-6.2-sol",
+  "inputTokens": 14753,
+  "outputTokens": 949,
+  "cachedInputTokens": 0,
+  "reasoningTokens": 137,
+  "latencyMs": 19317,
+  "costUsd": 0,
+  "costNote": "Runs on your ChatGPT plan through Codex; no per-call charge."
+ }
+}

@@ -4,7 +4,10 @@
  *
  *   Generation  Call 1  strategy + content selection + writing (one call)
  *               (code)  proposal mapping, fact guard, render + measure pages
- *               Call 3  only if over the page target: one condensation pass
+ *               Call 3  at most one corrective pass (PageFillConfig.maxCorrectivePasses):
+ *                       condense when over the page target, expand when clearly underfilled
+ *                       and unused verified evidence exists; the candidate is kept only if
+ *                       judgeCorrection finds it valid and better
  *   Review      (code)  render PDF/DOCX, extraction checks, ATS compatibility
  *               Call 2  Hiring Manager Review + unified recommendations (one call)
  *               (code)  scores, validation, fact guard, conflicts, cache
@@ -13,25 +16,34 @@
  * Every result records the provider/model/effort that actually ran. A failed
  * or refused call returns an error; nothing is ever substituted.
  */
+import { assessCandidate, summarizeImpact, type ImpactSummary } from "./impact";
+import { applyRecommendations } from "./operations";
+import { evidenceInventory, planLines, planResume, retentionLedger, type LedgerEntry, type RetentionLedger } from "./plan";
+import { contextualAts, type AtsContext } from "./ats-context";
+import { inspectLayout, layoutHints, templateCapacity, type LayoutInspection } from "../studio/layout-tools";
+import type { DomMeasurement } from "../studio/pdf";
+import { layoutKey, toFormat, type Layout } from "../studio/format";
 import { resumeText, SECTION_TITLES, contentHash, type LetterContent, type ResumeContent } from "../studio/content";
 import { exportChecks, type AtsCheck } from "../studio/ats";
 import { buildDocx, crossValidateDocx, docxText } from "../studio/docx";
-import { estimatePages } from "../studio/fit";
+import { bulletLineCapacity, estimatePages } from "../studio/fit";
+import { blocking, guardLetter, guardResume } from "../studio/facts";
+import { measurePdfLayout, type PdfLayout } from "../studio/pdf-layout";
 import type { Evidence } from "../studio/master";
 import { crossValidatePdf, extractPdf, inlineFonts, type PdfRenderer } from "../studio/pdf";
-import { applyDecisions, toProposal, type JobContext, type Proposal, type TailorOutput } from "../studio/proposals";
+import { applyDecisions, toProposal, type Aliases, type JobContext, type Proposal, type TailorOutput } from "../studio/proposals";
 import { codexProvider, providerFor, studioAiConfigFromEnv, type GenerateResult, type ProviderDeps, type StudioProvider, type Usage } from "../studio/providers";
-import { blocksText, blocksToHtml, documentTitle, letterBlocks, resumeBlocks, type TemplateId } from "../studio/render";
+import { blocksText, blocksToHtml, documentTitle, letterBlocks, resumeBlocks } from "../studio/render";
 import { loadSkill, withSkill } from "../studio/writing-skills";
 import { LETTER_WORD_TARGETS, wordCount } from "../studio/content";
 import { atsCompatibility, type AtsCompatibilityReport, type FileMeasurement } from "./ats-engine";
 import type { IntelUsage } from "./cache";
-import { PROMPT_VERSIONS, type ModelChoice, type QualityMode } from "./config";
+import { pageFillFromEnv, PROMPT_VERSIONS, type FillStatus, type ModelChoice, type PageFillConfig, type QualityMode } from "./config";
 import { evidencePack } from "./evidence";
 import { interpretJob, type JobInterpretation } from "./job";
 import { letterChecks, toLetterReview, type LetterCheck, type LetterRecommendation, type LetterReview } from "./letter";
 import {
-  CONDENSE_SYSTEM, GENERATE_SYSTEM, LETTER_GENERATE_SYSTEM, LETTER_REVIEW_SYSTEM, REVIEW_SYSTEM, condensePrompt, generateOutputSchema, generatePrompt,
+  CONDENSE_SYSTEM, EXPAND_SYSTEM, expandPrompt, GENERATE_SYSTEM, LETTER_GENERATE_SYSTEM, LETTER_REVIEW_SYSTEM, REVIEW_SYSTEM, condensePrompt, generateOutputSchema, generatePrompt,
   letterForReview, letterGenerateOutputSchema, letterGeneratePrompt, letterReviewOutputSchema, letterReviewPrompt, resumeForReview, reviewOutputSchema, reviewPrompt, type GenerateOutput,
 } from "./prompts";
 import { layoutLines, layoutMetrics, toHiringReview, unifyRecommendations, type HiringReview, type LayoutMetrics, type Recommendation } from "./review";
@@ -66,43 +78,62 @@ const jobText = (job: JobContext) => [job.title, job.description, ...job.respons
 // Rendering and measurement (same renderer and checks as export)
 // ---------------------------------------------------------------------------
 
-export interface Rendered { pages: number; measurement: FileMeasurement }
+export interface Rendered { pages: number; measurement: FileMeasurement; layout: PdfLayout | null; dom: DomMeasurement | null }
 
-export async function renderAndMeasure(content: ResumeContent | LetterContent, template: TemplateId, renderer: PdfRenderer, company: string): Promise<Rendered> {
+export async function renderAndMeasure(content: ResumeContent | LetterContent, template: Layout, renderer: PdfRenderer, company: string): Promise<Rendered> {
   const kind = content.kind === "resume" ? "resume" : "cover_letter";
-  const blocks = content.kind === "resume" ? resumeBlocks(content) : letterBlocks(content);
+  const blocks = content.kind === "resume" ? resumeBlocks(content, { technologies: toFormat(template).technologies }) : letterBlocks(content);
   const title = documentTitle(content.header.name, kind, company);
-  const pdf = await renderer.render(blocksToHtml(blocks, { title, kind, template, fonts: await inlineFonts(template) }));
+  const fonts = await inlineFonts(toFormat(template).template);
+  const pdf = await renderer.render(blocksToHtml(blocks, { title, kind, format: toFormat(template), fonts }));
+  // M13C: per-line geometry with the same fonts (résumés only; optional on the renderer).
+  const dom = kind === "resume" && renderer.measure ? await renderer.measure(blocksToHtml(blocks, { title, kind, format: toFormat(template), fonts, preview: true })).catch(() => null) : null;
   const info = await extractPdf(pdf);
-  const docx = buildDocx(blocks, { title, author: content.header.name, kind, template });
+  const docx = buildDocx(blocks, { title, author: content.header.name, kind, format: toFormat(template) });
   const expected = blocksText(blocks);
-  const [pdfCross, docxCross] = await Promise.all([crossValidatePdf(pdf, expected), crossValidateDocx(docx, expected)]);
   const headings = content.kind === "resume" ? content.sectionOrder.filter((s) => blocks.some((b) => b.t === "heading" && b.text === SECTION_TITLES[s])).map((s) => SECTION_TITLES[s]) : [];
+  const [pdfCross, docxCross, layout] = await Promise.all([crossValidatePdf(pdf, expected), crossValidateDocx(docx, expected), measurePdfLayout(pdf, { template, kind, headings }).catch(() => null)]);
   const checks: AtsCheck[] = exportChecks({ kind, expected, headings, email: content.header.email, phone: content.header.phone, pageLimit: content.kind === "resume" ? content.pageLimit : 1, pdf: info, docx: docxText(docx), pdfCross, docxCross });
-  return { pages: info.pages, measurement: { basis: "rendered_file", text: info.text, pages: info.pages, checks } };
+  return { pages: info.pages, measurement: { basis: "rendered_file", text: info.text, pages: info.pages, checks }, layout, dom };
 }
 
-async function measurePages(content: ResumeContent, template: TemplateId, renderer: (() => Promise<PdfRenderer>) | null, company: string): Promise<{ pages: number; basis: "measured" | "estimated"; rendered: Rendered | null }> {
+export interface Measured { pages: number; basis: "measured" | "estimated"; rendered: Rendered | null; layout: PdfLayout | null }
+
+export async function measurePages(content: ResumeContent, template: Layout, renderer: (() => Promise<PdfRenderer>) | null, company: string): Promise<Measured> {
   if (renderer) {
     let r: PdfRenderer | null = null;
     try {
       r = await renderer();
       const rendered = await renderAndMeasure(content, template, r, company);
-      return { pages: rendered.pages, basis: "measured", rendered };
+      return { pages: rendered.pages, basis: "measured", rendered, layout: rendered.layout };
     } catch { /* fall back to the calibrated estimate; reported as such */ } finally { await r?.close().catch(() => undefined); }
   }
-  return { pages: estimatePages(content, template), basis: "estimated", rendered: null };
+  return { pages: estimatePages(content, template), basis: "estimated", rendered: null, layout: null };
 }
 
 // ---------------------------------------------------------------------------
 // Generation
 // ---------------------------------------------------------------------------
 
+/** What a draft looks like on the page and against the deterministic checks (for corrective-pass decisions). */
+export interface DraftStats { pages: number; fill: number; fillBasis: "measured" | "estimated"; fillStatus: FillStatus; freeLines: number | null; bullets: number; blocking: number; ats: number | null }
+export interface CorrectionReport {
+  kind: "condense" | "expand" | null;
+  status: "not_needed" | "accepted" | "rejected" | "skipped" | "failed";
+  reasons: string[];
+  before: DraftStats; after: DraftStats | null;
+}
+
 export interface GenerationResult {
   ok: true;
   proposal: Proposal;
   strategy: GenerateOutput["strategy"];
-  pages: { initial: number; final: number; target: number; basis: "measured" | "estimated"; condensed: boolean; unresolved: string | null };
+  pages: { initial: number; final: number; target: number; basis: "measured" | "estimated"; condensed: boolean; unresolved: string | null; fill: number; fillBasis: "measured" | "estimated"; fillStatus: FillStatus };
+  correction: CorrectionReport;
+  /** M13C layout inspection of the final draft (measured in Chromium/PDF, or estimated). */
+  layout: LayoutSummary;
+  /** M13B evidence retention ledger (planned → included / omitted / lost). */
+  retention: RetentionSummary;
   usage: IntelUsage;
   model: ModelChoice;
   promptVersion: string;
@@ -110,13 +141,37 @@ export interface GenerationResult {
   evidence: { included: number; omitted: number };
 }
 
+const citedIds = (c: ResumeContent) => new Set(c.entries.flatMap((e) => e.bullets.flatMap((b) => b.sourceIds)));
+
+/**
+ * Accept a corrective candidate only if it is valid AND better on the thing it
+ * was meant to fix, never merely because utilization went up: within the page
+ * target, no new blocking fact-guard issue, no ATS loss, the first draft's
+ * cited accomplishments retained (≥90%), and a real change in fill.
+ */
+export function judgeCorrection(kind: "condense" | "expand", before: DraftStats, after: DraftStats, retained: number, target: number): string[] {
+  const reasons: string[] = [];
+  if (kind === "expand" && after.pages > target) reasons.push(`renders ${after.pages} pages against a ${target}-page target`);
+  if (kind === "condense" && !(after.pages < before.pages || after.pages <= target)) reasons.push("does not reduce the page count");
+  if (after.blocking > before.blocking) reasons.push(`adds ${after.blocking - before.blocking} unsupported claim(s)`);
+  if (before.ats !== null && after.ats !== null && after.ats < before.ats - 1) reasons.push(`lowers ATS compatibility from ${before.ats} to ${after.ats}`);
+  if (kind === "expand" && retained < 0.9) reasons.push(`drops ${Math.round((1 - retained) * 100)}% of the first draft's accomplishments`);
+  if (kind === "expand" && after.fill < before.fill + 0.02) reasons.push("does not use materially more of the page");
+  return reasons;
+}
+
 export async function runGeneration(input: {
-  base: ResumeContent; evidence: Evidence; job: JobContext; mode: QualityMode; choice: ModelChoice; makeProvider: MakeProvider; template: TemplateId;
+  base: ResumeContent; evidence: Evidence; job: JobContext; mode: QualityMode; choice: ModelChoice; makeProvider: MakeProvider; template: Layout;
   instruction?: string; signal?: AbortSignal; pseudonyms?: readonly (readonly [string, string])[]; renderer?: (() => Promise<PdfRenderer>) | null; record?: (u: Usage) => Promise<void>;
+  fill?: PageFillConfig;
+  /** M13A/B: validated contextual interpretation (planning and the no-ATS-loss check); null → v1. */
+  atsContext?: AtsContext | null;
 }): Promise<GenerationResult | { ok: false; error: string; cancelled?: boolean; usage?: IntelUsage }> {
   const t0 = Date.now();
+  const fillCfg = input.fill ?? pageFillFromEnv();
+  const target = input.base.pageLimit;
   const interp = interpretJob(input.job);
-  const pack = evidencePack(input.evidence, interp, jobText(input.job), { current: input.base, pageLimit: input.base.pageLimit });
+  const pack = evidencePack(input.evidence, interp, jobText(input.job), { current: input.base, pageLimit: target });
   const skill = await loadSkill("resume-writer");
   const prefs = input.evidence.letterPreferences.resumePreferences;
   const preferences = prefs ? [prefs.terminology ? `Preferred terminology: ${prefs.terminology.slice(0, 200)}` : "", prefs.detailLevel ? `Detail level: ${prefs.detailLevel}` : "", prefs.bulletLength ? `Bullet length: ${prefs.bulletLength}` : ""].filter(Boolean) : [];
@@ -128,32 +183,195 @@ export async function runGeneration(input: {
     await input.record?.(r.usage).catch(() => undefined);
     return r;
   };
+  const acceptAll = (p: Proposal) => applyDecisions(input.base, p, Object.fromEntries(p.changes.map((c) => [c.id, { accept: true }])), input.evidence);
+  const measure = async (p: Proposal) => {
+    const content = acceptAll(p);
+    const m = await measurePages(content, input.template, input.renderer ?? null, input.job.company);
+    const lay = layoutMetrics(content, input.template, m.basis === "measured" ? m.pages : null, m.layout, fillCfg);
+    const stats: DraftStats = {
+      pages: m.pages, fill: lay.targetFill, fillBasis: lay.fillBasis, fillStatus: lay.fillStatus, freeLines: lay.freeLines, bullets: lay.bullets,
+      blocking: blocking(guardResume(content, input.evidence)).length,
+      ats: (input.atsContext ? contextualAts({ content, documentHash: contentHash(content), job: input.job, evidence: input.evidence, file: m.rendered?.measurement ?? null }, input.atsContext) : atsCompatibility({ content, documentHash: contentHash(content), job: input.job, evidence: input.evidence, file: null })).score,
+    };
+    const inspection = inspectLayout(content, input.template, { dom: m.rendered?.dom ?? null, pdf: m.layout, pages: m.basis === "measured" ? m.pages : null }, fillCfg.min);
+    return { content, m, stats, inspection };
+  };
+  const cpl = templateCapacity(input.template, 1).charsPerLine;
+  // Locator of a rendered bullet in the draft JSON ("E2 bullet 3"), by text.
+  const locator = (draft: GenerateOutput) => {
+    const key = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, "").slice(0, 80);
+    const map = new Map<string, string>();
+    for (const e of draft.entries) e.bullets.forEach((b, j) => map.set(key(b.text), `${e.entry} bullet ${j + 1}`));
+    return (text: string) => map.get(key(text)) ?? null;
+  };
+
   const system = withSkill(GENERATE_SYSTEM, "resume-writer", skill);
-  const r = await call(system, generatePrompt({ evidenceText: pack.text, job: input.job, interp, current: input.base, pageTarget: input.base.pageLimit, instruction: input.instruction, preferences }), generateOutputSchema);
+  const space = bulletLineCapacity(input.base, input.template, target, (fillCfg.min + fillCfg.max) / 2);
+  // M13B: deterministic plan (inventory → rank → capacity → allocation); advice for the writer, not a quota.
+  const inventory = evidenceInventory({ evidence: input.evidence, ranked: pack.ranked, aliases: pack.aliases, context: input.atsContext ?? null, layout: input.template });
+  const plan = planResume(inventory, input.base, input.template, (fillCfg.min + fillCfg.max) / 2);
+  const r = await call(system, generatePrompt({ evidenceText: pack.text, job: input.job, interp, current: input.base, pageTarget: target, instruction: input.instruction, preferences, space, plan: planLines(plan) }), generateOutputSchema);
   if (!r.ok) return { ok: false, error: `${input.choice.label} could not generate the résumé: ${r.error}`, cancelled: r.cancelled, usage: toIntelUsage(usages, input.choice, input.mode, t0) };
   let out: GenerateOutput = r.value;
   let proposal = toProposal(out as TailorOutput, input.base, input.evidence, pack.aliases, "all");
-  const acceptAll = (p: Proposal) => applyDecisions(input.base, p, Object.fromEntries(p.changes.map((c) => [c.id, { accept: true }])), input.evidence);
-  const first = await measurePages(acceptAll(proposal), input.template, input.renderer ?? null, input.job.company);
+  const first = await measure(proposal);
   let final = first, condensed = false, unresolved: string | null = null;
-  if (first.pages > input.base.pageLimit) {
-    // Call 3 (bounded: one pass). The condenser sees the draft as written, not the master records' full text.
-    const draft = resumeForReview(acceptAll(proposal)).text;
-    const c = await call(withSkill(CONDENSE_SYSTEM, "resume-writer", skill), condensePrompt({ evidenceText: pack.text, interp, draft, overBy: `${first.pages} pages (${first.basis})`, pageTarget: input.base.pageLimit }), generateOutputSchema);
-    if (c.ok) {
-      const p2 = toProposal(c.value as TailorOutput, input.base, input.evidence, pack.aliases, "all");
-      const m2 = await measurePages(acceptAll(p2), input.template, input.renderer ?? null, input.job.company);
-      if (m2.pages < first.pages || m2.pages <= input.base.pageLimit) { proposal = p2; out = { ...c.value, strategy: { ...out.strategy, spacePlan: `${out.strategy.spacePlan} Condensed: ${c.value.strategy.spacePlan}`.slice(0, 800) } }; final = m2; condensed = true; }
+  const correction: CorrectionReport = { kind: null, status: "not_needed", reasons: [], before: first.stats, after: null };
+  const budget = fillCfg.maxCorrectivePasses;
+
+  if (first.stats.pages > target) {
+    correction.kind = "condense";
+    if (budget < 1) { correction.status = "skipped"; correction.reasons.push("corrective passes are disabled (PROREZ_INTEL_CORRECTIVE_PASSES=0)"); }
+    else {
+      // The condenser sees the draft as written, not the master records' full text.
+      const c = await call(withSkill(CONDENSE_SYSTEM, "resume-writer", skill), condensePrompt({ evidenceText: pack.text, interp, draft: draftForRevision(out), overBy: `${first.stats.pages} pages (${first.m.basis})`, pageTarget: target, layout: layoutHints(first.inspection, "condense", locator(out), cpl) }), generateOutputSchema);
+      if (!c.ok) { correction.status = "failed"; correction.reasons.push(c.error.slice(0, 200)); }
+      else {
+        const p2 = toProposal(c.value as TailorOutput, input.base, input.evidence, pack.aliases, "all");
+        const cand = await measure(p2);
+        correction.after = cand.stats;
+        const why = judgeCorrection("condense", first.stats, cand.stats, 1, target);
+        if (!why.length) { proposal = p2; out = { ...c.value, strategy: { ...out.strategy, spacePlan: `${out.strategy.spacePlan} Condensed: ${c.value.strategy.spacePlan}`.slice(0, 800) } }; final = cand; condensed = true; correction.status = "accepted"; }
+        else { correction.status = "rejected"; correction.reasons.push(...why); }
+      }
     }
-    if (final.pages > input.base.pageLimit) unresolved = `Still ${final.pages} pages against a ${input.base.pageLimit}-page target after one condensation pass. Options: accept the proposal and use "Trim to fit" (removes the lowest-priority bullets), drop a project, or choose a two-page target.`;
+    if (final.stats.pages > target) unresolved = `Still ${final.stats.pages} pages against a ${target}-page target after ${condensed ? "one condensation pass" : "generation"}. Options: accept the proposal and use "Trim to fit" (removes the lowest-priority bullets), drop a project, or choose a two-page target.`;
+  } else if (first.stats.fillStatus === "underfilled") {
+    correction.kind = "expand";
+    const cited = citedIds(first.content);
+    const unused: string[] = [];
+    for (const x of pack.selected.experiences) {
+      if (x.kind === "education") continue;
+      for (const a of x.accomplishments) {
+        if (a.archived || a.verification !== "verified" || cited.has(a.id)) continue;
+        const alias = pack.aliases.toAlias.get(a.id), ea = pack.aliases.toAlias.get(x.id);
+        if (alias && ea) unused.push(`${alias} (${ea} ${x.role || x.title}): ${a.text.slice(0, 260)}`);
+      }
+    }
+    // M13B: offer the most valuable unused evidence first (planner score), not record order.
+    const scoreOf = new Map(inventory.map((i) => [i.alias, i.score]));
+    unused.sort((x, y) => (scoreOf.get(y.split(" ")[0]) ?? 0) - (scoreOf.get(x.split(" ")[0]) ?? 0));
+    const lockedAll = input.base.locks?.order && input.base.entries.every((e) => e.locked);
+    if (budget < 1) { correction.status = "skipped"; correction.reasons.push("corrective passes are disabled (PROREZ_INTEL_CORRECTIVE_PASSES=0)"); }
+    else if (!unused.length) { correction.status = "skipped"; correction.reasons.push("no further verified evidence to add: the remaining space stays white rather than padded"); }
+    else if (lockedAll) { correction.status = "skipped"; correction.reasons.push("all content is locked"); }
+    else {
+      const e = await call(withSkill(EXPAND_SYSTEM, "resume-writer", skill), expandPrompt({ evidenceText: pack.text, interp, draft: draftForRevision(out), freeLines: first.stats.freeLines ?? Math.max(1, Math.round((fillCfg.min - first.stats.fill) * 50)), fillPct: Math.round(first.stats.fill * 100), basis: first.stats.fillBasis === "measured" ? "measured on the rendered PDF" : "estimated", pageTarget: target, unused: unused.slice(0, 16), layout: layoutHints(first.inspection, "expand", locator(out), cpl) }), generateOutputSchema);
+      if (!e.ok) { correction.status = "failed"; correction.reasons.push(e.error.slice(0, 200)); }
+      else {
+        let candOut: GenerateOutput = e.value;
+        let p2 = toProposal(candOut as TailorOutput, input.base, input.evidence, pack.aliases, "all");
+        let cand = await measure(p2);
+        // Over the target by a little: drop the newest additions (never the first draft's content) until it fits.
+        for (let i = 0; i < 6 && cand.stats.pages > target; i++) {
+          const trimmed = dropLastAddition(candOut, cited, pack.aliases);
+          if (!trimmed) break;
+          candOut = trimmed;
+          p2 = toProposal(candOut as TailorOutput, input.base, input.evidence, pack.aliases, "all");
+          cand = await measure(p2);
+        }
+        const retainedOf = (c: ResumeContent) => { const after = citedIds(c); return cited.size ? [...cited].filter((id) => after.has(id)).length / cited.size : 1; };
+        // The candidate lost first-draft content: keep the first draft and take only its new, evidence-backed bullets.
+        if (retainedOf(cand.content) < 0.9) {
+          let merged: GenerateOutput | null = mergeAdditions(out, candOut, cited, pack.aliases);
+          if (merged) {
+            let mp = toProposal(merged as TailorOutput, input.base, input.evidence, pack.aliases, "all");
+            let mc = await measure(mp);
+            for (let i = 0; i < 6 && merged && mc.stats.pages > target; i++) {
+              merged = dropLastAddition(merged, cited, pack.aliases);
+              if (merged) { mp = toProposal(merged as TailorOutput, input.base, input.evidence, pack.aliases, "all"); mc = await measure(mp); }
+            }
+            if (merged) { candOut = merged; p2 = mp; cand = mc; correction.reasons.push("the revision dropped first-draft content; only its new bullets were merged into the first draft"); }
+          }
+        }
+        // Additions the fact guard flags are removed (never first-draft content), then the candidate is judged.
+        if (cand.stats.blocking > first.stats.blocking) {
+          const known = new Set(blocking(guardResume(first.content, input.evidence)).map((i) => i.id));
+          const flagged = new Set(blocking(guardResume(cand.content, input.evidence)).filter((i) => !known.has(i.id)).map((i) => i.text.trim()));
+          const cleaned = dropAdditions(candOut, cited, pack.aliases, (text) => flagged.has(text.trim().slice(0, 300)));
+          if (cleaned) {
+            const removed = candOut.entries.reduce((n, e) => n + e.bullets.length, 0) - cleaned.entries.reduce((n, e) => n + e.bullets.length, 0);
+            candOut = cleaned; p2 = toProposal(candOut as TailorOutput, input.base, input.evidence, pack.aliases, "all"); cand = await measure(p2);
+            correction.reasons.push(`removed ${removed} added bullet(s) the fact guard flagged`);
+          }
+        }
+        const retained = retainedOf(cand.content);
+        correction.after = cand.stats;
+        const why = judgeCorrection("expand", first.stats, cand.stats, retained, target);
+        if (!why.length) { proposal = p2; out = { ...candOut, strategy: { ...out.strategy, spacePlan: `${out.strategy.spacePlan} Expanded: ${candOut.strategy.spacePlan}`.slice(0, 800) } }; final = cand; correction.status = "accepted"; }
+        else { correction.status = "rejected"; correction.reasons.push(...why); }
+      }
+    }
   }
   return {
     ok: true, proposal, strategy: out.strategy,
-    pages: { initial: first.pages, final: final.pages, target: input.base.pageLimit, basis: final.basis, condensed, unresolved },
+    pages: { initial: first.stats.pages, final: final.stats.pages, target, basis: final.m.basis, condensed, unresolved, fill: final.stats.fill, fillBasis: final.stats.fillBasis, fillStatus: final.stats.fillStatus },
+    correction,
+    layout: layoutSummary(final.inspection),
+    retention: (() => { const l = retentionLedger({ plan, first: first.content, final: final.content, renderedText: final.m.rendered?.measurement.text ?? null }); return { counts: l.counts, strongDropped: l.strongDropped, entries: l.entries.slice(0, 60), capacityLines: plan.capacityLines, contextual: !!input.atsContext }; })(),
     usage: toIntelUsage(usages, input.choice, input.mode, t0), model: input.choice, promptVersion: PROMPT_VERSIONS.generate,
     interpretation: { roleFamily: interp.roleFamily, seniority: interp.seniority, hash: interp.hash },
     evidence: { included: pack.selected.experiences.length, omitted: pack.omitted.length },
   };
+}
+
+export interface RetentionSummary { counts: RetentionLedger["counts"]; strongDropped: string[]; entries: LedgerEntry[]; capacityLines: number; contextual: boolean }
+export interface LayoutSummary {
+  basis: "measured" | "estimated"; freeLines: number; remainingPx: number; usablePx: number;
+  sections: { heading: string; share: number }[]; shortLastLines: number; longBullets: number; wrappedEntryRows: number;
+  orphanedHeadings: string[]; clippedItems: number | null; overlappingItems: number | null; status: LayoutInspection["status"];
+}
+export const layoutSummary = (i: LayoutInspection): LayoutSummary => ({
+  basis: i.basis, freeLines: i.freeLines, remainingPx: i.remainingPx, usablePx: i.usablePx, sections: i.sections.map((s) => ({ heading: s.heading, share: s.share })),
+  shortLastLines: i.shortLastLines.length, longBullets: i.bullets.filter((b) => b.lines >= 3).length, wrappedEntryRows: i.wrappedEntryRows,
+  orphanedHeadings: i.orphanedHeadings, clippedItems: i.clippedItems, overlappingItems: i.overlappingItems, status: i.status,
+});
+
+/** The draft in the generation output format (E#/A# aliases), so a revision pass returns the same structure. */
+export function draftForRevision(out: GenerateOutput): string {
+  return JSON.stringify({ summary: out.summary, order: out.order, skills: out.skills, entries: out.entries.map((e) => ({ entry: e.entry, bullets: e.bullets.map((b) => ({ text: b.text, sources: b.sources })) })) });
+}
+
+/**
+ * The first draft plus the candidate's bullets that cite accomplishments the first draft did not use
+ * (appended to the same entry, or as a new entry after the existing ones). Null when there are none.
+ */
+export function mergeAdditions(first: GenerateOutput, cand: GenerateOutput, firstCited: Set<string>, aliases: Aliases): GenerateOutput | null {
+  const isNew = (sources: string[]) => sources.length > 0 && sources.every((a) => { const id = aliases.toId.get(a.trim().toUpperCase()); return !!id && !firstCited.has(id); });
+  const entries = first.entries.map((e) => ({ ...e, bullets: [...e.bullets] }));
+  const order = [...first.order];
+  let added = 0;
+  for (const ce of cand.entries) {
+    const fresh = ce.bullets.filter((b) => isNew(b.sources));
+    if (!fresh.length) continue;
+    const target = entries.find((e) => e.entry === ce.entry);
+    if (target) target.bullets.push(...fresh);
+    else { entries.push({ ...ce, bullets: fresh }); if (order.length && !order.includes(ce.entry)) order.push(ce.entry); }
+    added += fresh.length;
+  }
+  return added ? { ...first, entries, order } : null;
+}
+
+/** Removes every added bullet (citing accomplishments the first draft did not) that matches; null when nothing matched. */
+export function dropAdditions(out: GenerateOutput, firstCited: Set<string>, aliases: Aliases, match: (text: string) => boolean): GenerateOutput | null {
+  const isNew = (sources: string[]) => sources.some((a) => { const id = aliases.toId.get(a.trim().toUpperCase()); return !!id && a.trim().toUpperCase().startsWith("A") && !firstCited.has(id); });
+  let removed = 0;
+  const entries = out.entries.map((e) => ({ ...e, bullets: e.bullets.filter((b) => { const drop = isNew(b.sources) && match(b.text); if (drop) removed++; return !drop; }) })).filter((e) => e.bullets.length);
+  return removed ? { ...out, entries } : null;
+}
+
+/** Removes the last bullet whose sources were not in the first draft (an addition); null when none is left. */
+function dropLastAddition(out: GenerateOutput, firstCited: Set<string>, aliases: Aliases): GenerateOutput | null {
+  const isNew = (sources: string[]) => sources.some((a) => { const id = aliases.toId.get(a.trim().toUpperCase()); return !!id && a.trim().toUpperCase().startsWith("A") && !firstCited.has(id); });
+  for (let i = out.entries.length - 1; i >= 0; i--) {
+    const bullets = out.entries[i].bullets;
+    for (let j = bullets.length - 1; j >= 0; j--) {
+      if (!isNew(bullets[j].sources)) continue;
+      const entries = out.entries.map((e, k) => (k === i ? { ...e, bullets: e.bullets.filter((_, n) => n !== j) } : e)).filter((e) => e.bullets.length);
+      return { ...out, entries };
+    }
+  }
+  return null;
 }
 
 // ---------------------------------------------------------------------------
@@ -161,11 +379,15 @@ export async function runGeneration(input: {
 // ---------------------------------------------------------------------------
 
 export interface ResumeIntelResult {
-  versions: { document: string; documentHash: string; job: string; evidence: string; prompt: string; template: TemplateId; pageTarget: number };
+  versions: { document: string; documentHash: string; job: string; evidence: string; prompt: string; template: string; pageTarget: number };
   ats: AtsCompatibilityReport;
   hiring: HiringReview;
   layout: LayoutMetrics;
+  /** Fact guard on the reviewed version against the records at review time (absent on pre-M12 results). */
+  factual?: { blocking: number; warnings: number };
   recommendations: Recommendation[];
+  /** M13E: predicted impact of each directly applicable recommendation on its own (structured content; no model call). */
+  impacts?: Record<string, ImpactSummary>;
   dropped: string[];
   interpretation: Pick<JobInterpretation, "roleFamily" | "seniority" | "hash">;
   usage: IntelUsage;
@@ -175,20 +397,25 @@ export interface ResumeIntelResult {
 
 export async function runResumeReview(input: {
   resume: { id: string; version: number; content: ResumeContent }; evidence: Evidence; job: JobContext; mode: QualityMode; choice: ModelChoice; makeProvider: MakeProvider;
-  template: TemplateId; signal?: AbortSignal; pseudonyms?: readonly (readonly [string, string])[]; renderer?: (() => Promise<PdfRenderer>) | null; record?: (u: Usage) => Promise<void>;
+  template: Layout; signal?: AbortSignal; pseudonyms?: readonly (readonly [string, string])[]; renderer?: (() => Promise<PdfRenderer>) | null; record?: (u: Usage) => Promise<void>;
+  /** M13A: the validated contextual interpretation; null → deterministic ats-compat-v1 (reported). */
+  atsContext?: AtsContext | null;
 }): Promise<{ ok: true; result: ResumeIntelResult } | { ok: false; error: string; cancelled?: boolean }> {
   const t0 = Date.now();
   const content = input.resume.content;
   const documentHash = contentHash(content);
   const interp = interpretJob(input.job);
   const measured = await measurePages(content, input.template, input.renderer ?? null, input.job.company);
-  const ats = atsCompatibility({ content, documentHash, job: input.job, evidence: input.evidence, file: measured.rendered?.measurement ?? null });
-  const layout = layoutMetrics(content, input.template, measured.basis === "measured" ? measured.pages : null);
+  const atsInput = { content, documentHash, job: input.job, evidence: input.evidence, file: measured.rendered?.measurement ?? null };
+  const ats = input.atsContext ? contextualAts(atsInput, input.atsContext) : atsCompatibility(atsInput);
+  const layout = layoutMetrics(content, input.template, measured.basis === "measured" ? measured.pages : null, measured.layout, undefined, measured.rendered?.dom ?? null);
   const pack = evidencePack(input.evidence, interp, jobText(input.job), { current: content, pageLimit: content.pageLimit });
   const { text, locators } = resumeForReview(content);
   const checks = ats.findings.slice(0, 14).map((f) => `- (${f.id}) [${f.severity}] ${f.title}: ${f.detail.slice(0, 220)}`);
   checks.push(`- ATS compatibility ${ats.score ?? "n/a"} (${ats.basis}); mandatory ${ats.categories.mandatory.score ?? "n/a"}, skills ${ats.categories.skills.score ?? "n/a"}, parsing ${ats.categories.parsing.score ?? "n/a"}.`);
   if (ats.genuineGaps.length) checks.push(`- Genuine gaps (no supporting evidence; never add): ${ats.genuineGaps.map((g) => g.text.slice(0, 80)).join(" | ")}`);
+  // M13E cooperation: terms the ATS credits now; a rewrite that removes them costs keyword recognition.
+  if (ats.keywords.matched.length) checks.push(`- Posting terms the résumé currently shows (keep them where they stay accurate): ${ats.keywords.matched.slice(0, 20).join(", ")}`);
   const provider = input.makeProvider(input.choice);
   const r = await provider.generate({ system: REVIEW_SYSTEM, prompt: reviewPrompt({ resumeText: text, pageTarget: content.pageLimit, job: input.job, interp, evidenceText: pack.text, checks, layout: layoutLines(layout) }), schema: reviewOutputSchema, signal: input.signal, pseudonyms: input.choice.provider === "auto" ? input.pseudonyms : undefined });
   await input.record?.(r.usage).catch(() => undefined);
@@ -198,8 +425,17 @@ export async function runResumeReview(input: {
   return {
     ok: true,
     result: {
-      versions: { document: input.resume.id, documentHash, job: input.job.hash, evidence: input.evidence.hash, prompt: PROMPT_VERSIONS.hiringReview, template: input.template, pageTarget: content.pageLimit },
+      versions: { document: input.resume.id, documentHash, job: input.job.hash, evidence: input.evidence.hash, prompt: PROMPT_VERSIONS.hiringReview, template: layoutKey(input.template), pageTarget: content.pageLimit },
       ats, hiring, layout, recommendations: unified.recommendations, dropped: unified.dropped,
+      impacts: (() => {
+        const out: Record<string, ImpactSummary> = {};
+        for (const rec of unified.recommendations.filter((x) => x.autoApplicable).slice(0, 16)) {
+          const applied = applyRecommendations(content, unified.recommendations, [rec.id], { strict: true });
+          if (applied.ok) out[rec.id] = summarizeImpact(assessCandidate({ before: content, after: applied.content, evidence: input.evidence, job: input.job, context: input.atsContext ?? null, layout: input.template, recommendations: [rec] }));
+        }
+        return out;
+      })(),
+      factual: (() => { const g = guardResume(content, input.evidence); return { blocking: g.filter((i) => i.severity === "blocking").length, warnings: g.filter((i) => i.severity === "warning").length }; })(),
       interpretation: { roleFamily: interp.roleFamily, seniority: interp.seniority, hash: interp.hash },
       usage: toIntelUsage([r.usage], input.choice, input.mode, t0), model: input.choice, createdAt: new Date().toISOString(),
     },
@@ -238,6 +474,7 @@ export interface LetterIntelResult {
   dropped: string[];
   pages: { count: number; basis: "measured" | "estimated" };
   words: number;
+  factual?: { blocking: number; warnings: number };
   usage: IntelUsage;
   model: ModelChoice;
   createdAt: string;
@@ -245,7 +482,7 @@ export interface LetterIntelResult {
 
 export async function runLetterReview(input: {
   letter: { id: string; version: number; content: LetterContent }; resume: { id: string; content: ResumeContent } | null; evidence: Evidence; job: JobContext;
-  mode: QualityMode; choice: ModelChoice; makeProvider: MakeProvider; template: TemplateId; signal?: AbortSignal; pseudonyms?: readonly (readonly [string, string])[]; renderer?: (() => Promise<PdfRenderer>) | null; record?: (u: Usage) => Promise<void>;
+  mode: QualityMode; choice: ModelChoice; makeProvider: MakeProvider; template: Layout; signal?: AbortSignal; pseudonyms?: readonly (readonly [string, string])[]; renderer?: (() => Promise<PdfRenderer>) | null; record?: (u: Usage) => Promise<void>;
 }): Promise<{ ok: true; result: LetterIntelResult } | { ok: false; error: string; cancelled?: boolean }> {
   const t0 = Date.now();
   const interp = interpretJob(input.job);
@@ -271,6 +508,7 @@ export async function runLetterReview(input: {
     result: {
       versions: { document: input.letter.id, documentHash: contentHash(input.letter.content), resume: input.resume?.id ?? null, job: input.job.hash, evidence: input.evidence.hash, prompt: PROMPT_VERSIONS.letterReview },
       checks, review: mapped.review, recommendations: mapped.recommendations, dropped: mapped.dropped, pages, words,
+      factual: (() => { const g = guardLetter(input.letter.content, input.evidence, { title: input.job.title, company: input.job.company, text: input.job.description }); return { blocking: g.filter((i) => i.severity === "blocking").length, warnings: g.filter((i) => i.severity === "warning").length }; })(),
       usage: toIntelUsage([r.usage], input.choice, input.mode, t0), model: input.choice, createdAt: new Date().toISOString(),
     },
   };

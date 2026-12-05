@@ -1,0 +1,291 @@
+{
+ "posting": "m12-embedded",
+ "writer": "gpt-6-luna (medium)",
+ "pipeline": "post-m12",
+ "promptVersion": "resume-generate-v2",
+ "content": {
+  "kind": "resume",
+  "header": {
+   "name": "Riley Chen",
+   "headline": "Computer Engineering Student",
+   "email": "riley.chen@example.com",
+   "phone": "+1 587 555 0199",
+   "location": "Calgary, AB",
+   "links": [
+    {
+     "label": "GitHub",
+     "url": "https://github.com/rileychen-example"
+    }
+   ]
+  },
+  "summary": {
+   "text": "Computer engineering student with embedded firmware internship experience writing C drivers for STM32F4 boards under FreeRTOS. Built CAN scheduling and Python hardware-in-the-loop tests, and profiled firmware with a logic analyzer to improve test-battery runtime.",
+   "sourceIds": [
+    "exp:22222222-0000-0000-0000-000000000001",
+    "exp:22222222-0000-0000-0000-000000000010",
+    "m12-fw-1",
+    "m12-fw-2",
+    "m12-fw-3",
+    "m12-fw-4"
+   ],
+   "origin": "ai"
+  },
+  "skills": [
+   {
+    "group": "Languages",
+    "items": [
+     "C",
+     "C++",
+     "Python"
+    ]
+   },
+   {
+    "group": "Embedded",
+    "items": [
+     "STM32",
+     "FreeRTOS",
+     "CAN",
+     "SPI",
+     "I2C"
+    ]
+   },
+   {
+    "group": "Testing & Tools",
+    "items": [
+     "pytest",
+     "Git"
+    ]
+   }
+  ],
+  "entries": [
+   {
+    "experienceId": "22222222-0000-0000-0000-000000000001",
+    "section": "experience",
+    "title": "Firmware Engineering Intern",
+    "organization": "Northern Avionics Inc.",
+    "location": "Calgary, AB",
+    "dates": "May 2025 – Dec. 2025",
+    "technologies": "C, C++, STM32, FreeRTOS, CAN, SPI",
+    "bullets": [
+     {
+      "id": "b-1ed6b49a",
+      "text": "Wrote DMA-driven SPI and I2C drivers in C for STM32F4 sensor boards under FreeRTOS, freeing about 18% of CPU time spent polling",
+      "sourceIds": [
+       "m12-fw-1"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-c811462b",
+      "text": "Designed a CAN message scheduler with priority queues that removed dropped frames at 1 Mbit/s bus load in bench tests",
+      "sourceIds": [
+       "m12-fw-2"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-35831561",
+      "text": "Built a pytest hardware-in-the-loop rig to flash builds and replay recorded CAN traffic, catching 6 regressions before release",
+      "sourceIds": [
+       "m12-fw-3"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-a33361dc",
+      "text": "Profiled power draw with a bench supply and logic analyzer, then moved idle tasks to tickless sleep, extending test-battery runtime from 9 to 13 hours",
+      "sourceIds": [
+       "m12-fw-4"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-9fbdd1ac",
+      "text": "Implemented a CRC-checked dual-bank bootloader update path and documented the recovery procedure for the test team",
+      "sourceIds": [
+       "m12-fw-5"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-7c9a0357",
+      "text": "Added cppcheck static analysis to the team's GitLab CI pipeline and reviewed 40+ merge requests",
+      "sourceIds": [
+       "m12-fw-6"
+      ],
+      "origin": "ai"
+     }
+    ]
+   },
+   {
+    "experienceId": "22222222-0000-0000-0000-000000000002",
+    "section": "experience",
+    "title": "Software Developer Co-op",
+    "organization": "Prairie Grid Analytics",
+    "location": "Calgary, AB",
+    "dates": "Jan. 2024 – Aug. 2024",
+    "technologies": "Python, FastAPI, PostgreSQL, Docker, GitHub Actions, AWS",
+    "bullets": [
+     {
+      "id": "b-aac92948",
+      "text": "Added GitHub Actions pipelines running unit and integration tests on every pull request for 4 Dockerized services",
+      "sourceIds": [
+       "m12-be-3"
+      ],
+      "origin": "ai"
+     }
+    ]
+   },
+   {
+    "experienceId": "22222222-0000-0000-0000-000000000003",
+    "section": "experience",
+    "title": "Teaching Assistant",
+    "organization": "Example Polytechnic University",
+    "location": "Calgary, AB",
+    "dates": "Sep. 2023 – Dec. 2023",
+    "technologies": "Java, C++",
+    "bullets": [
+     {
+      "id": "b-f7371eae",
+      "text": "Wrote autograder tests for 4 assignments and led weekly data-structures labs for 35 students",
+      "sourceIds": [
+       "m12-ta-1"
+      ],
+      "origin": "ai"
+     }
+    ]
+   },
+   {
+    "experienceId": "22222222-0000-0000-0000-000000000004",
+    "section": "projects",
+    "title": "Avionics Lead",
+    "organization": "Polytechnic Rocketry Team",
+    "location": "Calgary, AB",
+    "dates": "Sep. 2023 – Apr. 2025",
+    "technologies": "C++, STM32, Python, LoRa, KiCad",
+    "bullets": [
+     {
+      "id": "b-e60eaa8d",
+      "text": "Implemented an extended Kalman filter fusing barometer and IMU data for apogee detection, validated in simulation against 12 recorded flights",
+      "sourceIds": [
+       "m12-rk-2"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-3bbb5720",
+      "text": "Built a LoRa telemetry link and Python ground-station decoder that streamed altitude and state data at 10 Hz during launches",
+      "sourceIds": [
+       "m12-rk-3"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-b64741e3",
+      "text": "Led a 5-person avionics subteam through two competition seasons, owning flight-computer firmware and the integration schedule",
+      "sourceIds": [
+       "m12-rk-1"
+      ],
+      "origin": "ai"
+     }
+    ]
+   },
+   {
+    "experienceId": "22222222-0000-0000-0000-000000000010",
+    "section": "education",
+    "title": "BSc Computer Engineering",
+    "organization": "Example Polytechnic University",
+    "location": "Calgary, AB",
+    "dates": "Sep. 2022 – Apr. 2027 (expected)",
+    "technologies": "",
+    "bullets": []
+   }
+  ],
+  "awards": [
+   "Dean's Honour List, Example Polytechnic University (2023, 2024)"
+  ],
+  "sectionOrder": [
+   "summary",
+   "education",
+   "experience",
+   "projects",
+   "skills",
+   "awards"
+  ],
+  "pageLimit": 1
+ },
+ "pages": {
+  "initial": 1,
+  "final": 1,
+  "target": 1,
+  "basis": "measured",
+  "condensed": false,
+  "unresolved": null,
+  "fill": 0.881,
+  "fillBasis": "measured",
+  "fillStatus": "within_target"
+ },
+ "correction": {
+  "kind": null,
+  "status": "not_needed",
+  "reasons": [],
+  "before": {
+   "pages": 1,
+   "fill": 0.881,
+   "fillBasis": "measured",
+   "fillStatus": "within_target",
+   "freeLines": 6,
+   "bullets": 11,
+   "blocking": 0,
+   "ats": 81
+  },
+  "after": null
+ },
+ "strategy": {
+  "roleFocus": "Lead with the firmware internship: it directly demonstrates microcontroller C, FreeRTOS, SPI/I2C/CAN, automated HIL testing and logic-analyzer use.",
+  "lead": [
+   "E1",
+   "E4"
+  ],
+  "excluded": [
+   {
+    "entry": "E5",
+    "why": "Web dashboard work is less relevant than firmware, avionics and test automation."
+   },
+   {
+    "entry": "E6",
+    "why": "Machine-learning course project does not strengthen the embedded requirements."
+   },
+   {
+    "entry": "E7",
+    "why": "Kubernetes homelab is infrastructure-focused and less relevant."
+   },
+   {
+    "entry": "E8",
+    "why": "Distributed-systems project does not strengthen the embedded requirements."
+   }
+  ],
+  "spacePlan": "Use six internship bullets, retain one testing bullet from each other employment entry, then three avionics project bullets. Education remains as supplied; skills stay focused on firmware and verification.",
+  "risks": [
+   "STM32F4 is cited, but ARM Cortex-M is not stated in the evidence.",
+   "No evidence supports DO-178C or ISO 26262 familiarity."
+  ]
+ },
+ "usage": {
+  "provider": "codex",
+  "model": "gpt-6-luna",
+  "effort": "medium",
+  "mode": "professional",
+  "inputTokens": 13308,
+  "cachedInputTokens": 0,
+  "outputTokens": 1884,
+  "reasoningTokens": 470,
+  "durationMs": 30937,
+  "calls": 1,
+  "retries": 0,
+  "costUsd": 0,
+  "costNote": "Runs on your ChatGPT plan through Codex; no per-call charge.",
+  "cache": "miss"
+ },
+ "ms": 30937
+}

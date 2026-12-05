@@ -1,0 +1,333 @@
+{
+ "posting": "m12-h-sre",
+ "writer": "gpt-6.2-sol (medium)",
+ "pipeline": "post-m12",
+ "promptVersion": "resume-generate-v2",
+ "content": {
+  "kind": "resume",
+  "header": {
+   "name": "Riley Chen",
+   "headline": "Computer Engineering Student",
+   "email": "riley.chen@example.com",
+   "phone": "+1 587 555 0199",
+   "location": "Calgary, AB",
+   "links": [
+    {
+     "label": "GitHub",
+     "url": "https://github.com/rileychen-example"
+    }
+   ]
+  },
+  "summary": {
+   "text": "Computer engineering student with experience deploying utility data services on AWS and writing the platform team’s on-call runbook. Ran a Linux Kubernetes homelab with Prometheus monitoring and automated rolling deployments with a rollback step.",
+   "sourceIds": [
+    "exp:22222222-0000-0000-0000-000000000010",
+    "exp:22222222-0000-0000-0000-000000000002",
+    "m12-be-4",
+    "exp:22222222-0000-0000-0000-000000000007",
+    "m12-k8-1",
+    "m12-k8-2"
+   ],
+   "origin": "ai"
+  },
+  "skills": [
+   {
+    "group": "Systems & Scripting",
+    "items": [
+     "Linux",
+     "Bash",
+     "Python",
+     "Go"
+    ]
+   },
+   {
+    "group": "Containers & Orchestration",
+    "items": [
+     "Kubernetes",
+     "k3s",
+     "Helm",
+     "Docker"
+    ]
+   },
+   {
+    "group": "Monitoring",
+    "items": [
+     "Prometheus",
+     "Grafana",
+     "CloudWatch"
+    ]
+   },
+   {
+    "group": "Cloud & CI",
+    "items": [
+     "AWS ECS",
+     "Amazon S3",
+     "GitHub Actions",
+     "GitLab CI",
+     "pytest"
+    ]
+   },
+   {
+    "group": "APIs & Data",
+    "items": [
+     "PostgreSQL",
+     "SQL",
+     "FastAPI",
+     "gRPC"
+    ]
+   }
+  ],
+  "entries": [
+   {
+    "experienceId": "22222222-0000-0000-0000-000000000002",
+    "section": "experience",
+    "title": "Software Developer Co-op",
+    "organization": "Prairie Grid Analytics",
+    "location": "Calgary, AB",
+    "dates": "Jan. 2024 – Aug. 2024",
+    "technologies": "Python, FastAPI, PostgreSQL, Docker, GitHub Actions, AWS",
+    "bullets": [
+     {
+      "id": "b-278b84bb",
+      "text": "Deployed utility data services to AWS ECS with S3-backed exports and CloudWatch alarms, and wrote the on-call runbook used by the platform team",
+      "sourceIds": [
+       "exp:22222222-0000-0000-0000-000000000002",
+       "m12-be-4"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-7c040c31",
+      "text": "Containerized 4 services with Docker and ran unit and integration tests on every PR via GitHub Actions",
+      "sourceIds": [
+       "m12-be-3"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-45bc26eb",
+      "text": "Cut p95 dashboard load time from 4.2 s to 0.9 s using composite indexes and materialized views",
+      "sourceIds": [
+       "m12-be-2"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-84ea8c5a",
+      "text": "Wrote a Python ETL job that validated and loaded 2 million daily meter readings and flagged malformed rows",
+      "sourceIds": [
+       "m12-be-6"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-48c4e79f",
+      "text": "Built FastAPI services with paginated PostgreSQL meter readings and role-based access for 3 customer portals",
+      "sourceIds": [
+       "m12-be-1"
+      ],
+      "origin": "ai"
+     }
+    ]
+   },
+   {
+    "experienceId": "22222222-0000-0000-0000-000000000001",
+    "section": "experience",
+    "title": "Firmware Engineering Intern",
+    "organization": "Northern Avionics Inc.",
+    "location": "Calgary, AB",
+    "dates": "May 2025 – Dec. 2025",
+    "technologies": "C, C++, STM32, FreeRTOS, CAN, SPI",
+    "bullets": [
+     {
+      "id": "b-49fff012",
+      "text": "Added cppcheck static analysis to the team’s GitLab CI pipeline and reviewed 40+ merge requests",
+      "sourceIds": [
+       "m12-fw-6"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-4346f82f",
+      "text": "Built a pytest hardware-in-the-loop rig to flash builds and replay recorded CAN traffic, catching 6 regressions before release",
+      "sourceIds": [
+       "m12-fw-3"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-3cdf8426",
+      "text": "Eliminated dropped CAN frames at 1 Mbit/s bus load in bench tests with a priority-queue message scheduler",
+      "sourceIds": [
+       "m12-fw-2"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-7bc750e6",
+      "text": "Wrote DMA-driven SPI and I2C drivers in C on STM32F4 with FreeRTOS, freeing about 18% of CPU time spent polling",
+      "sourceIds": [
+       "m12-fw-1"
+      ],
+      "origin": "ai"
+     }
+    ]
+   },
+   {
+    "experienceId": "22222222-0000-0000-0000-000000000007",
+    "section": "projects",
+    "title": "Homelab Kubernetes Cluster",
+    "organization": "Personal project",
+    "location": "Calgary, AB",
+    "dates": "Oct. 2024 – Present",
+    "technologies": "Kubernetes, k3s, Helm, Prometheus, Grafana, Linux",
+    "bullets": [
+     {
+      "id": "b-29861291",
+      "text": "Ran a 3-node Linux k3s cluster with Helm-managed services, Prometheus metrics and Grafana dashboards",
+      "sourceIds": [
+       "m12-k8-1"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-c1b87efd",
+      "text": "Automated image builds and rolling deploys with GitHub Actions and Bash scripts, including a rollback step",
+      "sourceIds": [
+       "m12-k8-2"
+      ],
+      "origin": "ai"
+     }
+    ]
+   },
+   {
+    "experienceId": "22222222-0000-0000-0000-000000000008",
+    "section": "projects",
+    "title": "Replicated Key-Value Store",
+    "organization": "Distributed Systems course project",
+    "location": "Calgary, AB",
+    "dates": "Sep. 2025 – Dec. 2025",
+    "technologies": "Go, gRPC",
+    "bullets": [
+     {
+      "id": "b-567e6980",
+      "text": "Implemented Raft leader election and log replication in Go with gRPC, passing the course’s partition and crash tests",
+      "sourceIds": [
+       "m12-kv-1"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-c78ad189",
+      "text": "Added snapshotting to bound log growth during a 50k-operation soak test",
+      "sourceIds": [
+       "m12-kv-2"
+      ],
+      "origin": "ai"
+     }
+    ]
+   },
+   {
+    "experienceId": "22222222-0000-0000-0000-000000000010",
+    "section": "education",
+    "title": "BSc Computer Engineering",
+    "organization": "Example Polytechnic University",
+    "location": "Calgary, AB",
+    "dates": "Sep. 2022 – Apr. 2027 (expected)",
+    "technologies": "",
+    "bullets": []
+   }
+  ],
+  "awards": [
+   "Dean's Honour List, Example Polytechnic University (2023, 2024)"
+  ],
+  "sectionOrder": [
+   "summary",
+   "education",
+   "experience",
+   "projects",
+   "skills",
+   "awards"
+  ],
+  "pageLimit": 1
+ },
+ "pages": {
+  "initial": 1,
+  "final": 1,
+  "target": 1,
+  "basis": "measured",
+  "condensed": false,
+  "unresolved": null,
+  "fill": 0.855,
+  "fillBasis": "measured",
+  "fillStatus": "within_target"
+ },
+ "correction": {
+  "kind": null,
+  "status": "not_needed",
+  "reasons": [],
+  "before": {
+   "pages": 1,
+   "fill": 0.855,
+   "fillBasis": "measured",
+   "fillStatus": "within_target",
+   "freeLines": 7,
+   "bullets": 13,
+   "blocking": 0,
+   "ats": 85
+  },
+  "after": null
+ },
+ "strategy": {
+  "roleFocus": "Show hands-on Linux and Bash automation, Kubernetes operations and monitoring, and programming in Go or Python. Use deployment, alerting and failure testing to establish reliability experience at intern level.",
+  "lead": [
+   "E2",
+   "A10",
+   "A9",
+   "E7",
+   "A23",
+   "A24"
+  ],
+  "excluded": [
+   {
+    "entry": "E3",
+    "why": "Teaching and autograder work are less relevant to this role than deployment, CI and failure testing."
+   },
+   {
+    "entry": "E4",
+    "why": "Avionics leadership and telemetry are less relevant to this role than infrastructure and distributed systems."
+   },
+   {
+    "entry": "E5",
+    "why": "Dashboard and ingestion API work overlaps with the stronger customer-facing platform experience."
+   },
+   {
+    "entry": "E6",
+    "why": "The course project concerns sensor fault classification. The platform co-op provides more relevant Python evidence."
+   }
+  ],
+  "spacePlan": "Place the older platform co-op first for its direct deployment and monitoring relevance. Give employment most of the bullet space and use two bullets per project. Target about 16 of 17 estimated bullet lines, with education retained in its existing section.",
+  "risks": [
+   "Keep the Kubernetes cluster labeled as a personal homelab.",
+   "Describe on-call scope as runbook authorship and alarm setup.",
+   "Keep firmware results and Raft validation tied to their bench and course test settings."
+  ]
+ },
+ "usage": {
+  "provider": "codex",
+  "model": "gpt-6.2-sol",
+  "effort": "medium",
+  "mode": "professional",
+  "inputTokens": 15088,
+  "cachedInputTokens": 0,
+  "outputTokens": 3612,
+  "reasoningTokens": 1105,
+  "durationMs": 54735,
+  "calls": 1,
+  "retries": 0,
+  "costUsd": 0,
+  "costNote": "Runs on your ChatGPT plan through Codex; no per-call charge.",
+  "cache": "miss"
+ },
+ "ms": 54735
+}

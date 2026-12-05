@@ -1,0 +1,331 @@
+{
+ "posting": "m12-h-fullstack",
+ "writer": "gpt-6-luna (medium)",
+ "pipeline": "post-m12",
+ "promptVersion": "resume-generate-v2",
+ "content": {
+  "kind": "resume",
+  "header": {
+   "name": "Riley Chen",
+   "headline": "Computer Engineering Student",
+   "email": "riley.chen@example.com",
+   "phone": "+1 587 555 0199",
+   "location": "Calgary, AB",
+   "links": [
+    {
+     "label": "GitHub",
+     "url": "https://github.com/rileychen-example"
+    }
+   ]
+  },
+  "summary": {
+   "text": "Computer engineering student with experience building React and TypeScript interfaces and Node.js APIs backed by PostgreSQL, plus backend services for utility customer portals.",
+   "sourceIds": [
+    "exp:22222222-0000-0000-0000-000000000010",
+    "exp:22222222-0000-0000-0000-000000000005",
+    "m12-wd-1",
+    "m12-wd-2",
+    "exp:22222222-0000-0000-0000-000000000002",
+    "m12-be-1"
+   ],
+   "origin": "ai"
+  },
+  "skills": [
+   {
+    "group": "Languages",
+    "items": [
+     "TypeScript",
+     "JavaScript",
+     "SQL",
+     "Python",
+     "C",
+     "C++",
+     "Go"
+    ]
+   },
+   {
+    "group": "Frontend",
+    "items": [
+     "React"
+    ]
+   },
+   {
+    "group": "Backend & Data",
+    "items": [
+     "Node.js",
+     "PostgreSQL"
+    ]
+   },
+   {
+    "group": "Tools",
+    "items": [
+     "Docker",
+     "WebSockets",
+     "GitHub Actions"
+    ]
+   }
+  ],
+  "entries": [
+   {
+    "experienceId": "22222222-0000-0000-0000-000000000002",
+    "section": "experience",
+    "title": "Software Developer Co-op",
+    "organization": "Prairie Grid Analytics",
+    "location": "Calgary, AB",
+    "dates": "Jan. 2024 – Aug. 2024",
+    "technologies": "Python, FastAPI, PostgreSQL, Docker, GitHub Actions, AWS",
+    "bullets": [
+     {
+      "id": "b-cb9c4c23",
+      "text": "Built FastAPI services exposing PostgreSQL meter data with pagination and role-based access for 3 customer portals",
+      "sourceIds": [
+       "m12-be-1"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-4c331965",
+      "text": "Reworked reporting queries with composite indexes and materialized views, cutting p95 dashboard load time from 4.2 s to 0.9 s",
+      "sourceIds": [
+       "m12-be-2"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-f34d71d5",
+      "text": "Containerized 4 services with Docker and added GitHub Actions pipelines for unit and integration tests on every pull request",
+      "sourceIds": [
+       "m12-be-3"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-3465a9ef",
+      "text": "Deployed services to AWS ECS with S3-backed exports and CloudWatch alarms; wrote the team's on-call runbook",
+      "sourceIds": [
+       "m12-be-4"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-97513f27",
+      "text": "Added Redis caching for repeated tariff lookups, reducing database reads on that endpoint by roughly 70%",
+      "sourceIds": [
+       "m12-be-5"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-18641c34",
+      "text": "Wrote a Python ETL job to validate and load 2 million daily meter readings, flagging malformed rows for review",
+      "sourceIds": [
+       "m12-be-6"
+      ],
+      "origin": "ai"
+     }
+    ]
+   },
+   {
+    "experienceId": "22222222-0000-0000-0000-000000000001",
+    "section": "experience",
+    "title": "Firmware Engineering Intern",
+    "organization": "Northern Avionics Inc.",
+    "location": "Calgary, AB",
+    "dates": "May 2025 – Dec. 2025",
+    "technologies": "C, C++, STM32, FreeRTOS, CAN, SPI",
+    "bullets": [
+     {
+      "id": "b-1cd634e5",
+      "text": "Built a pytest-driven hardware-in-the-loop rig to flash builds and replay CAN traffic, catching 6 regressions before release",
+      "sourceIds": [
+       "m12-fw-3"
+      ],
+      "origin": "ai"
+     }
+    ]
+   },
+   {
+    "experienceId": "22222222-0000-0000-0000-000000000003",
+    "section": "experience",
+    "title": "Teaching Assistant",
+    "organization": "Example Polytechnic University",
+    "location": "Calgary, AB",
+    "dates": "Sep. 2023 – Dec. 2023",
+    "technologies": "Java, C++",
+    "bullets": [
+     {
+      "id": "b-m12-ta-1",
+      "text": "Led weekly labs for 35 students on trees, graphs and hashing, and wrote autograder tests for 4 assignments",
+      "sourceIds": [
+       "m12-ta-1"
+      ],
+      "origin": "master"
+     }
+    ]
+   },
+   {
+    "experienceId": "22222222-0000-0000-0000-000000000005",
+    "section": "projects",
+    "title": "Telemetry Dashboard",
+    "organization": "Personal project",
+    "location": "Calgary, AB",
+    "dates": "Sep. 2024 – Jan. 2025",
+    "technologies": "TypeScript, React, Node.js, PostgreSQL, WebSockets",
+    "bullets": [
+     {
+      "id": "b-m12-wd-1",
+      "text": "Built a React and TypeScript dashboard that replays flight logs over WebSockets with synchronized charts and event markers",
+      "sourceIds": [
+       "m12-wd-1"
+      ],
+      "origin": "master"
+     },
+     {
+      "id": "b-m12-wd-2",
+      "text": "Wrote a Node.js ingestion API storing parsed logs in PostgreSQL, with integration tests in Jest",
+      "sourceIds": [
+       "m12-wd-2"
+      ],
+      "origin": "master"
+     }
+    ]
+   },
+   {
+    "experienceId": "22222222-0000-0000-0000-000000000004",
+    "section": "projects",
+    "title": "Avionics Lead",
+    "organization": "Polytechnic Rocketry Team",
+    "location": "Calgary, AB",
+    "dates": "Sep. 2023 – Apr. 2025",
+    "technologies": "C++, STM32, Python, LoRa, KiCad",
+    "bullets": [
+     {
+      "id": "b-ff94fd0f",
+      "text": "Built a LoRa telemetry link and Python ground-station decoder streaming altitude and state data at 10 Hz during launches",
+      "sourceIds": [
+       "m12-rk-3"
+      ],
+      "origin": "ai"
+     }
+    ]
+   },
+   {
+    "experienceId": "22222222-0000-0000-0000-000000000008",
+    "section": "projects",
+    "title": "Replicated Key-Value Store",
+    "organization": "Distributed Systems course project",
+    "location": "Calgary, AB",
+    "dates": "Sep. 2025 – Dec. 2025",
+    "technologies": "Go, gRPC",
+    "bullets": [
+     {
+      "id": "b-ef738ed0",
+      "text": "Implemented Raft leader election and log replication in Go with gRPC, passing the course's partition and crash tests",
+      "sourceIds": [
+       "m12-kv-1"
+      ],
+      "origin": "ai"
+     }
+    ]
+   },
+   {
+    "experienceId": "22222222-0000-0000-0000-000000000010",
+    "section": "education",
+    "title": "BSc Computer Engineering",
+    "organization": "Example Polytechnic University",
+    "location": "Calgary, AB",
+    "dates": "Sep. 2022 – Apr. 2027 (expected)",
+    "technologies": "",
+    "bullets": []
+   }
+  ],
+  "awards": [
+   "Dean's Honour List, Example Polytechnic University (2023, 2024)"
+  ],
+  "sectionOrder": [
+   "summary",
+   "education",
+   "experience",
+   "projects",
+   "skills",
+   "awards"
+  ],
+  "pageLimit": 1
+ },
+ "pages": {
+  "initial": 1,
+  "final": 1,
+  "target": 1,
+  "basis": "measured",
+  "condensed": false,
+  "unresolved": null,
+  "fill": 0.895,
+  "fillBasis": "measured",
+  "fillStatus": "within_target"
+ },
+ "correction": {
+  "kind": "expand",
+  "status": "accepted",
+  "reasons": [],
+  "before": {
+   "pages": 1,
+   "fill": 0.842,
+   "fillBasis": "measured",
+   "fillStatus": "underfilled",
+   "freeLines": 8,
+   "bullets": 9,
+   "blocking": 1,
+   "ats": 81
+  },
+  "after": {
+   "pages": 1,
+   "fill": 0.895,
+   "fillBasis": "measured",
+   "fillStatus": "within_target",
+   "freeLines": 5,
+   "bullets": 12,
+   "blocking": 1,
+   "ats": 81
+  }
+ },
+ "strategy": {
+  "roleFocus": "Prioritize verified React and TypeScript, Node.js API, PostgreSQL, and WebSocket experience, alongside preferred Docker.",
+  "lead": [
+   "E5",
+   "E2"
+  ],
+  "excluded": [
+   {
+    "entry": "E6",
+    "why": "Course ML project is less relevant to the full-stack requirements."
+   },
+   {
+    "entry": "E7",
+    "why": "Infrastructure project is less relevant than direct full-stack evidence."
+   }
+  ],
+  "spacePlan": "Use the summary and skills to surface direct full-stack matches; allocate bullets to the strongest API, data, interface, and streaming evidence, with one line each for additional relevant experience. Expanded: Added three Software Developer Co-op bullets on service deployment and operations, Redis caching, and ETL validation to use available space with relevant backend evidence.",
+  "risks": [
+   "A19 says Node.js ingestion API but does not specify REST; do not claim REST API experience.",
+   "GraphQL is mandatory and unsupported by the evidence.",
+   "E4's launch telemetry is project evidence; avoid implying production deployment."
+  ]
+ },
+ "usage": {
+  "provider": "codex",
+  "model": "gpt-6-luna",
+  "effort": "medium",
+  "mode": "professional",
+  "inputTokens": 26354,
+  "cachedInputTokens": 7680,
+  "outputTokens": 2385,
+  "reasoningTokens": 349,
+  "durationMs": 43505,
+  "calls": 2,
+  "retries": 0,
+  "costUsd": 0,
+  "costNote": "Runs on your ChatGPT plan through Codex; no per-call charge.",
+  "cache": "miss"
+ },
+ "ms": 43506
+}

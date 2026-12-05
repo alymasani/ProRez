@@ -1,0 +1,22 @@
+{
+ "m12-embedded": {
+  "A": "pre (gpt-6.2-sol (medium), pre-m12@4d2482c)",
+  "B": "luna (gpt-6-luna (medium), post-m12)",
+  "C": "sol (gpt-6.2-sol (medium), post-m12)"
+ },
+ "m12-backend": {
+  "A": "pre (gpt-6.2-sol (medium), pre-m12@4d2482c)",
+  "B": "sol (gpt-6.2-sol (medium), post-m12)",
+  "C": "luna (gpt-6-luna (medium), post-m12)"
+ },
+ "m12-mldata": {
+  "A": "pre (gpt-6.2-sol (medium), pre-m12@4d2482c)",
+  "B": "sol (gpt-6.2-sol (medium), post-m12)",
+  "C": "luna (gpt-6-luna (medium), post-m12)"
+ },
+ "m12-devops": {
+  "A": "sol (gpt-6.2-sol (medium), post-m12)",
+  "B": "luna (gpt-6-luna (medium), post-m12)",
+  "C": "pre (gpt-6.2-sol (medium), pre-m12@4d2482c)"
+ }
+}

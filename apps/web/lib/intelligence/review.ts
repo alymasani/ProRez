@@ -8,17 +8,20 @@
  *  - fact-guarding every proposed edit, page-space impact, conflicts;
  *  - merging deterministic ATS / length findings into one consolidated list.
  */
+import type { DomMeasurement } from "../studio/pdf";
+import { describeFormat, toFormat, type FormatSettings, type Layout } from "../studio/format";
 import { createHash } from "node:crypto";
 import type { ResumeContent, ResumeSection } from "../studio/content";
 import { resumeSections } from "../studio/content";
 import { blocking, guardResume } from "../studio/facts";
-import { estimateHeight, estimatePages, fitResumeToPages, pageBudget } from "../studio/fit";
+import { bulletLineCapacity, estimateHeight, estimatePages, fitResumeToPages, pageBudget } from "../studio/fit";
+import type { PdfLayout } from "../studio/pdf-layout";
 import { entryFromExperience, type Evidence } from "../studio/master";
 import type { Aliases } from "../studio/proposals";
 import type { TemplateId } from "../studio/render";
 import { applySafeMasterSkillFix } from "../studio/service";
 import type { AtsCompatibilityReport } from "./ats-engine";
-import { HIRING_CATEGORIES, HIRING_RUBRIC, levelScore, type HiringCategory } from "./config";
+import { fillStatus, HIRING_CATEGORIES, HIRING_RUBRIC, levelScore, pageFillFromEnv, type FillStatus, type HiringCategory, type PageFillConfig } from "./config";
 import { applyOperations, describeOp, findConflicts, type ResumeOp } from "./operations";
 import type { Locators, ModelOp, ReviewOutput } from "./prompts";
 
@@ -27,30 +30,59 @@ import type { Locators, ModelOp, ReviewOutput } from "./prompts";
 // ---------------------------------------------------------------------------
 
 export interface LayoutMetrics {
-  pages: number; pagesBasis: "measured" | "estimated"; pageTarget: number; fillOfLastPage: number;
+  pages: number; pagesBasis: "measured" | "estimated"; pageTarget: number;
+  /** Share of the last page's usable height that holds content (0–1). */
+  fillOfLastPage: number;
+  /** "measured" only when it comes from text positions in the rendered PDF, never because the page count was measured. */
+  fillBasis: "measured" | "estimated";
+  /** Fill relative to the page target and its status against the configured range (config.ts PageFillConfig). */
+  targetFill: number; fillStatus: FillStatus; fillRange: { min: number; max: number };
+  /** Measured only: lines that would still fit on the last page, whitespace above the bottom margin, per-page utilization, layout defects. */
+  freeLines: number | null; bottomWhitespacePt: number | null; perPage: number[] | null;
+  orphanedHeadings: string[]; clippedItems: number | null; overlappingItems: number | null; spillLines: number | null;
   bullets: number; longBullets: number; avgBulletChars: number; entries: number; skillsItems: number; template: TemplateId;
+  /** Format the layout was measured with (M13D): estimates and fixes use the same settings. */
+  format: FormatSettings;
+  /** Bullets wrapping to 3+ lines: measured in Chromium when available (M13C), else estimated. */
+  wrappedBullets: number; wrappedBasis: "measured" | "estimated";
+  /** Multi-line bullets whose last line is under a quarter full (measured only; null when not measured). */
+  shortLastLines: number | null;
 }
 
-export function layoutMetrics(content: ResumeContent, template: TemplateId, measuredPages: number | null): LayoutMetrics {
+export function layoutMetrics(content: ResumeContent, template: Layout, measuredPages: number | null, pdf: PdfLayout | null = null, fillCfg: Pick<PageFillConfig, "min" | "max"> = pageFillFromEnv(), dom: DomMeasurement | null = null): LayoutMetrics {
   const bullets = content.entries.flatMap((e) => e.bullets);
   const h = estimateHeight(content, template);
-  const pages = measuredPages ?? estimatePages(content, template);
+  const pages = pdf ? pdf.pages.length : measuredPages ?? estimatePages(content, template);
   const perPage = pageBudget(1, template);
-  const fill = Math.min(1, Math.max(0, (h - perPage * (pages - 1)) / perPage));
+  const estFill = Math.min(1, Math.max(0, (h - perPage * (pages - 1)) / perPage));
+  const fill = pdf ? Math.min(1.05, pdf.lastPageUtilization) : estFill;
+  const status = fillStatus(pages, fill, content.pageLimit, fillCfg);
+  const cpl = bulletLineCapacity(content, template, 1).charsPerLine;
   return {
-    pages, pagesBasis: measuredPages === null ? "estimated" : "measured", pageTarget: content.pageLimit, fillOfLastPage: Math.round(fill * 100) / 100,
+    pages, pagesBasis: pdf || measuredPages !== null ? "measured" : "estimated", pageTarget: content.pageLimit,
+    fillOfLastPage: Math.round(fill * 100) / 100, fillBasis: pdf ? "measured" : "estimated",
+    targetFill: status.fill, fillStatus: status.status, fillRange: { min: fillCfg.min, max: fillCfg.max },
+    freeLines: pdf?.freeLines ?? null, bottomWhitespacePt: pdf?.pages.at(-1)?.bottomWhitespacePt ?? null, perPage: pdf ? pdf.pages.map((p) => p.utilization) : null,
+    orphanedHeadings: pdf?.orphanedHeadings ?? [], clippedItems: pdf?.clippedItems ?? null, overlappingItems: pdf?.overlappingItems ?? null, spillLines: pdf?.spill?.lines ?? null,
     bullets: bullets.length, longBullets: bullets.filter((b) => b.text.length > 220).length,
     avgBulletChars: bullets.length ? Math.round(bullets.reduce((s, b) => s + b.text.length, 0) / bullets.length) : 0,
-    entries: content.entries.length, skillsItems: content.skills.reduce((s, g) => s + g.items.length, 0), template,
+    entries: content.entries.length, skillsItems: content.skills.reduce((s, g) => s + g.items.length, 0), template: toFormat(template).template, format: toFormat(template),
+    wrappedBullets: dom && dom.bullets.length === bullets.length ? dom.bullets.filter((b) => b.lines >= 3).length : bullets.filter((b) => Math.ceil(b.text.length / cpl) >= 3).length,
+    wrappedBasis: dom && dom.bullets.length === bullets.length ? "measured" : "estimated",
+    shortLastLines: dom && dom.bullets.length === bullets.length ? dom.bullets.filter((b) => b.lines > 1 && b.lastLineFill < 0.25).length : null,
   };
 }
 
 export function layoutLines(m: LayoutMetrics): string[] {
+  const pct = (x: number) => `${Math.round(x * 100)}%`;
   return [
     `Rendered pages: ${m.pages} (${m.pagesBasis === "measured" ? "measured on the rendered PDF" : "estimated from layout metrics"}); target ${m.pageTarget}.`,
-    `Last page filled: about ${Math.round(m.fillOfLastPage * 100)}%.`,
-    `${m.entries} entries, ${m.bullets} bullets (average ${m.avgBulletChars} characters; ${m.longBullets} over 220 characters, i.e. likely three lines), ${m.skillsItems} skills listed.`,
-    `Template: ${m.template} (single column, standard headings).`,
+    `Last page uses about ${pct(m.fillOfLastPage)} of its usable height (${m.fillBasis === "measured" ? "measured from text positions in the PDF" : "estimated"}); target range ${pct(m.fillRange.min)}–${pct(m.fillRange.max)} → ${m.fillStatus.replace("_", " ")}${m.freeLines !== null ? `, about ${m.freeLines} free line(s)` : ""}.`,
+    `${m.entries} entries, ${m.bullets} bullets (average ${m.avgBulletChars} characters; ${m.wrappedBullets} ${m.wrappedBasis} to wrap to three or more lines${m.shortLastLines ? `; ${m.shortLastLines} with a nearly empty last line (measured)` : ""}), ${m.skillsItems} skills listed.`,
+    ...(m.orphanedHeadings.length ? [`Heading stranded at a page end: ${m.orphanedHeadings.join(", ")}.`] : []),
+    ...(m.spillLines ? [`Content spills ${m.spillLines} line(s) onto an extra page.`] : []),
+    ...(m.clippedItems || m.overlappingItems ? [`Layout defects: ${m.clippedItems ?? 0} clipped and ${m.overlappingItems ?? 0} overlapping text item(s).`] : []),
+    `Template: ${m.template} (single column, standard headings)${describeFormat(m.format) ? `; format: ${describeFormat(m.format)}` : ""}.`,
   ];
 }
 
@@ -97,7 +129,8 @@ export function toHiringReview(out: ReviewOutput, aliases: Aliases, evidence: Ev
     rubric: { id: HIRING_RUBRIC.id, version: HIRING_RUBRIC.version }, score: hiringScore(categories), categories,
     assessment: out.assessment, strengths: out.strengths, weaknesses: out.weaknesses,
     underrepresented: out.underrepresented.map((u) => ({ point: u.point, evidence: u.evidence.map((a) => aliasToId(a, aliases)).filter((x): x is string => !!x).map((id) => ({ id, text: evidenceText(evidence, id) })) })),
-    prioritization: out.prioritization, writing: out.writing, technical: out.technical, uncertainty: out.uncertainty,
+    // Folded into weaknesses since hiring-review-v2 (never displayed separately); kept for the stored shape.
+    prioritization: [], writing: [], technical: [], uncertainty: out.uncertainty,
     visualBasis: measured ? "layout_metrics_measured" : "layout_metrics_estimated",
   };
 }
@@ -252,7 +285,7 @@ export function unifyRecommendations(input: UnifyInput): UnifiedRecommendations 
   const { content, evidence } = input;
   const dropped: string[] = [];
   const baseIssues = new Set(guardResume(content, evidence).map((i) => i.id));
-  const baseHeight = estimateHeight(content, input.layout.template);
+  const baseHeight = estimateHeight(content, input.layout.format);
   const recs: Recommendation[] = [];
 
   const finish = (r: Omit<Recommendation, "id" | "documentId" | "documentVersion" | "jobHash" | "preview" | "section" | "spaceImpactLines" | "guardIssues" | "autoApplicable" | "dependsOn" | "conflictsWith">): Recommendation | null => {
@@ -263,7 +296,7 @@ export function unifyRecommendations(input: UnifyInput): UnifiedRecommendations 
       try { applied = applyOperations(content, r.operations, { idFactory: (() => { let n = 0; return () => `preview-${n++}`; })() }); }
       catch (e) { dropped.push(`"${r.title}": could not be applied (${e instanceof Error ? e.message.slice(0, 120) : "error"})`); return null; }
       if (!applied.ok) { dropped.push(`"${r.title}": ${applied.errors.join("; ")}`); return null; }
-      spaceImpactLines = Math.round((estimateHeight(applied.content, input.layout.template) - baseHeight) / LINE_PX);
+      spaceImpactLines = Math.round((estimateHeight(applied.content, input.layout.format) - baseHeight) / LINE_PX);
       guardIssues = blocking(guardResume(applied.content, evidence)).filter((i) => !baseIssues.has(i.id)).map((i) => `${i.location}: ${i.message}`);
       autoApplicable = guardIssues.length === 0 && r.confirmations.length === 0;
     }
@@ -314,12 +347,12 @@ export function unifyRecommendations(input: UnifyInput): UnifiedRecommendations 
   const freed = -recs.reduce((s, r) => s + Math.min(0, r.spaceImpactLines ?? 0), 0);
   // When a measured render disagrees with the estimate, calibrate the budget to the measurement:
   // the real height lies in ((pages-1), pages] pages, so scale the estimate by its midpoint.
-  const target = pageBudget(input.layout.pageTarget, input.layout.template);
+  const target = pageBudget(input.layout.pageTarget, input.layout.format);
   const calibrated = input.layout.pagesBasis === "measured" && baseHeight <= target
-    ? target * baseHeight / ((input.layout.pages - 0.5) * pageBudget(1, input.layout.template)) : target;
+    ? target * baseHeight / ((input.layout.pages - 0.5) * pageBudget(1, input.layout.format)) : target;
   const overflowLines = Math.max(over ? 1 : 0, Math.round((baseHeight - calibrated) / LINE_PX));
   if (over && freed < overflowLines) {
-    const fit = fitResumeToPages(content, input.layout.template, input.layout.pageTarget, calibrated);
+    const fit = fitResumeToPages(content, input.layout.format, input.layout.pageTarget, calibrated);
     const keptBullets = new Set(fit.content.entries.flatMap((e) => e.bullets.map((b) => b.id)));
     const ops: ResumeOp[] = [
       ...fit.removedEntries.map((id): ResumeOp => ({ op: "remove_entry", experienceId: id })),
@@ -329,12 +362,38 @@ export function unifyRecommendations(input: UnifyInput): UnifiedRecommendations 
       const r = finish({
         engines: ["length"], title: `Trim to ${input.layout.pageTarget} page${input.layout.pageTarget === 1 ? "" : "s"}`, issueType: "space_efficiency", priority: "high",
         explanation: `The résumé ${input.layout.pagesBasis === "measured" ? "renders" : "is estimated to render"} at ${input.layout.pages} pages against a ${input.layout.pageTarget}-page target. This removes the lowest-priority bullets (last in each entry)${fit.removedEntries.length ? " and the last project" : ""}; nothing is rewritten.${fit.fits ? "" : " Even this does not fully fit; a content decision is needed."}`,
-        operations: ops, action: null, evidence: [], improves: ["conciseness", "visual_presentation"],
+        operations: ops, action: null, evidence: [], improves: ["information_density", "visual_presentation"],
         tradeoffs: "Removes content mechanically; a reviewer-guided rewrite usually loses less. Prefer the reviewer's merge or cut recommendations when present.", confirmations: [],
       });
       if (r) recs.push(r);
     } else {
-      recs.push({ ...finish({ engines: ["length"], title: "Over the page target: choose what to cut", issueType: "space_efficiency", priority: "high", explanation: "Locked content or minimum entry sizes prevent automatic trimming.", operations: [], action: "Unlock or remove an entry, shorten long bullets, or choose a two-page target.", evidence: [], improves: ["conciseness"], tradeoffs: null, confirmations: [] })! });
+      recs.push({ ...finish({ engines: ["length"], title: "Over the page target: choose what to cut", issueType: "space_efficiency", priority: "high", explanation: "Locked content or minimum entry sizes prevent automatic trimming.", operations: [], action: "Unlock or remove an entry, shorten long bullets, or choose a two-page target.", evidence: [], improves: ["information_density"], tradeoffs: null, confirmations: [] })! });
+    }
+  }
+
+  // 3b. Deterministic: clearly underfilled while verified accomplishments of the entries shown are left out
+  // (only if no reviewer recommendation already adds content). Verbatim record text, so nothing is invented.
+  const addsContent = recs.some((r) => r.operations.some((o) => o.op === "add_bullet" || o.op === "include_entry"));
+  if (input.layout.fillStatus === "underfilled" && !addsContent) {
+    const unused = unusedAccomplishments(content, evidence);
+    const room = input.layout.freeLines ?? Math.max(0, Math.round((pageBudget(input.layout.pageTarget, input.layout.format) * input.layout.fillRange.min - baseHeight) / LINE_PX));
+    const ops: ResumeOp[] = [];
+    let lines = 0;
+    for (const u of unused) {
+      const cost = Math.ceil(u.text.length / bulletLineCapacity(content, input.layout.format, 1).charsPerLine);
+      if (lines + cost > Math.max(0, room - 1)) continue;
+      ops.push({ op: "add_bullet", experienceId: u.experienceId, afterBulletId: u.afterBulletId, text: u.text, sourceIds: [u.id] });
+      lines += cost;
+      if (ops.length >= 4) break;
+    }
+    if (ops.length) {
+      const r = finish({
+        engines: ["length"], title: `Use the free space: add ${ops.length} verified accomplishment${ops.length === 1 ? "" : "s"}`, issueType: "space_efficiency", priority: "medium",
+        explanation: `The last page is about ${Math.round(input.layout.fillOfLastPage * 100)}% full (${input.layout.fillBasis}), below the ${Math.round(input.layout.fillRange.min * 100)}% target, while these verified accomplishments of entries already shown are left out. They are added exactly as written in your records; edit or reorder them afterwards.`,
+        operations: ops, action: null, evidence: ops.flatMap((o) => ("sourceIds" in o ? o.sourceIds : [])).map((id) => ({ id, text: evidenceText(evidence, id) })),
+        improves: ["information_density", "impact"], tradeoffs: "Record wording may be less tailored than a rewrite; ask the writer to revise if needed.", confirmations: [],
+      });
+      if (r) recs.push(r);
     }
   }
 
@@ -352,4 +411,19 @@ export function unifyRecommendations(input: UnifyInput): UnifiedRecommendations 
   const order = { high: 0, medium: 1, low: 2 };
   unique.sort((a, b) => order[a.priority] - order[b.priority]);
   return { recommendations: unique, dropped };
+}
+
+/** Verified accomplishments of the entries shown that no bullet cites, in entry order (for space use). */
+export function unusedAccomplishments(content: ResumeContent, evidence: Evidence): { id: string; experienceId: string; afterBulletId: string | null; text: string }[] {
+  const cited = new Set(content.entries.flatMap((e) => e.bullets.flatMap((b) => b.sourceIds)));
+  const out: { id: string; experienceId: string; afterBulletId: string | null; text: string }[] = [];
+  for (const e of content.entries) {
+    if (e.locked || e.section === "education") continue;
+    const x = evidence.experiences.find((y) => y.id === e.experienceId);
+    for (const a of x?.accomplishments ?? []) {
+      if (a.archived || a.verification !== "verified" || cited.has(a.id)) continue;
+      out.push({ id: a.id, experienceId: e.experienceId, afterBulletId: e.bullets.at(-1)?.id ?? null, text: a.text });
+    }
+  }
+  return out;
 }

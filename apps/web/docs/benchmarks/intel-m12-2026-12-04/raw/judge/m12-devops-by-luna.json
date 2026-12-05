@@ -1,0 +1,71 @@
+{
+ "posting": "m12-devops",
+ "judge": "gpt-6-luna (medium)",
+ "value": {
+  "documents": [
+   {
+    "label": "A",
+    "scores": {
+     "role_relevance": 5,
+     "technical_depth": 4,
+     "ownership_judgment": 4,
+     "impact_specificity": 5,
+     "credibility": 4,
+     "writing_quality": 4,
+     "information_density": 5
+    },
+    "unsupported_claims": [],
+    "strongest": "Covers nearly every relevant verified area: AWS deployments, Docker, CI pipelines, Kubernetes homelab, Bash automation, observability, and an on-call runbook, with concrete outcomes.",
+    "weakest": "No Terraform or CloudFormation evidence, and several embedded firmware bullets crowd a DevOps-focused application."
+   },
+   {
+    "label": "B",
+    "scores": {
+     "role_relevance": 3,
+     "technical_depth": 3,
+     "ownership_judgment": 3,
+     "impact_specificity": 3,
+     "credibility": 4,
+     "writing_quality": 4,
+     "information_density": 3
+    },
+    "unsupported_claims": [],
+    "strongest": "Concise and directly supports Linux, Python/Bash, Docker, Kubernetes, GitHub Actions, Helm, Prometheus, and Grafana.",
+    "weakest": "Omits Terraform or CloudFormation, and leaves out useful verified AWS deployment and measured co-op outcomes; only two firmware bullets add limited role value."
+   },
+   {
+    "label": "C",
+    "scores": {
+     "role_relevance": 5,
+     "technical_depth": 5,
+     "ownership_judgment": 4,
+     "impact_specificity": 5,
+     "credibility": 4,
+     "writing_quality": 4,
+     "information_density": 5
+    },
+    "unsupported_claims": [],
+    "strongest": "Pairs strong infrastructure evidence with specific deployment, CI, observability, operations, and quantified engineering outcomes; the AWS runbook and automated rollback fit the role well.",
+    "weakest": "No Terraform or CloudFormation evidence. The homelab wording implies operation without describing scale or reliability outcomes, and the embedded firmware detail takes space."
+   }
+  ],
+  "ranking": [
+   "C",
+   "A",
+   "B"
+  ],
+  "margin": "slight",
+  "rationale": "C narrowly leads A: it retains the most useful platform evidence while adding the verified 18% CPU reduction and clearer AWS/ETL details. A is also a strong, dense match but spends more space on firmware. B is credible and focused, yet omits several relevant co-op outcomes and AWS deployment detail. None demonstrates the mandatory infrastructure-as-code tool, a material gap across all three."
+ },
+ "usage": {
+  "provider": "codex",
+  "model": "gpt-6-luna",
+  "inputTokens": 12713,
+  "outputTokens": 458,
+  "cachedInputTokens": 7296,
+  "reasoningTokens": 0,
+  "latencyMs": 11067,
+  "costUsd": 0,
+  "costNote": "Runs on your ChatGPT plan through Codex; no per-call charge."
+ }
+}

@@ -5,6 +5,7 @@
  * only (requireMutationAccess); every intent is validated; AI work is only
  * queued here (the worker runs it). Nothing here submits an application.
  */
+import { defaultFormat, type TemplateId } from "@/lib/studio/format";
 import { refresh } from "next/cache";
 import { z } from "zod";
 import { requireMutationAccess } from "@/lib/auth/server-actor";
@@ -20,10 +21,10 @@ import type { Proposal } from "@/lib/studio/proposals";
 import { isProviderName, type ProviderName } from "@/lib/studio/providers";
 import { DEFAULT_TEMPLATE, isTemplate } from "@/lib/studio/render";
 import { intelConfigFromEnv, isQualityMode, modelFor, QUALITY_MODE_LABEL, type QualityMode } from "@/lib/intelligence/config";
-import { applyLetterRecommendationsAction, applyResumeRecommendationsAction } from "@/lib/intelligence/service";
+import { applyLetterRecommendationsAction, applyResumeRecommendationsAction, revertResumeRecommendationAction } from "@/lib/intelligence/service";
 import {
   applyProposal, applySafeMasterSkillFix, approveVersion, cancelTask, dismissProposal, enqueueTask, markSubmitted, ownedApplication, ownedLetter, ownedResume, restoreVersion,
-  saveGeminiConsent, saveLetterEdit, saveResumeEdit, saveTemplatePreference, startWorkspace, supplementDescription, updateApplicationLinks,
+  saveApplicationFormat, saveGeminiConsent, saveLetterEdit, saveResumeEdit, saveTemplatePreference, startWorkspace, supplementDescription, updateApplicationLinks,
 } from "@/lib/studio/service";
 
 const id = z.string().min(1).max(200);
@@ -141,7 +142,12 @@ async function dispatch(intent: string, form: FormData, userId: string, db: Retu
     case "intel_apply": {
       const ids = recIds(form);
       if (!ids.length) return fail("validation", "Choose at least one recommendation.");
-      return applyResumeRecommendationsAction(db, userId, { checkId: id.parse(form.get("checkId")), recommendationIds: ids });
+      return applyResumeRecommendationsAction(db, userId, { checkId: id.parse(form.get("checkId")), recommendationIds: ids, acceptRegressions: form.get("acceptRegressions") === "1" });
+    }
+    case "intel_revert": {
+      const recommendationId = s(form, "rec");
+      if (!/^rec-[0-9a-f]{14}$/.test(recommendationId)) return fail("validation", "Choose a change to revert.");
+      return revertResumeRecommendationAction(db, userId, { versionId: id.parse(form.get("versionId")), recommendationId });
     }
     case "intel_letter": {
       const p = z.object({ applicationId: id, tone: z.enum(letterTones), length: z.enum(letterLengths), instructions: z.string().max(1000), resumeVersionId: z.string().max(200) }).safeParse(Object.fromEntries(form));
@@ -168,8 +174,8 @@ async function dispatch(intent: string, form: FormData, userId: string, db: Retu
     case "fit_page": {
       const parent = await ownedResume(db, userId, id.parse(form.get("parentId")));
       if (!parent) return fail("not_found", "This résumé version no longer exists.");
-      const template = isTemplate(form.get("template")) ? s(form, "template") as Parameters<typeof fitResumeToPages>[1] : DEFAULT_TEMPLATE;
-      const fit = fitResumeToPages(parent.parsed, template);
+      const template = isTemplate(form.get("template")) ? s(form, "template") as TemplateId : DEFAULT_TEMPLATE;
+      const fit = fitResumeToPages(parent.parsed, { ...defaultFormat(template), density: form.get("density") === "compact" ? "compact" : "standard" });
       if (!fit.removedBullets && !fit.removedEntries.length) {
         return fail("validation", "Nothing can be trimmed automatically (locked content or each entry is at its minimum). Remove an entry, shorten bullets, or switch to Compact Technical.");
       }
@@ -204,8 +210,9 @@ async function dispatch(intent: string, form: FormData, userId: string, db: Retu
     case "export": {
       const applicationId = id.parse(form.get("applicationId")), artifactId = id.parse(form.get("artifactId"));
       const kind = s(form, "kind") === "cover_letter" ? "cover_letter" : "resume";
-      const template = isTemplate(form.get("template")) ? s(form, "template") : DEFAULT_TEMPLATE;
-      return enqueueTask(db, userId, { applicationId, task: "export", payload: { artifactKind: kind, artifactId, template, dense: form.has("dense") }, dedupeKey: `export:${artifactId}:${template}` });
+      // Approved formatting snapshot by default; "useCurrentFormat" is the owner's explicit choice to export with the application's current format.
+      const useCurrentFormat = form.get("useCurrentFormat") === "1";
+      return enqueueTask(db, userId, { applicationId, task: "export", payload: { artifactKind: kind, artifactId, useCurrentFormat }, dedupeKey: `export:${artifactId}:${useCurrentFormat ? "current" : "approved"}` });
     }
     case "cancel": return cancelTask(db, userId, id.parse(form.get("runId")));
     case "submit": {
@@ -233,11 +240,17 @@ async function dispatch(intent: string, form: FormData, userId: string, db: Retu
  * Saves the document template choice. Called from the template picker without
  * a page refresh: the picker already shows every template's preview.
  */
-export async function setTemplateAction(template: string): Promise<MutationResult<{ template: string }>> {
+export async function setTemplateAction(template: string, opts: { applicationId?: string; density?: string; makeDefault?: boolean } = {}): Promise<MutationResult<{ template: string }>> {
   const gate = await requireMutationAccess();
   if (!gate.ok) return fail(gate.code, gate.message);
   if (!gate.actor.userId) return fail("forbidden", "Sign in to change the template.");
   if (!isTemplate(template)) return fail("validation", "Unknown template.");
-  await saveTemplatePreference(getPrisma(), gate.actor.userId, template);
+  const db = getPrisma();
+  // Without an application (legacy callers) or with makeDefault: the global default for new applications.
+  if (!opts.applicationId || opts.makeDefault) await saveTemplatePreference(db, gate.actor.userId, template);
+  if (opts.applicationId) {
+    if (!(await ownedApplication(db, gate.actor.userId, opts.applicationId))) return fail("not_found", "This application workspace no longer exists.");
+    await saveApplicationFormat(db, gate.actor.userId, opts.applicationId, { ...defaultFormat(template), density: opts.density === "compact" ? "compact" : "standard" });
+  }
   return { ok: true, value: { template } };
 }

@@ -1,0 +1,38 @@
+Riley Chen
+Computer Engineering Student
+Calgary, AB
+Summary
+Computer engineering student with experience deploying utility data services on AWS and writing the platform team’s on-call runbook. Ran a Linux Kubernetes homelab with Prometheus monitoring and automated rolling deployments with a rollback step.
+Education
+BSc Computer Engineering Example Polytechnic University Calgary, AB Sep. 2022 – Apr. 2027 (expected)
+Experience
+Software Developer Co-op Prairie Grid Analytics Calgary, AB Jan. 2024 – Aug. 2024
+Python, FastAPI, PostgreSQL, Docker, GitHub Actions, AWS
+Deployed utility data services to AWS ECS with S3-backed exports and CloudWatch alarms, and wrote the on-call runbook used by the platform team
+Containerized 4 services with Docker and ran unit and integration tests on every PR via GitHub Actions
+Cut p95 dashboard load time from 4.2 s to 0.9 s using composite indexes and materialized views
+Wrote a Python ETL job that validated and loaded 2 million daily meter readings and flagged malformed rows
+Built FastAPI services with paginated PostgreSQL meter readings and role-based access for 3 customer portals
+Firmware Engineering Intern Northern Avionics Inc. Calgary, AB May 2025 – Dec. 2025
+C, C++, STM32, FreeRTOS, CAN, SPI
+Added cppcheck static analysis to the team’s GitLab CI pipeline and reviewed 40+ merge requests
+Built a pytest hardware-in-the-loop rig to flash builds and replay recorded CAN traffic, catching 6 regressions before release
+Eliminated dropped CAN frames at 1 Mbit/s bus load in bench tests with a priority-queue message scheduler
+Wrote DMA-driven SPI and I2C drivers in C on STM32F4 with FreeRTOS, freeing about 18% of CPU time spent polling
+Projects
+Homelab Kubernetes Cluster Personal project Calgary, AB Oct. 2024 – Present
+Kubernetes, k3s, Helm, Prometheus, Grafana, Linux
+Ran a 3-node Linux k3s cluster with Helm-managed services, Prometheus metrics and Grafana dashboards
+Automated image builds and rolling deploys with GitHub Actions and Bash scripts, including a rollback step
+Replicated Key-Value Store Distributed Systems course project Calgary, AB Sep. 2025 – Dec. 2025
+Go, gRPC
+Implemented Raft leader election and log replication in Go with gRPC, passing the course’s partition and crash tests
+Added snapshotting to bound log growth during a 50k-operation soak test
+Skills
+Systems & Scripting: Linux, Bash, Python, Go
+Containers & Orchestration: Kubernetes, k3s, Helm, Docker
+Monitoring: Prometheus, Grafana, CloudWatch
+Cloud & CI: AWS ECS, Amazon S3, GitHub Actions, GitLab CI, pytest
+APIs & Data: PostgreSQL, SQL, FastAPI, gRPC
+Awards
+Dean's Honour List, Example Polytechnic University (2023, 2024)

@@ -6,7 +6,7 @@ import { ActionForm } from "@/components/action-form";
 import { studioAction } from "@/app/jobs/[jobId]/apply/actions";
 import type { Workspace } from "@/lib/studio/load";
 import { Hidden } from "./bits";
-import { TemplateFiles, TemplateInput } from "./template-context";
+import { ExportFormatChoice, TemplateFiles } from "./template-context";
 
 /** A collapsible step in the rail. Quiet by default; `tone` marks the one that needs attention. */
 export function RailSection({
@@ -51,11 +51,13 @@ export function ExportSection({ ws, kind }: { ws: Workspace; kind: "resume" | "c
   if (!v || !ws.app) return null;
   const files = ws.exports.filter((e) => e.meta.artifactId === v.row.id);
   const checks = kind === "resume" ? ws.resumeExport : ws.letterExport;
+  // For an approved version this is its approval snapshot (or the legacy layout for pre-M13 approvals).
+  const approvedFmt = kind === "resume" ? ws.format.resume : ws.format.letter;
   return (
     <RailSection
       open={!!v.row.approvedAt}
       title="Download"
-      hint="PDF with selectable text, and an editable DOCX, of the approved version in the chosen template."
+      hint="PDF with selectable text, and an editable DOCX, of the approved version in its approved format."
     >
       {!v.row.approvedAt ? (
         <p className="rounded-md border border-dashed border-border bg-surface-subtle/50 px-3 py-2 text-xs text-muted-foreground">
@@ -65,7 +67,7 @@ export function ExportSection({ ws, kind }: { ws: Workspace; kind: "resume" | "c
         <TemplateFiles
           files={files.map((f) => ({
             id: f.id,
-            template: f.meta.template ?? null,
+            formatKey: f.meta.formatKey ?? null,
             node: (
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border/80 bg-surface-subtle/60 px-2.5 py-1.5">
                 <a
@@ -78,20 +80,16 @@ export function ExportSection({ ws, kind }: { ws: Workspace; kind: "resume" | "c
                 <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
                   ({Math.round(f.sizeBytes / 1024)} KB
                   {f.meta.pages ? `, ${f.meta.pages} page${f.meta.pages === 1 ? "" : "s"}` : ""}
-                  {f.meta.template ? "" : ", original layout"})
+                  {f.meta.formatKey ? (f.meta.formatOverride ? ", current format" : "") : ", pre-M13 layout"})
                 </span>
               </div>
             ),
           }))}
+          approved={approvedFmt}
           form={
             <ActionForm action={studioAction} submit="Export PDF and DOCX">
               <Hidden values={{ intent: "export", applicationId: ws.app.id, kind, artifactId: v.row.id }} />
-              <TemplateInput />
-              {kind === "resume" ? (
-                <label className="flex items-center gap-2 text-xs text-muted-foreground">
-                  <input type="checkbox" name="dense" className="accent-primary" /> Slightly smaller text
-                </label>
-              ) : null}
+              <ExportFormatChoice approved={approvedFmt} />
             </ActionForm>
           }
         />

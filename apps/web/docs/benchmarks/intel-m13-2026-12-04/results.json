@@ -1,0 +1,2721 @@
+{
+  "generatedAt": "2026-12-05T03:14:59.213Z",
+  "durationMs": 14490,
+  "modelCalls": 0,
+  "input": "docs/benchmarks/intel-m12-2026-12-04",
+  "fixtures": "richBenchmarkEvidence + M12_POSTINGS/M12_HOLDOUT (synthetic)",
+  "rows": [
+    {
+      "file": "pre-m12/m12-backend.json",
+      "set": "pre-m12",
+      "posting": "m12-backend",
+      "writer": "gpt-6.2-sol (medium)",
+      "hiddenTechnologies": {
+        "entries": 1,
+        "items": 1,
+        "examples": [
+          {
+            "entry": "Telemetry Dashboard",
+            "hidden": [
+              "WebSockets"
+            ]
+          }
+        ]
+      },
+      "estimatePagesLegacy": 1,
+      "estimatePagesFull": 1,
+      "measured": {
+        "pages": 1,
+        "freeLines": 11,
+        "remainingPx": 190,
+        "usablePx": 960,
+        "status": "underfilled",
+        "shortLastLines": 2,
+        "longBullets": 0,
+        "wrappedEntryRows": 0,
+        "orphanedHeadings": [],
+        "sections": [
+          {
+            "heading": "SUMMARY",
+            "px": 68,
+            "share": 0.09
+          },
+          {
+            "heading": "EDUCATION",
+            "px": 68,
+            "share": 0.09
+          },
+          {
+            "heading": "EXPERIENCE",
+            "px": 296,
+            "share": 0.38
+          },
+          {
+            "heading": "PROJECTS",
+            "px": 143,
+            "share": 0.19
+          },
+          {
+            "heading": "TECHNICAL SKILLS",
+            "px": 88,
+            "share": 0.11
+          },
+          {
+            "heading": "AWARDS",
+            "px": 44,
+            "share": 0.06
+          }
+        ],
+        "domMatched": true
+      },
+      "m12": {
+        "final": 1,
+        "basis": "measured"
+      },
+      "perTemplate": {
+        "jakes": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 11,
+          "shortLastLines": 2,
+          "wrappedEntryRows": 0
+        },
+        "modern": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 9,
+          "shortLastLines": 1,
+          "wrappedEntryRows": 0
+        },
+        "classic": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 10,
+          "shortLastLines": 1,
+          "wrappedEntryRows": 0
+        },
+        "minimal": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 11,
+          "shortLastLines": 0,
+          "wrappedEntryRows": 0
+        },
+        "compact": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 21,
+          "shortLastLines": 0,
+          "wrappedEntryRows": 0
+        }
+      },
+      "ats": {
+        "structured": 89,
+        "rendered": 89,
+        "parsingRendered": 100
+      },
+      "retention": {
+        "included": 5,
+        "omitted_relevance": 3,
+        "omitted_space": 11,
+        "lost_in_revision": 0,
+        "lost_in_rendering": 0,
+        "not_planned_included": 6,
+        "planned": 9,
+        "inventory": 25,
+        "strongNotShown": 4,
+        "capacityLines": 21
+      },
+      "quality": {
+        "specificity": 100,
+        "accomplishments": 45,
+        "ownership": 82,
+        "judgement": 0,
+        "outcomes": 64,
+        "depth": 100,
+        "density": 73,
+        "natural_style": 91,
+        "prioritization": 100,
+        "readability": 100
+      }
+    },
+    {
+      "file": "pre-m12/m12-devops.json",
+      "set": "pre-m12",
+      "posting": "m12-devops",
+      "writer": "gpt-6.2-sol (medium)",
+      "hiddenTechnologies": {
+        "entries": 1,
+        "items": 1,
+        "examples": [
+          {
+            "entry": "Homelab Kubernetes Cluster",
+            "hidden": [
+              "Linux"
+            ]
+          }
+        ]
+      },
+      "estimatePagesLegacy": 1,
+      "estimatePagesFull": 1,
+      "measured": {
+        "pages": 1,
+        "freeLines": 1,
+        "remainingPx": 24,
+        "usablePx": 960,
+        "status": "ok",
+        "shortLastLines": 7,
+        "longBullets": 0,
+        "wrappedEntryRows": 0,
+        "orphanedHeadings": [],
+        "sections": [
+          {
+            "heading": "SUMMARY",
+            "px": 84,
+            "share": 0.09
+          },
+          {
+            "heading": "EDUCATION",
+            "px": 68,
+            "share": 0.07
+          },
+          {
+            "heading": "EXPERIENCE",
+            "px": 395,
+            "share": 0.42
+          },
+          {
+            "heading": "PROJECTS",
+            "px": 176,
+            "share": 0.19
+          },
+          {
+            "heading": "TECHNICAL SKILLS",
+            "px": 106,
+            "share": 0.11
+          },
+          {
+            "heading": "AWARDS",
+            "px": 44,
+            "share": 0.05
+          }
+        ],
+        "domMatched": true
+      },
+      "m12": {
+        "final": 1,
+        "basis": "measured"
+      },
+      "perTemplate": {
+        "jakes": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 1,
+          "shortLastLines": 7,
+          "wrappedEntryRows": 0
+        },
+        "modern": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 3,
+          "shortLastLines": 2,
+          "wrappedEntryRows": 0
+        },
+        "classic": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 1,
+          "shortLastLines": 4,
+          "wrappedEntryRows": 0
+        },
+        "minimal": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 3,
+          "shortLastLines": 2,
+          "wrappedEntryRows": 0
+        },
+        "compact": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 15,
+          "shortLastLines": 1,
+          "wrappedEntryRows": 0
+        }
+      },
+      "ats": {
+        "structured": 84,
+        "rendered": 84,
+        "parsingRendered": 100
+      },
+      "retention": {
+        "included": 7,
+        "omitted_relevance": 5,
+        "omitted_space": 6,
+        "lost_in_revision": 0,
+        "lost_in_rendering": 0,
+        "not_planned_included": 7,
+        "planned": 10,
+        "inventory": 25,
+        "strongNotShown": 3,
+        "capacityLines": 19
+      },
+      "quality": {
+        "specificity": 100,
+        "accomplishments": 64,
+        "ownership": 93,
+        "judgement": 0,
+        "outcomes": 71,
+        "depth": 100,
+        "density": 93,
+        "natural_style": 89,
+        "prioritization": 100,
+        "readability": 100
+      }
+    },
+    {
+      "file": "pre-m12/m12-embedded.json",
+      "set": "pre-m12",
+      "posting": "m12-embedded",
+      "writer": "gpt-6.2-sol (medium)",
+      "hiddenTechnologies": {
+        "entries": 0,
+        "items": 0,
+        "examples": []
+      },
+      "estimatePagesLegacy": 1,
+      "estimatePagesFull": 1,
+      "measured": {
+        "pages": 1,
+        "freeLines": 1,
+        "remainingPx": 25,
+        "usablePx": 960,
+        "status": "ok",
+        "shortLastLines": 6,
+        "longBullets": 0,
+        "wrappedEntryRows": 0,
+        "orphanedHeadings": [],
+        "sections": [
+          {
+            "heading": "SUMMARY",
+            "px": 68,
+            "share": 0.07
+          },
+          {
+            "heading": "EDUCATION",
+            "px": 68,
+            "share": 0.07
+          },
+          {
+            "heading": "EXPERIENCE",
+            "px": 395,
+            "share": 0.42
+          },
+          {
+            "heading": "PROJECTS",
+            "px": 209,
+            "share": 0.22
+          },
+          {
+            "heading": "TECHNICAL SKILLS",
+            "px": 88,
+            "share": 0.09
+          },
+          {
+            "heading": "AWARDS",
+            "px": 44,
+            "share": 0.05
+          }
+        ],
+        "domMatched": true
+      },
+      "m12": {
+        "final": 1,
+        "basis": "measured"
+      },
+      "perTemplate": {
+        "jakes": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 1,
+          "shortLastLines": 6,
+          "wrappedEntryRows": 0
+        },
+        "modern": {
+          "pages": 1,
+          "estimate": 2,
+          "freeLines": -1,
+          "shortLastLines": 5,
+          "wrappedEntryRows": 0
+        },
+        "classic": {
+          "pages": 1,
+          "estimate": 2,
+          "freeLines": -2,
+          "shortLastLines": 6,
+          "wrappedEntryRows": 0
+        },
+        "minimal": {
+          "pages": 1,
+          "estimate": 2,
+          "freeLines": 1,
+          "shortLastLines": 3,
+          "wrappedEntryRows": 0
+        },
+        "compact": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 12,
+          "shortLastLines": 4,
+          "wrappedEntryRows": 0
+        }
+      },
+      "ats": {
+        "structured": 81,
+        "rendered": 81,
+        "parsingRendered": 100
+      },
+      "retention": {
+        "included": 9,
+        "omitted_relevance": 10,
+        "omitted_space": 0,
+        "lost_in_revision": 0,
+        "lost_in_rendering": 0,
+        "not_planned_included": 6,
+        "planned": 9,
+        "inventory": 25,
+        "strongNotShown": 0,
+        "capacityLines": 21
+      },
+      "quality": {
+        "specificity": 100,
+        "accomplishments": 80,
+        "ownership": 93,
+        "judgement": 0,
+        "outcomes": 87,
+        "depth": 88,
+        "density": 93,
+        "natural_style": 83,
+        "prioritization": 100,
+        "readability": 100
+      }
+    },
+    {
+      "file": "pre-m12/m12-mldata.json",
+      "set": "pre-m12",
+      "posting": "m12-mldata",
+      "writer": "gpt-6.2-sol (medium)",
+      "hiddenTechnologies": {
+        "entries": 2,
+        "items": 3,
+        "examples": [
+          {
+            "entry": "Sensor Anomaly Detection",
+            "hidden": [
+              "NumPy",
+              "SQL"
+            ]
+          },
+          {
+            "entry": "Telemetry Dashboard",
+            "hidden": [
+              "WebSockets"
+            ]
+          }
+        ]
+      },
+      "estimatePagesLegacy": 2,
+      "estimatePagesFull": 2,
+      "measured": {
+        "pages": 1,
+        "freeLines": 1,
+        "remainingPx": 24,
+        "usablePx": 960,
+        "status": "ok",
+        "shortLastLines": 7,
+        "longBullets": 0,
+        "wrappedEntryRows": 0,
+        "orphanedHeadings": [],
+        "sections": [
+          {
+            "heading": "SUMMARY",
+            "px": 84,
+            "share": 0.09
+          },
+          {
+            "heading": "EDUCATION",
+            "px": 68,
+            "share": 0.07
+          },
+          {
+            "heading": "EXPERIENCE",
+            "px": 377,
+            "share": 0.4
+          },
+          {
+            "heading": "PROJECTS",
+            "px": 193,
+            "share": 0.21
+          },
+          {
+            "heading": "TECHNICAL SKILLS",
+            "px": 106,
+            "share": 0.11
+          },
+          {
+            "heading": "AWARDS",
+            "px": 44,
+            "share": 0.05
+          }
+        ],
+        "domMatched": true
+      },
+      "m12": {
+        "final": 1,
+        "basis": "measured"
+      },
+      "perTemplate": {
+        "jakes": {
+          "pages": 1,
+          "estimate": 2,
+          "freeLines": 1,
+          "shortLastLines": 7,
+          "wrappedEntryRows": 0
+        },
+        "modern": {
+          "pages": 1,
+          "estimate": 2,
+          "freeLines": 1,
+          "shortLastLines": 4,
+          "wrappedEntryRows": 0
+        },
+        "classic": {
+          "pages": 1,
+          "estimate": 2,
+          "freeLines": 0,
+          "shortLastLines": 5,
+          "wrappedEntryRows": 0
+        },
+        "minimal": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 1,
+          "shortLastLines": 4,
+          "wrappedEntryRows": 0
+        },
+        "compact": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 14,
+          "shortLastLines": 3,
+          "wrappedEntryRows": 0
+        }
+      },
+      "ats": {
+        "structured": 76,
+        "rendered": 76,
+        "parsingRendered": 100
+      },
+      "retention": {
+        "included": 6,
+        "omitted_relevance": 4,
+        "omitted_space": 7,
+        "lost_in_revision": 0,
+        "lost_in_rendering": 0,
+        "not_planned_included": 8,
+        "planned": 10,
+        "inventory": 25,
+        "strongNotShown": 4,
+        "capacityLines": 19
+      },
+      "quality": {
+        "specificity": 100,
+        "accomplishments": 50,
+        "ownership": 79,
+        "judgement": 0,
+        "outcomes": 64,
+        "depth": 100,
+        "density": 93,
+        "natural_style": 82,
+        "prioritization": 100,
+        "readability": 100
+      }
+    },
+    {
+      "file": "gen/m12-backend-luna.json",
+      "set": "gen",
+      "posting": "m12-backend",
+      "writer": "gpt-6-luna (medium)",
+      "hiddenTechnologies": {
+        "entries": 2,
+        "items": 3,
+        "examples": [
+          {
+            "entry": "Telemetry Dashboard",
+            "hidden": [
+              "WebSockets"
+            ]
+          },
+          {
+            "entry": "Sensor Anomaly Detection",
+            "hidden": [
+              "NumPy",
+              "SQL"
+            ]
+          }
+        ]
+      },
+      "estimatePagesLegacy": 1,
+      "estimatePagesFull": 1,
+      "measured": {
+        "pages": 1,
+        "freeLines": 6,
+        "remainingPx": 106,
+        "usablePx": 960,
+        "status": "ok",
+        "shortLastLines": 4,
+        "longBullets": 0,
+        "wrappedEntryRows": 0,
+        "orphanedHeadings": [],
+        "sections": [
+          {
+            "heading": "SUMMARY",
+            "px": 84,
+            "share": 0.1
+          },
+          {
+            "heading": "EDUCATION",
+            "px": 68,
+            "share": 0.08
+          },
+          {
+            "heading": "EXPERIENCE",
+            "px": 309,
+            "share": 0.36
+          },
+          {
+            "heading": "PROJECTS",
+            "px": 198,
+            "share": 0.23
+          },
+          {
+            "heading": "TECHNICAL SKILLS",
+            "px": 88,
+            "share": 0.1
+          },
+          {
+            "heading": "AWARDS",
+            "px": 44,
+            "share": 0.05
+          }
+        ],
+        "domMatched": true
+      },
+      "m12": {
+        "final": 1,
+        "fill": 0.874,
+        "basis": "measured"
+      },
+      "perTemplate": {
+        "jakes": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 6,
+          "shortLastLines": 4,
+          "wrappedEntryRows": 0
+        },
+        "modern": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 6,
+          "shortLastLines": 1,
+          "wrappedEntryRows": 0
+        },
+        "classic": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 6,
+          "shortLastLines": 1,
+          "wrappedEntryRows": 0
+        },
+        "minimal": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 6,
+          "shortLastLines": 1,
+          "wrappedEntryRows": 0
+        },
+        "compact": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 18,
+          "shortLastLines": 1,
+          "wrappedEntryRows": 0
+        }
+      },
+      "ats": {
+        "structured": 88,
+        "rendered": 90,
+        "parsingRendered": 100
+      },
+      "retention": {
+        "included": 7,
+        "omitted_relevance": 2,
+        "omitted_space": 9,
+        "lost_in_revision": 0,
+        "lost_in_rendering": 0,
+        "not_planned_included": 7,
+        "planned": 10,
+        "inventory": 25,
+        "strongNotShown": 3,
+        "capacityLines": 21
+      },
+      "quality": {
+        "specificity": 100,
+        "accomplishments": 64,
+        "ownership": 100,
+        "judgement": 0,
+        "outcomes": 64,
+        "depth": 100,
+        "density": 86,
+        "natural_style": 75,
+        "prioritization": 100,
+        "readability": 100
+      }
+    },
+    {
+      "file": "gen/m12-backend-sol.json",
+      "set": "gen",
+      "posting": "m12-backend",
+      "writer": "gpt-6.2-sol (medium)",
+      "hiddenTechnologies": {
+        "entries": 1,
+        "items": 1,
+        "examples": [
+          {
+            "entry": "Telemetry Dashboard",
+            "hidden": [
+              "WebSockets"
+            ]
+          }
+        ]
+      },
+      "estimatePagesLegacy": 1,
+      "estimatePagesFull": 1,
+      "measured": {
+        "pages": 1,
+        "freeLines": 7,
+        "remainingPx": 127,
+        "usablePx": 960,
+        "status": "ok",
+        "shortLastLines": 4,
+        "longBullets": 0,
+        "wrappedEntryRows": 0,
+        "orphanedHeadings": [],
+        "sections": [
+          {
+            "heading": "SUMMARY",
+            "px": 68,
+            "share": 0.08
+          },
+          {
+            "heading": "EDUCATION",
+            "px": 68,
+            "share": 0.08
+          },
+          {
+            "heading": "EXPERIENCE",
+            "px": 378,
+            "share": 0.45
+          },
+          {
+            "heading": "PROJECTS",
+            "px": 88,
+            "share": 0.11
+          },
+          {
+            "heading": "TECHNICAL SKILLS",
+            "px": 124,
+            "share": 0.15
+          },
+          {
+            "heading": "AWARDS",
+            "px": 44,
+            "share": 0.05
+          }
+        ],
+        "domMatched": true
+      },
+      "m12": {
+        "final": 1,
+        "fill": 0.853,
+        "basis": "measured"
+      },
+      "perTemplate": {
+        "jakes": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 7,
+          "shortLastLines": 4,
+          "wrappedEntryRows": 0
+        },
+        "modern": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 6,
+          "shortLastLines": 2,
+          "wrappedEntryRows": 0
+        },
+        "classic": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 6,
+          "shortLastLines": 3,
+          "wrappedEntryRows": 0
+        },
+        "minimal": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 7,
+          "shortLastLines": 2,
+          "wrappedEntryRows": 0
+        },
+        "compact": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 17,
+          "shortLastLines": 2,
+          "wrappedEntryRows": 0
+        }
+      },
+      "ats": {
+        "structured": 89,
+        "rendered": 89,
+        "parsingRendered": 100
+      },
+      "retention": {
+        "included": 6,
+        "omitted_relevance": 4,
+        "omitted_space": 9,
+        "lost_in_revision": 0,
+        "lost_in_rendering": 0,
+        "not_planned_included": 6,
+        "planned": 9,
+        "inventory": 25,
+        "strongNotShown": 3,
+        "capacityLines": 20
+      },
+      "quality": {
+        "specificity": 100,
+        "accomplishments": 58,
+        "ownership": 83,
+        "judgement": 0,
+        "outcomes": 75,
+        "depth": 100,
+        "density": 100,
+        "natural_style": 83,
+        "prioritization": 100,
+        "readability": 100
+      }
+    },
+    {
+      "file": "gen/m12-devops-luna.json",
+      "set": "gen",
+      "posting": "m12-devops",
+      "writer": "gpt-6-luna (medium)",
+      "hiddenTechnologies": {
+        "entries": 1,
+        "items": 1,
+        "examples": [
+          {
+            "entry": "Homelab Kubernetes Cluster",
+            "hidden": [
+              "Linux"
+            ]
+          }
+        ]
+      },
+      "estimatePagesLegacy": 1,
+      "estimatePagesFull": 1,
+      "measured": {
+        "pages": 1,
+        "freeLines": 16,
+        "remainingPx": 262,
+        "usablePx": 960,
+        "status": "underfilled",
+        "shortLastLines": 1,
+        "longBullets": 0,
+        "wrappedEntryRows": 0,
+        "orphanedHeadings": [],
+        "sections": [
+          {
+            "heading": "SUMMARY",
+            "px": 84,
+            "share": 0.12
+          },
+          {
+            "heading": "EDUCATION",
+            "px": 68,
+            "share": 0.1
+          },
+          {
+            "heading": "EXPERIENCE",
+            "px": 244,
+            "share": 0.35
+          },
+          {
+            "heading": "PROJECTS",
+            "px": 88,
+            "share": 0.13
+          },
+          {
+            "heading": "TECHNICAL SKILLS",
+            "px": 106,
+            "share": 0.15
+          },
+          {
+            "heading": "AWARDS",
+            "px": 44,
+            "share": 0.06
+          }
+        ],
+        "domMatched": true
+      },
+      "m12": {
+        "final": 1,
+        "fill": 0.713,
+        "basis": "measured"
+      },
+      "perTemplate": {
+        "jakes": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 16,
+          "shortLastLines": 1,
+          "wrappedEntryRows": 0
+        },
+        "modern": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 13,
+          "shortLastLines": 1,
+          "wrappedEntryRows": 0
+        },
+        "classic": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 14,
+          "shortLastLines": 1,
+          "wrappedEntryRows": 0
+        },
+        "minimal": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 14,
+          "shortLastLines": 1,
+          "wrappedEntryRows": 0
+        },
+        "compact": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 25,
+          "shortLastLines": 0,
+          "wrappedEntryRows": 0
+        }
+      },
+      "ats": {
+        "structured": 79,
+        "rendered": 79,
+        "parsingRendered": 100
+      },
+      "retention": {
+        "included": 5,
+        "omitted_relevance": 7,
+        "omitted_space": 11,
+        "lost_in_revision": 0,
+        "lost_in_rendering": 0,
+        "not_planned_included": 2,
+        "planned": 11,
+        "inventory": 25,
+        "strongNotShown": 6,
+        "capacityLines": 20
+      },
+      "quality": {
+        "specificity": 100,
+        "accomplishments": 57,
+        "ownership": 86,
+        "judgement": 0,
+        "outcomes": 71,
+        "depth": 100,
+        "density": 100,
+        "natural_style": 100,
+        "prioritization": 100,
+        "readability": 100
+      }
+    },
+    {
+      "file": "gen/m12-devops-sol.json",
+      "set": "gen",
+      "posting": "m12-devops",
+      "writer": "gpt-6.2-sol (medium)",
+      "hiddenTechnologies": {
+        "entries": 1,
+        "items": 1,
+        "examples": [
+          {
+            "entry": "Homelab Kubernetes Cluster",
+            "hidden": [
+              "Linux"
+            ]
+          }
+        ]
+      },
+      "estimatePagesLegacy": 1,
+      "estimatePagesFull": 1,
+      "measured": {
+        "pages": 1,
+        "freeLines": 1,
+        "remainingPx": 22,
+        "usablePx": 960,
+        "status": "ok",
+        "shortLastLines": 5,
+        "longBullets": 0,
+        "wrappedEntryRows": 0,
+        "orphanedHeadings": [],
+        "sections": [
+          {
+            "heading": "SUMMARY",
+            "px": 84,
+            "share": 0.09
+          },
+          {
+            "heading": "EDUCATION",
+            "px": 68,
+            "share": 0.07
+          },
+          {
+            "heading": "EXPERIENCE",
+            "px": 412,
+            "share": 0.44
+          },
+          {
+            "heading": "PROJECTS",
+            "px": 144,
+            "share": 0.15
+          },
+          {
+            "heading": "TECHNICAL SKILLS",
+            "px": 124,
+            "share": 0.13
+          },
+          {
+            "heading": "AWARDS",
+            "px": 44,
+            "share": 0.05
+          }
+        ],
+        "domMatched": true
+      },
+      "m12": {
+        "final": 1,
+        "fill": 0.96,
+        "basis": "measured"
+      },
+      "perTemplate": {
+        "jakes": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 1,
+          "shortLastLines": 5,
+          "wrappedEntryRows": 0
+        },
+        "modern": {
+          "pages": 1,
+          "estimate": 2,
+          "freeLines": 1,
+          "shortLastLines": 1,
+          "wrappedEntryRows": 0
+        },
+        "classic": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 0,
+          "shortLastLines": 3,
+          "wrappedEntryRows": 0
+        },
+        "minimal": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 2,
+          "shortLastLines": 1,
+          "wrappedEntryRows": 0
+        },
+        "compact": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 13,
+          "shortLastLines": 0,
+          "wrappedEntryRows": 0
+        }
+      },
+      "ats": {
+        "structured": 84,
+        "rendered": 84,
+        "parsingRendered": 100
+      },
+      "retention": {
+        "included": 9,
+        "omitted_relevance": 5,
+        "omitted_space": 5,
+        "lost_in_revision": 0,
+        "lost_in_rendering": 0,
+        "not_planned_included": 6,
+        "planned": 10,
+        "inventory": 25,
+        "strongNotShown": 1,
+        "capacityLines": 18
+      },
+      "quality": {
+        "specificity": 100,
+        "accomplishments": 67,
+        "ownership": 93,
+        "judgement": 0,
+        "outcomes": 73,
+        "depth": 95,
+        "density": 93,
+        "natural_style": 87,
+        "prioritization": 100,
+        "readability": 100
+      }
+    },
+    {
+      "file": "gen/m12-embedded-luna.json",
+      "set": "gen",
+      "posting": "m12-embedded",
+      "writer": "gpt-6-luna (medium)",
+      "hiddenTechnologies": {
+        "entries": 0,
+        "items": 0,
+        "examples": []
+      },
+      "estimatePagesLegacy": 1,
+      "estimatePagesFull": 1,
+      "measured": {
+        "pages": 1,
+        "freeLines": 6,
+        "remainingPx": 99,
+        "usablePx": 960,
+        "status": "ok",
+        "shortLastLines": 7,
+        "longBullets": 0,
+        "wrappedEntryRows": 0,
+        "orphanedHeadings": [],
+        "sections": [
+          {
+            "heading": "SUMMARY",
+            "px": 84,
+            "share": 0.1
+          },
+          {
+            "heading": "EDUCATION",
+            "px": 68,
+            "share": 0.08
+          },
+          {
+            "heading": "EXPERIENCE",
+            "px": 360,
+            "share": 0.42
+          },
+          {
+            "heading": "PROJECTS",
+            "px": 154,
+            "share": 0.18
+          },
+          {
+            "heading": "TECHNICAL SKILLS",
+            "px": 88,
+            "share": 0.1
+          },
+          {
+            "heading": "AWARDS",
+            "px": 44,
+            "share": 0.05
+          }
+        ],
+        "domMatched": true
+      },
+      "m12": {
+        "final": 1,
+        "fill": 0.881,
+        "basis": "measured"
+      },
+      "perTemplate": {
+        "jakes": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 6,
+          "shortLastLines": 7,
+          "wrappedEntryRows": 0
+        },
+        "modern": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 5,
+          "shortLastLines": 5,
+          "wrappedEntryRows": 0
+        },
+        "classic": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 6,
+          "shortLastLines": 5,
+          "wrappedEntryRows": 0
+        },
+        "minimal": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 7,
+          "shortLastLines": 4,
+          "wrappedEntryRows": 0
+        },
+        "compact": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 20,
+          "shortLastLines": 2,
+          "wrappedEntryRows": 0
+        }
+      },
+      "ats": {
+        "structured": 81,
+        "rendered": 81,
+        "parsingRendered": 100
+      },
+      "retention": {
+        "included": 9,
+        "omitted_relevance": 14,
+        "omitted_space": 0,
+        "lost_in_revision": 0,
+        "lost_in_rendering": 0,
+        "not_planned_included": 2,
+        "planned": 9,
+        "inventory": 25,
+        "strongNotShown": 0,
+        "capacityLines": 21
+      },
+      "quality": {
+        "specificity": 100,
+        "accomplishments": 91,
+        "ownership": 100,
+        "judgement": 0,
+        "outcomes": 91,
+        "depth": 93,
+        "density": 100,
+        "natural_style": 82,
+        "prioritization": 50,
+        "readability": 100
+      }
+    },
+    {
+      "file": "gen/m12-embedded-sol.json",
+      "set": "gen",
+      "posting": "m12-embedded",
+      "writer": "gpt-6.2-sol (medium)",
+      "hiddenTechnologies": {
+        "entries": 1,
+        "items": 1,
+        "examples": [
+          {
+            "entry": "Telemetry Dashboard",
+            "hidden": [
+              "WebSockets"
+            ]
+          }
+        ]
+      },
+      "estimatePagesLegacy": 2,
+      "estimatePagesFull": 2,
+      "measured": {
+        "pages": 1,
+        "freeLines": 0,
+        "remainingPx": 11,
+        "usablePx": 960,
+        "status": "ok",
+        "shortLastLines": 7,
+        "longBullets": 0,
+        "wrappedEntryRows": 0,
+        "orphanedHeadings": [],
+        "sections": [
+          {
+            "heading": "SUMMARY",
+            "px": 84,
+            "share": 0.09
+          },
+          {
+            "heading": "EDUCATION",
+            "px": 68,
+            "share": 0.07
+          },
+          {
+            "heading": "EXPERIENCE",
+            "px": 394,
+            "share": 0.41
+          },
+          {
+            "heading": "PROJECTS",
+            "px": 192,
+            "share": 0.2
+          },
+          {
+            "heading": "TECHNICAL SKILLS",
+            "px": 104,
+            "share": 0.11
+          },
+          {
+            "heading": "AWARDS",
+            "px": 44,
+            "share": 0.05
+          }
+        ],
+        "domMatched": true
+      },
+      "m12": {
+        "final": 1,
+        "fill": 0.971,
+        "basis": "measured"
+      },
+      "perTemplate": {
+        "jakes": {
+          "pages": 1,
+          "estimate": 2,
+          "freeLines": 0,
+          "shortLastLines": 7,
+          "wrappedEntryRows": 0
+        },
+        "modern": {
+          "pages": 1,
+          "estimate": 2,
+          "freeLines": 0,
+          "shortLastLines": 4,
+          "wrappedEntryRows": 0
+        },
+        "classic": {
+          "pages": 1,
+          "estimate": 2,
+          "freeLines": 0,
+          "shortLastLines": 4,
+          "wrappedEntryRows": 0
+        },
+        "minimal": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 1,
+          "shortLastLines": 3,
+          "wrappedEntryRows": 0
+        },
+        "compact": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 15,
+          "shortLastLines": 4,
+          "wrappedEntryRows": 0
+        }
+      },
+      "ats": {
+        "structured": 81,
+        "rendered": 81,
+        "parsingRendered": 100
+      },
+      "retention": {
+        "included": 8,
+        "omitted_relevance": 11,
+        "omitted_space": 1,
+        "lost_in_revision": 0,
+        "lost_in_rendering": 0,
+        "not_planned_included": 5,
+        "planned": 9,
+        "inventory": 25,
+        "strongNotShown": 1,
+        "capacityLines": 19
+      },
+      "quality": {
+        "specificity": 100,
+        "accomplishments": 69,
+        "ownership": 92,
+        "judgement": 0,
+        "outcomes": 77,
+        "depth": 100,
+        "density": 100,
+        "natural_style": 81,
+        "prioritization": 100,
+        "readability": 100
+      }
+    },
+    {
+      "file": "gen/m12-mldata-luna.json",
+      "set": "gen",
+      "posting": "m12-mldata",
+      "writer": "gpt-6-luna (medium)",
+      "hiddenTechnologies": {
+        "entries": 1,
+        "items": 2,
+        "examples": [
+          {
+            "entry": "Sensor Anomaly Detection",
+            "hidden": [
+              "NumPy",
+              "SQL"
+            ]
+          }
+        ]
+      },
+      "estimatePagesLegacy": 1,
+      "estimatePagesFull": 1,
+      "measured": {
+        "pages": 1,
+        "freeLines": 3,
+        "remainingPx": 59,
+        "usablePx": 960,
+        "status": "ok",
+        "shortLastLines": 6,
+        "longBullets": 0,
+        "wrappedEntryRows": 0,
+        "orphanedHeadings": [],
+        "sections": [
+          {
+            "heading": "SUMMARY",
+            "px": 84,
+            "share": 0.09
+          },
+          {
+            "heading": "EDUCATION",
+            "px": 68,
+            "share": 0.08
+          },
+          {
+            "heading": "EXPERIENCE",
+            "px": 327,
+            "share": 0.36
+          },
+          {
+            "heading": "PROJECTS",
+            "px": 209,
+            "share": 0.23
+          },
+          {
+            "heading": "TECHNICAL SKILLS",
+            "px": 106,
+            "share": 0.12
+          },
+          {
+            "heading": "AWARDS",
+            "px": 44,
+            "share": 0.05
+          }
+        ],
+        "domMatched": true
+      },
+      "m12": {
+        "final": 1,
+        "fill": 0.922,
+        "basis": "measured"
+      },
+      "perTemplate": {
+        "jakes": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 3,
+          "shortLastLines": 6,
+          "wrappedEntryRows": 0
+        },
+        "modern": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 1,
+          "shortLastLines": 6,
+          "wrappedEntryRows": 0
+        },
+        "classic": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 0,
+          "shortLastLines": 7,
+          "wrappedEntryRows": 0
+        },
+        "minimal": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 2,
+          "shortLastLines": 5,
+          "wrappedEntryRows": 0
+        },
+        "compact": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 17,
+          "shortLastLines": 2,
+          "wrappedEntryRows": 0
+        }
+      },
+      "ats": {
+        "structured": 76,
+        "rendered": 76,
+        "parsingRendered": 100
+      },
+      "retention": {
+        "included": 8,
+        "omitted_relevance": 4,
+        "omitted_space": 9,
+        "lost_in_revision": 0,
+        "lost_in_rendering": 0,
+        "not_planned_included": 4,
+        "planned": 11,
+        "inventory": 25,
+        "strongNotShown": 3,
+        "capacityLines": 19
+      },
+      "quality": {
+        "specificity": 100,
+        "accomplishments": 75,
+        "ownership": 83,
+        "judgement": 0,
+        "outcomes": 83,
+        "depth": 88,
+        "density": 100,
+        "natural_style": 83,
+        "prioritization": 100,
+        "readability": 100
+      }
+    },
+    {
+      "file": "gen/m12-mldata-sol.json",
+      "set": "gen",
+      "posting": "m12-mldata",
+      "writer": "gpt-6.2-sol (medium)",
+      "hiddenTechnologies": {
+        "entries": 1,
+        "items": 2,
+        "examples": [
+          {
+            "entry": "Sensor Anomaly Detection",
+            "hidden": [
+              "NumPy",
+              "SQL"
+            ]
+          }
+        ]
+      },
+      "estimatePagesLegacy": 2,
+      "estimatePagesFull": 2,
+      "measured": {
+        "pages": 1,
+        "freeLines": 0,
+        "remainingPx": 7,
+        "usablePx": 960,
+        "status": "ok",
+        "shortLastLines": 6,
+        "longBullets": 0,
+        "wrappedEntryRows": 0,
+        "orphanedHeadings": [],
+        "sections": [
+          {
+            "heading": "SUMMARY",
+            "px": 84,
+            "share": 0.09
+          },
+          {
+            "heading": "EDUCATION",
+            "px": 68,
+            "share": 0.07
+          },
+          {
+            "heading": "EXPERIENCE",
+            "px": 395,
+            "share": 0.41
+          },
+          {
+            "heading": "PROJECTS",
+            "px": 193,
+            "share": 0.2
+          },
+          {
+            "heading": "TECHNICAL SKILLS",
+            "px": 106,
+            "share": 0.11
+          },
+          {
+            "heading": "AWARDS",
+            "px": 44,
+            "share": 0.05
+          }
+        ],
+        "domMatched": true
+      },
+      "m12": {
+        "final": 1,
+        "fill": 0.975,
+        "basis": "measured"
+      },
+      "perTemplate": {
+        "jakes": {
+          "pages": 1,
+          "estimate": 2,
+          "freeLines": 0,
+          "shortLastLines": 6,
+          "wrappedEntryRows": 0
+        },
+        "modern": {
+          "pages": 1,
+          "estimate": 2,
+          "freeLines": 0,
+          "shortLastLines": 3,
+          "wrappedEntryRows": 0
+        },
+        "classic": {
+          "pages": 1,
+          "estimate": 2,
+          "freeLines": -2,
+          "shortLastLines": 5,
+          "wrappedEntryRows": 0
+        },
+        "minimal": {
+          "pages": 1,
+          "estimate": 2,
+          "freeLines": 0,
+          "shortLastLines": 4,
+          "wrappedEntryRows": 0
+        },
+        "compact": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 11,
+          "shortLastLines": 4,
+          "wrappedEntryRows": 0
+        }
+      },
+      "ats": {
+        "structured": 78,
+        "rendered": 78,
+        "parsingRendered": 100
+      },
+      "retention": {
+        "included": 11,
+        "omitted_relevance": 4,
+        "omitted_space": 6,
+        "lost_in_revision": 0,
+        "lost_in_rendering": 0,
+        "not_planned_included": 4,
+        "planned": 11,
+        "inventory": 25,
+        "strongNotShown": 0,
+        "capacityLines": 19
+      },
+      "quality": {
+        "specificity": 100,
+        "accomplishments": 67,
+        "ownership": 80,
+        "judgement": 0,
+        "outcomes": 80,
+        "depth": 99,
+        "density": 100,
+        "natural_style": 87,
+        "prioritization": 50,
+        "readability": 100
+      }
+    },
+    {
+      "file": "holdout/m12-h-data-luna.json",
+      "set": "holdout",
+      "posting": "m12-h-data",
+      "writer": "gpt-6-luna (medium)",
+      "hiddenTechnologies": {
+        "entries": 2,
+        "items": 3,
+        "examples": [
+          {
+            "entry": "Sensor Anomaly Detection",
+            "hidden": [
+              "NumPy",
+              "SQL"
+            ]
+          },
+          {
+            "entry": "Telemetry Dashboard",
+            "hidden": [
+              "WebSockets"
+            ]
+          }
+        ]
+      },
+      "estimatePagesLegacy": 1,
+      "estimatePagesFull": 1,
+      "measured": {
+        "pages": 1,
+        "freeLines": 12,
+        "remainingPx": 194,
+        "usablePx": 960,
+        "status": "underfilled",
+        "shortLastLines": 4,
+        "longBullets": 0,
+        "wrappedEntryRows": 0,
+        "orphanedHeadings": [],
+        "sections": [
+          {
+            "heading": "SUMMARY",
+            "px": 68,
+            "share": 0.09
+          },
+          {
+            "heading": "EDUCATION",
+            "px": 68,
+            "share": 0.09
+          },
+          {
+            "heading": "EXPERIENCE",
+            "px": 274,
+            "share": 0.36
+          },
+          {
+            "heading": "PROJECTS",
+            "px": 160,
+            "share": 0.21
+          },
+          {
+            "heading": "TECHNICAL SKILLS",
+            "px": 88,
+            "share": 0.12
+          },
+          {
+            "heading": "AWARDS",
+            "px": 44,
+            "share": 0.06
+          }
+        ],
+        "domMatched": true
+      },
+      "m12": {
+        "final": 1,
+        "fill": 0.783,
+        "basis": "measured"
+      },
+      "perTemplate": {
+        "jakes": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 12,
+          "shortLastLines": 4,
+          "wrappedEntryRows": 0
+        },
+        "modern": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 9,
+          "shortLastLines": 3,
+          "wrappedEntryRows": 0
+        },
+        "classic": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 10,
+          "shortLastLines": 3,
+          "wrappedEntryRows": 0
+        },
+        "minimal": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 10,
+          "shortLastLines": 3,
+          "wrappedEntryRows": 0
+        },
+        "compact": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 23,
+          "shortLastLines": 0,
+          "wrappedEntryRows": 0
+        }
+      },
+      "ats": {
+        "structured": 76,
+        "rendered": 76,
+        "parsingRendered": 100
+      },
+      "retention": {
+        "included": 8,
+        "omitted_relevance": 2,
+        "omitted_space": 12,
+        "lost_in_revision": 0,
+        "lost_in_rendering": 0,
+        "not_planned_included": 3,
+        "planned": 12,
+        "inventory": 25,
+        "strongNotShown": 4,
+        "capacityLines": 23
+      },
+      "quality": {
+        "specificity": 100,
+        "accomplishments": 45,
+        "ownership": 73,
+        "judgement": 0,
+        "outcomes": 64,
+        "depth": 99,
+        "density": 100,
+        "natural_style": 86,
+        "prioritization": 100,
+        "readability": 100
+      }
+    },
+    {
+      "file": "holdout/m12-h-data-sol.json",
+      "set": "holdout",
+      "posting": "m12-h-data",
+      "writer": "gpt-6.2-sol (medium)",
+      "hiddenTechnologies": {
+        "entries": 2,
+        "items": 3,
+        "examples": [
+          {
+            "entry": "Sensor Anomaly Detection",
+            "hidden": [
+              "NumPy",
+              "SQL"
+            ]
+          },
+          {
+            "entry": "Telemetry Dashboard",
+            "hidden": [
+              "WebSockets"
+            ]
+          }
+        ]
+      },
+      "estimatePagesLegacy": 1,
+      "estimatePagesFull": 1,
+      "measured": {
+        "pages": 1,
+        "freeLines": 2,
+        "remainingPx": 41,
+        "usablePx": 960,
+        "status": "ok",
+        "shortLastLines": 6,
+        "longBullets": 0,
+        "wrappedEntryRows": 0,
+        "orphanedHeadings": [],
+        "sections": [
+          {
+            "heading": "SUMMARY",
+            "px": 84,
+            "share": 0.09
+          },
+          {
+            "heading": "EDUCATION",
+            "px": 68,
+            "share": 0.07
+          },
+          {
+            "heading": "EXPERIENCE",
+            "px": 378,
+            "share": 0.41
+          },
+          {
+            "heading": "PROJECTS",
+            "px": 193,
+            "share": 0.21
+          },
+          {
+            "heading": "TECHNICAL SKILLS",
+            "px": 88,
+            "share": 0.1
+          },
+          {
+            "heading": "AWARDS",
+            "px": 44,
+            "share": 0.05
+          }
+        ],
+        "domMatched": true
+      },
+      "m12": {
+        "final": 1,
+        "fill": 0.941,
+        "basis": "measured"
+      },
+      "perTemplate": {
+        "jakes": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 2,
+          "shortLastLines": 6,
+          "wrappedEntryRows": 0
+        },
+        "modern": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 3,
+          "shortLastLines": 3,
+          "wrappedEntryRows": 0
+        },
+        "classic": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 3,
+          "shortLastLines": 3,
+          "wrappedEntryRows": 0
+        },
+        "minimal": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 3,
+          "shortLastLines": 3,
+          "wrappedEntryRows": 0
+        },
+        "compact": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 15,
+          "shortLastLines": 1,
+          "wrappedEntryRows": 0
+        }
+      },
+      "ats": {
+        "structured": 78,
+        "rendered": 80,
+        "parsingRendered": 100
+      },
+      "retention": {
+        "included": 8,
+        "omitted_relevance": 2,
+        "omitted_space": 8,
+        "lost_in_revision": 0,
+        "lost_in_rendering": 0,
+        "not_planned_included": 7,
+        "planned": 10,
+        "inventory": 25,
+        "strongNotShown": 2,
+        "capacityLines": 20
+      },
+      "quality": {
+        "specificity": 100,
+        "accomplishments": 53,
+        "ownership": 80,
+        "judgement": 0,
+        "outcomes": 67,
+        "depth": 99,
+        "density": 100,
+        "natural_style": 87,
+        "prioritization": 100,
+        "readability": 100
+      }
+    },
+    {
+      "file": "holdout/m12-h-fullstack-luna.json",
+      "set": "holdout",
+      "posting": "m12-h-fullstack",
+      "writer": "gpt-6-luna (medium)",
+      "hiddenTechnologies": {
+        "entries": 1,
+        "items": 1,
+        "examples": [
+          {
+            "entry": "Telemetry Dashboard",
+            "hidden": [
+              "WebSockets"
+            ]
+          }
+        ]
+      },
+      "estimatePagesLegacy": 1,
+      "estimatePagesFull": 1,
+      "measured": {
+        "pages": 1,
+        "freeLines": 5,
+        "remainingPx": 86,
+        "usablePx": 960,
+        "status": "ok",
+        "shortLastLines": 5,
+        "longBullets": 0,
+        "wrappedEntryRows": 0,
+        "orphanedHeadings": [],
+        "sections": [
+          {
+            "heading": "SUMMARY",
+            "px": 68,
+            "share": 0.08
+          },
+          {
+            "heading": "EDUCATION",
+            "px": 68,
+            "share": 0.08
+          },
+          {
+            "heading": "EXPERIENCE",
+            "px": 328,
+            "share": 0.38
+          },
+          {
+            "heading": "PROJECTS",
+            "px": 197,
+            "share": 0.23
+          },
+          {
+            "heading": "TECHNICAL SKILLS",
+            "px": 106,
+            "share": 0.12
+          },
+          {
+            "heading": "AWARDS",
+            "px": 44,
+            "share": 0.05
+          }
+        ],
+        "domMatched": true
+      },
+      "m12": {
+        "final": 1,
+        "fill": 0.895,
+        "basis": "measured"
+      },
+      "perTemplate": {
+        "jakes": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 5,
+          "shortLastLines": 5,
+          "wrappedEntryRows": 0
+        },
+        "modern": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 5,
+          "shortLastLines": 1,
+          "wrappedEntryRows": 0
+        },
+        "classic": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 5,
+          "shortLastLines": 2,
+          "wrappedEntryRows": 0
+        },
+        "minimal": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 6,
+          "shortLastLines": 1,
+          "wrappedEntryRows": 0
+        },
+        "compact": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 17,
+          "shortLastLines": 0,
+          "wrappedEntryRows": 0
+        }
+      },
+      "ats": {
+        "structured": 81,
+        "rendered": 81,
+        "parsingRendered": 100
+      },
+      "retention": {
+        "included": 8,
+        "omitted_relevance": 6,
+        "omitted_space": 7,
+        "lost_in_revision": 0,
+        "lost_in_rendering": 0,
+        "not_planned_included": 4,
+        "planned": 10,
+        "inventory": 25,
+        "strongNotShown": 2,
+        "capacityLines": 18
+      },
+      "quality": {
+        "specificity": 100,
+        "accomplishments": 58,
+        "ownership": 92,
+        "judgement": 0,
+        "outcomes": 67,
+        "depth": 100,
+        "density": 100,
+        "natural_style": 83,
+        "prioritization": 100,
+        "readability": 100
+      }
+    },
+    {
+      "file": "holdout/m12-h-fullstack-sol.json",
+      "set": "holdout",
+      "posting": "m12-h-fullstack",
+      "writer": "gpt-6.2-sol (medium)",
+      "hiddenTechnologies": {
+        "entries": 2,
+        "items": 2,
+        "examples": [
+          {
+            "entry": "Telemetry Dashboard",
+            "hidden": [
+              "WebSockets"
+            ]
+          },
+          {
+            "entry": "Homelab Kubernetes Cluster",
+            "hidden": [
+              "Linux"
+            ]
+          }
+        ]
+      },
+      "estimatePagesLegacy": 1,
+      "estimatePagesFull": 1,
+      "measured": {
+        "pages": 1,
+        "freeLines": 3,
+        "remainingPx": 55,
+        "usablePx": 960,
+        "status": "ok",
+        "shortLastLines": 5,
+        "longBullets": 0,
+        "wrappedEntryRows": 0,
+        "orphanedHeadings": [],
+        "sections": [
+          {
+            "heading": "SUMMARY",
+            "px": 68,
+            "share": 0.07
+          },
+          {
+            "heading": "EDUCATION",
+            "px": 68,
+            "share": 0.08
+          },
+          {
+            "heading": "EXPERIENCE",
+            "px": 396,
+            "share": 0.44
+          },
+          {
+            "heading": "PROJECTS",
+            "px": 160,
+            "share": 0.18
+          },
+          {
+            "heading": "TECHNICAL SKILLS",
+            "px": 106,
+            "share": 0.12
+          },
+          {
+            "heading": "AWARDS",
+            "px": 44,
+            "share": 0.05
+          }
+        ],
+        "domMatched": true
+      },
+      "m12": {
+        "final": 1,
+        "fill": 0.925,
+        "basis": "measured"
+      },
+      "perTemplate": {
+        "jakes": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 3,
+          "shortLastLines": 5,
+          "wrappedEntryRows": 0
+        },
+        "modern": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 2,
+          "shortLastLines": 3,
+          "wrappedEntryRows": 0
+        },
+        "classic": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 2,
+          "shortLastLines": 3,
+          "wrappedEntryRows": 0
+        },
+        "minimal": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 3,
+          "shortLastLines": 2,
+          "wrappedEntryRows": 0
+        },
+        "compact": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 14,
+          "shortLastLines": 1,
+          "wrappedEntryRows": 0
+        }
+      },
+      "ats": {
+        "structured": 83,
+        "rendered": 83,
+        "parsingRendered": 100
+      },
+      "retention": {
+        "included": 7,
+        "omitted_relevance": 5,
+        "omitted_space": 5,
+        "lost_in_revision": 0,
+        "lost_in_rendering": 0,
+        "not_planned_included": 8,
+        "planned": 10,
+        "inventory": 25,
+        "strongNotShown": 3,
+        "capacityLines": 20
+      },
+      "quality": {
+        "specificity": 100,
+        "accomplishments": 47,
+        "ownership": 80,
+        "judgement": 0,
+        "outcomes": 67,
+        "depth": 100,
+        "density": 100,
+        "natural_style": 87,
+        "prioritization": 100,
+        "readability": 100
+      }
+    },
+    {
+      "file": "holdout/m12-h-robotics-luna.json",
+      "set": "holdout",
+      "posting": "m12-h-robotics",
+      "writer": "gpt-6-luna (medium)",
+      "hiddenTechnologies": {
+        "entries": 1,
+        "items": 2,
+        "examples": [
+          {
+            "entry": "Sensor Anomaly Detection",
+            "hidden": [
+              "NumPy",
+              "SQL"
+            ]
+          }
+        ]
+      },
+      "estimatePagesLegacy": 1,
+      "estimatePagesFull": 1,
+      "measured": {
+        "pages": 1,
+        "freeLines": 5,
+        "remainingPx": 86,
+        "usablePx": 960,
+        "status": "ok",
+        "shortLastLines": 4,
+        "longBullets": 0,
+        "wrappedEntryRows": 0,
+        "orphanedHeadings": [],
+        "sections": [
+          {
+            "heading": "SUMMARY",
+            "px": 84,
+            "share": 0.1
+          },
+          {
+            "heading": "EDUCATION",
+            "px": 68,
+            "share": 0.08
+          },
+          {
+            "heading": "EXPERIENCE",
+            "px": 263,
+            "share": 0.3
+          },
+          {
+            "heading": "PROJECTS",
+            "px": 247,
+            "share": 0.28
+          },
+          {
+            "heading": "TECHNICAL SKILLS",
+            "px": 106,
+            "share": 0.12
+          },
+          {
+            "heading": "AWARDS",
+            "px": 44,
+            "share": 0.05
+          }
+        ],
+        "domMatched": true
+      },
+      "m12": {
+        "final": 1,
+        "fill": 0.895,
+        "basis": "measured"
+      },
+      "perTemplate": {
+        "jakes": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 5,
+          "shortLastLines": 4,
+          "wrappedEntryRows": 0
+        },
+        "modern": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 3,
+          "shortLastLines": 3,
+          "wrappedEntryRows": 0
+        },
+        "classic": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 4,
+          "shortLastLines": 3,
+          "wrappedEntryRows": 0
+        },
+        "minimal": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 4,
+          "shortLastLines": 3,
+          "wrappedEntryRows": 0
+        },
+        "compact": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 16,
+          "shortLastLines": 1,
+          "wrappedEntryRows": 0
+        }
+      },
+      "ats": {
+        "structured": 69,
+        "rendered": 71,
+        "parsingRendered": 100
+      },
+      "retention": {
+        "included": 9,
+        "omitted_relevance": 3,
+        "omitted_space": 10,
+        "lost_in_revision": 0,
+        "lost_in_rendering": 0,
+        "not_planned_included": 3,
+        "planned": 9,
+        "inventory": 25,
+        "strongNotShown": 0,
+        "capacityLines": 17
+      },
+      "quality": {
+        "specificity": 100,
+        "accomplishments": 83,
+        "ownership": 92,
+        "judgement": 0,
+        "outcomes": 92,
+        "depth": 100,
+        "density": 92,
+        "natural_style": 83,
+        "prioritization": 100,
+        "readability": 100
+      }
+    },
+    {
+      "file": "holdout/m12-h-robotics-sol.json",
+      "set": "holdout",
+      "posting": "m12-h-robotics",
+      "writer": "gpt-6.2-sol (medium)",
+      "hiddenTechnologies": {
+        "entries": 0,
+        "items": 0,
+        "examples": []
+      },
+      "estimatePagesLegacy": 1,
+      "estimatePagesFull": 1,
+      "measured": {
+        "pages": 1,
+        "freeLines": 9,
+        "remainingPx": 148,
+        "usablePx": 960,
+        "status": "underfilled",
+        "shortLastLines": 4,
+        "longBullets": 0,
+        "wrappedEntryRows": 0,
+        "orphanedHeadings": [],
+        "sections": [
+          {
+            "heading": "SUMMARY",
+            "px": 84,
+            "share": 0.1
+          },
+          {
+            "heading": "EDUCATION",
+            "px": 68,
+            "share": 0.08
+          },
+          {
+            "heading": "EXPERIENCE",
+            "px": 327,
+            "share": 0.4
+          },
+          {
+            "heading": "PROJECTS",
+            "px": 138,
+            "share": 0.17
+          },
+          {
+            "heading": "TECHNICAL SKILLS",
+            "px": 88,
+            "share": 0.11
+          },
+          {
+            "heading": "AWARDS",
+            "px": 44,
+            "share": 0.05
+          }
+        ],
+        "domMatched": true
+      },
+      "m12": {
+        "final": 1,
+        "fill": 0.831,
+        "basis": "measured"
+      },
+      "perTemplate": {
+        "jakes": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 9,
+          "shortLastLines": 4,
+          "wrappedEntryRows": 0
+        },
+        "modern": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 5,
+          "shortLastLines": 4,
+          "wrappedEntryRows": 0
+        },
+        "classic": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 6,
+          "shortLastLines": 4,
+          "wrappedEntryRows": 0
+        },
+        "minimal": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 7,
+          "shortLastLines": 3,
+          "wrappedEntryRows": 0
+        },
+        "compact": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 19,
+          "shortLastLines": 4,
+          "wrappedEntryRows": 0
+        }
+      },
+      "ats": {
+        "structured": 77,
+        "rendered": 77,
+        "parsingRendered": 100
+      },
+      "retention": {
+        "included": 8,
+        "omitted_relevance": 4,
+        "omitted_space": 11,
+        "lost_in_revision": 0,
+        "lost_in_rendering": 0,
+        "not_planned_included": 2,
+        "planned": 10,
+        "inventory": 25,
+        "strongNotShown": 2,
+        "capacityLines": 21
+      },
+      "quality": {
+        "specificity": 100,
+        "accomplishments": 100,
+        "ownership": 100,
+        "judgement": 0,
+        "outcomes": 100,
+        "depth": 92,
+        "density": 100,
+        "natural_style": 80,
+        "prioritization": 100,
+        "readability": 100
+      }
+    },
+    {
+      "file": "holdout/m12-h-sre-luna.json",
+      "set": "holdout",
+      "posting": "m12-h-sre",
+      "writer": "gpt-6-luna (medium)",
+      "hiddenTechnologies": {
+        "entries": 1,
+        "items": 1,
+        "examples": [
+          {
+            "entry": "Homelab Kubernetes Cluster",
+            "hidden": [
+              "Linux"
+            ]
+          }
+        ]
+      },
+      "estimatePagesLegacy": 1,
+      "estimatePagesFull": 1,
+      "measured": {
+        "pages": 1,
+        "freeLines": 7,
+        "remainingPx": 119,
+        "usablePx": 960,
+        "status": "ok",
+        "shortLastLines": 2,
+        "longBullets": 0,
+        "wrappedEntryRows": 0,
+        "orphanedHeadings": [],
+        "sections": [
+          {
+            "heading": "SUMMARY",
+            "px": 84,
+            "share": 0.1
+          },
+          {
+            "heading": "EDUCATION",
+            "px": 68,
+            "share": 0.08
+          },
+          {
+            "heading": "EXPERIENCE",
+            "px": 279,
+            "share": 0.33
+          },
+          {
+            "heading": "PROJECTS",
+            "px": 216,
+            "share": 0.26
+          },
+          {
+            "heading": "TECHNICAL SKILLS",
+            "px": 88,
+            "share": 0.1
+          },
+          {
+            "heading": "AWARDS",
+            "px": 44,
+            "share": 0.05
+          }
+        ],
+        "domMatched": true
+      },
+      "m12": {
+        "final": 1,
+        "fill": 0.861,
+        "basis": "measured"
+      },
+      "perTemplate": {
+        "jakes": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 7,
+          "shortLastLines": 2,
+          "wrappedEntryRows": 0
+        },
+        "modern": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 4,
+          "shortLastLines": 1,
+          "wrappedEntryRows": 0
+        },
+        "classic": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 5,
+          "shortLastLines": 1,
+          "wrappedEntryRows": 0
+        },
+        "minimal": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 5,
+          "shortLastLines": 1,
+          "wrappedEntryRows": 0
+        },
+        "compact": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 16,
+          "shortLastLines": 0,
+          "wrappedEntryRows": 0
+        }
+      },
+      "ats": {
+        "structured": 83,
+        "rendered": 83,
+        "parsingRendered": 100
+      },
+      "retention": {
+        "included": 6,
+        "omitted_relevance": 0,
+        "omitted_space": 12,
+        "lost_in_revision": 0,
+        "lost_in_rendering": 0,
+        "not_planned_included": 7,
+        "planned": 10,
+        "inventory": 25,
+        "strongNotShown": 4,
+        "capacityLines": 19
+      },
+      "quality": {
+        "specificity": 100,
+        "accomplishments": 54,
+        "ownership": 92,
+        "judgement": 0,
+        "outcomes": 62,
+        "depth": 100,
+        "density": 85,
+        "natural_style": 85,
+        "prioritization": 100,
+        "readability": 100
+      }
+    },
+    {
+      "file": "holdout/m12-h-sre-sol.json",
+      "set": "holdout",
+      "posting": "m12-h-sre",
+      "writer": "gpt-6.2-sol (medium)",
+      "hiddenTechnologies": {
+        "entries": 1,
+        "items": 1,
+        "examples": [
+          {
+            "entry": "Homelab Kubernetes Cluster",
+            "hidden": [
+              "Linux"
+            ]
+          }
+        ]
+      },
+      "estimatePagesLegacy": 1,
+      "estimatePagesFull": 1,
+      "measured": {
+        "pages": 1,
+        "freeLines": 7,
+        "remainingPx": 125,
+        "usablePx": 960,
+        "status": "ok",
+        "shortLastLines": 2,
+        "longBullets": 0,
+        "wrappedEntryRows": 0,
+        "orphanedHeadings": [],
+        "sections": [
+          {
+            "heading": "SUMMARY",
+            "px": 84,
+            "share": 0.1
+          },
+          {
+            "heading": "EDUCATION",
+            "px": 68,
+            "share": 0.08
+          },
+          {
+            "heading": "EXPERIENCE",
+            "px": 309,
+            "share": 0.37
+          },
+          {
+            "heading": "PROJECTS",
+            "px": 144,
+            "share": 0.17
+          },
+          {
+            "heading": "TECHNICAL SKILLS",
+            "px": 124,
+            "share": 0.15
+          },
+          {
+            "heading": "AWARDS",
+            "px": 44,
+            "share": 0.05
+          }
+        ],
+        "domMatched": true
+      },
+      "m12": {
+        "final": 1,
+        "fill": 0.855,
+        "basis": "measured"
+      },
+      "perTemplate": {
+        "jakes": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 7,
+          "shortLastLines": 2,
+          "wrappedEntryRows": 0
+        },
+        "modern": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 6,
+          "shortLastLines": 1,
+          "wrappedEntryRows": 0
+        },
+        "classic": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 7,
+          "shortLastLines": 1,
+          "wrappedEntryRows": 0
+        },
+        "minimal": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 7,
+          "shortLastLines": 1,
+          "wrappedEntryRows": 0
+        },
+        "compact": {
+          "pages": 1,
+          "estimate": 1,
+          "freeLines": 18,
+          "shortLastLines": 1,
+          "wrappedEntryRows": 0
+        }
+      },
+      "ats": {
+        "structured": 85,
+        "rendered": 85,
+        "parsingRendered": 100
+      },
+      "retention": {
+        "included": 7,
+        "omitted_relevance": 0,
+        "omitted_space": 12,
+        "lost_in_revision": 0,
+        "lost_in_rendering": 0,
+        "not_planned_included": 6,
+        "planned": 9,
+        "inventory": 25,
+        "strongNotShown": 2,
+        "capacityLines": 20
+      },
+      "quality": {
+        "specificity": 100,
+        "accomplishments": 62,
+        "ownership": 85,
+        "judgement": 0,
+        "outcomes": 77,
+        "depth": 100,
+        "density": 92,
+        "natural_style": 88,
+        "prioritization": 100,
+        "readability": 100
+      }
+    }
+  ]
+}

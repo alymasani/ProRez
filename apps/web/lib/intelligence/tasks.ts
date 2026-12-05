@@ -7,6 +7,8 @@
  *   alignment       + payload.kind "intel_letter_review" → cover letter critique + recommendations
  * Results are cached in document_checks under a key of every material input (cache.ts).
  */
+import { findAtsContext, runAtsContext, saveAtsContext, type AtsContext } from "./ats-context";
+import { formatKey, versionFormat, type FormatPreferences, type FormatSettings } from "../studio/format";
 import type { PrismaClient } from "../generated/prisma/client";
 import { contentHash } from "../studio/content";
 import type { Evidence } from "../studio/master";
@@ -14,10 +16,10 @@ import type { PdfRenderer } from "../studio/pdf";
 import { toParagraphs, type JobContext, type LetterOptions } from "../studio/proposals";
 import type { StudioProvider, Usage } from "../studio/providers";
 import { DEFAULT_TEMPLATE, isTemplate, type TemplateId } from "../studio/render";
-import { createLetterVersion, letterScaffold, ownedLetter, ownedResume, saveLetterPreferences } from "../studio/service";
+import { createLetterVersion, letterScaffold, ownedLetter, ownedResume, planFollowUpReview, saveLetterPreferences, scheduleFollowUpReview } from "../studio/service";
 import { cacheKey, providerTag } from "./cache";
 import { INTEL_SCHEMA_VERSION, intelConfigFromEnv, isQualityMode, modelFor, type ModelChoice, type QualityMode } from "./config";
-import { defaultMakeProvider, runGeneration, runLetterGeneration, runLetterReview, runResumeReview, type MakeProvider } from "./pipeline";
+import { defaultMakeProvider, runGeneration, runLetterGeneration, runLetterReview, runResumeReview, type CorrectionReport, type LayoutSummary, type RetentionSummary, type MakeProvider, type ResumeIntelResult } from "./pipeline";
 
 type Outcome = { ok: true; result: Record<string, unknown>; summary: string } | { ok: false; error: string; cancelled?: boolean };
 
@@ -30,7 +32,13 @@ export interface IntelTaskContext {
 /** Stored on a professional generation run's result (shown in the proposal box). */
 export interface GenerationIntelMeta {
   strategy: { roleFocus: string; lead: string[]; excluded: { entry: string; why: string }[]; spacePlan: string; risks: string[] };
-  pages: { initial: number; final: number; target: number; basis: "measured" | "estimated"; condensed: boolean; unresolved: string | null };
+  pages: { initial: number; final: number; target: number; basis: "measured" | "estimated"; condensed: boolean; unresolved: string | null; fill?: number; fillBasis?: "measured" | "estimated"; fillStatus?: string };
+  correction?: CorrectionReport;
+  /** M13C layout inspection of the proposed draft. */
+  layout?: LayoutSummary;
+  /** M13B evidence retention ledger. */
+  retention?: RetentionSummary;
+  atsNote?: string | null;
   model: ModelChoice;
   mode: QualityMode;
 }
@@ -40,6 +48,26 @@ export const isIntelPayload = (task: string | null, payload: Record<string, unkn
 
 export const modeOf = (payload: Record<string, unknown>): QualityMode => (isQualityMode(payload.mode) ? payload.mode : intelConfigFromEnv().defaultMode);
 export const templateOf = (evidence: Evidence): TemplateId => (isTemplate(evidence.letterPreferences.template) ? evidence.letterPreferences.template : DEFAULT_TEMPLATE);
+/** Format for an application (M13D hierarchy); approved versions use their snapshot. */
+export const formatOf = (evidence: Evidence, applicationId: string, version: { approvedAt?: Date | null; approval?: unknown } | null = null): FormatSettings =>
+  versionFormat(evidence.letterPreferences as FormatPreferences, applicationId, version);
+
+/**
+ * M13A: the validated contextual ATS interpretation for this job and evidence. Cached (no call)
+ * when present; when only the evidence changed, the stored requirements are reused and the model
+ * is asked for relationships only. Failure is not fatal: callers fall back to ats-compat-v1 and say so.
+ */
+export async function ensureAtsContext(ctx: IntelTaskContext, mode: QualityMode, makeProvider: MakeProvider): Promise<{ context: AtsContext | null; note: string | null; called: boolean }> {
+  if (process.env.PROREZ_INTEL_CONTEXTUAL_ATS === "0") return { context: null, note: "Contextual ATS is disabled (PROREZ_INTEL_CONTEXTUAL_ATS=0); deterministic ats-compat-v1 used.", called: false };
+  const choice = modelFor(mode, intelConfigFromEnv(), "atsContext");
+  const found = await findAtsContext(ctx.db, { userId: ctx.userId, jobHash: ctx.job.hash, evidenceHash: ctx.evidence.hash, model: choice });
+  if (found.exact) return { context: found.exact, note: null, called: false };
+  const r = await runAtsContext({ provider: makeProvider(choice), choice, userId: ctx.userId, evidence: ctx.evidence, job: ctx.job, reuse: found.interpretation, signal: ctx.signal, pseudonyms: ctx.pseudonyms });
+  if (r.usage) await ctx.record(r.usage).catch(() => undefined);
+  if (!r.ok) return { context: null, note: `Contextual ATS interpretation failed (${r.error.slice(0, 160)}); deterministic ats-compat-v1 used.`, called: true };
+  await saveAtsContext(ctx.db, { userId: ctx.userId, applicationId: ctx.applicationId, jobId: ctx.job.id, jobHash: ctx.job.hash, context: r.context });
+  return { context: r.context, note: null, called: true };
+}
 
 export async function runIntelTask(task: string, ctx: IntelTaskContext): Promise<Outcome> {
   const mode = modeOf(ctx.payload);
@@ -47,20 +75,22 @@ export async function runIntelTask(task: string, ctx: IntelTaskContext): Promise
   const choice: ModelChoice = modelFor(mode, intelConfigFromEnv(), op);
   const makeProvider: MakeProvider = ctx.makeProvider ?? (ctx.legacyProvider ? (c) => ctx.legacyProvider!(c.provider) : defaultMakeProvider());
   const renderer = ctx.renderer ?? (async () => (await import("../studio/pdf")).createChromiumRenderer());
-  const template = templateOf(ctx.evidence);
+  const template = formatOf(ctx.evidence, ctx.applicationId);
   const common = { evidence: ctx.evidence, job: ctx.job, mode, choice, makeProvider, signal: ctx.signal, pseudonyms: ctx.pseudonyms, record: ctx.record };
 
   if (task === "tailor_resume") {
     const base = await ownedResume(ctx.db, ctx.userId, String(ctx.payload.baseVersionId ?? ""));
     if (!base || base.applicationId !== ctx.applicationId) return { ok: false, error: "The résumé version to tailor no longer exists." };
     const instruction = typeof ctx.payload.instruction === "string" ? ctx.payload.instruction.slice(0, 1500) : "";
-    const r = await runGeneration({ ...common, base: base.parsed, template, instruction, renderer });
+    const atsx = await ensureAtsContext(ctx, mode, makeProvider);
+    if (ctx.signal.aborted) return { ok: false, error: "Cancelled.", cancelled: true };
+    const r = await runGeneration({ ...common, base: base.parsed, template, instruction, renderer, atsContext: atsx.context });
     if (!r.ok) return { ok: false, error: r.error, cancelled: r.cancelled };
     const flagged = r.proposal.changes.filter((c) => c.issues.some((i) => i.severity === "blocking")).length;
     return {
       ok: true,
-      summary: `${r.proposal.changes.length} change(s) to review${flagged ? ` (${flagged} with fact-guard flags)` : ""}; ${r.pages.final} page(s) ${r.pages.basis}${r.pages.condensed ? " after one condensation pass" : ""}. Written by ${choice.label}.`,
-      result: { proposal: r.proposal, baseVersionId: base.id, scope: "all", instruction, repairs: 0, jobDescriptionHash: ctx.job.hash, usage: r.usage, intel: { strategy: r.strategy, pages: r.pages, model: r.model, mode, promptVersion: r.promptVersion, interpretation: r.interpretation, evidence: r.evidence } },
+      summary: `${r.proposal.changes.length} change(s) to review${flagged ? ` (${flagged} with fact-guard flags)` : ""}; ${r.pages.final} page(s) ${r.pages.basis}, ${Math.round(r.pages.fill * 100)}% of the page target used (${r.pages.fillBasis})${r.correction.kind ? `; ${r.correction.kind} pass ${r.correction.status}` : ""}. Written by ${choice.label}.`,
+      result: { proposal: r.proposal, baseVersionId: base.id, scope: "all", instruction, repairs: 0, jobDescriptionHash: ctx.job.hash, usage: r.usage, intel: { strategy: r.strategy, pages: r.pages, correction: r.correction, layout: r.layout, retention: r.retention, atsNote: atsx.note, model: r.model, mode, promptVersion: r.promptVersion, interpretation: r.interpretation, evidence: r.evidence } },
     };
   }
 
@@ -71,38 +101,77 @@ export async function runIntelTask(task: string, ctx: IntelTaskContext): Promise
     if (!r.ok) return { ok: false, error: r.error, cancelled: r.cancelled };
     const { paragraphs, dropped } = toParagraphs(r.value.paragraphs, r.aliases);
     const content = letterScaffold(ctx.evidence, ctx.job, options, paragraphs);
-    const v = await ctx.db.$transaction(async (tx) => {
+    const plan = await planFollowUpReview(ctx.db, ctx.userId, { kind: "cover_letter", mode, trigger: "letter_generation", resumeVersionId: resume?.id ?? null });
+    const { v, review } = await ctx.db.$transaction(async (tx) => {
       await saveLetterPreferences(tx, ctx.userId, options);
-      return createLetterVersion(tx, { userId: ctx.userId, applicationId: ctx.applicationId, jobId: ctx.job.id, content, source: "ai", parentId: (ctx.payload.parentId as string | undefined) ?? null, jobDescriptionHash: ctx.job.hash });
+      const v = await createLetterVersion(tx, { userId: ctx.userId, applicationId: ctx.applicationId, jobId: ctx.job.id, content, source: "ai", parentId: (ctx.payload.parentId as string | undefined) ?? null, jobDescriptionHash: ctx.job.hash });
+      return { v, review: v.unchanged ? null : await scheduleFollowUpReview(tx, { userId: ctx.userId, applicationId: ctx.applicationId, artifactId: v.id, plan }) };
     });
-    return { ok: true, summary: `Cover letter version created by ${choice.label}${dropped ? ` (${dropped} paragraph(s) cited unknown evidence; review them)` : ""}${r.value.motivationQuestions.length ? `; ${r.value.motivationQuestions.length} question(s) about your motivation` : ""}.`, result: { versionId: v.id, usage: r.usage, motivationQuestions: r.value.motivationQuestions, model: choice, mode } };
+    return { ok: true, summary: `Cover letter version created by ${choice.label}${dropped ? ` (${dropped} paragraph(s) cited unknown evidence; review them)` : ""}${r.value.motivationQuestions.length ? `; ${r.value.motivationQuestions.length} question(s) about your motivation` : ""}.${review?.scheduled ? " Its review is queued." : review ? ` Not reviewed automatically: ${review.reason}.` : ""}`, result: { versionId: v.id, usage: r.usage, motivationQuestions: r.value.motivationQuestions, model: choice, mode, review } };
   }
 
   if (ctx.payload.kind === "intel_review") {
     const resume = await ownedResume(ctx.db, ctx.userId, String(ctx.payload.artifactId ?? ""));
     if (!resume || resume.applicationId !== ctx.applicationId) return { ok: false, error: "The résumé version no longer exists." };
-    const key = cacheKey({ userId: ctx.userId, kind: "review", documentHash: contentHash(resume.parsed), jobHash: ctx.job.hash, evidenceHash: ctx.evidence.hash, template, pageTarget: resume.parsed.pageLimit, model: choice });
+    const superseded = await supersededBy(ctx, "resume", resume.createdAt);
+    if (superseded) return { ok: true, summary: `Skipped: v${superseded} was saved before this automatic review started (no model call). Review the newest version instead.`, result: { skipped: "superseded", supersededBy: superseded } };
+    const fmt = formatOf(ctx.evidence, ctx.applicationId, resume);
+    const atsx = await ensureAtsContext(ctx, mode, makeProvider);
+    if (ctx.signal.aborted) return { ok: false, error: "Cancelled.", cancelled: true };
+    const key = cacheKey({ userId: ctx.userId, kind: "review", documentHash: contentHash(resume.parsed), jobHash: ctx.job.hash, evidenceHash: ctx.evidence.hash, template: formatKey(fmt), pageTarget: resume.parsed.pageLimit, model: choice, atsContextKey: atsx.context?.key ?? null });
     const where = { artifactId: resume.id, kind: "alignment", provider: providerTag("review", key), jobDescriptionHash: ctx.job.hash, schemaVersion: INTEL_SCHEMA_VERSION };
     const cached = await ctx.db.documentCheck.findFirst({ where: { ...where, userId: ctx.userId }, select: { id: true } });
     if (cached) return { ok: true, summary: "Review unchanged since the last run (cached; no model call).", result: { checkId: cached.id, cached: true } };
-    const r = await runResumeReview({ ...common, resume: { id: resume.id, version: Number.parseInt(String(resume.version), 10) || 0, content: resume.parsed }, template, renderer });
+    const version = Number.parseInt(String(resume.version), 10) || 0;
+    // Identical content already reviewed under another version (undo / restore): reuse it, rebound to this version.
+    const twin = await ctx.db.documentCheck.findFirst({ where: { userId: ctx.userId, applicationId: ctx.applicationId, kind: "alignment", provider: where.provider, jobDescriptionHash: ctx.job.hash, schemaVersion: INTEL_SCHEMA_VERSION }, select: { result: true } });
+    const reused = twin ? rebindResumeResult(twin.result as unknown as ResumeIntelResult, resume.id, version) : null;
+    const r = reused ? { ok: true as const, result: reused } : await runResumeReview({ ...common, resume: { id: resume.id, version, content: resume.parsed }, template: fmt, renderer, atsContext: atsx.context });
     if (!r.ok) return { ok: false, error: r.error, cancelled: r.cancelled };
-    const row = await ctx.db.documentCheck.upsert({ where: { artifactId_kind_provider_jobDescriptionHash_schemaVersion: where }, create: { ...where, userId: ctx.userId, applicationId: ctx.applicationId, artifactKind: "resume", result: { ...r.result, mode, cacheKey: key } as object }, update: {} });
-    return { ok: true, summary: `Hiring Manager Review ${r.result.hiring.score}%, ATS ${r.result.ats.score ?? "n/a"}%, ${r.result.recommendations.length} recommendation(s). Reviewed by ${choice.label}.`, result: { checkId: row.id, usage: r.result.usage } };
+    const meta = { mode, cacheKey: key, atsContextKey: atsx.context?.key ?? null, atsNote: atsx.note, trigger: ctx.payload.auto ? String(ctx.payload.trigger ?? "auto") : "manual", previousCheckId: typeof ctx.payload.previousCheckId === "string" ? ctx.payload.previousCheckId : null };
+    const row = await ctx.db.documentCheck.upsert({ where: { artifactId_kind_provider_jobDescriptionHash_schemaVersion: where }, create: { ...where, userId: ctx.userId, applicationId: ctx.applicationId, artifactKind: "resume", result: { ...r.result, ...meta } as object }, update: {} });
+    return { ok: true, summary: reused ? "Same content as an already reviewed version: its review was reused (no model call)." : `Hiring Manager Review ${r.result.hiring.score}%, ATS ${r.result.ats.score ?? "n/a"}%, ${r.result.recommendations.length} recommendation(s). Reviewed by ${choice.label}.`, result: { checkId: row.id, usage: r.result.usage, ...(reused ? { cached: true } : {}) } };
   }
 
   if (ctx.payload.kind === "intel_letter_review") {
     const letter = await ownedLetter(ctx.db, ctx.userId, String(ctx.payload.artifactId ?? ""));
     if (!letter || letter.applicationId !== ctx.applicationId) return { ok: false, error: "The cover letter version no longer exists." };
+    const superseded = await supersededBy(ctx, "cover_letter", letter.createdAt);
+    if (superseded) return { ok: true, summary: `Skipped: v${superseded} was saved before this automatic review started (no model call).`, result: { skipped: "superseded", supersededBy: superseded } };
     const resume = ctx.payload.resumeVersionId ? await ownedResume(ctx.db, ctx.userId, String(ctx.payload.resumeVersionId)) : null;
-    const key = cacheKey({ userId: ctx.userId, kind: "letter-review", documentHash: contentHash(letter.parsed), jobHash: ctx.job.hash, evidenceHash: ctx.evidence.hash, template, pageTarget: 1, model: choice, relatedHash: resume ? contentHash(resume.parsed) : null });
+    const fmt = formatOf(ctx.evidence, ctx.applicationId, letter);
+    const key = cacheKey({ userId: ctx.userId, kind: "letter-review", documentHash: contentHash(letter.parsed), jobHash: ctx.job.hash, evidenceHash: ctx.evidence.hash, template: formatKey(fmt), pageTarget: 1, model: choice, relatedHash: resume ? contentHash(resume.parsed) : null });
     const where = { artifactId: letter.id, kind: "alignment", provider: providerTag("letter-review", key), jobDescriptionHash: ctx.job.hash, schemaVersion: INTEL_SCHEMA_VERSION };
     const cached = await ctx.db.documentCheck.findFirst({ where: { ...where, userId: ctx.userId }, select: { id: true } });
     if (cached) return { ok: true, summary: "Letter review unchanged since the last run (cached; no model call).", result: { checkId: cached.id, cached: true } };
-    const r = await runLetterReview({ ...common, letter: { id: letter.id, version: Number.parseInt(String(letter.version), 10) || 0, content: letter.parsed }, resume: resume ? { id: resume.id, content: resume.parsed } : null, template, renderer });
+    const r = await runLetterReview({ ...common, letter: { id: letter.id, version: Number.parseInt(String(letter.version), 10) || 0, content: letter.parsed }, resume: resume ? { id: resume.id, content: resume.parsed } : null, template: fmt, renderer });
     if (!r.ok) return { ok: false, error: r.error, cancelled: r.cancelled };
-    const row = await ctx.db.documentCheck.upsert({ where: { artifactId_kind_provider_jobDescriptionHash_schemaVersion: where }, create: { ...where, userId: ctx.userId, applicationId: ctx.applicationId, artifactKind: "cover_letter", result: { ...r.result, mode, cacheKey: key } as object }, update: {} });
+    const meta = { mode, cacheKey: key, trigger: ctx.payload.auto ? String(ctx.payload.trigger ?? "auto") : "manual", previousCheckId: typeof ctx.payload.previousCheckId === "string" ? ctx.payload.previousCheckId : null };
+    const row = await ctx.db.documentCheck.upsert({ where: { artifactId_kind_provider_jobDescriptionHash_schemaVersion: where }, create: { ...where, userId: ctx.userId, applicationId: ctx.applicationId, artifactKind: "cover_letter", result: { ...r.result, ...meta } as object }, update: {} });
     return { ok: true, summary: `Cover Letter Score ${r.result.review.score}%, ${r.result.recommendations.length} recommendation(s). Reviewed by ${choice.label}.`, result: { checkId: row.id, usage: r.result.usage } };
   }
   return { ok: false, error: "Unknown intelligence task." };
+}
+
+/**
+ * An automatic review whose version was superseded before it started is skipped
+ * (no model call): one review per committed change batch, and a burst of edits
+ * never queues a backlog of reviews nobody will read. Manual requests always run.
+ */
+async function supersededBy(ctx: IntelTaskContext, kind: "resume" | "cover_letter", createdAt: Date): Promise<string | null> {
+  if (!ctx.payload.auto) return null;
+  const where = { userId: ctx.userId, applicationId: ctx.applicationId, createdAt: { gt: createdAt } };
+  const newer = kind === "resume"
+    ? await ctx.db.resumeArtifact.findFirst({ where, orderBy: { createdAt: "desc" }, select: { version: true } })
+    : await ctx.db.coverLetterArtifact.findFirst({ where, orderBy: { createdAt: "desc" }, select: { version: true } });
+  return newer?.version ?? null;
+}
+
+/** A stored review re-bound to another version with byte-identical content (same cache key ⇒ same ids and text). */
+export function rebindResumeResult(r: ResumeIntelResult, documentId: string, version: number): ResumeIntelResult {
+  return {
+    ...r, versions: { ...r.versions, document: documentId },
+    recommendations: r.recommendations.map((x) => ({ ...x, documentId, documentVersion: version })),
+    usage: { ...r.usage, cache: "hit", calls: 0, inputTokens: 0, outputTokens: 0, cachedInputTokens: null, reasoningTokens: null, durationMs: 0 },
+  };
 }

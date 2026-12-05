@@ -1,0 +1,84 @@
+{
+ "posting": "m12-embedded",
+ "writer": "gpt-6.2-sol (medium)",
+ "content": {
+  "kind": "cover_letter",
+  "header": {
+   "name": "Riley Chen",
+   "headline": "Computer Engineering Student",
+   "email": "riley.chen@example.com",
+   "phone": "+1 587 555 0199",
+   "location": "Calgary, AB",
+   "links": [
+    {
+     "label": "GitHub",
+     "url": "https://github.com/rileychen-example"
+    }
+   ]
+  },
+  "date": "December 4, 2026",
+  "recipient": {
+   "company": "Synthetic Aerospace Systems",
+   "lines": []
+  },
+  "greeting": "Dear Hiring Team,",
+  "paragraphs": [
+   {
+    "id": "p-d17a9d12",
+    "text": "For the Embedded Software Engineering Intern role at Synthetic Aerospace Systems, I would bring experience writing peripheral drivers in C under FreeRTOS on STM32 hardware. On the flight-data recorder team at Northern Avionics, I used DMA for SPI and I2C transfers, freeing about 18% of CPU time previously spent polling. That work gave me experience with a tradeoff relevant to your actuator controllers: how peripheral communication affects the processor time available for other firmware tasks.",
+    "sourceIds": [
+     "exp:22222222-0000-0000-0000-000000000001",
+     "m12-fw-1"
+    ],
+    "origin": "ai"
+   },
+   {
+    "id": "p-e20ad490",
+    "text": "I also built a hardware-in-the-loop rig to make firmware verification repeatable. The pytest setup flashed each build under test and replayed recorded CAN traffic, so I could exercise new firmware on the hardware with the same inputs. The rig caught 6 regressions before release. I would apply the same approach to actuator-controller verification by using Python to automate build flashing and replay bus traffic on the bench.",
+    "sourceIds": [
+     "m12-fw-3"
+    ],
+    "origin": "ai"
+   },
+   {
+    "id": "p-67d457d3",
+    "text": "When investigating power draw on the recorder, I used a bench supply and a logic analyzer to profile the hardware, then changed how the firmware handled idle time by moving idle tasks to tickless sleep. On the test battery, logger runtime increased from 9 to 13 hours. I would bring that habit of measuring behavior on the bench to debugging real-time firmware on your flight controls team.",
+    "sourceIds": [
+     "exp:22222222-0000-0000-0000-000000000001",
+     "m12-fw-4"
+    ],
+    "origin": "ai"
+   },
+   {
+    "id": "p-73bc6f7e",
+    "text": "I would welcome a conversation about how my experience developing microcontroller drivers and testing firmware on hardware could support the flight controls team’s work on actuator controllers.",
+    "sourceIds": [
+     "m12-fw-1",
+     "m12-fw-3",
+     "m12-fw-4"
+    ],
+    "origin": "ai"
+   }
+  ],
+  "closing": "Sincerely,",
+  "signature": "Riley Chen",
+  "tone": "formal",
+  "length": "standard"
+ },
+ "usage": {
+  "provider": "codex",
+  "model": "gpt-6.2-sol",
+  "effort": "medium",
+  "mode": "professional",
+  "inputTokens": 14801,
+  "cachedInputTokens": 0,
+  "outputTokens": 706,
+  "reasoningTokens": 138,
+  "durationMs": 14738,
+  "calls": 1,
+  "retries": 0,
+  "costUsd": 0,
+  "costNote": "Runs on your ChatGPT plan through Codex; no per-call charge.",
+  "cache": "miss"
+ }
+}

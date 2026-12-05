@@ -89,7 +89,7 @@ function WorkspaceView({ ws, tab, keep, latest, writable }: { ws: Workspace; tab
   const olderLetter = ws.letter && ws.letters[0] && ws.letter.row.id !== ws.letters[0].id;
   const older = (what: "resume" | "letter") => <PreviewNotice title="Viewing an earlier version">Edits and approvals apply to the version shown. <Link className="underline" href={`${latest}?tab=${what}`}>View the latest version</Link>.</PreviewNotice>;
   return (
-    <TemplateProvider initial={ws.template} options={ws.templates} writable={writable}>
+    <TemplateProvider initial={ws.template} initialDensity={ws.format.application.density} applicationId={ws.app?.id} options={ws.templates} writable={writable}>
       <div className="space-y-6">
         <AutoRefresh active={ws.activeRuns.length > 0} ms={3000} />
         {!writable ? <PreviewNotice title="Read-only">Changes are disabled in this environment.</PreviewNotice> : null}

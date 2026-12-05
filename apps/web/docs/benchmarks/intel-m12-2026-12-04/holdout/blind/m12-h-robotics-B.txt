@@ -1,0 +1,33 @@
+Riley Chen
+Computer Engineering Student
+Calgary, AB
+Summary
+Computer engineering student with STM32 firmware internship experience and C++ experience on a student avionics team. Implemented barometer and IMU sensor fusion for apogee detection and built a Python ground-station decoder for launch telemetry.
+Education
+BSc Computer Engineering Example Polytechnic University Calgary, AB Sep. 2022 – Apr. 2027 (expected)
+Experience
+Firmware Engineering Intern Northern Avionics Inc. Calgary, AB May 2025 – Dec. 2025
+C, C++, STM32, FreeRTOS, CAN, SPI
+Wrote DMA-driven SPI and I2C drivers in C for STM32F4 sensor boards under FreeRTOS, freeing about 18% of CPU time previously spent polling
+Designed a priority-queue CAN scheduler that eliminated dropped frames at 1 Mbit/s in bench tests
+Built a pytest hardware-in-the-loop rig that flashed firmware builds and replayed recorded CAN traffic, catching 6 regressions before release
+Profiled power draw with a bench supply and logic analyzer, then moved idle tasks to tickless sleep, extending logger runtime from 9 to 13 hours on the test battery
+Software Developer Co-op Prairie Grid Analytics Calgary, AB Jan. 2024 – Aug. 2024
+Python, FastAPI, PostgreSQL, Docker, GitHub Actions, AWS
+Wrote a Python ETL job that validated and loaded 2 million daily meter readings, flagging malformed rows for review
+Built FastAPI services backed by PostgreSQL that exposed meter readings with pagination and role-based access for 3 customer portals
+Teaching Assistant Example Polytechnic University Calgary, AB Sep. 2023 – Dec. 2023
+Java, C++
+Led weekly labs on trees, graphs and hashing for 35 students and wrote autograder tests for 4 assignments
+Projects
+Avionics Lead Polytechnic Rocketry Team Calgary, AB Sep. 2023 – Apr. 2025
+C++, STM32, Python, LoRa, KiCad
+Implemented an extended Kalman filter that fused barometer and IMU data for apogee detection, then validated it in simulation against 12 recorded flights
+Built a LoRa link and Python ground-station decoder to stream altitude and state at 10 Hz during launches
+Led a 5-person avionics subteam for two competition seasons, owning flight computer firmware and the integration schedule
+Skills
+Languages: C++, Python, C
+Embedded Systems: STM32, FreeRTOS, CAN, SPI, I2C, LoRa
+Tools: Linux, pytest, Git
+Awards
+Dean's Honour List, Example Polytechnic University (2023, 2024)

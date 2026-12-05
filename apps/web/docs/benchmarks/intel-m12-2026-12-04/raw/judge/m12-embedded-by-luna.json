@@ -1,0 +1,73 @@
+{
+ "posting": "m12-embedded",
+ "judge": "gpt-6-luna (medium)",
+ "value": {
+  "documents": [
+   {
+    "label": "A",
+    "scores": {
+     "role_relevance": 5,
+     "technical_depth": 5,
+     "ownership_judgment": 5,
+     "impact_specificity": 5,
+     "credibility": 5,
+     "writing_quality": 4,
+     "information_density": 5
+    },
+    "unsupported_claims": [],
+    "strongest": "Strong, quantified firmware evidence across drivers, CAN, HIL, debugging, power optimization, and bootloader work; substantial supporting experience.",
+    "weakest": "Dense and slightly broad for an intern role; leaves out explicit Rust and safety-process familiarity, which none of the drafts can substantiate."
+   },
+   {
+    "label": "B",
+    "scores": {
+     "role_relevance": 5,
+     "technical_depth": 4,
+     "ownership_judgment": 4,
+     "impact_specificity": 4,
+     "credibility": 4,
+     "writing_quality": 5,
+     "information_density": 4
+    },
+    "unsupported_claims": [
+     "Summary says profiling improved test-battery runtime; records say logger runtime on the test battery, not test-battery runtime."
+    ],
+    "strongest": "Concise, readable framing of directly relevant STM32, FreeRTOS, CAN, HIL, and logic-analyzer work.",
+    "weakest": "Omits several verified outcomes and technical accomplishments, including the 18% CPU reduction, battery-runtime figures, backend query improvement, and flight-computer ownership."
+   },
+   {
+    "label": "C",
+    "scores": {
+     "role_relevance": 5,
+     "technical_depth": 5,
+     "ownership_judgment": 4,
+     "impact_specificity": 5,
+     "credibility": 5,
+     "writing_quality": 4,
+     "information_density": 4
+    },
+    "unsupported_claims": [],
+    "strongest": "Clear embedded summary and detailed, credible firmware results, including peripheral drivers, HIL, CAN, and measured runtime gains.",
+    "weakest": "Omits the verified flight-computer ownership and integration leadership, while spending space on a less relevant dashboard project."
+   }
+  ],
+  "ranking": [
+   "A",
+   "C",
+   "B"
+  ],
+  "margin": "slight",
+  "rationale": "A best uses verified evidence relevant to the posting while retaining the rocket-team ownership record and useful co-op outcomes. C has similarly strong firmware detail, but drops that leadership evidence and includes less relevant dashboard work. B reads cleanly but is thinner on verified impact, and its summary misstates what runtime was measured. None establishes familiarity with DO-178C or ISO 26262."
+ },
+ "usage": {
+  "provider": "codex",
+  "model": "gpt-6-luna",
+  "inputTokens": 12877,
+  "outputTokens": 461,
+  "cachedInputTokens": 0,
+  "reasoningTokens": 0,
+  "latencyMs": 10863,
+  "costUsd": 0,
+  "costNote": "Runs on your ChatGPT plan through Codex; no per-call charge."
+ }
+}

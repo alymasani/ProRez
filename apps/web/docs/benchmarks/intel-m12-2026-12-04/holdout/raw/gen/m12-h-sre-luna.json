@@ -1,0 +1,323 @@
+{
+ "posting": "m12-h-sre",
+ "writer": "gpt-6-luna (medium)",
+ "pipeline": "post-m12",
+ "promptVersion": "resume-generate-v2",
+ "content": {
+  "kind": "resume",
+  "header": {
+   "name": "Riley Chen",
+   "headline": "Computer Engineering Student",
+   "email": "riley.chen@example.com",
+   "phone": "+1 587 555 0199",
+   "location": "Calgary, AB",
+   "links": [
+    {
+     "label": "GitHub",
+     "url": "https://github.com/rileychen-example"
+    }
+   ]
+  },
+  "summary": {
+   "text": "Computer engineering student with internship experience in firmware and software systems. Built Linux and Bash infrastructure on a three-node Kubernetes cluster, with Prometheus monitoring and automated deployments, and brings Python experience from firmware testing and data pipelines.",
+   "sourceIds": [
+    "exp:22222222-0000-0000-0000-000000000001",
+    "exp:22222222-0000-0000-0000-000000000002",
+    "exp:22222222-0000-0000-0000-000000000007"
+   ],
+   "origin": "ai"
+  },
+  "skills": [
+   {
+    "group": "Systems",
+    "items": [
+     "Linux",
+     "Bash",
+     "Kubernetes",
+     "Prometheus"
+    ]
+   },
+   {
+    "group": "Languages",
+    "items": [
+     "Python",
+     "Go",
+     "C",
+     "C++"
+    ]
+   },
+   {
+    "group": "Infrastructure & Tools",
+    "items": [
+     "Helm",
+     "GitHub Actions",
+     "Docker",
+     "AWS"
+    ]
+   }
+  ],
+  "entries": [
+   {
+    "experienceId": "22222222-0000-0000-0000-000000000001",
+    "section": "experience",
+    "title": "Firmware Engineering Intern",
+    "organization": "Northern Avionics Inc.",
+    "location": "Calgary, AB",
+    "dates": "May 2025 – Dec. 2025",
+    "technologies": "C, C++, STM32, FreeRTOS, CAN, SPI",
+    "bullets": [
+     {
+      "id": "b-8d9791b8",
+      "text": "Built a pytest hardware-in-the-loop rig to flash builds and replay CAN traffic, catching 6 regressions before release",
+      "sourceIds": [
+       "m12-fw-3"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-4c50047c",
+      "text": "Added cppcheck static analysis to the team's GitLab CI pipeline",
+      "sourceIds": [
+       "m12-fw-6"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-13465240",
+      "text": "Wrote DMA-driven SPI and I2C drivers in C for STM32F4 under FreeRTOS, freeing about 18% of CPU time",
+      "sourceIds": [
+       "m12-fw-1"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-766f8ee6",
+      "text": "Implemented a CRC-checked dual-bank bootloader update path and documented test-team recovery procedures",
+      "sourceIds": [
+       "m12-fw-5"
+      ],
+      "origin": "ai"
+     }
+    ]
+   },
+   {
+    "experienceId": "22222222-0000-0000-0000-000000000002",
+    "section": "experience",
+    "title": "Software Developer Co-op",
+    "organization": "Prairie Grid Analytics",
+    "location": "Calgary, AB",
+    "dates": "Jan. 2024 – Aug. 2024",
+    "technologies": "Python, FastAPI, PostgreSQL, Docker, GitHub Actions, AWS",
+    "bullets": [
+     {
+      "id": "b-e882eb45",
+      "text": "Containerized 4 services with Docker and added GitHub Actions pipelines running unit and integration tests on every pull request",
+      "sourceIds": [
+       "m12-be-3"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-afb03e27",
+      "text": "Deployed services to AWS ECS with S3-backed exports and CloudWatch alarms; wrote the team's on-call runbook",
+      "sourceIds": [
+       "m12-be-4"
+      ],
+      "origin": "ai"
+     }
+    ]
+   },
+   {
+    "experienceId": "22222222-0000-0000-0000-000000000003",
+    "section": "experience",
+    "title": "Teaching Assistant",
+    "organization": "Example Polytechnic University",
+    "location": "Calgary, AB",
+    "dates": "Sep. 2023 – Dec. 2023",
+    "technologies": "Java, C++",
+    "bullets": [
+     {
+      "id": "b-m12-ta-1",
+      "text": "Led weekly labs for 35 students on trees, graphs and hashing, and wrote autograder tests for 4 assignments",
+      "sourceIds": [
+       "m12-ta-1"
+      ],
+      "origin": "master"
+     }
+    ]
+   },
+   {
+    "experienceId": "22222222-0000-0000-0000-000000000007",
+    "section": "projects",
+    "title": "Homelab Kubernetes Cluster",
+    "organization": "Personal project",
+    "location": "Calgary, AB",
+    "dates": "Oct. 2024 – Present",
+    "technologies": "Kubernetes, k3s, Helm, Prometheus, Grafana, Linux",
+    "bullets": [
+     {
+      "id": "b-d553a6c8",
+      "text": "Ran a 3-node k3s cluster on Linux with Helm-managed services, Prometheus metrics and Grafana dashboards",
+      "sourceIds": [
+       "m12-k8-1"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-8d3e274f",
+      "text": "Automated image builds and rolling deploys with GitHub Actions and Bash scripts, including a rollback step",
+      "sourceIds": [
+       "m12-k8-2"
+      ],
+      "origin": "ai"
+     }
+    ]
+   },
+   {
+    "experienceId": "22222222-0000-0000-0000-000000000004",
+    "section": "projects",
+    "title": "Avionics Lead",
+    "organization": "Polytechnic Rocketry Team",
+    "location": "Calgary, AB",
+    "dates": "Sep. 2023 – Apr. 2025",
+    "technologies": "C++, STM32, Python, LoRa, KiCad",
+    "bullets": [
+     {
+      "id": "b-f3c46b75",
+      "text": "Built a LoRa telemetry link and Python ground-station decoder streaming altitude and state data at 10 Hz during launches",
+      "sourceIds": [
+       "m12-rk-3"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-7c1a1e42",
+      "text": "Implemented an extended Kalman filter for apogee detection, validated in simulation against 12 recorded flights",
+      "sourceIds": [
+       "m12-rk-2"
+      ],
+      "origin": "ai"
+     }
+    ]
+   },
+   {
+    "experienceId": "22222222-0000-0000-0000-000000000008",
+    "section": "projects",
+    "title": "Replicated Key-Value Store",
+    "organization": "Distributed Systems course project",
+    "location": "Calgary, AB",
+    "dates": "Sep. 2025 – Dec. 2025",
+    "technologies": "Go, gRPC",
+    "bullets": [
+     {
+      "id": "b-25e91c47",
+      "text": "Implemented Raft leader election and log replication in Go with gRPC, passing course partition and crash tests",
+      "sourceIds": [
+       "m12-kv-1"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-7f6f8eb7",
+      "text": "Added snapshotting that bounded log growth during a 50k-operation soak test",
+      "sourceIds": [
+       "m12-kv-2"
+      ],
+      "origin": "ai"
+     }
+    ]
+   },
+   {
+    "experienceId": "22222222-0000-0000-0000-000000000010",
+    "section": "education",
+    "title": "BSc Computer Engineering",
+    "organization": "Example Polytechnic University",
+    "location": "Calgary, AB",
+    "dates": "Sep. 2022 – Apr. 2027 (expected)",
+    "technologies": "",
+    "bullets": []
+   }
+  ],
+  "awards": [
+   "Dean's Honour List, Example Polytechnic University (2023, 2024)"
+  ],
+  "sectionOrder": [
+   "summary",
+   "education",
+   "experience",
+   "projects",
+   "skills",
+   "awards"
+  ],
+  "pageLimit": 1
+ },
+ "pages": {
+  "initial": 1,
+  "final": 1,
+  "target": 1,
+  "basis": "measured",
+  "condensed": false,
+  "unresolved": null,
+  "fill": 0.861,
+  "fillBasis": "measured",
+  "fillStatus": "within_target"
+ },
+ "correction": {
+  "kind": null,
+  "status": "not_needed",
+  "reasons": [],
+  "before": {
+   "pages": 1,
+   "fill": 0.861,
+   "fillBasis": "measured",
+   "fillStatus": "within_target",
+   "freeLines": 7,
+   "bullets": 13,
+   "blocking": 1,
+   "ats": 83
+  },
+  "after": null
+ },
+ "strategy": {
+  "roleFocus": "Lead with direct Linux, Bash, Kubernetes, and Prometheus evidence, then reinforce Python/Go, deployment automation, monitoring, and reliability testing.",
+  "lead": [
+   "E7",
+   "E1",
+   "E2",
+   "E8"
+  ],
+  "excluded": [
+   {
+    "entry": "E5",
+    "why": "Dashboard and ingestion work is less relevant than the selected systems and infrastructure evidence."
+   },
+   {
+    "entry": "E6",
+    "why": "Machine-learning course project adds little evidence for the role's required infrastructure skills."
+   }
+  ],
+  "spacePlan": "Use a brief summary and compact skills block, keep education as specified, and prioritize the two direct infrastructure bullets plus relevant employment and systems projects within the 17-line bullet budget.",
+  "risks": [
+   "The k3s cluster is a home learning project, not production infrastructure.",
+   "The on-call runbook and alarms do not establish incident response experience.",
+   "Kalman-filter validation was in simulation."
+  ]
+ },
+ "usage": {
+  "provider": "codex",
+  "model": "gpt-6-luna",
+  "effort": "medium",
+  "mode": "professional",
+  "inputTokens": 12930,
+  "cachedInputTokens": 7680,
+  "outputTokens": 966,
+  "reasoningTokens": 0,
+  "durationMs": 21246,
+  "calls": 1,
+  "retries": 0,
+  "costUsd": 0,
+  "costNote": "Runs on your ChatGPT plan through Codex; no per-call charge.",
+  "cache": "miss"
+ },
+ "ms": 21246
+}

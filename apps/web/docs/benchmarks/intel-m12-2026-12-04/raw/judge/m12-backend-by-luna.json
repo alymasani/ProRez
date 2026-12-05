@@ -1,0 +1,71 @@
+{
+ "posting": "m12-backend",
+ "judge": "gpt-6-luna (medium)",
+ "value": {
+  "documents": [
+   {
+    "label": "A",
+    "scores": {
+     "role_relevance": 4,
+     "technical_depth": 3,
+     "ownership_judgment": 3,
+     "impact_specificity": 4,
+     "credibility": 5,
+     "writing_quality": 4,
+     "information_density": 4
+    },
+    "unsupported_claims": [],
+    "strongest": "Clear backend fit, with measured query and cache improvements plus Docker, Git, AWS, and React/TypeScript evidence.",
+    "weakest": "Omits the verified on-call runbook and high-volume ETL work; gives limited detail on the most relevant API and service ownership."
+   },
+   {
+    "label": "B",
+    "scores": {
+     "role_relevance": 5,
+     "technical_depth": 4,
+     "ownership_judgment": 4,
+     "impact_specificity": 5,
+     "credibility": 5,
+     "writing_quality": 4,
+     "information_density": 5
+    },
+    "unsupported_claims": [],
+    "strongest": "Most complete evidence for the posting: APIs, PostgreSQL optimization, Docker/CI tests, AWS operations, Redis, and a 2-million-row daily ETL job.",
+    "weakest": "Does not show message-queue experience, and its skills section is dense; no draft can claim that mandatory qualification from these records."
+   },
+   {
+    "label": "C",
+    "scores": {
+     "role_relevance": 5,
+     "technical_depth": 4,
+     "ownership_judgment": 4,
+     "impact_specificity": 5,
+     "credibility": 5,
+     "writing_quality": 5,
+     "information_density": 4
+    },
+    "unsupported_claims": [],
+    "strongest": "Strong, concise backend framing with quantified production improvements, operational ownership, and useful recent Go project evidence.",
+    "weakest": "Uses space on the anomaly-detection project without its verified F1 result, leaving out a compelling measured outcome; message-queue experience is absent."
+   }
+  ],
+  "ranking": [
+   "B",
+   "C",
+   "A"
+  ],
+  "margin": "slight",
+  "rationale": "B edges C by including the verified ETL work and preserving the runbook detail, giving it the broadest evidence of backend data handling and production ownership. C is more polished and adds useful Raft snapshotting evidence, so the gap is slight. A is credible and relevant but omits more role-matched accomplishments. None documents the posting’s mandatory message-queue experience, so that remains a material qualification gap."
+ },
+ "usage": {
+  "provider": "codex",
+  "model": "gpt-6-luna",
+  "inputTokens": 12591,
+  "outputTokens": 447,
+  "cachedInputTokens": 0,
+  "reasoningTokens": 0,
+  "latencyMs": 11900,
+  "costUsd": 0,
+  "costNote": "Runs on your ChatGPT plan through Codex; no per-call charge."
+ }
+}

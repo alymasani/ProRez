@@ -1,0 +1,84 @@
+{
+ "posting": "m12-embedded",
+ "writer": "gpt-6-luna (medium)",
+ "content": {
+  "kind": "cover_letter",
+  "header": {
+   "name": "Riley Chen",
+   "headline": "Computer Engineering Student",
+   "email": "riley.chen@example.com",
+   "phone": "+1 587 555 0199",
+   "location": "Calgary, AB",
+   "links": [
+    {
+     "label": "GitHub",
+     "url": "https://github.com/rileychen-example"
+    }
+   ]
+  },
+  "date": "December 4, 2026",
+  "recipient": {
+   "company": "Synthetic Aerospace Systems",
+   "lines": []
+  },
+  "greeting": "Dear Hiring Team,",
+  "paragraphs": [
+   {
+    "id": "p-377383c7",
+    "text": "The Embedded Software Engineering Intern role calls for firmware work across drivers, real-time behavior and verification. My internship on a flight-data recorder team gave me direct experience with that combination: I wrote C drivers for STM32F4 sensor boards under FreeRTOS and tested firmware alongside hardware. (E1, A1)",
+    "sourceIds": [
+     "exp:22222222-0000-0000-0000-000000000001",
+     "m12-fw-1"
+    ],
+    "origin": "ai"
+   },
+   {
+    "id": "p-0c0b8e70",
+    "text": "That work taught me to treat verification as part of firmware development. I built a pytest-driven hardware-in-the-loop rig that flashed builds and replayed recorded CAN traffic, which caught 6 regressions before release. The approach connects closely to your need to automate firmware verification with Python test frameworks, while exercising behavior across repeated builds and recorded inputs. (E1, A3)",
+    "sourceIds": [
+     "exp:22222222-0000-0000-0000-000000000001",
+     "m12-fw-3"
+    ],
+    "origin": "ai"
+   },
+   {
+    "id": "p-e7654c82",
+    "text": "I also worked on timing and peripheral behavior under bus load. For the CAN scheduler, I used priority queues; bench tests showed no dropped frames at 1 Mbit/s bus load. In separate driver work, DMA-based SPI and I2C reduced CPU time previously spent polling by about 18%. These experiences are relevant to writing peripheral drivers and developing real-time firmware where communication and available processing time both matter. (E1, A1, A2)",
+    "sourceIds": [
+     "exp:22222222-0000-0000-0000-000000000001",
+     "m12-fw-1",
+     "m12-fw-2"
+    ],
+    "origin": "ai"
+   },
+   {
+    "id": "p-5365976d",
+    "text": "I would bring this embedded testing and debugging experience to the flight controls software team's actuator-controller work. I would welcome a conversation about how my background fits the role. (E1)",
+    "sourceIds": [
+     "exp:22222222-0000-0000-0000-000000000001"
+    ],
+    "origin": "ai"
+   }
+  ],
+  "closing": "Sincerely,",
+  "signature": "Riley Chen",
+  "tone": "formal",
+  "length": "standard"
+ },
+ "usage": {
+  "provider": "codex",
+  "model": "gpt-6-luna",
+  "effort": "medium",
+  "mode": "professional",
+  "inputTokens": 12616,
+  "cachedInputTokens": 0,
+  "outputTokens": 891,
+  "reasoningTokens": 269,
+  "durationMs": 13987,
+  "calls": 1,
+  "retries": 0,
+  "costUsd": 0,
+  "costNote": "Runs on your ChatGPT plan through Codex; no per-call charge.",
+  "cache": "miss"
+ }
+}

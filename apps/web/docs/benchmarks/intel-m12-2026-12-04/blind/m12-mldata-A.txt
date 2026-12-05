@@ -1,0 +1,40 @@
+Riley Chen
+Computer Engineering Student
+Calgary, AB
+Summary
+Computer engineering student with co-op experience building data services for utility customers. Wrote a Python ETL job to validate meter readings and trained a PyTorch model to detect faults in industrial sensor data as part of a machine learning course project.
+Education
+BSc Computer Engineering Example Polytechnic University Calgary, AB Sep. 2022 – Apr. 2027 (expected)
+Experience
+Software Developer Co-op Prairie Grid Analytics Calgary, AB Jan. 2024 – Aug. 2024
+Python, FastAPI, PostgreSQL, Docker, GitHub Actions, AWS
+Wrote a Python ETL job that validated and loaded 2 million daily meter readings, flagging malformed rows for review
+Rewrote PostgreSQL reporting queries with composite indexes and materialized views, cutting p95 dashboard load time from 4.2 s to 0.9 s
+Deployed services to AWS ECS with S3-backed exports and CloudWatch alarms and wrote the team's on-call runbook
+Built FastAPI services that exposed PostgreSQL meter readings to 3 customer portals with pagination and role-based access
+Containerized 4 services with Docker and configured GitHub Actions to run unit and integration tests on every pull request
+Firmware Engineering Intern Northern Avionics Inc. Calgary, AB May 2025 – Dec. 2025
+C, C++, STM32, FreeRTOS, CAN, SPI
+Built a pytest hardware-in-the-loop rig that flashed builds and replayed recorded CAN traffic, catching 6 regressions before release
+Wrote DMA-driven SPI and I2C drivers in C for STM32F4 sensor boards under FreeRTOS, freeing about 18% of CPU time previously spent polling
+Reviewed 40+ merge requests and added cppcheck static analysis to the team's GitLab CI pipeline
+Teaching Assistant Example Polytechnic University Calgary, AB Sep. 2023 – Dec. 2023
+Java, C++
+Led weekly labs for 35 students on trees, graphs and hashing and wrote autograder tests for 4 assignments
+Projects
+Sensor Anomaly Detection Machine Learning course project Calgary, AB Jan. 2025 – Apr. 2025
+Python, PyTorch, scikit-learn, pandas, NumPy, SQL
+Trained a PyTorch LSTM autoencoder on 400k sensor windows to flag faults, outperforming an isolation-forest baseline on F1 (0.81 vs 0.67)
+Built a pandas feature pipeline and SQL extraction queries and tracked experiments in reproducible notebooks
+Presented error analysis showing sensor recalibration events caused most false positives
+Telemetry Dashboard Personal project Calgary, AB Sep. 2024 – Jan. 2025
+TypeScript, React, Node.js, PostgreSQL, WebSockets
+Wrote a Node.js ingestion API that stored parsed flight logs in PostgreSQL and covered it with Jest integration tests
+Built a React and TypeScript dashboard that replays flight logs over WebSockets with synchronized charts and event markers
+Skills
+Languages: Python, SQL
+Machine Learning & Data Analysis: PyTorch, pandas, NumPy, scikit-learn
+Databases & Cloud: PostgreSQL, AWS, Docker
+Testing & CI: pytest, GitHub Actions
+Awards
+Dean's Honour List, Example Polytechnic University (2023, 2024)

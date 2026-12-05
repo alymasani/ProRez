@@ -364,8 +364,11 @@ export function codexProvider(config: StudioAiConfig, deps: { run?: CodexRunner 
       const t0 = Date.now();
       const cwd = await mkdtemp(path.join(tmpdir(), "prorez-luna-"));
       try {
-        const work = path.join(cwd, "work");
-        await mkdir(work);
+        // A FIXED, empty working directory: Codex puts its cwd in the context it sends ahead of the prompt, so a
+        // fresh random directory per call made every prefix unique and ruled out provider prompt caching (M12I).
+        // Read-only sandbox, no tools, ephemeral sessions: nothing is ever written there.
+        const work = path.join(tmpdir(), "prorez-codex-work");
+        await mkdir(work, { recursive: true });
         const schemaFile = path.join(cwd, "schema.json"), outFile = path.join(cwd, "out.json");
         await writeFile(schemaFile, JSON.stringify(strictSchema(cliJsonSchema(req.schema))));
         const stdin = `<instructions>\n${req.system}\n- You have no tools. Do not try to run commands, read files, browse or delegate; everything you need is below.\n</instructions>\n\n${req.prompt}`;

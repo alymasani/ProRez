@@ -1,0 +1,62 @@
+{
+ "posting": "m12-h-fullstack",
+ "judge": "gpt-6.2-sol (medium)",
+ "value": {
+  "documents": [
+   {
+    "label": "A",
+    "scores": {
+     "role_relevance": 4,
+     "technical_depth": 5,
+     "ownership_judgment": 4,
+     "impact_specificity": 5,
+     "credibility": 3,
+     "writing_quality": 4,
+     "information_density": 4
+    },
+    "unsupported_claims": [
+     "Calgary, AB is listed for the candidate, university, employers, and projects. The records supply no locations.",
+     "The homelab date range extends to Present. The record gives October 2024 and does not establish continued operation through the résumé date."
+    ],
+    "strongest": "Pairs a React and TypeScript dashboard with a tested Node.js ingestion API, then shows how PostgreSQL indexes and materialized views cut p95 dashboard load time from 4.2 s to 0.9 s.",
+    "weakest": "The strongest full-stack evidence sits below several peripheral firmware and teaching bullets. GraphQL is absent and the Node.js API is never identified as REST."
+   },
+   {
+    "label": "B",
+    "scores": {
+     "role_relevance": 4,
+     "technical_depth": 4,
+     "ownership_judgment": 3,
+     "impact_specificity": 5,
+     "credibility": 3,
+     "writing_quality": 4,
+     "information_density": 4
+    },
+    "unsupported_claims": [
+     "Calgary, AB is listed for the candidate, university, employers, and projects. The records supply no locations.",
+     "JavaScript is listed as a standalone skill. The records establish TypeScript and Node.js use and provide no separate JavaScript evidence.",
+     "The summary implies multiple Node.js APIs. The records document one Node.js ingestion API."
+    ],
+    "strongest": "The summary foregrounds React, TypeScript, Node.js and PostgreSQL. The dashboard backs that up with WebSocket replay and Jest integration tests, while the co-op provides measured backend results.",
+    "weakest": "The Avionics Lead entry spends its only bullet on telemetry and omits verified ownership of the five-person team and integration schedule. GraphQL and explicit Node.js REST evidence are absent."
+   }
+  ],
+  "ranking": [
+   "A",
+   "B"
+  ],
+  "margin": "slight",
+  "rationale": "Both drafts show React with TypeScript, Node.js API work, PostgreSQL, Docker, and WebSockets. Both leave GraphQL and the REST requirement for Node.js unsubstantiated. B is shorter, while A earns a slight edge by retaining verified merge-review, static-analysis, and rollback work that shows how the candidate reviews, tests, and ships software."
+ },
+ "usage": {
+  "provider": "codex",
+  "model": "gpt-6.2-sol",
+  "inputTokens": 14106,
+  "outputTokens": 966,
+  "cachedInputTokens": 0,
+  "reasoningTokens": 188,
+  "latencyMs": 18674,
+  "costUsd": 0,
+  "costNote": "Runs on your ChatGPT plan through Codex; no per-call charge."
+ }
+}

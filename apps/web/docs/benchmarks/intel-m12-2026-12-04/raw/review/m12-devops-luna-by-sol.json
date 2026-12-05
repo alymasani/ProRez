@@ -1,0 +1,1039 @@
+{
+ "result": {
+  "versions": {
+   "document": "m12-devops-luna",
+   "documentHash": "9d42d51979ea8384f5b3d88257d7a52f9ee0a2958fae47b6e52599a7b42eeaa2",
+   "job": "hash-m12-devops",
+   "evidence": "bench-m12-master-v1",
+   "prompt": "hiring-review-v2",
+   "template": "jakes",
+   "pageTarget": 1
+  },
+  "ats": {
+   "rubric": {
+    "id": "ats-compat-v1",
+    "version": 1
+   },
+   "score": 79,
+   "categories": {
+    "mandatory": {
+     "score": 80,
+     "weight": 30,
+     "label": "Mandatory qualifications",
+     "detail": "4 of 5 satisfied, 0 partly."
+    },
+    "skills": {
+     "score": 37,
+     "weight": 20,
+     "label": "Relevant skills and terminology",
+     "detail": "6 of 9 posting skill requirements shown (alternatives count once); 3 unsupported skill claim(s) deducted."
+    },
+    "parsing": {
+     "score": 100,
+     "weight": 20,
+     "label": "Parsing and text extraction",
+     "detail": "8 of 8 file checks passed.",
+     "basis": "rendered_file"
+    },
+    "structure": {
+     "score": 100,
+     "weight": 10,
+     "label": "Section recognition and structure",
+     "detail": "6 of 6 structure checks passed."
+    },
+    "preferred": {
+     "score": null,
+     "weight": 10,
+     "label": "Preferred qualifications",
+     "detail": "No preferred qualifications parsed from the posting."
+    },
+    "experienceEducation": {
+     "score": 100,
+     "weight": 10,
+     "label": "Experience and education recognition",
+     "detail": "Titles, employers, dates, education and skills recognition (from the file's text)."
+    }
+   },
+   "checks": [
+    {
+     "id": "pdf_text",
+     "label": "PDF text extraction",
+     "group": "parsing",
+     "status": "pass",
+     "detail": "100% of the document's words were extracted as text. (rendered for this analysis with the export renderer)"
+    },
+    {
+     "id": "docx_text",
+     "label": "DOCX text extraction",
+     "group": "parsing",
+     "status": "pass",
+     "detail": "100% of the document's words are present as editable text. (rendered for this analysis with the export renderer)"
+    },
+    {
+     "id": "reading_order",
+     "label": "Reading order",
+     "group": "parsing",
+     "status": "pass",
+     "detail": "Sections extract in the intended order. (rendered for this analysis with the export renderer)"
+    },
+    {
+     "id": "pdf_contact",
+     "label": "Contact details readable",
+     "group": "parsing",
+     "status": "pass",
+     "detail": "Email and phone extract as text. (rendered for this analysis with the export renderer)"
+    },
+    {
+     "id": "ligatures",
+     "label": "Character encoding",
+     "group": "parsing",
+     "status": "pass",
+     "detail": "Characters extract cleanly. (rendered for this analysis with the export renderer)"
+    },
+    {
+     "id": "pdf_cross_check",
+     "label": "Independent PDF cross-check",
+     "group": "parsing",
+     "status": "pass",
+     "detail": "Both pdf.js (100%) and native PDF parser (100%) agree. (rendered for this analysis with the export renderer)"
+    },
+    {
+     "id": "docx_cross_check",
+     "label": "Independent DOCX cross-check",
+     "group": "parsing",
+     "status": "pass",
+     "detail": "Both OOXML (100%) and mammoth (100%) extracted text cleanly. (rendered for this analysis with the export renderer)"
+    },
+    {
+     "id": "metadata",
+     "label": "File metadata",
+     "group": "parsing",
+     "status": "pass",
+     "detail": "No generation metadata. (rendered for this analysis with the export renderer)"
+    },
+    {
+     "id": "content_contact",
+     "label": "Contact information",
+     "group": "structure",
+     "status": "pass",
+     "detail": "Name, email, phone and location present."
+    },
+    {
+     "id": "content_headings",
+     "label": "Standard section headings",
+     "group": "structure",
+     "status": "pass",
+     "detail": "Standard headings: summary, education, experience, projects, skills, awards."
+    },
+    {
+     "id": "content_order",
+     "label": "Section order",
+     "group": "structure",
+     "status": "pass",
+     "detail": "Each section appears once."
+    },
+    {
+     "id": "content_structure",
+     "label": "Document structure",
+     "group": "structure",
+     "status": "pass",
+     "detail": "Every entry has a title, dates and content."
+    },
+    {
+     "id": "content_formatting",
+     "label": "Formatting risks",
+     "group": "structure",
+     "status": "pass",
+     "detail": "Plain text, standard characters, no placeholders."
+    },
+    {
+     "id": "content_branding",
+     "label": "No tool or AI references",
+     "group": "structure",
+     "status": "pass",
+     "detail": "None found."
+    },
+    {
+     "id": "employment_titles",
+     "group": "recognition",
+     "label": "Employment titles",
+     "status": "pass",
+     "detail": "3 of 3 job titles recognized in the text extracted from the file."
+    },
+    {
+     "id": "employers",
+     "group": "recognition",
+     "label": "Employers",
+     "status": "pass",
+     "detail": "3 of 3 employers found in the text extracted from the file."
+    },
+    {
+     "id": "employment_dates",
+     "group": "recognition",
+     "label": "Employment dates",
+     "status": "pass",
+     "detail": "3 of 3 roles have a date range a parser can read."
+    },
+    {
+     "id": "education",
+     "group": "recognition",
+     "label": "Education",
+     "status": "pass",
+     "detail": "2 education entries recognized."
+    },
+    {
+     "id": "skills_section",
+     "group": "recognition",
+     "label": "Skills section",
+     "status": "pass",
+     "detail": "A skills section is present."
+    }
+   ],
+   "mandatory": [
+    {
+     "id": "r-f209a1d573",
+     "text": "Linux and scripting in Bash or Python",
+     "importance": "required",
+     "kind": "skill",
+     "claimedWithoutEvidence": false,
+     "resumeEvidence": [
+      "Computer engineering student with experience in Linux, scripting, CI/CD and cloud services, alongside embedded firmware work. Built and automated a three-node Kubernetes homelab with Helm, Prometheus, Grafana and GitHub Actions.",
+      "Homelab Kubernetes Cluster | Personal project | Kubernetes, k3s, Helm, Prometheus, Grafana, Linux | Calgary, AB | Oct. 2024 – Present",
+      "Run a 3-node Linux k3s cluster with Helm-managed services, Prometheus metrics and Grafana dashboards"
+     ],
+     "masterEvidence": [],
+     "explanation": "Shown in the résumé.",
+     "confidence": 1,
+     "status": "satisfied"
+    },
+    {
+     "id": "r-1d98ac6a94",
+     "text": "Docker and Kubernetes",
+     "importance": "required",
+     "kind": "skill",
+     "claimedWithoutEvidence": false,
+     "resumeEvidence": [
+      "Software Developer Co-op | Prairie Grid Analytics | Python, FastAPI, PostgreSQL, Docker, GitHub Actions, AWS | Calgary, AB | Jan. 2024 – Aug. 2024",
+      "Containerized 4 services with Docker and added GitHub Actions pipelines running unit and integration tests on every pull request",
+      "Cloud & Platforms: Kubernetes, Docker, AWS, Linux"
+     ],
+     "masterEvidence": [],
+     "explanation": "Shown in the résumé.",
+     "confidence": 1,
+     "status": "satisfied"
+    },
+    {
+     "id": "r-0844dc88e1",
+     "text": "CI/CD such as GitHub Actions or Jenkins",
+     "importance": "required",
+     "kind": "skill",
+     "claimedWithoutEvidence": false,
+     "resumeEvidence": [
+      "Computer engineering student with experience in Linux, scripting, CI/CD and cloud services, alongside embedded firmware work. Built and automated a three-node Kubernetes homelab with Helm, Prometheus, Grafana and GitHub Actions.",
+      "CI/CD & Automation: GitHub Actions, Bash, Python",
+      "Software Developer Co-op | Prairie Grid Analytics | Python, FastAPI, PostgreSQL, Docker, GitHub Actions, AWS | Calgary, AB | Jan. 2024 – Aug. 2024"
+     ],
+     "masterEvidence": [],
+     "explanation": "Shown in the résumé.",
+     "confidence": 1,
+     "status": "satisfied"
+    },
+    {
+     "id": "r-0808522222",
+     "text": "Infrastructure as code with Terraform or CloudFormation",
+     "importance": "required",
+     "kind": "skill",
+     "claimedWithoutEvidence": false,
+     "resumeEvidence": [],
+     "masterEvidence": [],
+     "explanation": "Missing: Terraform or AWS CloudFormation.",
+     "confidence": 0.9,
+     "status": "unsupported"
+    },
+    {
+     "id": "r-ebd3224ea7",
+     "text": "AWS, Azure, or GCP",
+     "importance": "required",
+     "kind": "skill",
+     "claimedWithoutEvidence": false,
+     "resumeEvidence": [
+      "Software Developer Co-op | Prairie Grid Analytics | Python, FastAPI, PostgreSQL, Docker, GitHub Actions, AWS | Calgary, AB | Jan. 2024 – Aug. 2024",
+      "Deployed services to AWS ECS with S3-backed exports and CloudWatch alarms; wrote the team's on-call runbook",
+      "Cloud & Platforms: Kubernetes, Docker, AWS, Linux"
+     ],
+     "masterEvidence": [],
+     "explanation": "Shown in the résumé.",
+     "confidence": 1,
+     "status": "satisfied"
+    }
+   ],
+   "preferred": [],
+   "eligibility": [],
+   "missingSupported": [],
+   "genuineGaps": [
+    {
+     "id": "r-0808522222",
+     "text": "Infrastructure as code with Terraform or CloudFormation",
+     "importance": "required",
+     "kind": "skill",
+     "claimedWithoutEvidence": false,
+     "resumeEvidence": [],
+     "masterEvidence": [],
+     "explanation": "Missing: Terraform or AWS CloudFormation.",
+     "confidence": 0.9,
+     "status": "unsupported"
+    }
+   ],
+   "formattingRisks": [],
+   "keywords": {
+    "matched": [
+     "Kubernetes",
+     "Linux",
+     "Shell scripting",
+     "Docker",
+     "GitHub Actions",
+     "Amazon Web Services"
+    ],
+    "missing": [
+     "Continuous integration",
+     "Automation",
+     "Terraform"
+    ],
+    "unsupported": [
+     "Continuous integration",
+     "Cloud platforms",
+     "Automation"
+    ]
+   },
+   "findings": [
+    {
+     "id": "ats-claim-r-4bba1cf734",
+     "severity": "high",
+     "area": "integrity",
+     "title": "Claim not supported by your records",
+     "detail": "Maintain CI/CD pipelines and deployment automation — The résumé claims Automation, but your master record does not support it.",
+     "action": "Remove the claim or add supporting evidence to your master résumé first.",
+     "requirementId": "r-4bba1cf734"
+    }
+   ],
+   "confidence": "high",
+   "basis": "rendered_file",
+   "unavailable": [
+    "Preferred qualifications"
+   ],
+   "versions": {
+    "documentHash": "9d42d51979ea8384f5b3d88257d7a52f9ee0a2958fae47b6e52599a7b42eeaa2",
+    "jobHash": "hash-m12-devops",
+    "rubric": "ats-compat-v1",
+    "engine": "2.2"
+   },
+   "note": "Local ATS compatibility assessment: machine readability of this file and how well it shows the posting's qualifications with your verified evidence. It is not any employer's ATS result and does not predict screening outcomes."
+  },
+  "hiring": {
+   "rubric": {
+    "id": "hiring-review-v2",
+    "version": 2
+   },
+   "score": 70,
+   "categories": {
+    "technical_depth": {
+     "level": 3,
+     "score": 60,
+     "weight": 15,
+     "label": "Technical depth",
+     "rationale": "CAN replay, pull-request test coverage, AWS service components and a rollback step show how the work was done. The bullets rarely explain design choices, operating constraints or how deployment recovery was validated.",
+     "locators": [
+      "X2.1",
+      "X3.1",
+      "X3.2",
+      "X5.2"
+     ]
+    },
+    "ownership_judgment": {
+     "level": 3,
+     "score": 60,
+     "weight": 10,
+     "label": "Ownership and engineering judgment",
+     "rationale": "The candidate clearly built the test rig, added CI checks, deployed services and wrote a runbook. The regression count shows the value of the test rig, while the reasoning behind most infrastructure choices stays implicit.",
+     "locators": [
+      "X2.1",
+      "X2.2",
+      "X3.1",
+      "X3.2",
+      "X5.2"
+     ]
+    },
+    "impact": {
+     "level": 4,
+     "score": 80,
+     "weight": 15,
+     "label": "Achievement and impact",
+     "rationale": "The strongest bullets report concrete outcomes at an appropriate scale: 6 regressions caught before release, automated tests on every pull request across 4 containerized services, and AWS deployments with alarms and a runbook.",
+     "locators": [
+      "X2.1",
+      "X3.1",
+      "X3.2"
+     ]
+    },
+    "role_relevance": {
+     "level": 4,
+     "score": 80,
+     "weight": 15,
+     "label": "Role relevance",
+     "rationale": "The summary, co-op and homelab make Linux, scripting, Docker, Kubernetes, CI/CD and AWS easy to find. Terraform or CloudFormation is a mandatory gap. The runbook shows operations documentation, and incident response remains unestablished.",
+     "locators": [
+      "SUMMARY",
+      "X3.1",
+      "X3.2",
+      "X5.1",
+      "X5.2",
+      "SKILLS"
+     ]
+    },
+    "writing_quality": {
+     "level": 4,
+     "score": 80,
+     "weight": 10,
+     "label": "Specificity and writing quality",
+     "rationale": "Most bullets use specific verbs, systems and methods. The summary repeats the homelab tool list, and the cppcheck bullet leaves the relationship between merge-request review and CI integration unclear.",
+     "locators": [
+      "SUMMARY",
+      "X2.1",
+      "X2.2",
+      "X3.1",
+      "X5.1"
+     ]
+    },
+    "prioritization": {
+     "level": 3,
+     "score": 60,
+     "weight": 10,
+     "label": "Content prioritization",
+     "rationale": "Reverse chronology makes experience easy to follow. The summary spends its only concrete example on the homelab, leaving the more directly relevant AWS deployment and CI work for readers to discover in the second job.",
+     "locators": [
+      "SUMMARY",
+      "X2",
+      "X3",
+      "X3.1",
+      "X3.2",
+      "X5"
+     ]
+    },
+    "credibility": {
+     "level": 4,
+     "score": 80,
+     "weight": 10,
+     "label": "Credibility and authenticity",
+     "rationale": "The résumé distinguishes a personal homelab from workplace AWS deployments and attributes the runbook to the candidate without implying an on-call rotation. The scope of the rollback claim remains unspecified.",
+     "locators": [
+      "X3.2",
+      "X5",
+      "X5.2"
+     ]
+    },
+    "information_density": {
+     "level": 2,
+     "score": 40,
+     "weight": 5,
+     "label": "Information density",
+     "rationale": "The rendered page uses about 71% of its usable height. The summary repeats project tooling while relevant evidence on team use of the runbook, Python automation and recovery work could fill some of the available space.",
+     "locators": [
+      "SUMMARY",
+      "X2",
+      "X3",
+      "X3.2",
+      "X5.1"
+     ]
+    },
+    "differentiation": {
+     "level": 4,
+     "score": 80,
+     "weight": 5,
+     "label": "Differentiation",
+     "rationale": "A CAN replay rig that caught 6 regressions and a 3-node k3s homelab with deployment rollback give an internship reviewer two specific examples to probe in an interview.",
+     "locators": [
+      "X2.1",
+      "X5.1",
+      "X5.2"
+     ]
+    },
+    "visual_presentation": {
+     "level": 3,
+     "score": 60,
+     "weight": 5,
+     "label": "Visual presentation",
+     "rationale": "The single-column layout, standard headings and short bullets support skimming within one page. The measured 71% fill leaves the page visibly underfilled by the supplied layout benchmark.",
+     "locators": [
+      "X1",
+      "X2",
+      "X3",
+      "X4",
+      "X5",
+      "SKILLS"
+     ]
+    }
+   },
+   "assessment": "Riley shows practical DevOps experience at intern level through pull-request CI for 4 Docker services, AWS ECS deployments with CloudWatch alarms, and a Linux Kubernetes homelab with scripted rolling deployments. The firmware test rig adds a strong example of automation catching release regressions. The summary undersells the platform co-op, and the page leaves room for more evidence of operational judgment. Terraform or CloudFormation is the main screening risk because the posting lists it as mandatory.",
+   "strengths": [
+    {
+     "point": "The co-op shows a sequence directly relevant to platform work: Docker packaging, pull-request testing, AWS ECS deployment, CloudWatch alarms and team documentation.",
+     "locators": [
+      "X3.1",
+      "X3.2"
+     ]
+    },
+    {
+     "point": "The personal homelab demonstrates hands-on Kubernetes operations with Helm, Prometheus, Grafana, Bash and a rollback step.",
+     "locators": [
+      "X5",
+      "X5.1",
+      "X5.2"
+     ]
+    },
+    {
+     "point": "The pytest rig connects a concrete automation method, replaying CAN traffic, to 6 regressions caught before release.",
+     "locators": [
+      "X2.1"
+     ]
+    }
+   ],
+   "weaknesses": [
+    {
+     "point": "The résumé lacks Terraform or AWS CloudFormation, leaving one mandatory qualification unmet.",
+     "severity": "critical",
+     "locators": [
+      "SUMMARY",
+      "X3",
+      "X5",
+      "SKILLS"
+     ]
+    },
+    {
+     "point": "The summary repeats the homelab's tooling and omits the platform team co-op. That delays the strongest workplace evidence for cloud deployment, CI and operations.",
+     "severity": "major",
+     "locators": [
+      "SUMMARY",
+      "X3.1",
+      "X3.2",
+      "X5.1"
+     ]
+    },
+    {
+     "point": "The rendered page is about 71% full, yet the role's scripting requirement has no work example at the scale of the verified Python ETL job.",
+     "severity": "major",
+     "locators": [
+      "X3",
+      "X5.2",
+      "SKILLS"
+     ]
+    },
+    {
+     "point": "“Including rollback” obscures the scope of the homelab work. The evidence supports a rollback step, and its trigger and validation are unspecified.",
+     "severity": "minor",
+     "locators": [
+      "X5.2"
+     ]
+    },
+    {
+     "point": "The cppcheck bullet places the merge-request count after “after reviewing,” which suggests a rationale the sentence never explains.",
+     "severity": "minor",
+     "locators": [
+      "X2.2"
+     ]
+    }
+   ],
+   "underrepresented": [
+    {
+     "point": "The AWS deployment and runbook were part of a platform team co-op, and the team used the runbook. The résumé omits the team context and actual use.",
+     "evidence": [
+      {
+       "id": "exp:22222222-0000-0000-0000-000000000002",
+       "text": "Software Developer Co-op — Prairie Grid Analytics"
+      },
+      {
+       "id": "m12-be-4",
+       "text": "Deployed the services to AWS ECS with S3-backed exports and CloudWatch alarms; wrote the on-call runbook used by the team"
+      }
+     ]
+    },
+    {
+     "point": "The Python ETL job validated and loaded 2 million daily meter readings and flagged malformed rows for review.",
+     "evidence": [
+      {
+       "id": "m12-be-6",
+       "text": "Wrote a Python ETL job that validated and loaded 2 million daily meter readings, flagging malformed rows for review"
+      }
+     ]
+    },
+    {
+     "point": "The FastAPI work implemented role-based access for 3 customer portals, an omitted example of application security.",
+     "evidence": [
+      {
+       "id": "m12-be-1",
+       "text": "Built FastAPI services exposing meter-reading data from PostgreSQL, with pagination and role-based access for 3 customer portals"
+      }
+     ]
+    },
+    {
+     "point": "The CRC-checked dual-bank bootloader update path and documented recovery procedure show recovery engineering and technical documentation.",
+     "evidence": [
+      {
+       "id": "m12-fw-5",
+       "text": "Implemented a CRC-checked dual-bank bootloader update path and documented the recovery procedure for the test team"
+      }
+     ]
+    },
+    {
+     "point": "The Raft course project adds failure testing and validation at a defined scale, including partition and crash tests and a 50k-operation soak test.",
+     "evidence": [
+      {
+       "id": "exp:22222222-0000-0000-0000-000000000008",
+       "text": "Replicated Key-Value Store — Distributed Systems course project"
+      },
+      {
+       "id": "m12-kv-1",
+       "text": "Implemented Raft leader election and log replication in Go with gRPC, passing the course's partition and crash tests"
+      },
+      {
+       "id": "m12-kv-2",
+       "text": "Added snapshotting that bounded log growth during a 50k-operation soak test"
+      }
+     ]
+    }
+   ],
+   "prioritization": [],
+   "writing": [],
+   "technical": [],
+   "uncertainty": "The rendered PDF measurements support the density assessment. Without the page image, typography, spacing and alignment remain unverified. The résumé gives no detail on alert response, on-call participation or how the homelab rollback step was tested.",
+   "visualBasis": "layout_metrics_measured"
+  },
+  "layout": {
+   "pages": 1,
+   "pagesBasis": "measured",
+   "pageTarget": 1,
+   "fillOfLastPage": 0.71,
+   "fillBasis": "measured",
+   "targetFill": 0.713,
+   "fillStatus": "underfilled",
+   "fillRange": {
+    "min": 0.85,
+    "max": 0.97
+   },
+   "freeLines": 14,
+   "bottomWhitespacePt": 209.8,
+   "perPage": [
+    0.713
+   ],
+   "orphanedHeadings": [],
+   "clippedItems": 0,
+   "overlappingItems": 0,
+   "spillLines": null,
+   "bullets": 7,
+   "longBullets": 0,
+   "avgBulletChars": 108,
+   "entries": 5,
+   "skillsItems": 12,
+   "template": "jakes",
+   "wrappedBullets": 0
+  },
+  "recommendations": [
+   {
+    "engines": [
+     "hiring"
+    ],
+    "title": "Lead with the platform team co-op",
+    "issueType": "strategy",
+    "priority": "high",
+    "explanation": "The current summary gives its concrete example to the homelab and repeats the project tool list. Lead with workplace AWS deployment and CI, then use the homelab to show Kubernetes and Bash. This keeps reverse chronology within Experience.",
+    "operations": [
+     {
+      "op": "replace_summary",
+      "text": "Computer engineering student with platform team co-op experience deploying services to AWS ECS and building GitHub Actions CI pipelines. Runs a Linux Kubernetes homelab and automates rolling deployments with Bash.",
+      "sourceIds": [
+       "exp:22222222-0000-0000-0000-000000000010",
+       "exp:22222222-0000-0000-0000-000000000002",
+       "m12-be-3",
+       "m12-be-4",
+       "m12-k8-1",
+       "m12-k8-2"
+      ]
+     }
+    ],
+    "action": null,
+    "evidence": [
+     {
+      "id": "exp:22222222-0000-0000-0000-000000000010",
+      "text": "BSc Computer Engineering — Example Polytechnic University"
+     },
+     {
+      "id": "exp:22222222-0000-0000-0000-000000000002",
+      "text": "Software Developer Co-op — Prairie Grid Analytics"
+     },
+     {
+      "id": "m12-be-3",
+      "text": "Containerized 4 services with Docker and added GitHub Actions pipelines running unit and integration tests on every pull request"
+     },
+     {
+      "id": "m12-be-4",
+      "text": "Deployed the services to AWS ECS with S3-backed exports and CloudWatch alarms; wrote the on-call runbook used by the team"
+     },
+     {
+      "id": "m12-k8-1",
+      "text": "Run a 3-node k3s cluster on Linux with Helm-managed services, Prometheus metrics and Grafana dashboards"
+     },
+     {
+      "id": "m12-k8-2",
+      "text": "Automated image builds and rolling deploys with GitHub Actions and Bash scripts, including a rollback step"
+     }
+    ],
+    "improves": [
+     "role_relevance",
+     "prioritization",
+     "writing_quality"
+    ],
+    "tradeoffs": null,
+    "confirmations": [],
+    "id": "rec-93b7dfd4c95e1b",
+    "documentId": "m12-devops-luna",
+    "documentVersion": 1,
+    "jobHash": "hash-m12-devops",
+    "preview": [
+     {
+      "label": "Rewrite summary",
+      "before": [
+       "Computer engineering student with experience in Linux, scripting, CI/CD and cloud services, alongside embedded firmware work. Built and automated a three-node Kubernetes homelab with Helm, Prometheus, Grafana and GitHub Actions."
+      ],
+      "after": [
+       "Computer engineering student with platform team co-op experience deploying services to AWS ECS and building GitHub Actions CI pipelines. Runs a Linux Kubernetes homelab and automates rolling deployments with Bash."
+      ]
+     }
+    ],
+    "section": "Summary",
+    "spaceImpactLines": -1,
+    "guardIssues": [],
+    "autoApplicable": true,
+    "dependsOn": [],
+    "conflictsWith": []
+   },
+   {
+    "engines": [
+     "hiring",
+     "ats"
+    ],
+    "title": "Tie deployment automation to the verified homelab work",
+    "issueType": "weak_bullet",
+    "priority": "high",
+    "explanation": "The supplied high-priority ATS flag conflicts with A24, which explicitly records deployment automation. Use that term alongside the actions and tools it describes. The revised bullet also scopes rollback to the documented step.",
+    "operations": [
+     {
+      "op": "replace_bullet",
+      "bulletId": "b-805886d5",
+      "text": "Built deployment automation with GitHub Actions and Bash for image builds and rolling deployments, with a rollback step",
+      "sourceIds": [
+       "m12-k8-2"
+      ]
+     }
+    ],
+    "action": null,
+    "evidence": [
+     {
+      "id": "m12-k8-2",
+      "text": "Automated image builds and rolling deploys with GitHub Actions and Bash scripts, including a rollback step"
+     }
+    ],
+    "improves": [
+     "ats-claim-r-4bba1cf734",
+     "technical_depth",
+     "credibility"
+    ],
+    "tradeoffs": null,
+    "confirmations": [],
+    "id": "rec-ee995be7623dfe",
+    "documentId": "m12-devops-luna",
+    "documentVersion": 1,
+    "jobHash": "hash-m12-devops",
+    "preview": [
+     {
+      "label": "Rewrite bullet",
+      "before": [
+       "Automated image builds and rolling deploys with GitHub Actions and Bash scripts, including rollback"
+      ],
+      "after": [
+       "Built deployment automation with GitHub Actions and Bash for image builds and rolling deployments, with a rollback step"
+      ]
+     }
+    ],
+    "section": "Homelab Kubernetes Cluster",
+    "spaceImpactLines": 1,
+    "guardIssues": [
+     "Projects › Homelab Kubernetes Cluster › bullet 2: Automation is not in your skills or experience records."
+    ],
+    "autoApplicable": false,
+    "dependsOn": [],
+    "conflictsWith": []
+   },
+   {
+    "engines": [
+     "hiring"
+    ],
+    "title": "Show team use of the runbook and the scale of the Python job",
+    "issueType": "underrepresented_achievement",
+    "priority": "high",
+    "explanation": "The co-op bullets show deployment and test automation but leave out adoption of the runbook and the strongest workplace scripting example. Restoring these details gives reviewers evidence of team use, workload scale and input validation.",
+    "operations": [
+     {
+      "op": "replace_bullet",
+      "bulletId": "b-3e7a5853",
+      "text": "Deployed services to AWS ECS with S3-backed exports and CloudWatch alarms and wrote the on-call runbook used by the platform team",
+      "sourceIds": [
+       "exp:22222222-0000-0000-0000-000000000002",
+       "m12-be-4"
+      ]
+     },
+     {
+      "op": "add_bullet",
+      "experienceId": "22222222-0000-0000-0000-000000000002",
+      "afterBulletId": null,
+      "text": "Wrote a Python ETL job that validated and loaded 2 million daily meter readings and flagged malformed rows for review",
+      "sourceIds": [
+       "m12-be-6"
+      ]
+     }
+    ],
+    "action": null,
+    "evidence": [
+     {
+      "id": "exp:22222222-0000-0000-0000-000000000002",
+      "text": "Software Developer Co-op — Prairie Grid Analytics"
+     },
+     {
+      "id": "m12-be-4",
+      "text": "Deployed the services to AWS ECS with S3-backed exports and CloudWatch alarms; wrote the on-call runbook used by the team"
+     },
+     {
+      "id": "m12-be-6",
+      "text": "Wrote a Python ETL job that validated and loaded 2 million daily meter readings, flagging malformed rows for review"
+     }
+    ],
+    "improves": [
+     "role_relevance",
+     "impact",
+     "information_density"
+    ],
+    "tradeoffs": null,
+    "confirmations": [],
+    "id": "rec-e822b6c91994b6",
+    "documentId": "m12-devops-luna",
+    "documentVersion": 1,
+    "jobHash": "hash-m12-devops",
+    "preview": [
+     {
+      "label": "Rewrite bullet",
+      "before": [
+       "Deployed services to AWS ECS with S3-backed exports and CloudWatch alarms; wrote the team's on-call runbook"
+      ],
+      "after": [
+       "Deployed services to AWS ECS with S3-backed exports and CloudWatch alarms and wrote the on-call runbook used by the platform team"
+      ]
+     },
+     {
+      "label": "Add bullet to Software Developer Co-op — Prairie Grid Analytics",
+      "before": [],
+      "after": [
+       "Wrote a Python ETL job that validated and loaded 2 million daily meter readings and flagged malformed rows for review"
+      ]
+     }
+    ],
+    "section": "Software Developer Co-op",
+    "spaceImpactLines": 3,
+    "guardIssues": [],
+    "autoApplicable": true,
+    "dependsOn": [],
+    "conflictsWith": []
+   },
+   {
+    "engines": [
+     "hiring"
+    ],
+    "title": "Clarify the firmware CI contribution and surface recovery work",
+    "issueType": "missing_context",
+    "priority": "medium",
+    "explanation": "Present cppcheck integration and merge-request review as distinct contributions. Add the bootloader update path to show how the candidate handled update integrity and documented recovery for a test team.",
+    "operations": [
+     {
+      "op": "replace_bullet",
+      "bulletId": "b-46aafb5e",
+      "text": "Integrated cppcheck static analysis into the team's GitLab CI pipeline and reviewed 40+ merge requests",
+      "sourceIds": [
+       "m12-fw-6"
+      ]
+     },
+     {
+      "op": "add_bullet",
+      "experienceId": "22222222-0000-0000-0000-000000000001",
+      "afterBulletId": null,
+      "text": "Implemented a CRC-checked dual-bank bootloader update path and documented the recovery procedure for the test team",
+      "sourceIds": [
+       "m12-fw-5"
+      ]
+     }
+    ],
+    "action": null,
+    "evidence": [
+     {
+      "id": "m12-fw-6",
+      "text": "Reviewed 40+ merge requests and added static analysis (cppcheck) to the team's GitLab CI pipeline"
+     },
+     {
+      "id": "m12-fw-5",
+      "text": "Implemented a CRC-checked dual-bank bootloader update path and documented the recovery procedure for the test team"
+     }
+    ],
+    "improves": [
+     "writing_quality",
+     "technical_depth",
+     "ownership_judgment"
+    ],
+    "tradeoffs": null,
+    "confirmations": [],
+    "id": "rec-18f5f8d503b07e",
+    "documentId": "m12-devops-luna",
+    "documentVersion": 1,
+    "jobHash": "hash-m12-devops",
+    "preview": [
+     {
+      "label": "Rewrite bullet",
+      "before": [
+       "Added cppcheck static analysis to the team's GitLab CI pipeline after reviewing 40+ merge requests"
+      ],
+      "after": [
+       "Integrated cppcheck static analysis into the team's GitLab CI pipeline and reviewed 40+ merge requests"
+      ]
+     },
+     {
+      "label": "Add bullet to Firmware Engineering Intern — Northern Avionics Inc.",
+      "before": [],
+      "after": [
+       "Implemented a CRC-checked dual-bank bootloader update path and documented the recovery procedure for the test team"
+      ]
+     }
+    ],
+    "section": "Firmware Engineering Intern",
+    "spaceImpactLines": 2,
+    "guardIssues": [],
+    "autoApplicable": true,
+    "dependsOn": [],
+    "conflictsWith": []
+   },
+   {
+    "engines": [
+     "hiring"
+    ],
+    "title": "Use remaining space for the Raft reliability project",
+    "issueType": "project_selection",
+    "priority": "medium",
+    "explanation": "The course project adds partition testing, crash testing and a concrete soak-test workload. Place it after the Kubernetes homelab so the project most directly related to the job still leads.",
+    "operations": [
+     {
+      "op": "include_entry",
+      "entry": {
+       "experienceId": "22222222-0000-0000-0000-000000000008",
+       "section": "projects",
+       "title": "Replicated Key-Value Store",
+       "organization": "Distributed Systems course project",
+       "location": "Calgary, AB",
+       "dates": "Sep. 2025 – Dec. 2025",
+       "technologies": "Go, gRPC"
+      },
+      "bullets": [
+       {
+        "text": "Implemented Raft leader election and log replication in Go with gRPC, passing the course's partition and crash tests",
+        "sourceIds": [
+         "m12-kv-1"
+        ]
+       },
+       {
+        "text": "Added snapshotting that bounded log growth during a 50k-operation soak test",
+        "sourceIds": [
+         "m12-kv-2"
+        ]
+       }
+      ],
+      "afterExperienceId": null
+     }
+    ],
+    "action": null,
+    "evidence": [
+     {
+      "id": "m12-kv-1",
+      "text": "Implemented Raft leader election and log replication in Go with gRPC, passing the course's partition and crash tests"
+     },
+     {
+      "id": "m12-kv-2",
+      "text": "Added snapshotting that bounded log growth during a 50k-operation soak test"
+     }
+    ],
+    "improves": [
+     "technical_depth",
+     "information_density",
+     "differentiation"
+    ],
+    "tradeoffs": "Keep this entry only if the revised PDF fits on one page with the existing type size and margins.",
+    "confirmations": [],
+    "id": "rec-51cc1a6fc82d58",
+    "documentId": "m12-devops-luna",
+    "documentVersion": 1,
+    "jobHash": "hash-m12-devops",
+    "preview": [
+     {
+      "label": "Add Replicated Key-Value Store — Distributed Systems course project",
+      "before": [],
+      "after": [
+       "Implemented Raft leader election and log replication in Go with gRPC, passing the course's partition and crash tests",
+       "Added snapshotting that bounded log growth during a 50k-operation soak test"
+      ]
+     }
+    ],
+    "section": "Projects",
+    "spaceImpactLines": 5,
+    "guardIssues": [],
+    "autoApplicable": true,
+    "dependsOn": [],
+    "conflictsWith": []
+   }
+  ],
+  "dropped": [],
+  "factual": {
+   "blocking": 0,
+   "warnings": 0
+  },
+  "interpretation": {
+   "roleFamily": "devops",
+   "seniority": "intern",
+   "hash": "5e4abe7738466186ac9b5639"
+  },
+  "usage": {
+   "provider": "codex",
+   "model": "gpt-6.2-sol",
+   "effort": "medium",
+   "mode": "professional",
+   "inputTokens": 17409,
+   "cachedInputTokens": 0,
+   "outputTokens": 4784,
+   "reasoningTokens": 865,
+   "durationMs": 81298,
+   "calls": 1,
+   "retries": 0,
+   "costUsd": 0,
+   "costNote": "Runs on your ChatGPT plan through Codex; no per-call charge.",
+   "cache": "miss"
+  },
+  "model": {
+   "provider": "codex",
+   "model": "gpt-6.2-sol",
+   "effort": "medium",
+   "label": "gpt-6.2-sol (medium)"
+  },
+  "createdAt": "2026-12-05T01:27:50.830Z"
+ }
+}

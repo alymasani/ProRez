@@ -232,11 +232,16 @@ describe("workspace, tailoring and approval", () => {
     await saveTemplatePreference(db, user.id, "classic");
     expect((await db.masterResume.findUniqueOrThrow({ where: { userId: user.id } })).letterPreferences).toMatchObject({ instructions: "Keep it plain.", template: "classic" });
     expect((await loadEvidence(db, user.id)).letterPreferences.template).toBe("classic");
-    await enqueueTask(db, user.id, { applicationId: ws.value.applicationId, task: "export", payload: { artifactKind: "cover_letter", artifactId: v2.id, template: "classic" }, dedupeKey: "x:classic" });
+    // M13D: the approved version keeps the format it was approved with (Jake's): a plain export is a cache hit.
+    await enqueueTask(db, user.id, { applicationId: ws.value.applicationId, task: "export", payload: { artifactKind: "cover_letter", artifactId: v2.id }, dedupeKey: "x:approved" });
+    await drain({ store: createLocalStore(storeDir) });
+    expect((await db.workflowRun.findFirstOrThrow({ where: { applicationId: ws.value.applicationId, dedupeKey: "x:approved" } })).summary).toBe("Already exported.");
+    // Another format only on the owner's explicit request; each format gets its own files.
+    await enqueueTask(db, user.id, { applicationId: ws.value.applicationId, task: "export", payload: { artifactKind: "cover_letter", artifactId: v2.id, useCurrentFormat: true }, dedupeKey: "x:classic" });
     await drain({ store: createLocalStore(storeDir) });
     const files = await db.careerDocumentVersion.findMany({ where: { document: { userId: user.id }, structuredContent: { path: ["artifactId"], equals: v2.id } }, select: { structuredContent: true } });
     expect(files.map((f) => (f.structuredContent as { template: string }).template).sort()).toEqual(["classic", "classic", "jakes", "jakes"]);
-    await enqueueTask(db, user.id, { applicationId: ws.value.applicationId, task: "export", payload: { artifactKind: "cover_letter", artifactId: v2.id, template: "classic" }, dedupeKey: "x:classic2" });
+    await enqueueTask(db, user.id, { applicationId: ws.value.applicationId, task: "export", payload: { artifactKind: "cover_letter", artifactId: v2.id, useCurrentFormat: true }, dedupeKey: "x:classic2" });
     await drain({ store: createLocalStore(storeDir) });
     const again = await db.workflowRun.findFirstOrThrow({ where: { applicationId: ws.value.applicationId, dedupeKey: "x:classic2" } });
     expect(again.summary).toBe("Already exported.");

@@ -1,0 +1,350 @@
+{
+ "posting": "m12-h-fullstack",
+ "writer": "gpt-6.2-sol (medium)",
+ "pipeline": "post-m12",
+ "promptVersion": "resume-generate-v2",
+ "content": {
+  "kind": "resume",
+  "header": {
+   "name": "Riley Chen",
+   "headline": "Computer Engineering Student",
+   "email": "riley.chen@example.com",
+   "phone": "+1 587 555 0199",
+   "location": "Calgary, AB",
+   "links": [
+    {
+     "label": "GitHub",
+     "url": "https://github.com/rileychen-example"
+    }
+   ]
+  },
+  "summary": {
+   "text": "Computer engineering co-op student who built FastAPI services backed by PostgreSQL for utility customer portals. Built a flight-log replay dashboard with React, TypeScript and WebSockets and wrote its Node.js ingestion API.",
+   "sourceIds": [
+    "exp:22222222-0000-0000-0000-000000000010",
+    "m12-be-1",
+    "m12-wd-1",
+    "m12-wd-2"
+   ],
+   "origin": "ai"
+  },
+  "skills": [
+   {
+    "group": "Frontend",
+    "items": [
+     "TypeScript",
+     "React",
+     "WebSockets"
+    ]
+   },
+   {
+    "group": "Backend & Databases",
+    "items": [
+     "Node.js",
+     "PostgreSQL",
+     "Python",
+     "FastAPI",
+     "SQL",
+     "Redis"
+    ]
+   },
+   {
+    "group": "Deployment & CI",
+    "items": [
+     "Docker",
+     "AWS ECS",
+     "GitHub Actions",
+     "GitLab CI"
+    ]
+   },
+   {
+    "group": "Testing",
+    "items": [
+     "Jest",
+     "pytest"
+    ]
+   }
+  ],
+  "entries": [
+   {
+    "experienceId": "22222222-0000-0000-0000-000000000002",
+    "section": "experience",
+    "title": "Software Developer Co-op",
+    "organization": "Prairie Grid Analytics",
+    "location": "Calgary, AB",
+    "dates": "Jan. 2024 – Aug. 2024",
+    "technologies": "Python, FastAPI, PostgreSQL, Docker, GitHub Actions, AWS",
+    "bullets": [
+     {
+      "id": "b-ae0adc4d",
+      "text": "Built FastAPI services backed by PostgreSQL with pagination and role-based access to meter readings for 3 customer portals",
+      "sourceIds": [
+       "m12-be-1"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-40e3313e",
+      "text": "Rewrote reporting queries with composite indexes and materialized views, cutting p95 dashboard load time from 4.2 s to 0.9 s",
+      "sourceIds": [
+       "m12-be-2"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-5c9c39a0",
+      "text": "Containerized 4 services with Docker and used GitHub Actions to run unit and integration tests on every pull request",
+      "sourceIds": [
+       "m12-be-3"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-fcec590c",
+      "text": "Deployed services to AWS ECS with S3-backed exports and CloudWatch alarms and wrote the team's on-call runbook",
+      "sourceIds": [
+       "m12-be-4"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-d706aed8",
+      "text": "Cached repeated tariff lookups in Redis, reducing database reads on that endpoint by roughly 70%",
+      "sourceIds": [
+       "m12-be-5"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-34a5323b",
+      "text": "Wrote a Python ETL job to validate and load 2 million daily meter readings and flag malformed rows for review",
+      "sourceIds": [
+       "m12-be-6"
+      ],
+      "origin": "ai"
+     }
+    ]
+   },
+   {
+    "experienceId": "22222222-0000-0000-0000-000000000001",
+    "section": "experience",
+    "title": "Firmware Engineering Intern",
+    "organization": "Northern Avionics Inc.",
+    "location": "Calgary, AB",
+    "dates": "May 2025 – Dec. 2025",
+    "technologies": "C, C++, STM32, FreeRTOS, CAN, SPI",
+    "bullets": [
+     {
+      "id": "b-9abed430",
+      "text": "Built a pytest hardware-in-the-loop rig that flashed builds and replayed recorded CAN traffic, catching 6 regressions before release",
+      "sourceIds": [
+       "m12-fw-3"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-75c4894c",
+      "text": "Reviewed 40+ merge requests and added cppcheck static analysis to the team's GitLab CI pipeline",
+      "sourceIds": [
+       "m12-fw-6"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-b6886891",
+      "text": "Implemented CRC-checked dual-bank bootloader updates and documented recovery for the test team",
+      "sourceIds": [
+       "m12-fw-5"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-50961a6f",
+      "text": "Wrote DMA-driven SPI and I2C drivers in C for STM32F4 sensor boards under FreeRTOS, freeing about 18% of CPU time previously spent polling",
+      "sourceIds": [
+       "m12-fw-1"
+      ],
+      "origin": "ai"
+     }
+    ]
+   },
+   {
+    "experienceId": "22222222-0000-0000-0000-000000000003",
+    "section": "experience",
+    "title": "Teaching Assistant",
+    "organization": "Example Polytechnic University",
+    "location": "Calgary, AB",
+    "dates": "Sep. 2023 – Dec. 2023",
+    "technologies": "Java, C++",
+    "bullets": [
+     {
+      "id": "b-e7a7c857",
+      "text": "Led weekly labs for 35 students on trees, graphs and hashing and wrote autograder tests for 4 assignments",
+      "sourceIds": [
+       "m12-ta-1"
+      ],
+      "origin": "ai"
+     }
+    ]
+   },
+   {
+    "experienceId": "22222222-0000-0000-0000-000000000005",
+    "section": "projects",
+    "title": "Telemetry Dashboard",
+    "organization": "Personal project",
+    "location": "Calgary, AB",
+    "dates": "Sep. 2024 – Jan. 2025",
+    "technologies": "TypeScript, React, Node.js, PostgreSQL, WebSockets",
+    "bullets": [
+     {
+      "id": "b-1ec152fb",
+      "text": "Built a React and TypeScript dashboard that replays flight logs over WebSockets with synchronized charts and event markers",
+      "sourceIds": [
+       "m12-wd-1"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-edd85e55",
+      "text": "Wrote a Node.js ingestion API that stored parsed flight logs in PostgreSQL, with integration tests in Jest",
+      "sourceIds": [
+       "m12-wd-2"
+      ],
+      "origin": "ai"
+     }
+    ]
+   },
+   {
+    "experienceId": "22222222-0000-0000-0000-000000000007",
+    "section": "projects",
+    "title": "Homelab Kubernetes Cluster",
+    "organization": "Personal project",
+    "location": "Calgary, AB",
+    "dates": "Oct. 2024 – Present",
+    "technologies": "Kubernetes, k3s, Helm, Prometheus, Grafana, Linux",
+    "bullets": [
+     {
+      "id": "b-a17b6941",
+      "text": "Automated image builds and rolling deployments with GitHub Actions and Bash, including a rollback step",
+      "sourceIds": [
+       "m12-k8-2"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-ed13b203",
+      "text": "Ran a 3-node k3s cluster on Linux with Helm-managed services, Prometheus metrics and Grafana dashboards",
+      "sourceIds": [
+       "m12-k8-1"
+      ],
+      "origin": "ai"
+     }
+    ]
+   },
+   {
+    "experienceId": "22222222-0000-0000-0000-000000000010",
+    "section": "education",
+    "title": "BSc Computer Engineering",
+    "organization": "Example Polytechnic University",
+    "location": "Calgary, AB",
+    "dates": "Sep. 2022 – Apr. 2027 (expected)",
+    "technologies": "",
+    "bullets": []
+   }
+  ],
+  "awards": [
+   "Dean's Honour List, Example Polytechnic University (2023, 2024)"
+  ],
+  "sectionOrder": [
+   "summary",
+   "education",
+   "experience",
+   "projects",
+   "skills",
+   "awards"
+  ],
+  "pageLimit": 1
+ },
+ "pages": {
+  "initial": 1,
+  "final": 1,
+  "target": 1,
+  "basis": "measured",
+  "condensed": false,
+  "unresolved": null,
+  "fill": 0.925,
+  "fillBasis": "measured",
+  "fillStatus": "within_target"
+ },
+ "correction": {
+  "kind": "expand",
+  "status": "accepted",
+  "reasons": [],
+  "before": {
+   "pages": 1,
+   "fill": 0.817,
+   "fillBasis": "measured",
+   "fillStatus": "underfilled",
+   "freeLines": 9,
+   "bullets": 11,
+   "blocking": 0,
+   "ats": 83
+  },
+  "after": {
+   "pages": 1,
+   "fill": 0.925,
+   "fillBasis": "measured",
+   "fillStatus": "within_target",
+   "freeLines": 4,
+   "bullets": 15,
+   "blocking": 0,
+   "ats": 83
+  }
+ },
+ "strategy": {
+  "roleFocus": "The internship calls for a React and TypeScript interface, Node.js REST API development, PostgreSQL and GraphQL. Docker and WebSockets are preferred.",
+  "lead": [
+   "E2",
+   "E5"
+  ],
+  "excluded": [
+   {
+    "entry": "E4",
+    "why": "The avionics project centers on firmware and telemetry. The dashboard demonstrates how the candidate used flight data in a web application."
+   },
+   {
+    "entry": "E6",
+    "why": "The course project centers on sensor modeling and error analysis."
+   },
+   {
+    "entry": "E7",
+    "why": "The co-op already demonstrates deployment and CI, with Docker and AWS directly supporting its customer-facing services."
+   },
+   {
+    "entry": "E8",
+    "why": "The course project centers on distributed consensus in Go and gRPC."
+   }
+  ],
+  "spacePlan": "Target about 15–16 bullet lines within the calibrated budget. Give the platform co-op six bullets and the dashboard two. Keep the remaining employment to three bullets total and retain the supplied education line. Expanded: Retained every draft bullet and used the estimated nine spare lines to restore two firmware accomplishments, covering update recovery and CPU time, and add a two-bullet homelab project covering deployment automation, rollback and monitoring.",
+  "risks": [
+   "Use “Node.js ingestion API” because the record leaves its architectural style unspecified."
+  ]
+ },
+ "usage": {
+  "provider": "codex",
+  "model": "gpt-6.2-sol",
+  "effort": "medium",
+  "mode": "professional",
+  "inputTokens": 30658,
+  "cachedInputTokens": 9856,
+  "outputTokens": 5714,
+  "reasoningTokens": 1550,
+  "durationMs": 89714,
+  "calls": 2,
+  "retries": 0,
+  "costUsd": 0,
+  "costNote": "Runs on your ChatGPT plan through Codex; no per-call charge.",
+  "cache": "miss"
+ },
+ "ms": 89714
+}

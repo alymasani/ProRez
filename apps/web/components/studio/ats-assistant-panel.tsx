@@ -11,6 +11,7 @@ import { resumeProvider } from "@/lib/studio/provider-meta";
 import { AiProviderCard } from "./ai-provider-card";
 import { IntelligencePanel } from "./intelligence-panel";
 import { Hidden, IssueList, ProviderSelect, RunRow } from "./bits";
+import { appliedMessage } from "./version-comparison";
 
 const QUICK_CHIPS: { label: string; scope: string; prompt: string }[] = [
   { label: "Improve my bullets", scope: "all", prompt: "Strengthen accomplishment bullets using action + technical implementation + verified impact from my evidence." },
@@ -107,7 +108,7 @@ export function AtsAssistantPanel({
       {ws.proposal.intel ? (
         <details className="rounded-md border border-border/80 bg-card/85 p-2.5 text-[11px]">
           <summary className="cursor-pointer font-medium text-foreground">
-            Strategy ({ws.proposal.intel.model.label}) · {ws.proposal.intel.pages.final} / {ws.proposal.intel.pages.target} page(s) {ws.proposal.intel.pages.basis}{ws.proposal.intel.pages.condensed ? " after one condense pass" : ""}
+            Strategy ({ws.proposal.intel.model.label}) · {ws.proposal.intel.pages.final} / {ws.proposal.intel.pages.target} page(s) {ws.proposal.intel.pages.basis}{typeof ws.proposal.intel.pages.fill === "number" ? ` · ${Math.round(ws.proposal.intel.pages.fill * 100)}% of the page target used (${ws.proposal.intel.pages.fillBasis})` : ""}{ws.proposal.intel.pages.condensed ? " after one condense pass" : ""}
           </summary>
           <div className="mt-1.5 space-y-1 text-muted-foreground">
             <p><span className="font-medium text-foreground">Role focus:</span> {ws.proposal.intel.strategy.roleFocus}</p>
@@ -115,6 +116,28 @@ export function AtsAssistantPanel({
             {ws.proposal.intel.strategy.excluded.length ? <p><span className="font-medium text-foreground">Left out:</span> {ws.proposal.intel.strategy.excluded.map((e) => e.why).join("; ")}</p> : null}
             {ws.proposal.intel.strategy.risks.length ? <p><span className="font-medium text-foreground">Handle with care:</span> {ws.proposal.intel.strategy.risks.join("; ")}</p> : null}
             {ws.proposal.intel.pages.unresolved ? <p role="alert" className="text-amber-800 dark:text-amber-300">{ws.proposal.intel.pages.unresolved}</p> : null}
+            {ws.proposal.intel.retention ? (
+              <p>
+                <span className="font-medium text-foreground">Evidence ({ws.proposal.intel.retention.contextual ? "planned from validated requirement matches" : "planned from job ranking"}):</span>{" "}
+                {ws.proposal.intel.retention.counts.planned} planned for about {ws.proposal.intel.retention.capacityLines} lines (estimate) · {ws.proposal.intel.retention.counts.included + ws.proposal.intel.retention.counts.not_planned_included} included · {ws.proposal.intel.retention.counts.omitted_space} left out for space · {ws.proposal.intel.retention.counts.omitted_relevance} less relevant
+                {ws.proposal.intel.retention.counts.lost_in_revision ? ` · ${ws.proposal.intel.retention.counts.lost_in_revision} dropped by the page-fit pass` : ""}
+                {ws.proposal.intel.retention.counts.lost_in_rendering ? ` · ${ws.proposal.intel.retention.counts.lost_in_rendering} not readable in the rendered file` : ""}
+                {ws.proposal.intel.retention.strongDropped.length ? ` · planned results not shown: ${ws.proposal.intel.retention.strongDropped.length}` : ""}
+              </p>
+            ) : null}
+            {ws.proposal.intel.atsNote ? <p className="text-amber-800 dark:text-amber-300">{ws.proposal.intel.atsNote}</p> : null}
+            {ws.proposal.intel.layout ? (
+              <p>
+                <span className="font-medium text-foreground">Layout ({ws.proposal.intel.layout.basis}):</span>{" "}
+                {ws.proposal.intel.layout.freeLines >= 0 ? `${ws.proposal.intel.layout.freeLines} line(s) free` : `${-ws.proposal.intel.layout.freeLines} line(s) over`}
+                {ws.proposal.intel.layout.sections.length ? ` · ${ws.proposal.intel.layout.sections.map((x) => `${x.heading} ${Math.round(x.share * 100)}%`).join(", ")}` : ""}
+                {ws.proposal.intel.layout.shortLastLines ? ` · ${ws.proposal.intel.layout.shortLastLines} bullet(s) with a nearly empty last line` : ""}
+                {ws.proposal.intel.layout.longBullets ? ` · ${ws.proposal.intel.layout.longBullets} bullet(s) of 3+ lines` : ""}
+                {ws.proposal.intel.layout.orphanedHeadings.length ? ` · stranded heading: ${ws.proposal.intel.layout.orphanedHeadings.join(", ")}` : ""}
+                {ws.proposal.intel.layout.clippedItems || ws.proposal.intel.layout.overlappingItems ? ` · ${ws.proposal.intel.layout.clippedItems ?? 0} clipped / ${ws.proposal.intel.layout.overlappingItems ?? 0} overlapping item(s)` : ""}
+              </p>
+            ) : null}
+            {ws.proposal.intel.correction?.kind ? <p><span className="font-medium text-foreground">Page-fit pass ({ws.proposal.intel.correction.kind}):</span> {ws.proposal.intel.correction.status.replace(/_/g, " ")}{ws.proposal.intel.correction.reasons.length ? ` — ${ws.proposal.intel.correction.reasons.join("; ")}` : ""}.</p> : null}
           </div>
         </details>
       ) : null}
@@ -132,7 +155,7 @@ export function AtsAssistantPanel({
       {ws.proposal.proposal.changes.length === 0 ? (
         <p className="text-xs text-muted-foreground">No changes were proposed.</p>
       ) : ws.proposal.stale ? null : (
-        <ActionForm action={studioAction} submit="Apply accepted changes to résumé" successText="Applied: a new résumé version was created with the accepted changes." onSuccess={onVersionCreated}>
+        <ActionForm action={studioAction} submit="Apply accepted changes to résumé" successText={(v) => appliedMessage(v, "Applied: a new résumé version was created with the accepted changes.")} onSuccess={onVersionCreated}>
           <Hidden values={{ intent: "apply_proposal", runId: ws.proposal.run.id }} />
           {ws.proposal.proposal.changes.map((c) => (
             <fieldset key={c.id} className="space-y-2 rounded-md border border-border bg-card p-2.5" aria-label={c.title}>

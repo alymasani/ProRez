@@ -1,0 +1,81 @@
+{
+ "posting": "m12-devops",
+ "judge": "gpt-6.2-sol (medium)",
+ "value": {
+  "documents": [
+   {
+    "label": "A",
+    "scores": {
+     "role_relevance": 4,
+     "technical_depth": 5,
+     "ownership_judgment": 5,
+     "impact_specificity": 5,
+     "credibility": 4,
+     "writing_quality": 4,
+     "information_density": 4
+    },
+    "unsupported_claims": [
+     "The records do not establish Calgary, AB as the candidate's location or as the location of the listed education, jobs, or projects.",
+     "The homelab record is dated Oct. 2024 and describes operation in the present tense, but it does not explicitly confirm the full Oct. 2024–Present date range."
+    ],
+    "strongest": "Pairs AWS ECS deployment, CloudWatch alarms, and runbook ownership with hands-on operation of a three-node k3s cluster and Bash deployment automation with a rollback step.",
+    "weakest": "Leaves the mandatory Terraform or CloudFormation requirement uncovered. The summary, project entry, and skills section repeat several homelab details."
+   },
+   {
+    "label": "B",
+    "scores": {
+     "role_relevance": 4,
+     "technical_depth": 3,
+     "ownership_judgment": 4,
+     "impact_specificity": 3,
+     "credibility": 3,
+     "writing_quality": 4,
+     "information_density": 3
+    },
+    "unsupported_claims": [
+     "The records do not establish Calgary, AB as the candidate's location or as the location of the listed education, jobs, or project.",
+     "The homelab record is dated Oct. 2024 and describes operation in the present tense, but it does not explicitly confirm the full Oct. 2024–Present date range.",
+     "The record supports both the 40+ merge request reviews and the cppcheck addition. It does not establish that the addition came after the reviews."
+    ],
+    "strongest": "Concisely documents per-PR tests for four Dockerized services, an AWS ECS deployment with CloudWatch alarms, a team runbook, and homelab deploys with rollback.",
+    "weakest": "Gives the platform co-op only two bullets and leaves verified Python automation at 2 million daily readings unused. The mandatory infrastructure-as-code requirement remains uncovered."
+   },
+   {
+    "label": "C",
+    "scores": {
+     "role_relevance": 4,
+     "technical_depth": 5,
+     "ownership_judgment": 4,
+     "impact_specificity": 5,
+     "credibility": 4,
+     "writing_quality": 4,
+     "information_density": 4
+    },
+    "unsupported_claims": [
+     "The records do not establish Calgary, AB as the candidate's location or as the location of the listed education, jobs, or projects.",
+     "The homelab record is dated Oct. 2024 and describes operation in the present tense, but it does not explicitly confirm the full Oct. 2024–Present date range."
+    ],
+    "strongest": "Leads with platform experience and backs it up with concrete evidence of AWS operations, a Python ETL job processing 2 million readings daily, and Kubernetes deployment automation with rollback.",
+    "weakest": "Saying the candidate “used GitHub Actions” understates their verified ownership of adding the pipelines. The draft also leaves the mandatory infrastructure-as-code requirement uncovered."
+   }
+  ],
+  "ranking": [
+   "A",
+   "C",
+   "B"
+  ],
+  "margin": "slight",
+  "rationale": "A narrowly leads C because it makes CI/CD setup and current cluster operation clearer and includes the measured 70% reduction in tariff endpoint database reads. C retains most of the same operational evidence. B covers the core workflows but omits verified Python automation and several measured outcomes. All three lack verified Terraform or CloudFormation experience, and runbook authorship alone establishes neither on-call participation nor incident response."
+ },
+ "usage": {
+  "provider": "codex",
+  "model": "gpt-6.2-sol",
+  "inputTokens": 14875,
+  "outputTokens": 1423,
+  "cachedInputTokens": 0,
+  "reasoningTokens": 283,
+  "latencyMs": 25468,
+  "costUsd": 0,
+  "costNote": "Runs on your ChatGPT plan through Codex; no per-call charge."
+ }
+}

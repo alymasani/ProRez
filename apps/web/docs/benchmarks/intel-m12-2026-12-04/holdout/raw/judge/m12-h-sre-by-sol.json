@@ -1,0 +1,61 @@
+{
+ "posting": "m12-h-sre",
+ "judge": "gpt-6.2-sol (medium)",
+ "value": {
+  "documents": [
+   {
+    "label": "A",
+    "scores": {
+     "role_relevance": 4,
+     "technical_depth": 4,
+     "ownership_judgment": 4,
+     "impact_specificity": 4,
+     "credibility": 3,
+     "writing_quality": 3,
+     "information_density": 3
+    },
+    "unsupported_claims": [
+     "The Calgary, AB header and the Calgary locations assigned to education, jobs, and projects are unverified.",
+     "The homelab is dated October 2024 in the record. The formal end date of “Present” is unverified."
+    ],
+    "strongest": "The homelab shows Linux, Bash, Kubernetes, and Prometheus in use, with automated rolling deploys and a rollback step. The Raft project separately demonstrates Go.",
+    "weakest": "Teaching and avionics take space that could show the verified p95 improvement from 4.2 s to 0.9 s. The avionics entry also omits the candidate’s leadership of a five-person team."
+   },
+   {
+    "label": "B",
+    "scores": {
+     "role_relevance": 5,
+     "technical_depth": 5,
+     "ownership_judgment": 5,
+     "impact_specificity": 5,
+     "credibility": 3,
+     "writing_quality": 4,
+     "information_density": 4
+    },
+    "unsupported_claims": [
+     "The Calgary, AB header and the Calgary locations assigned to education, jobs, and projects are unverified.",
+     "The homelab is dated October 2024 in the record. The formal end date of “Present” is unverified."
+    ],
+    "strongest": "The platform co-op leads with ECS deployment, CloudWatch alarms, and authorship of the on-call runbook. It ties composite indexes and materialized views to a p95 drop from 4.2 s to 0.9 s.",
+    "weakest": "The summary repeats the runbook and homelab deployment details, and the five skills groups repeat tools already demonstrated in the bullets."
+   }
+  ],
+  "ranking": [
+   "B",
+   "A"
+  ],
+  "margin": "clear",
+  "rationale": "Both drafts demonstrate every must-have through the homelab and Go or Python work. B ranks first because it leads with operational ownership and uses its experience bullets to show how the candidate deployed, monitored, tested, and improved services. Its measured latency gain and daily ETL volume give the reviewer a clearer sense of impact and scale."
+ },
+ "usage": {
+  "provider": "codex",
+  "model": "gpt-6.2-sol",
+  "inputTokens": 14071,
+  "outputTokens": 1280,
+  "cachedInputTokens": 0,
+  "reasoningTokens": 358,
+  "latencyMs": 21437,
+  "costUsd": 0,
+  "costNote": "Runs on your ChatGPT plan through Codex; no per-call charge."
+ }
+}

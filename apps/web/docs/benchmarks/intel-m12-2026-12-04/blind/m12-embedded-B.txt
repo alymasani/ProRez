@@ -1,0 +1,34 @@
+Riley Chen
+Computer Engineering Student
+Calgary, AB
+Summary
+Computer engineering student with embedded firmware internship experience writing C drivers for STM32F4 boards under FreeRTOS. Built CAN scheduling and Python hardware-in-the-loop tests, and profiled firmware with a logic analyzer to improve test-battery runtime.
+Education
+BSc Computer Engineering Example Polytechnic University Calgary, AB Sep. 2022 – Apr. 2027 (expected)
+Experience
+Firmware Engineering Intern Northern Avionics Inc. Calgary, AB May 2025 – Dec. 2025
+C, C++, STM32, FreeRTOS, CAN, SPI
+Wrote DMA-driven SPI and I2C drivers in C for STM32F4 sensor boards under FreeRTOS, freeing about 18% of CPU time spent polling
+Designed a CAN message scheduler with priority queues that removed dropped frames at 1 Mbit/s bus load in bench tests
+Built a pytest hardware-in-the-loop rig to flash builds and replay recorded CAN traffic, catching 6 regressions before release
+Profiled power draw with a bench supply and logic analyzer, then moved idle tasks to tickless sleep, extending test-battery runtime from 9 to 13 hours
+Implemented a CRC-checked dual-bank bootloader update path and documented the recovery procedure for the test team
+Added cppcheck static analysis to the team's GitLab CI pipeline and reviewed 40+ merge requests
+Software Developer Co-op Prairie Grid Analytics Calgary, AB Jan. 2024 – Aug. 2024
+Python, FastAPI, PostgreSQL, Docker, GitHub Actions, AWS
+Added GitHub Actions pipelines running unit and integration tests on every pull request for 4 Dockerized services
+Teaching Assistant Example Polytechnic University Calgary, AB Sep. 2023 – Dec. 2023
+Java, C++
+Wrote autograder tests for 4 assignments and led weekly data-structures labs for 35 students
+Projects
+Avionics Lead Polytechnic Rocketry Team Calgary, AB Sep. 2023 – Apr. 2025
+C++, STM32, Python, LoRa, KiCad
+Implemented an extended Kalman filter fusing barometer and IMU data for apogee detection, validated in simulation against 12 recorded flights
+Built a LoRa telemetry link and Python ground-station decoder that streamed altitude and state data at 10 Hz during launches
+Led a 5-person avionics subteam through two competition seasons, owning flight-computer firmware and the integration schedule
+Skills
+Languages: C, C++, Python
+Embedded: STM32, FreeRTOS, CAN, SPI, I2C
+Testing & Tools: pytest, Git
+Awards
+Dean's Honour List, Example Polytechnic University (2023, 2024)

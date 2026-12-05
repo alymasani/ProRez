@@ -1,0 +1,319 @@
+{
+ "posting": "m12-backend",
+ "writer": "gpt-6.2-sol (medium)",
+ "pipeline": "post-m12",
+ "promptVersion": "resume-generate-v2",
+ "content": {
+  "kind": "resume",
+  "header": {
+   "name": "Riley Chen",
+   "headline": "Computer Engineering Student",
+   "email": "riley.chen@example.com",
+   "phone": "+1 587 555 0199",
+   "location": "Calgary, AB",
+   "links": [
+    {
+     "label": "GitHub",
+     "url": "https://github.com/rileychen-example"
+    }
+   ]
+  },
+  "summary": {
+   "text": "Computer engineering student with internship experience in embedded firmware and backend services, plus team projects in avionics, data and infrastructure.",
+   "sourceIds": [],
+   "origin": "master"
+  },
+  "skills": [
+   {
+    "group": "Languages",
+    "items": [
+     "Python",
+     "SQL",
+     "Java",
+     "Go",
+     "TypeScript"
+    ]
+   },
+   {
+    "group": "APIs & Data",
+    "items": [
+     "FastAPI",
+     "PostgreSQL",
+     "Redis",
+     "Node.js"
+    ]
+   },
+   {
+    "group": "Cloud & CI",
+    "items": [
+     "Docker",
+     "Git",
+     "AWS ECS",
+     "Amazon S3",
+     "CloudWatch",
+     "GitHub Actions",
+     "GitLab CI"
+    ]
+   },
+   {
+    "group": "Testing & Analysis",
+    "items": [
+     "pytest",
+     "Jest",
+     "cppcheck"
+    ]
+   },
+   {
+    "group": "Web",
+    "items": [
+     "React",
+     "WebSockets"
+    ]
+   }
+  ],
+  "entries": [
+   {
+    "experienceId": "22222222-0000-0000-0000-000000000002",
+    "section": "experience",
+    "title": "Software Developer Co-op",
+    "organization": "Prairie Grid Analytics",
+    "location": "Calgary, AB",
+    "dates": "Jan. 2024 – Aug. 2024",
+    "technologies": "Python, FastAPI, PostgreSQL, Docker, GitHub Actions, AWS",
+    "bullets": [
+     {
+      "id": "b-b30d38fc",
+      "text": "Built FastAPI services that served PostgreSQL meter readings to 3 customer portals with pagination and role-based access",
+      "sourceIds": [
+       "m12-be-1"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-94451ac1",
+      "text": "Cut p95 dashboard load time from 4.2 s to 0.9 s with composite indexes and materialized views for reporting",
+      "sourceIds": [
+       "m12-be-2"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-80bac1de",
+      "text": "Containerized 4 services with Docker and configured GitHub Actions to run unit and integration tests on every pull request",
+      "sourceIds": [
+       "m12-be-3"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-1f15aaba",
+      "text": "Deployed services to AWS ECS with S3 exports and CloudWatch alarms, and wrote the team’s on-call runbook",
+      "sourceIds": [
+       "m12-be-4"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-8aa934a4",
+      "text": "Cached repeated tariff lookups in Redis, reducing database reads on that endpoint by roughly 70%",
+      "sourceIds": [
+       "m12-be-5"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-1165e405",
+      "text": "Wrote a Python ETL job to validate and load 2 million daily meter readings and flag malformed rows for review",
+      "sourceIds": [
+       "m12-be-6"
+      ],
+      "origin": "ai"
+     }
+    ]
+   },
+   {
+    "experienceId": "22222222-0000-0000-0000-000000000001",
+    "section": "experience",
+    "title": "Firmware Engineering Intern",
+    "organization": "Northern Avionics Inc.",
+    "location": "Calgary, AB",
+    "dates": "May 2025 – Dec. 2025",
+    "technologies": "C, C++, STM32, FreeRTOS, CAN, SPI",
+    "bullets": [
+     {
+      "id": "b-f4d4e522",
+      "text": "Built a pytest hardware-in-the-loop rig that flashed firmware builds and replayed recorded CAN traffic, catching 6 regressions before release",
+      "sourceIds": [
+       "m12-fw-3"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-45846979",
+      "text": "Reviewed 40+ merge requests and added cppcheck static analysis to the team’s GitLab CI pipeline",
+      "sourceIds": [
+       "m12-fw-6"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-4b0a18e3",
+      "text": "Wrote DMA-driven SPI and I2C drivers in C for STM32F4 sensor boards under FreeRTOS, freeing about 18% of CPU time previously spent polling",
+      "sourceIds": [
+       "m12-fw-1"
+      ],
+      "origin": "ai"
+     }
+    ]
+   },
+   {
+    "experienceId": "22222222-0000-0000-0000-000000000003",
+    "section": "experience",
+    "title": "Teaching Assistant",
+    "organization": "Example Polytechnic University",
+    "location": "Calgary, AB",
+    "dates": "Sep. 2023 – Dec. 2023",
+    "technologies": "Java, C++",
+    "bullets": [
+     {
+      "id": "b-e00d73e7",
+      "text": "Led weekly labs for 35 students on trees, graphs and hashing and wrote autograder tests for 4 assignments",
+      "sourceIds": [
+       "m12-ta-1"
+      ],
+      "origin": "ai"
+     }
+    ]
+   },
+   {
+    "experienceId": "22222222-0000-0000-0000-000000000005",
+    "section": "projects",
+    "title": "Telemetry Dashboard",
+    "organization": "Personal project",
+    "location": "Calgary, AB",
+    "dates": "Sep. 2024 – Jan. 2025",
+    "technologies": "TypeScript, React, Node.js, PostgreSQL, WebSockets",
+    "bullets": [
+     {
+      "id": "b-1dc695ea",
+      "text": "Wrote a Node.js ingestion API that stored parsed flight logs in PostgreSQL, with integration tests in Jest",
+      "sourceIds": [
+       "m12-wd-2"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-ac0f55ab",
+      "text": "Built a React and TypeScript dashboard to replay flight logs via WebSockets with synced charts and event markers",
+      "sourceIds": [
+       "m12-wd-1"
+      ],
+      "origin": "ai"
+     }
+    ]
+   },
+   {
+    "experienceId": "22222222-0000-0000-0000-000000000010",
+    "section": "education",
+    "title": "BSc Computer Engineering",
+    "organization": "Example Polytechnic University",
+    "location": "Calgary, AB",
+    "dates": "Sep. 2022 – Apr. 2027 (expected)",
+    "technologies": "",
+    "bullets": []
+   }
+  ],
+  "awards": [
+   "Dean's Honour List, Example Polytechnic University (2023, 2024)"
+  ],
+  "sectionOrder": [
+   "summary",
+   "education",
+   "experience",
+   "projects",
+   "skills",
+   "awards"
+  ],
+  "pageLimit": 1
+ },
+ "pages": {
+  "initial": 1,
+  "final": 1,
+  "target": 1,
+  "basis": "measured",
+  "condensed": false,
+  "unresolved": null,
+  "fill": 0.853,
+  "fillBasis": "measured",
+  "fillStatus": "within_target"
+ },
+ "correction": {
+  "kind": null,
+  "status": "not_needed",
+  "reasons": [],
+  "before": {
+   "pages": 1,
+   "fill": 0.853,
+   "fillBasis": "measured",
+   "fillStatus": "within_target",
+   "freeLines": 8,
+   "bullets": 12,
+   "blocking": 1,
+   "ats": 89
+  },
+  "after": null
+ },
+ "strategy": {
+  "roleFocus": "This backend co-op needs someone who can build SQL-backed APIs, improve service performance and reliability, and contribute automated tests and code reviews. Message queue experience is the sole unsupported qualification.",
+  "lead": [
+   "A7",
+   "A8",
+   "A9",
+   "A10",
+   "A11",
+   "A3",
+   "A6",
+   "A19"
+  ],
+  "excluded": [
+   {
+    "entry": "E4",
+    "why": "Student avionics leadership and telemetry are less directly relevant than the selected API, database and testing work."
+   },
+   {
+    "entry": "E6",
+    "why": "The platform co-op already demonstrates Python and SQL data processing in a customer-facing setting."
+   },
+   {
+    "entry": "E7",
+    "why": "The platform co-op already shows automated delivery and service monitoring. Kubernetes is outside the listed qualifications."
+   },
+   {
+    "entry": "E8",
+    "why": "Raft adds distributed systems depth. The telemetry dashboard takes the project space because it covers PostgreSQL, API testing, React and TypeScript."
+   }
+  ],
+  "spacePlan": "Target about 16 bullet lines across three employment entries and one project, with the largest share for Prairie Grid Analytics. Omit the summary to give the accomplishments more space. Line count is estimated from the supplied template.",
+  "risks": [
+   "Preserve the original qualifiers about 18% and roughly 70%.",
+   "Keep the telemetry dashboard labeled as a personal project and the hardware-in-the-loop results scoped to firmware testing."
+  ]
+ },
+ "usage": {
+  "provider": "codex",
+  "model": "gpt-6.2-sol",
+  "effort": "medium",
+  "mode": "professional",
+  "inputTokens": 15326,
+  "cachedInputTokens": 0,
+  "outputTokens": 3881,
+  "reasoningTokens": 1299,
+  "durationMs": 55481,
+  "calls": 1,
+  "retries": 0,
+  "costUsd": 0,
+  "costNote": "Runs on your ChatGPT plan through Codex; no per-call charge.",
+  "cache": "miss"
+ },
+ "ms": 55481
+}

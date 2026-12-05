@@ -18,6 +18,9 @@ import { applyResumeRecommendationsAction } from "@/lib/intelligence/service";
 import { createTestPrisma, truncateAll } from "./helpers";
 
 process.env.PROREZ_STUDIO_SKIP_PROVIDER_CHECK = "1";
+// These suites count model calls exactly and predate M13: they run with the deterministic ATS
+// (a supported setting). The contextual ATS call path is covered by m13-contextual.db.test.ts.
+process.env.PROREZ_INTEL_CONTEXTUAL_ATS = "0";
 const db = createTestPrisma();
 afterAll(async () => { await db.$disconnect(); });
 beforeEach(() => truncateAll(db));
@@ -103,15 +106,23 @@ describe("Resume Intelligence: review, cache, apply, staleness", () => {
     expect(v2?.source).toBe("ai_proposal");
     expect(v2?.parsed.entries.flatMap((e) => e.bullets.map((b) => b.text))).toContain("Rewrote Python ETL jobs, cutting report generation from 2 minutes to 15 seconds");
 
-    // The review of v1 can no longer be applied: v2 exists.
+    // Re-submitting the same selection is idempotent (M12A): it returns v2 instead of creating another version.
     const dup = await applyResumeRecommendationsAction(db, user.id, { checkId: intel.checkId!, recommendationIds: [rec.id] });
-    expect(dup.ok).toBe(false);
-    if (!dup.ok) expect(dup.code).toBe("version_conflict");
+    expect(dup.ok && dup.value).toMatchObject({ id: v2!.id, existing: true });
+    // A different selection from v1's review can no longer be applied: v2 exists.
+    const otherRec = intel.review!.recommendations.find((r) => r.id !== rec.id && r.autoApplicable);
+    if (otherRec) {
+      const conflict = await applyResumeRecommendationsAction(db, user.id, { checkId: intel.checkId!, recommendationIds: [otherRec.id] });
+      expect(conflict.ok).toBe(false);
+      if (!conflict.ok) expect(conflict.code).toBe("version_conflict");
+    }
 
-    // The new version shows v1's review as stale, with no overall score and no recommendations to apply.
+    // The new version shows v1's review as stale context, with no overall score and no recommendations to apply,
+    // while its own automatic review (M12A) is queued.
     const ws2 = await loadWorkspace(db, user.id, job.id);
     expect(ws2!.resume!.row.id).toBe(v2!.id);
-    expect(ws2!.resume!.intel.state).toBe("stale");
+    expect(ws2!.resume!.intel.state).toBe("running");
+    expect(ws2!.resume!.intel.stale?.fromVersion).toBe(v1.version);
     expect(ws2!.resume!.intel.review).toBeNull();
     expect(ws2!.resume!.intel.overall.score).toBeNull();
     expect(ws2!.resume!.intel.applied?.titles).toContain("Lead with the ETL speed-up");

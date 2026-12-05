@@ -14,7 +14,7 @@ import { createHash } from "node:crypto";
 import { ATS_RUBRIC, HIRING_RUBRIC, INTEL_SCHEMA_VERSION, LETTER_RUBRIC, OVERALL_WEIGHTS, PROMPT_VERSIONS, type ModelChoice } from "./config";
 import { JOB_INTERPRETATION_VERSION } from "./job";
 
-export type IntelKind = "review" | "letter-review" | "applied";
+export type IntelKind = "review" | "letter-review" | "applied" | "ats-context";
 export const INTEL_PARSER_VERSION = "pdfjs+native+mammoth-v1";
 
 export interface CacheInputs {
@@ -28,6 +28,8 @@ export interface CacheInputs {
   model: Pick<ModelChoice, "provider" | "model" | "effort">;
   /** Hash of the associated résumé for letter reviews (cross-document checks). */
   relatedHash?: string | null;
+  /** M13A: key of the contextual ATS interpretation the review was scored with (null: deterministic v1). */
+  atsContextKey?: string | null;
 }
 
 export function cacheKey(i: CacheInputs): string {
@@ -36,7 +38,7 @@ export function cacheKey(i: CacheInputs): string {
     : [PROMPT_VERSIONS.hiringReview, HIRING_RUBRIC.id, ATS_RUBRIC.id, OVERALL_WEIGHTS.id];
   return createHash("sha256").update(JSON.stringify([
     INTEL_SCHEMA_VERSION, i.userId, i.kind, i.documentHash, i.jobHash, i.evidenceHash, i.template, i.pageTarget,
-    i.model.provider, i.model.model, i.model.effort, i.relatedHash ?? null, JOB_INTERPRETATION_VERSION, INTEL_PARSER_VERSION, ...versions,
+    i.model.provider, i.model.model, i.model.effort, i.relatedHash ?? null, ...(i.atsContextKey ? [i.atsContextKey] : []), JOB_INTERPRETATION_VERSION, INTEL_PARSER_VERSION, ...versions,
   ])).digest("hex").slice(0, 32);
 }
 

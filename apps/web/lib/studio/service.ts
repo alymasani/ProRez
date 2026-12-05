@@ -8,6 +8,7 @@
  * (generation/export tasks), application_events (history), career_documents
  * (exported files in private storage), job_description_snapshots.
  */
+import { applicationFormat, FORMAT_VERSION, formatSchema, type FormatPreferences, type FormatSettings } from "./format";
 import type { TemplateId } from "./render";
 import { createHash, randomUUID } from "node:crypto";
 import type { Prisma, PrismaClient } from "../generated/prisma/client";
@@ -24,6 +25,7 @@ import { baseResume, CLAIMED_SKILL_STATES, loadEvidence, type Evidence, type Res
 import { applyDecisions, type Decision, type JobContext, type LetterOptions, type Proposal } from "./proposals";
 import { providerUnavailable, studioAiConfigFromEnv, type ProviderName } from "./providers";
 import { GEMINI_CONSENT_VERSION } from "./provider-meta";
+import { INTEL_SCHEMA_VERSION, intelConfigFromEnv, isQualityMode, modelFor, QUALITY_MODE_LABEL, type QualityMode } from "../intelligence/config";
 
 type Tx = Prisma.TransactionClient;
 type Db = PrismaClient | Tx;
@@ -247,7 +249,7 @@ export async function restoreVersion(db: PrismaClient, userId: string, input: { 
 }
 
 /** Applies the owner's per-change decisions on a finished tailoring proposal → a new version. */
-export async function applyProposal(db: PrismaClient, userId: string, input: { runId: string; decisions: Record<string, Decision>; allowStale?: boolean }): Promise<MutationResult<{ id: string; unchanged: boolean }>> {
+export async function applyProposal(db: PrismaClient, userId: string, input: { runId: string; decisions: Record<string, Decision>; allowStale?: boolean }): Promise<MutationResult<{ id: string; unchanged: boolean; review?: FollowUpOutcome }>> {
   const run = await db.workflowRun.findFirst({ where: { id: input.runId, userId, task: { in: ["tailor_resume", "regenerate_section"] }, status: "succeeded" } });
   const result = run?.result as { proposal?: Proposal; baseVersionId?: string; appliedVersionId?: string } | null;
   if (!run || !result?.proposal || !result.baseVersionId) return fail("not_found", "This proposal is no longer available.");
@@ -262,6 +264,10 @@ export async function applyProposal(db: PrismaClient, userId: string, input: { r
   const evidence = await loadEvidence(db, userId);
   const content = applyDecisions(base.parsed, result.proposal, input.decisions, evidence);
   const job = await loadJobContext(db, base.jobId);
+  // Accepting an AI proposal authorizes one review of the new version (in the proposal's quality mode).
+  const payload = (run.payload ?? {}) as { engine?: string; mode?: unknown };
+  const plan = await planFollowUpReview(db, userId, { kind: "resume", mode: isQualityMode(payload.mode) ? payload.mode : intelConfigFromEnv().defaultMode, trigger: run.task === "regenerate_section" ? "section_revision" : "proposal_accepted" });
+  const accepted = result.proposal.changes.filter((c) => input.decisions[c.id]?.accept).map((c) => c.title);
   return db.$transaction(async (tx) => {
     // Lock the run so two concurrent "apply" submissions cannot both create a version.
     await tx.$queryRaw`SELECT id FROM workflow_runs WHERE id = ${run.id} FOR UPDATE`;
@@ -270,7 +276,11 @@ export async function applyProposal(db: PrismaClient, userId: string, input: { r
     if (freshResult?.appliedVersionId) return fail("duplicate", "These changes were already applied.", { existingId: freshResult.appliedVersionId });
     const v = await createResumeVersion(tx, { userId, applicationId: base.applicationId!, jobId: base.jobId!, content, source: "ai_proposal", parentId: base.id, jobDescriptionHash: job?.hash ?? "" });
     await tx.workflowRun.update({ where: { id: run.id }, data: { result: { ...(fresh.result as object), appliedVersionId: v.id, decisions: input.decisions } as object } });
-    return { ok: true as const, value: v };
+    if (v.unchanged) return { ok: true as const, value: { ...v, review: { scheduled: false as const, reason: "the accepted changes produced no new version" } } };
+    // What this version applied (for the comparison panel and undo), as for reviewed recommendations.
+    await tx.documentCheck.create({ data: { userId, applicationId: base.applicationId!, artifactKind: "resume", artifactId: v.id, kind: "alignment", provider: `intel:applied:${run.id}`, jobDescriptionHash: job?.hash ?? "", schemaVersion: INTEL_SCHEMA_VERSION, result: { fromVersionId: base.id, runId: run.id, titles: accepted.slice(0, 20) } } });
+    const review = await scheduleFollowUpReview(tx, { userId, applicationId: base.applicationId!, artifactId: v.id, plan });
+    return { ok: true as const, value: { ...v, review } };
   });
 }
 
@@ -338,6 +348,8 @@ export async function approveVersion(db: PrismaClient, userId: string, input: { 
   const approval = {
     confirmed: review.blockingIssues.map((i: GuardIssue) => ({ id: i.id, kind: i.kind, location: i.location, text: i.text, message: i.message })),
     warnings: review.issues.filter((i) => i.severity === "warning").length, evidenceHash: evidence.hash, approvedAt: new Date().toISOString(),
+    // M13D: the formatting the owner approved; exports reproduce it unless the owner explicitly exports with another format.
+    format: applicationFormat(evidence.letterPreferences as FormatPreferences, applicationId), formatVersion: FORMAT_VERSION,
   };
   return db.$transaction(async (tx) => {
     const now = new Date();
@@ -364,18 +376,8 @@ export async function enqueueTask(db: PrismaClient, userId: string, input: { app
   const app = await ownedApplication(db, userId, input.applicationId);
   if (!app) return fail("not_found", "This application workspace no longer exists.");
   if (AI_TASKS.includes(input.task)) {
-    const provider = input.provider ?? "codex";
-    const config = studioAiConfigFromEnv();
-    const unavailable = process.env.PROREZ_STUDIO_SKIP_PROVIDER_CHECK === "1" ? null : providerUnavailable(provider, config);
-    if (unavailable) return fail("validation", unavailable);
-    if ((provider === "gemini" || provider === "auto" || provider === "plan") && !(await hasGeminiConsent(db, userId))) {
-      return fail("validation", "Gemini needs your consent first: open “AI provider” in the studio and read how the free tier uses your data.");
-    }
-    // Worst-case charge of one call: free and subscription providers cost nothing per call.
-    const worstCase = provider === "openai" ? 0.05 : provider === "claude-code" ? config.claudeBudgetUsd
-      : (provider === "gemini" || provider === "auto" || provider === "plan") && config.gemini.tier === "paid" ? 0.05 : 0;
-    const budget = await checkBudget(db, userId, projectConfigFromEnv(), worstCase);
-    if (budget) return fail("validation", budget);
+    const blocked = await aiPreflight(db, userId, input.provider ?? "codex");
+    if (blocked) return fail("validation", blocked);
   }
   const open = await db.workflowRun.findFirst({ where: { applicationId: app.id, dedupeKey: input.dedupeKey, status: { in: ["queued", "running"] } }, select: { id: true } });
   if (open) return { ok: true, value: { id: open.id, existing: true } };
@@ -394,6 +396,60 @@ export async function enqueueTask(db: PrismaClient, userId: string, input: { app
     throw error;
   }
   return { ok: true, value: { id, existing: false } };
+}
+
+/** Why an AI task for this provider cannot be queued right now (availability, consent, budget), or null. */
+export async function aiPreflight(db: Db, userId: string, provider: ProviderName): Promise<string | null> {
+  const config = studioAiConfigFromEnv();
+  const unavailable = process.env.PROREZ_STUDIO_SKIP_PROVIDER_CHECK === "1" ? null : providerUnavailable(provider, config);
+  if (unavailable) return unavailable;
+  if ((provider === "gemini" || provider === "auto" || provider === "plan") && !(await hasGeminiConsent(db, userId))) {
+    return "Gemini needs your consent first: open “AI provider” in the studio and read how the free tier uses your data.";
+  }
+  // Worst-case charge of one call: free and subscription providers cost nothing per call.
+  const worstCase = provider === "openai" ? 0.05 : provider === "claude-code" ? config.claudeBudgetUsd
+    : (provider === "gemini" || provider === "auto" || provider === "plan") && config.gemini.tier === "paid" ? 0.05 : 0;
+  return checkBudget(db as PrismaClient, userId, projectConfigFromEnv(), worstCase);
+}
+
+// ---------------------------------------------------------------------------
+// Follow-up reviews (M12A): an explicit request to generate, revise or apply AI
+// changes also authorizes ONE review of the version it creates. The review run
+// is inserted in the same transaction as the version, so a crash can never
+// leave a new AI version without its scheduled review; the dedupe key is the
+// manual review's key, so a later click or a retry joins the same run.
+// ---------------------------------------------------------------------------
+
+export interface FollowUpRequest { kind: "resume" | "cover_letter"; mode: QualityMode; trigger: string; previousCheckId?: string | null; resumeVersionId?: string | null }
+export type FollowUpPlan = (FollowUpRequest & { provider: ProviderName; skipped: null }) | (FollowUpRequest & { provider: null; skipped: string });
+export type FollowUpOutcome = { scheduled: true; runId: string; existing: boolean; mode: QualityMode } | { scheduled: false; reason: string };
+
+/** Decides (outside the write transaction) whether the follow-up review can run. */
+export async function planFollowUpReview(db: Db, userId: string, req: FollowUpRequest): Promise<FollowUpPlan> {
+  if (process.env.PROREZ_INTEL_AUTO_REVIEW === "off") return { ...req, provider: null, skipped: "automatic review is turned off (PROREZ_INTEL_AUTO_REVIEW=off)" };
+  const provider = modelFor(req.mode, intelConfigFromEnv(), req.kind === "resume" ? "hiringReview" : "letterReview").provider as ProviderName;
+  const blocked = await aiPreflight(db, userId, provider);
+  return blocked ? { ...req, provider: null, skipped: blocked } : { ...req, provider, skipped: null };
+}
+
+export const followUpDedupeKey = (kind: "resume" | "cover_letter", artifactId: string, mode: QualityMode, resumeVersionId?: string | null) =>
+  kind === "resume" ? `intel_review:${artifactId}:${mode}` : `intel_letter_review:${artifactId}:${resumeVersionId ?? "none"}:${mode}`;
+
+/** Inserts the follow-up review run for a just-created version, inside the caller's transaction. Idempotent. */
+export async function scheduleFollowUpReview(tx: Db, input: { userId: string; applicationId: string; artifactId: string; plan: FollowUpPlan }): Promise<FollowUpOutcome> {
+  const { plan } = input;
+  if (plan.skipped !== null) return { scheduled: false, reason: plan.skipped };
+  const dedupeKey = followUpDedupeKey(plan.kind, input.artifactId, plan.mode, plan.resumeVersionId);
+  const open = await tx.workflowRun.findFirst({ where: { applicationId: input.applicationId, dedupeKey, status: { in: ["queued", "running"] } }, select: { id: true } });
+  if (open) return { scheduled: true, runId: open.id, existing: true, mode: plan.mode };
+  const id = `run-${randomUUID()}`;
+  const kind = plan.kind === "resume" ? "intel_review" : "intel_letter_review";
+  await tx.workflowRun.create({ data: {
+    id, applicationId: input.applicationId, userId: input.userId, kind: plan.kind === "resume" ? "resume" : "cover_letter", task: "alignment", status: "queued", startedAt: new Date(),
+    provider: plan.provider, dedupeKey, summary: `Automatic ${plan.kind === "resume" ? "résumé" : "cover letter"} review after ${plan.trigger.replace(/_/g, " ")} (${QUALITY_MODE_LABEL[plan.mode]})`,
+    payload: { kind, artifactId: input.artifactId, mode: plan.mode, auto: true, trigger: plan.trigger, previousCheckId: plan.previousCheckId ?? null, ...(plan.kind === "cover_letter" ? { resumeVersionId: plan.resumeVersionId ?? null } : {}) },
+  } });
+  return { scheduled: true, runId: id, existing: false, mode: plan.mode };
 }
 
 export const TASK_LABELS: Record<StudioTask, string> = {
@@ -461,6 +517,17 @@ export async function saveGeminiConsent(db: Db, userId: string, grant: boolean, 
 
 export async function saveTemplatePreference(db: Db, userId: string, template: TemplateId) {
   await mergePreferences(db, userId, { template });
+}
+
+/**
+ * Saves an application's format (template + density). Content is never touched and no AI
+ * call is made; reviews measured with another format show as stale. Approved versions keep
+ * their snapshot. Stored in letterPreferences.applicationFormats (no schema change).
+ */
+export async function saveApplicationFormat(db: Db, userId: string, applicationId: string, format: FormatSettings) {
+  const row = await db.masterResume.findUnique({ where: { userId }, select: { letterPreferences: true } });
+  const current = ((row?.letterPreferences as FormatPreferences | null)?.applicationFormats ?? {}) as Record<string, unknown>;
+  await mergePreferences(db, userId, { applicationFormats: { ...current, [applicationId]: formatSchema.parse(format) } });
 }
 
 export async function saveResumePreferences(db: Db, userId: string, resumePreferences: ResumePreferences) {

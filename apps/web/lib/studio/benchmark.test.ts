@@ -63,7 +63,7 @@ describe("Milestone 5D benchmark suite (40 postings + 4 holdout)", () => {
       expect(byArm.A_untailored[i].candidateFitScore).toBe(byArm.C_evidence_policy[i].candidateFitScore);
       expect(byArm.A_untailored[i].candidateFitScore).toBe(byArm.D_ats_verified[i].candidateFitScore);
     }
-  });
+  }, 30_000); // 160 full evaluations; ~4 s alone, slower under load
 
   it("evaluates holdout postings with zero fabricated claims or lock violations", async () => {
     expect(HOLDOUT_POSTINGS).toHaveLength(4);

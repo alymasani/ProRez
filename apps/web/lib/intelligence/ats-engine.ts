@@ -190,9 +190,10 @@ export function atsCompatibility(input: AtsInput): AtsCompatibilityReport {
     skills, parsing, structure,
     preferred: { score: pScore, weight: W.preferred, label: L.preferred, detail: preferred.length ? `${preferred.filter((q) => q.status === "satisfied").length} of ${preferred.length} satisfied.` : "No preferred qualifications parsed from the posting." },
     experienceEducation,
+    terminology: { score: null, weight: W.terminology, label: L.terminology, detail: "Not part of ats-compat-v1 (added by the contextual rubric)." },
   };
   const live = ATS_CATEGORIES.filter((k) => categories[k].score !== null);
-  const unavailable = [...ATS_CATEGORIES.filter((k) => categories[k].score === null).map((k) => L[k]), ...checks.filter((c) => c.status === "unavailable").map((c) => c.label)];
+  const unavailable = [...ATS_CATEGORIES.filter((k) => categories[k].score === null && categories[k].weight > 0).map((k) => L[k]), ...checks.filter((c) => c.status === "unavailable").map((c) => c.label)];
   const qualificationsKnown = categories.mandatory.score !== null || categories.skills.score !== null;
   const score = live.length && qualificationsKnown ? Math.round(live.reduce((s, k) => s + categories[k].score! * categories[k].weight, 0) / live.reduce((s, k) => s + categories[k].weight, 0)) : null;
 

@@ -1,0 +1,77 @@
+{
+ "posting": "m12-embedded",
+ "judge": "gpt-6.2-sol (medium)",
+ "value": {
+  "documents": [
+   {
+    "label": "A",
+    "scores": {
+     "role_relevance": 4,
+     "technical_depth": 5,
+     "ownership_judgment": 5,
+     "impact_specificity": 5,
+     "credibility": 4,
+     "writing_quality": 4,
+     "information_density": 4
+    },
+    "unsupported_claims": [
+     "Calgary, AB is listed for the candidate and every entry, but the records provide no locations."
+    ],
+    "strongest": "Puts pytest hardware-in-the-loop testing near the top, with six regressions caught, and shows ownership of flight-computer firmware and the integration schedule.",
+    "weakest": "The Raft project and extra backend bullets dilute the firmware focus, although they contain concrete engineering outcomes."
+   },
+   {
+    "label": "B",
+    "scores": {
+     "role_relevance": 4,
+     "technical_depth": 5,
+     "ownership_judgment": 5,
+     "impact_specificity": 5,
+     "credibility": 4,
+     "writing_quality": 5,
+     "information_density": 5
+    },
+    "unsupported_claims": [
+     "Calgary, AB is listed for the candidate and every entry, but the records provide no locations."
+    ],
+    "strongest": "Retains all six firmware accomplishments and the avionics leadership evidence while keeping the supporting experience brief and focused on testing.",
+    "weakest": "The co-op bullet describes four services as Dockerized without crediting the candidate for containerizing them, understating verified ownership."
+   },
+   {
+    "label": "C",
+    "scores": {
+     "role_relevance": 4,
+     "technical_depth": 5,
+     "ownership_judgment": 4,
+     "impact_specificity": 5,
+     "credibility": 4,
+     "writing_quality": 4,
+     "information_density": 3
+    },
+    "unsupported_claims": [
+     "Calgary, AB is listed for the candidate and every entry, but the records provide no locations."
+    ],
+    "strongest": "Makes Python and pytest explicit in the summary and backs them up with a concrete hardware-in-the-loop workflow and six regressions caught.",
+    "weakest": "Includes two web dashboard bullets while omitting verified leadership of five teammates and ownership of flight-computer firmware and the integration schedule."
+   }
+  ],
+  "ranking": [
+   "B",
+   "A",
+   "C"
+  ],
+  "margin": "slight",
+  "rationale": "B edges A by preserving the same core firmware, verification, and avionics ownership evidence in less space. A retains more quantified accomplishments from adjacent work. C keeps the strong firmware section but omits the clearest verified leadership evidence. All three leave the mandatory DO-178C or ISO 26262 familiarity requirement unaddressed, and the records establish neither."
+ },
+ "usage": {
+  "provider": "codex",
+  "model": "gpt-6.2-sol",
+  "inputTokens": 15039,
+  "outputTokens": 1199,
+  "cachedInputTokens": 0,
+  "reasoningTokens": 283,
+  "latencyMs": 21726,
+  "costUsd": 0,
+  "costNote": "Runs on your ChatGPT plan through Codex; no per-call charge."
+ }
+}

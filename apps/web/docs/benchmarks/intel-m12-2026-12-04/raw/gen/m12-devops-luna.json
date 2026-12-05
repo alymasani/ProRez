@@ -1,0 +1,284 @@
+{
+ "posting": "m12-devops",
+ "writer": "gpt-6-luna (medium)",
+ "pipeline": "post-m12",
+ "promptVersion": "resume-generate-v2",
+ "content": {
+  "kind": "resume",
+  "header": {
+   "name": "Riley Chen",
+   "headline": "Computer Engineering Student",
+   "email": "riley.chen@example.com",
+   "phone": "+1 587 555 0199",
+   "location": "Calgary, AB",
+   "links": [
+    {
+     "label": "GitHub",
+     "url": "https://github.com/rileychen-example"
+    }
+   ]
+  },
+  "summary": {
+   "text": "Computer engineering student with experience in Linux, scripting, CI/CD and cloud services, alongside embedded firmware work. Built and automated a three-node Kubernetes homelab with Helm, Prometheus, Grafana and GitHub Actions.",
+   "sourceIds": [
+    "exp:22222222-0000-0000-0000-000000000001",
+    "exp:22222222-0000-0000-0000-000000000002",
+    "exp:22222222-0000-0000-0000-000000000007",
+    "m12-k8-1",
+    "m12-k8-2"
+   ],
+   "origin": "ai"
+  },
+  "skills": [
+   {
+    "group": "Cloud & Platforms",
+    "items": [
+     "Kubernetes",
+     "Docker",
+     "AWS",
+     "Linux"
+    ]
+   },
+   {
+    "group": "CI/CD & Automation",
+    "items": [
+     "GitHub Actions",
+     "Bash",
+     "Python"
+    ]
+   },
+   {
+    "group": "Infrastructure Tools",
+    "items": [
+     "Helm",
+     "Prometheus",
+     "Grafana"
+    ]
+   },
+   {
+    "group": "Languages",
+    "items": [
+     "C",
+     "C++"
+    ]
+   }
+  ],
+  "entries": [
+   {
+    "experienceId": "22222222-0000-0000-0000-000000000001",
+    "section": "experience",
+    "title": "Firmware Engineering Intern",
+    "organization": "Northern Avionics Inc.",
+    "location": "Calgary, AB",
+    "dates": "May 2025 – Dec. 2025",
+    "technologies": "C, C++, STM32, FreeRTOS, CAN, SPI",
+    "bullets": [
+     {
+      "id": "b-7e0818d3",
+      "text": "Built a pytest hardware-in-the-loop rig to flash builds and replay CAN traffic, catching 6 regressions before release",
+      "sourceIds": [
+       "m12-fw-3"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-46aafb5e",
+      "text": "Added cppcheck static analysis to the team's GitLab CI pipeline after reviewing 40+ merge requests",
+      "sourceIds": [
+       "m12-fw-6"
+      ],
+      "origin": "ai"
+     }
+    ]
+   },
+   {
+    "experienceId": "22222222-0000-0000-0000-000000000002",
+    "section": "experience",
+    "title": "Software Developer Co-op",
+    "organization": "Prairie Grid Analytics",
+    "location": "Calgary, AB",
+    "dates": "Jan. 2024 – Aug. 2024",
+    "technologies": "Python, FastAPI, PostgreSQL, Docker, GitHub Actions, AWS",
+    "bullets": [
+     {
+      "id": "b-5a733bf5",
+      "text": "Containerized 4 services with Docker and added GitHub Actions pipelines running unit and integration tests on every pull request",
+      "sourceIds": [
+       "m12-be-3"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-3e7a5853",
+      "text": "Deployed services to AWS ECS with S3-backed exports and CloudWatch alarms; wrote the team's on-call runbook",
+      "sourceIds": [
+       "m12-be-4"
+      ],
+      "origin": "ai"
+     }
+    ]
+   },
+   {
+    "experienceId": "22222222-0000-0000-0000-000000000003",
+    "section": "experience",
+    "title": "Teaching Assistant",
+    "organization": "Example Polytechnic University",
+    "location": "Calgary, AB",
+    "dates": "Sep. 2023 – Dec. 2023",
+    "technologies": "Java, C++",
+    "bullets": [
+     {
+      "id": "b-m12-ta-1",
+      "text": "Led weekly labs for 35 students on trees, graphs and hashing, and wrote autograder tests for 4 assignments",
+      "sourceIds": [
+       "m12-ta-1"
+      ],
+      "origin": "master"
+     }
+    ]
+   },
+   {
+    "experienceId": "22222222-0000-0000-0000-000000000007",
+    "section": "projects",
+    "title": "Homelab Kubernetes Cluster",
+    "organization": "Personal project",
+    "location": "Calgary, AB",
+    "dates": "Oct. 2024 – Present",
+    "technologies": "Kubernetes, k3s, Helm, Prometheus, Grafana, Linux",
+    "bullets": [
+     {
+      "id": "b-55724dbd",
+      "text": "Run a 3-node Linux k3s cluster with Helm-managed services, Prometheus metrics and Grafana dashboards",
+      "sourceIds": [
+       "m12-k8-1"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-805886d5",
+      "text": "Automated image builds and rolling deploys with GitHub Actions and Bash scripts, including rollback",
+      "sourceIds": [
+       "m12-k8-2"
+      ],
+      "origin": "ai"
+     }
+    ]
+   },
+   {
+    "experienceId": "22222222-0000-0000-0000-000000000010",
+    "section": "education",
+    "title": "BSc Computer Engineering",
+    "organization": "Example Polytechnic University",
+    "location": "Calgary, AB",
+    "dates": "Sep. 2022 – Apr. 2027 (expected)",
+    "technologies": "",
+    "bullets": []
+   }
+  ],
+  "awards": [
+   "Dean's Honour List, Example Polytechnic University (2023, 2024)"
+  ],
+  "sectionOrder": [
+   "summary",
+   "education",
+   "experience",
+   "projects",
+   "skills",
+   "awards"
+  ],
+  "pageLimit": 1
+ },
+ "pages": {
+  "initial": 1,
+  "final": 1,
+  "target": 1,
+  "basis": "measured",
+  "condensed": false,
+  "unresolved": null,
+  "fill": 0.713,
+  "fillBasis": "measured",
+  "fillStatus": "underfilled"
+ },
+ "correction": {
+  "kind": "expand",
+  "status": "rejected",
+  "reasons": [
+   "lowers ATS compatibility from 79 to 70",
+   "drops 100% of the first draft's accomplishments",
+   "does not use materially more of the page"
+  ],
+  "before": {
+   "pages": 1,
+   "fill": 0.713,
+   "fillBasis": "measured",
+   "fillStatus": "underfilled",
+   "freeLines": 14,
+   "bullets": 7,
+   "blocking": 0,
+   "ats": 79
+  },
+  "after": {
+   "pages": 1,
+   "fill": 0.463,
+   "fillBasis": "measured",
+   "fillStatus": "underfilled",
+   "freeLines": 22,
+   "bullets": 2,
+   "blocking": 0,
+   "ats": 70
+  }
+ },
+ "strategy": {
+  "roleFocus": "Prioritize demonstrated Kubernetes operations, Linux scripting, CI/CD, Docker and AWS. Use the homelab and co-op to cover platform responsibilities while keeping the recent firmware internship and other employment concise.",
+  "lead": [
+   "E1",
+   "E2",
+   "E7"
+  ],
+  "excluded": [
+   {
+    "entry": "E4",
+    "why": "Avionics project is less relevant than the Kubernetes homelab and has limited space value for this role."
+   },
+   {
+    "entry": "E5",
+    "why": "Dashboard project does not strengthen the mandatory platform requirements."
+   },
+   {
+    "entry": "E6",
+    "why": "ML course project is unrelated to the role's core requirements."
+   },
+   {
+    "entry": "E8",
+    "why": "Distributed systems project does not add evidence for the role's specified platform stack."
+   },
+   {
+    "entry": "E9",
+    "why": "Education is kept as provided outside the entries."
+   }
+  ],
+  "spacePlan": "Use four entries and seven concise bullets to fit the approximately 17-line bullet budget, prioritizing platform and CI/CD evidence. Education remains as specified; skills stay focused on the role.",
+  "risks": [
+   "No Terraform or CloudFormation evidence; the mandatory infrastructure-as-code requirement is a gap.",
+   "The on-call runbook supports operational documentation, not a claim of on-call or incident participation.",
+   "The k3s cluster is a three-node home learning project, not production infrastructure."
+  ]
+ },
+ "usage": {
+  "provider": "codex",
+  "model": "gpt-6-luna",
+  "effort": "medium",
+  "mode": "professional",
+  "inputTokens": 26864,
+  "cachedInputTokens": 0,
+  "outputTokens": 1897,
+  "reasoningTokens": 0,
+  "durationMs": 42683,
+  "calls": 2,
+  "retries": 0,
+  "costUsd": 0,
+  "costNote": "Runs on your ChatGPT plan through Codex; no per-call charge.",
+  "cache": "miss"
+ },
+ "ms": 42683
+}

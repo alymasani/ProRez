@@ -59,6 +59,8 @@ test.describe("Application Studio", () => {
     await expect(panel.getByText(/Overall score withheld/)).toBeVisible();
     await expect(panel.getByText("Readiness", { exact: true })).toBeVisible();
     await expect(panel.getByRole("button", { name: "Run review" })).toBeVisible();
+    // M12A: the panel says when reviews run on their own (only after requested AI changes).
+    await expect(panel.getByText(/once automatically after each AI change you apply/)).toBeVisible();
     await expect(panel.getByRole("heading", { name: /Custom AI Assistant/ })).toBeVisible();
     await expect(panel.getByRole("button", { name: "Improve my bullets" })).toBeVisible();
     await panel.getByRole("button", { name: "Improve my bullets" }).click();

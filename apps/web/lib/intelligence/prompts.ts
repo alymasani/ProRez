@@ -74,11 +74,11 @@ ${TRUTH_RULES}
 
 How to work (all in one pass):
 1. Interpret the role from <job_requirements>: what it must have, what it prefers (never treat preferred as mandatory), alternatives (any one satisfies), illustrative examples, seniority.
-2. Choose content like a hiring manager would: the experience and projects that best prove this role's mandatory needs, then the strongest technical substance and outcomes. Strong evidence worded differently from the posting still counts. Do not paraphrase every record; leave out low-value or redundant material.
-3. Allocate space to the page target: most space for the most relevant work; cut weak bullets before cutting a whole relevant entry.
-4. Write. Each bullet: what the candidate built or did, how (method, tools, constraints), and the verified result or concrete functional outcome. Not every bullet needs a number; never invent one. Use the posting's terminology only where the cited evidence genuinely supports it.
+2. Choose content like a hiring manager would: the experience and projects that best prove this role's mandatory needs, then the strongest technical substance and outcomes. Strong evidence worded differently from the posting still counts. Leave out only material that is irrelevant or redundant for this role.
+3. Use the page. <document_constraints> gives the measured space budget. A one-page résumé should carry as much relevant, verified evidence as its readable layout allows: fill roughly 85-97% of it when the evidence supports that. Allocate space by relevance, evidence strength and the significance of the experience, not by fixed quotas: a substantial, relevant role deserves more bullets than a minor one. Accomplishments marked (shown) are already on the résumé: keep the strong, relevant ones (improving the wording) unless something stronger replaces them. When the relevant verified evidence runs out, stop: white space is better than padding.
+4. Write. Each bullet: what the candidate built or did, how (method, tools, constraints, design choices), and the verified result or concrete functional outcome, with ownership exactly as the evidence states it. Use a second line when it carries the how, a constraint or an outcome; never compress a strong accomplishment into a vague one-liner, and never pad. Not every bullet needs a number; never invent one. Use the posting's terminology only where the cited evidence genuinely supports it; accurate technical abstraction is fine ("pytest and Selenium suites" → "automated testing"), adding a technique or domain the evidence does not show is not.
 
-Writing standard: specific engineering contribution, technical depth, clear ownership exactly as the evidence states it, concise (one line ideal, two lines maximum, about 110 characters per line), varied verbs, no filler, no empty adjectives, no first person, no keyword stuffing, no copying the posting, appropriate to the candidate's level.`;
+Writing standard: specific engineering contribution, technical depth, one or two lines per bullet (about 110 characters per line), varied verbs, no filler, no empty adjectives, no first person, no keyword stuffing, no copying the posting, appropriate to the candidate's level. Skills list only concrete skills the evidence supports; never add a broad discipline ("Backend engineering") as a skill unless the records name it.`;
 
 export const generateOutputSchema = tailorOutputSchema.extend({
   strategy: z.object({
@@ -91,7 +91,7 @@ export const generateOutputSchema = tailorOutputSchema.extend({
 });
 export type GenerateOutput = z.infer<typeof generateOutputSchema>;
 
-export function generatePrompt(input: { evidenceText: string; job: JobContext; interp: JobInterpretation; current: ResumeContent; pageTarget: number; instruction?: string; spaceNote?: string; preferences?: string[] }): string {
+export function generatePrompt(input: { evidenceText: string; job: JobContext; interp: JobInterpretation; current: ResumeContent; pageTarget: number; instruction?: string; spaceNote?: string; preferences?: string[]; space?: { lines: number; entryHeaderLines: number; charsPerLine: number }; plan?: string[] }): string {
   const fixed = input.current.entries.filter((e) => e.section === "education").map((e) => `${e.title}${e.organization ? `, ${e.organization}` : ""}${e.dates ? ` (${e.dates})` : ""}`).join("; ");
   const locks = [
     input.current.locks?.summary ? "summary is LOCKED: return null" : "", input.current.locks?.skills ? "skills are LOCKED: return null" : "", input.current.locks?.order ? "order is LOCKED: return []" : "",
@@ -108,9 +108,9 @@ ${requirementsBlock(input.interp)}
 ${jobBlock(input.job)}
 
 <document_constraints>
-Page target: ${input.pageTarget} page${input.pageTarget === 1 ? "" : "s"} (US Letter, measured after rendering). ${input.pageTarget === 1 ? "A one-page résumé holds roughly 14-18 bullets of one to two lines plus education and a compact skills block." : "Two pages hold roughly 26-32 bullets."}
+Page target: ${input.pageTarget} page${input.pageTarget === 1 ? "" : "s"} (US Letter, measured after rendering).${input.space ? ` Space budget (calibrated estimate for this template): about ${input.space.lines} lines of bullets in total (about ${input.space.charsPerLine} characters per line) after the header, summary, skills and education; each additional entry costs about ${input.space.entryHeaderLines} lines for its title row.` : ""}
 Education (kept as is, not written by you): ${fixed || "(none)"}${input.spaceNote ? `\n${input.spaceNote}` : ""}${locks.length ? `\nLocks: ${locks.join("; ")}.` : ""}
-</document_constraints>${input.preferences?.length ? `\n\n<style_preferences>\n${input.preferences.join("\n")}\nStyle preferences guide phrasing only and never authorize unverified claims.\n</style_preferences>` : ""}${input.instruction?.trim() ? `\n\n<owner_request>\n${input.instruction.trim().slice(0, 1500)}\n</owner_request>\nApply the owner's request within the rules; if part of it cannot be met from the evidence, leave it out and add a gap explaining why.` : ""}
+</document_constraints>${input.plan?.length ? `\n\n<evidence_plan source="code: requirement matches validated against the posting, evidence strength, estimated line cost">\n${input.plan.join("\n")}\n</evidence_plan>` : ""}${input.preferences?.length ? `\n\n<style_preferences>\n${input.preferences.join("\n")}\nStyle preferences guide phrasing only and never authorize unverified claims.\n</style_preferences>` : ""}${input.instruction?.trim() ? `\n\n<owner_request>\n${input.instruction.trim().slice(0, 1500)}\n</owner_request>\nApply the owner's request within the rules; if part of it cannot be met from the evidence, leave it out and add a gap explaining why.` : ""}
 
 Task: return the strategy and the complete tailored résumé content:
 - "order": the experience and project aliases (E…) to include, most relevant first within each kind (employment stays broadly reverse-chronological unless an older role is far more relevant).
@@ -125,11 +125,29 @@ Respond only with JSON matching the schema.`;
 // Call 3 (optional): page-fit condensation
 // ---------------------------------------------------------------------------
 
-export const CONDENSE_SYSTEM = `You are a technical résumé editor. The tailored résumé below is over its page target. Make it fit by editing, in this priority: remove redundant content; remove the least relevant content; merge overlapping bullets; replace weaker material with nothing; tighten verbose wording. Keep the strongest, most relevant evidence. Never shrink meaning into vagueness, never add facts.
+export const CONDENSE_SYSTEM = `You are a technical résumé editor. The tailored résumé below is over its page target. Make it fit by editing, in this priority: (1) remove redundancy (a point made twice, overlapping bullets merged into one); (2) tighten verbose wording, starting with the bullets <layout> lists as having a nearly empty last line (a few words cut saves a whole line); (3) only then remove the least relevant content. Keep the strongest, most relevant evidence and its metrics. Never shrink meaning into vagueness, never add facts.
 ${TRUTH_RULES}`;
 
-export function condensePrompt(input: { evidenceText: string; interp: JobInterpretation; draft: string; overBy: string; pageTarget: number }): string {
-  return `<evidence>\n${input.evidenceText}\n</evidence>\n\n<job_requirements>\n${requirementsBlock(input.interp)}\n</job_requirements>\n\n<draft_resume>\n${input.draft}\n</draft_resume>\n\nThe draft renders ${input.overBy} over the ${input.pageTarget}-page target. Return the complete revised résumé in the same JSON format (order, entries with bullets and sources, summary, skills, gaps), short enough to fit. Put the strategy's "spacePlan" as what you cut and why.\nRespond only with JSON matching the schema.`;
+const layoutBlock = (hints?: string[]) => (hints?.length ? `<layout source="measured or estimated as stated">\n${hints.join("\n")}\n</layout>\n\n` : "");
+
+export function condensePrompt(input: { evidenceText: string; interp: JobInterpretation; draft: string; overBy: string; pageTarget: number; layout?: string[] }): string {
+  return `<evidence>\n${input.evidenceText}\n</evidence>\n\n<job_requirements>\n${requirementsBlock(input.interp)}\n</job_requirements>\n\n<draft_resume format="your previous JSON output: entries and sources use the E#/A# aliases above">\n${input.draft}\n</draft_resume>\n\n${layoutBlock(input.layout)}The draft renders ${input.overBy} over the ${input.pageTarget}-page target. Return the complete revised résumé in the same JSON format (order, entries with bullets and sources, summary, skills, gaps), short enough to fit. Put the strategy's "spacePlan" as what you cut and why.\nRespond only with JSON matching the schema.`;
+}
+
+// ---------------------------------------------------------------------------
+// Call 3 (optional): underfill expansion (M12D)
+// ---------------------------------------------------------------------------
+
+export const EXPAND_SYSTEM = `You are a technical résumé editor. The tailored résumé below leaves part of its page unused while relevant verified evidence is left out or undersold. Use the space for substance, in this priority:
+1. Add omitted, relevant verified accomplishments (listed in <unused_evidence>), as bullets under their own entry.
+2. Restore strong evidence the draft dropped unnecessarily; give a substantial, relevant role the representation its evidence supports.
+3. Expand thin bullets with the technical depth, constraints or concrete outcome their cited evidence actually states (a second line is fine).
+4. Include an additional relevant project when one exists in <evidence>.
+Keep every existing bullet unless you replace it with a stronger version of the same evidence. Stay within the page target. Never pad, never repeat a point, never add facts: if the remaining evidence is not relevant to this role, leave the space empty.
+${TRUTH_RULES}`;
+
+export function expandPrompt(input: { evidenceText: string; interp: JobInterpretation; draft: string; freeLines: number; fillPct: number; basis: string; pageTarget: number; unused: string[]; layout?: string[] }): string {
+  return `<evidence>\n${input.evidenceText}\n</evidence>\n\n<job_requirements>\n${requirementsBlock(input.interp)}\n</job_requirements>\n\n<draft_resume format="your previous JSON output: entries and sources use the E#/A# aliases above">\n${input.draft}\n</draft_resume>\n\n<unused_evidence>\n${input.unused.length ? input.unused.join("\n") : "(every accomplishment of the shown entries is already used; consider projects in <evidence>)"}\n</unused_evidence>\n\n${layoutBlock(input.layout)}The draft fills about ${input.fillPct}% of its ${input.pageTarget}-page target (${input.basis}); about ${input.freeLines} line(s) are free. Return the complete revised résumé in the same JSON format (order, entries with bullets and sources, summary, skills, gaps). Put in the strategy's "spacePlan" what you added and why.\nRespond only with JSON matching the schema.`;
 }
 
 // ---------------------------------------------------------------------------
@@ -156,14 +174,11 @@ export const modelOpSchema = z.object({
 export type ModelOp = z.infer<typeof modelOpSchema>;
 
 export const reviewOutputSchema = z.object({
-  categories: z.object(Object.fromEntries(HIRING_CATEGORIES.map((c) => [c, z.object({ level, rationale: z.string().max(400), locators: locs })])) as Record<HiringCategory, z.ZodObject<{ level: typeof level; rationale: z.ZodString; locators: typeof locs }>>),
+  categories: z.object(Object.fromEntries(HIRING_CATEGORIES.map((c) => [c, z.object({ level, rationale: z.string().max(300), locators: locs })])) as Record<HiringCategory, z.ZodObject<{ level: typeof level; rationale: z.ZodString; locators: typeof locs }>>),
   assessment: z.string().max(700).describe("Concise overall professional assessment, as a hiring manager would write it"),
   strengths: z.array(z.object({ point: z.string().max(240), locators: locs })).max(4),
   weaknesses: z.array(z.object({ point: z.string().max(300), severity: z.enum(["critical", "major", "minor"]), locators: locs })).max(6),
   underrepresented: z.array(z.object({ point: z.string().max(300), evidence: sources })).max(5).describe("Achievements in <evidence> that the résumé omits or undersells"),
-  prioritization: z.array(z.string().max(300)).max(4),
-  writing: z.array(z.object({ issue: z.string().max(300), locators: locs })).max(5),
-  technical: z.array(z.object({ issue: z.string().max(300), locators: locs })).max(4),
   uncertainty: z.string().max(400).describe("What you could not judge and why"),
   recommendations: z.array(z.object({
     title: z.string().max(90).describe("Short, specific imperative"),
@@ -186,7 +201,8 @@ Review method:
 - Judge first what the submitted <resume> itself communicates. Never give it credit for anything that appears only in <evidence>; use <evidence> afterwards to find omissions and to write supported improvements.
 - Score each rubric category with the anchored level (1-5) whose description fits best, citing locators. Level 3 means adequate, not average. Technical terms alone never earn technical depth; unsupported complexity and jargon lower credibility.
 - Adapt to the role family and seniority given. Do not penalize an intern, co-op or new graduate for lacking senior-level scope.
-- Visual presentation and conciseness: judge from <layout> (measured on the rendered file when it says so). You do not see the page image; say so in "uncertainty" if it limits you.
+- Visual presentation and information density: judge from <layout> (measured on the rendered file when it says so). You do not see the page image; say so in "uncertainty" if it limits you. A clearly underfilled page while <evidence> holds relevant verified work the résumé omits or compresses is a weakness; white space is fine when the relevant evidence is exhausted. Do not reward terseness for its own sake.
+- Ownership and judgment: credit only what the bullets show the candidate personally did and decided; team results without a stated personal contribution are ambiguous.
 - <checks> are deterministic ATS findings. Do not re-score them, but recommendations should resolve the important ones together with your own findings.
 
 Recommendations (one consolidated list, at most 8, most valuable first):
@@ -227,7 +243,7 @@ ${input.checks.length ? input.checks.join("\n") : "(no ATS findings)"}
 ${rubric}
 </rubric>
 
-Task: return the category levels with rationales, the assessment, strengths, weaknesses, underrepresented achievements, prioritization, writing and technical-communication issues, uncertainty, and the consolidated recommendations with operations.
+Task: return the category levels with short rationales, the assessment, strengths, weaknesses (including prioritization, writing and technical-communication problems), underrepresented achievements, uncertainty, and the consolidated recommendations with operations.
 Respond only with JSON matching the schema.`;
 }
 

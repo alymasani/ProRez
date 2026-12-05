@@ -1,0 +1,361 @@
+{
+ "posting": "m12-mldata",
+ "writer": "gpt-6.2-sol (medium)",
+ "pipeline": "post-m12",
+ "promptVersion": "resume-generate-v2",
+ "content": {
+  "kind": "resume",
+  "header": {
+   "name": "Riley Chen",
+   "headline": "Computer Engineering Student",
+   "email": "riley.chen@example.com",
+   "phone": "+1 587 555 0199",
+   "location": "Calgary, AB",
+   "links": [
+    {
+     "label": "GitHub",
+     "url": "https://github.com/rileychen-example"
+    }
+   ]
+  },
+  "summary": {
+   "text": "Computer engineering student with co-op experience validating and loading utility meter readings with Python and deploying services on AWS. Trained and evaluated a PyTorch model for industrial sensor fault detection in a machine learning course project.",
+   "sourceIds": [
+    "exp:22222222-0000-0000-0000-000000000010",
+    "exp:22222222-0000-0000-0000-000000000002",
+    "m12-be-6",
+    "m12-be-4",
+    "exp:22222222-0000-0000-0000-000000000006",
+    "m12-ml-1"
+   ],
+   "origin": "ai"
+  },
+  "skills": [
+   {
+    "group": "Languages",
+    "items": [
+     "Python",
+     "SQL",
+     "C"
+    ]
+   },
+   {
+    "group": "Data & Machine Learning",
+    "items": [
+     "pandas",
+     "NumPy",
+     "PyTorch",
+     "scikit-learn",
+     "PostgreSQL"
+    ]
+   },
+   {
+    "group": "Cloud & Deployment",
+    "items": [
+     "AWS",
+     "Docker",
+     "GitHub Actions"
+    ]
+   },
+   {
+    "group": "APIs & Testing",
+    "items": [
+     "FastAPI",
+     "pytest"
+    ]
+   }
+  ],
+  "entries": [
+   {
+    "experienceId": "22222222-0000-0000-0000-000000000002",
+    "section": "experience",
+    "title": "Software Developer Co-op",
+    "organization": "Prairie Grid Analytics",
+    "location": "Calgary, AB",
+    "dates": "Jan. 2024 – Aug. 2024",
+    "technologies": "Python, FastAPI, PostgreSQL, Docker, GitHub Actions, AWS",
+    "bullets": [
+     {
+      "id": "b-bf63c25c",
+      "text": "Built a Python ETL job that validated and loaded 2 million daily meter readings, flagging malformed rows for review",
+      "sourceIds": [
+       "m12-be-6"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-8c4b101a",
+      "text": "Cut p95 dashboard load time from 4.2 s to 0.9 s by rewriting reporting queries with composite indexes and materialized views",
+      "sourceIds": [
+       "m12-be-2"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-e6e7db24",
+      "text": "Deployed services to AWS ECS with S3-backed exports and CloudWatch alarms and wrote the team's on-call runbook",
+      "sourceIds": [
+       "m12-be-4"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-e62e2cb2",
+      "text": "Built FastAPI services exposing PostgreSQL meter readings with pagination and role-based access for 3 customer portals",
+      "sourceIds": [
+       "m12-be-1"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-8e45230e",
+      "text": "Added Redis caching for repeated tariff lookups, cutting database reads on that endpoint by roughly 70%",
+      "sourceIds": [
+       "m12-be-5"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-a0f2160a",
+      "text": "Containerized 4 services with Docker and configured GitHub Actions to run unit and integration tests on every pull request",
+      "sourceIds": [
+       "m12-be-3"
+      ],
+      "origin": "ai"
+     }
+    ]
+   },
+   {
+    "experienceId": "22222222-0000-0000-0000-000000000001",
+    "section": "experience",
+    "title": "Firmware Engineering Intern",
+    "organization": "Northern Avionics Inc.",
+    "location": "Calgary, AB",
+    "dates": "May 2025 – Dec. 2025",
+    "technologies": "C, C++, STM32, FreeRTOS, CAN, SPI",
+    "bullets": [
+     {
+      "id": "b-55f37bdb",
+      "text": "Built a pytest hardware-in-the-loop rig that flashed firmware builds and replayed recorded CAN traffic, catching 6 regressions before release",
+      "sourceIds": [
+       "m12-fw-3"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-223cc7e2",
+      "text": "Wrote DMA-driven SPI and I2C drivers in C for STM32F4 sensor boards under FreeRTOS, freeing about 18% of CPU time previously spent polling",
+      "sourceIds": [
+       "m12-fw-1"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-9c6e409d",
+      "text": "Eliminated dropped CAN frames at 1 Mbit/s bus load in bench tests by designing a priority-queue scheduler",
+      "sourceIds": [
+       "m12-fw-2"
+      ],
+      "origin": "ai"
+     }
+    ]
+   },
+   {
+    "experienceId": "22222222-0000-0000-0000-000000000003",
+    "section": "experience",
+    "title": "Teaching Assistant",
+    "organization": "Example Polytechnic University",
+    "location": "Calgary, AB",
+    "dates": "Sep. 2023 – Dec. 2023",
+    "technologies": "Java, C++",
+    "bullets": [
+     {
+      "id": "b-98d9a5c9",
+      "text": "Led weekly labs for 35 students on trees, graphs and hashing and wrote autograder tests for 4 assignments",
+      "sourceIds": [
+       "m12-ta-1"
+      ],
+      "origin": "ai"
+     }
+    ]
+   },
+   {
+    "experienceId": "22222222-0000-0000-0000-000000000006",
+    "section": "projects",
+    "title": "Sensor Anomaly Detection",
+    "organization": "Machine Learning course project",
+    "location": "Calgary, AB",
+    "dates": "Jan. 2025 – Apr. 2025",
+    "technologies": "Python, PyTorch, scikit-learn, pandas, NumPy, SQL",
+    "bullets": [
+     {
+      "id": "b-38eaa738",
+      "text": "Trained a PyTorch LSTM autoencoder on 400k sensor windows to flag faults, outperforming an isolation-forest baseline on F1 (0.81 vs 0.67)",
+      "sourceIds": [
+       "m12-ml-1"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-b9a9f1a3",
+      "text": "Built a pandas feature pipeline and SQL extraction queries and tracked experiments in reproducible notebooks",
+      "sourceIds": [
+       "m12-ml-2"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-12c946ec",
+      "text": "Presented error analysis showing that most false positives came from sensor recalibration events",
+      "sourceIds": [
+       "m12-ml-3"
+      ],
+      "origin": "ai"
+     }
+    ]
+   },
+   {
+    "experienceId": "22222222-0000-0000-0000-000000000004",
+    "section": "projects",
+    "title": "Avionics Lead",
+    "organization": "Polytechnic Rocketry Team",
+    "location": "Calgary, AB",
+    "dates": "Sep. 2023 – Apr. 2025",
+    "technologies": "C++, STM32, Python, LoRa, KiCad",
+    "bullets": [
+     {
+      "id": "b-8ff8fdd2",
+      "text": "Implemented an extended Kalman filter that fused barometer and IMU data for apogee detection and validated it in simulation against 12 recorded flights",
+      "sourceIds": [
+       "m12-rk-2"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-a3a40138",
+      "text": "Built a LoRa link and Python ground-station decoder for 10 Hz launch telemetry of altitude and state",
+      "sourceIds": [
+       "m12-rk-3"
+      ],
+      "origin": "ai"
+     }
+    ]
+   },
+   {
+    "experienceId": "22222222-0000-0000-0000-000000000010",
+    "section": "education",
+    "title": "BSc Computer Engineering",
+    "organization": "Example Polytechnic University",
+    "location": "Calgary, AB",
+    "dates": "Sep. 2022 – Apr. 2027 (expected)",
+    "technologies": "",
+    "bullets": []
+   }
+  ],
+  "awards": [
+   "Dean's Honour List, Example Polytechnic University (2023, 2024)"
+  ],
+  "sectionOrder": [
+   "summary",
+   "education",
+   "experience",
+   "projects",
+   "skills",
+   "awards"
+  ],
+  "pageLimit": 1
+ },
+ "pages": {
+  "initial": 1,
+  "final": 1,
+  "target": 1,
+  "basis": "measured",
+  "condensed": false,
+  "unresolved": null,
+  "fill": 0.975,
+  "fillBasis": "measured",
+  "fillStatus": "full"
+ },
+ "correction": {
+  "kind": "expand",
+  "status": "accepted",
+  "reasons": [],
+  "before": {
+   "pages": 1,
+   "fill": 0.795,
+   "fillBasis": "measured",
+   "fillStatus": "underfilled",
+   "freeLines": 11,
+   "bullets": 10,
+   "blocking": 1,
+   "ats": 76
+  },
+  "after": {
+   "pages": 1,
+   "fill": 0.975,
+   "fillBasis": "measured",
+   "fillStatus": "full",
+   "freeLines": 1,
+   "bullets": 15,
+   "blocking": 0,
+   "ats": 78
+  }
+ },
+ "strategy": {
+  "roleFocus": "The internship needs Python and SQL pipelines that validate sensor data, plus model training and evaluation. The utility co-op demonstrates data validation and AWS deployment, and the sensor anomaly detection project demonstrates feature preparation, baseline comparison, and error analysis.",
+  "lead": [
+   "E2",
+   "A12",
+   "A8",
+   "A10",
+   "E6",
+   "A20",
+   "A21"
+  ],
+  "excluded": [
+   {
+    "entry": "E3",
+    "why": "Lab instruction and autograder tests have less direct relevance than the selected model-error presentation and automated validation work."
+   },
+   {
+    "entry": "E4",
+    "why": "Sensor fusion and telemetry are relevant, but the selected project provides a closer match through feature pipelines, model training, and baseline evaluation."
+   },
+   {
+    "entry": "E5",
+    "why": "Flight-log ingestion overlaps with stronger data pipeline evidence, and dashboard replay is peripheral to the role."
+   },
+   {
+    "entry": "E7",
+    "why": "Home-cluster deployment adds infrastructure breadth beyond the role's priorities and overlaps with AWS deployment evidence."
+   },
+   {
+    "entry": "E8",
+    "why": "Raft replication and soak testing are peripheral to sensor data validation and model evaluation."
+   }
+  ],
+  "spacePlan": "Allocate an estimated 16 bullet lines across three entries. Give the utility co-op five bullets, the firmware internship two, and the sensor ML project three. Keep education in its existing template slot. Expanded: Use the estimated 11 spare lines for measured database and CAN improvements, a compact teaching entry for algorithm labs and test design, and two avionics project bullets on sensor fusion and Python telemetry. Keep the existing experience and project bullets and the four skills groups.",
+  "risks": [
+   "Keep the F1 comparison within the course project and its isolation-forest baseline.",
+   "The ETL job flagged malformed rows for review. The evidence does not specify repairs or imputation.",
+   "NumPy is listed in the project technologies. The evidence does not specify a NumPy implementation detail."
+  ]
+ },
+ "usage": {
+  "provider": "codex",
+  "model": "gpt-6.2-sol",
+  "effort": "medium",
+  "mode": "professional",
+  "inputTokens": 31062,
+  "cachedInputTokens": 0,
+  "outputTokens": 7014,
+  "reasoningTokens": 2114,
+  "durationMs": 104141,
+  "calls": 2,
+  "retries": 0,
+  "costUsd": 0,
+  "costNote": "Runs on your ChatGPT plan through Codex; no per-call charge.",
+  "cache": "miss"
+ },
+ "ms": 104141
+}

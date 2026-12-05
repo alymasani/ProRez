@@ -1,0 +1,305 @@
+{
+ "posting": "m12-h-data",
+ "writer": "gpt-6-luna (medium)",
+ "pipeline": "post-m12",
+ "promptVersion": "resume-generate-v2",
+ "content": {
+  "kind": "resume",
+  "header": {
+   "name": "Riley Chen",
+   "headline": "Computer Engineering Student",
+   "email": "riley.chen@example.com",
+   "phone": "+1 587 555 0199",
+   "location": "Calgary, AB",
+   "links": [
+    {
+     "label": "GitHub",
+     "url": "https://github.com/rileychen-example"
+    }
+   ]
+  },
+  "summary": {
+   "text": "Computer engineering student with co-op experience building Python data services and validating meter-reading data with SQL-backed systems. Built data pipelines for sensor fault analysis and APIs for ingesting flight logs.",
+   "sourceIds": [
+    "exp:22222222-0000-0000-0000-000000000002",
+    "m12-be-6",
+    "m12-be-1",
+    "exp:22222222-0000-0000-0000-000000000006",
+    "m12-ml-2",
+    "exp:22222222-0000-0000-0000-000000000005",
+    "m12-wd-2"
+   ],
+   "origin": "ai"
+  },
+  "skills": [
+   {
+    "group": "Languages & Data",
+    "items": [
+     "Python",
+     "SQL",
+     "PostgreSQL",
+     "pandas"
+    ]
+   },
+   {
+    "group": "Cloud & Tools",
+    "items": [
+     "AWS",
+     "Docker",
+     "GitHub Actions"
+    ]
+   },
+   {
+    "group": "Machine Learning",
+    "items": [
+     "PyTorch",
+     "scikit-learn",
+     "NumPy"
+    ]
+   }
+  ],
+  "entries": [
+   {
+    "experienceId": "22222222-0000-0000-0000-000000000002",
+    "section": "experience",
+    "title": "Software Developer Co-op",
+    "organization": "Prairie Grid Analytics",
+    "location": "Calgary, AB",
+    "dates": "Jan. 2024 – Aug. 2024",
+    "technologies": "Python, FastAPI, PostgreSQL, Docker, GitHub Actions, AWS",
+    "bullets": [
+     {
+      "id": "b-cb6f94e9",
+      "text": "Wrote a Python ETL job to validate and load 2 million daily meter readings, flagging malformed rows for review",
+      "sourceIds": [
+       "m12-be-6"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-6770e6b7",
+      "text": "Built FastAPI services exposing PostgreSQL meter data with pagination and role-based access for 3 customer portals",
+      "sourceIds": [
+       "m12-be-1"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-cd1eca85",
+      "text": "Reworked reporting queries with composite indexes and materialized views, cutting p95 dashboard load time from 4.2 s to 0.9 s",
+      "sourceIds": [
+       "m12-be-2"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-6fca0962",
+      "text": "Containerized 4 services with Docker and added GitHub Actions pipelines running unit and integration tests on every pull request",
+      "sourceIds": [
+       "m12-be-3"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-d9b4c83b",
+      "text": "Deployed services to AWS ECS with S3-backed exports and CloudWatch alarms; wrote the team's on-call runbook",
+      "sourceIds": [
+       "m12-be-4"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-cd9f77a0",
+      "text": "Added Redis caching for repeated tariff lookups, reducing database reads on that endpoint by roughly 70%",
+      "sourceIds": [
+       "m12-be-5"
+      ],
+      "origin": "ai"
+     }
+    ]
+   },
+   {
+    "experienceId": "22222222-0000-0000-0000-000000000001",
+    "section": "experience",
+    "title": "Firmware Engineering Intern",
+    "organization": "Northern Avionics Inc.",
+    "location": "Calgary, AB",
+    "dates": "May 2025 – Dec. 2025",
+    "technologies": "C, C++, STM32, FreeRTOS, CAN, SPI",
+    "bullets": [
+     {
+      "id": "b-ae211e79",
+      "text": "Built a Python and pytest hardware-in-the-loop rig to flash firmware and replay CAN traffic, catching 6 regressions before release",
+      "sourceIds": [
+       "m12-fw-3"
+      ],
+      "origin": "ai"
+     }
+    ]
+   },
+   {
+    "experienceId": "22222222-0000-0000-0000-000000000006",
+    "section": "projects",
+    "title": "Sensor Anomaly Detection",
+    "organization": "Machine Learning course project",
+    "location": "Calgary, AB",
+    "dates": "Jan. 2025 – Apr. 2025",
+    "technologies": "Python, PyTorch, scikit-learn, pandas, NumPy, SQL",
+    "bullets": [
+     {
+      "id": "b-d08d33b0",
+      "text": "Built a pandas feature pipeline and SQL extraction queries for an industrial sensor fault detection project",
+      "sourceIds": [
+       "m12-ml-2"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-7d36e5a2",
+      "text": "Trained a PyTorch LSTM autoencoder on 400k sensor windows, beating the isolation-forest baseline on F1 (0.81 vs 0.67)",
+      "sourceIds": [
+       "m12-ml-1"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-40ab52d7",
+      "text": "Presented error analysis showing most false positives came from sensor recalibration events",
+      "sourceIds": [
+       "m12-ml-3"
+      ],
+      "origin": "ai"
+     }
+    ]
+   },
+   {
+    "experienceId": "22222222-0000-0000-0000-000000000005",
+    "section": "projects",
+    "title": "Telemetry Dashboard",
+    "organization": "Personal project",
+    "location": "Calgary, AB",
+    "dates": "Sep. 2024 – Jan. 2025",
+    "technologies": "TypeScript, React, Node.js, PostgreSQL, WebSockets",
+    "bullets": [
+     {
+      "id": "b-d326dd3e",
+      "text": "Wrote a Node.js ingestion API that stored parsed flight logs in PostgreSQL, with integration tests in Jest",
+      "sourceIds": [
+       "m12-wd-2"
+      ],
+      "origin": "ai"
+     }
+    ]
+   },
+   {
+    "experienceId": "22222222-0000-0000-0000-000000000010",
+    "section": "education",
+    "title": "BSc Computer Engineering",
+    "organization": "Example Polytechnic University",
+    "location": "Calgary, AB",
+    "dates": "Sep. 2022 – Apr. 2027 (expected)",
+    "technologies": "",
+    "bullets": []
+   }
+  ],
+  "awards": [
+   "Dean's Honour List, Example Polytechnic University (2023, 2024)"
+  ],
+  "sectionOrder": [
+   "summary",
+   "education",
+   "experience",
+   "projects",
+   "skills",
+   "awards"
+  ],
+  "pageLimit": 1
+ },
+ "pages": {
+  "initial": 1,
+  "final": 1,
+  "target": 1,
+  "basis": "measured",
+  "condensed": false,
+  "unresolved": null,
+  "fill": 0.783,
+  "fillBasis": "measured",
+  "fillStatus": "underfilled"
+ },
+ "correction": {
+  "kind": "expand",
+  "status": "accepted",
+  "reasons": [],
+  "before": {
+   "pages": 1,
+   "fill": 0.73,
+   "fillBasis": "measured",
+   "fillStatus": "underfilled",
+   "freeLines": 13,
+   "bullets": 8,
+   "blocking": 1,
+   "ats": 76
+  },
+  "after": {
+   "pages": 1,
+   "fill": 0.783,
+   "fillBasis": "measured",
+   "fillStatus": "underfilled",
+   "freeLines": 11,
+   "bullets": 11,
+   "blocking": 1,
+   "ats": 76
+  }
+ },
+ "strategy": {
+  "roleFocus": "Prioritize verified Python and SQL data work, especially ETL, ingestion, and query performance. Airflow or Dagster is mandatory but unsupported; AWS is preferred and supported.",
+  "lead": [
+   "E2",
+   "A12",
+   "A7",
+   "A8",
+   "E6",
+   "A21"
+  ],
+  "excluded": [
+   {
+    "entry": "E3",
+    "why": "Teaching work does not add meaningful evidence for the data engineering requirements."
+   },
+   {
+    "entry": "E4",
+    "why": "Avionics leadership and telemetry are less relevant than the data pipeline and SQL evidence selected."
+   },
+   {
+    "entry": "E7",
+    "why": "Infrastructure learning project is less relevant to the role's Python, SQL, and ETL needs."
+   },
+   {
+    "entry": "E8",
+    "why": "Distributed systems course project does not strengthen the role's core qualifications."
+   }
+  ],
+  "spacePlan": "Use four entries, prioritizing the data co-op and ETL work, then sensor data and ingestion projects. Keep bullets concise within the 17-line budget. Expanded: Used available space to add AWS deployment and Redis caching outcomes under the relevant co-op, and error analysis under the sensor project. Kept the Python test rig and PostgreSQL log-ingestion API as supporting data experience.",
+  "risks": [
+   "Do not imply Airflow or Dagster experience; neither appears in the evidence.",
+   "The sensor pipeline is a course project, and the flight-log API is a personal project."
+  ]
+ },
+ "usage": {
+  "provider": "codex",
+  "model": "gpt-6-luna",
+  "effort": "medium",
+  "mode": "professional",
+  "inputTokens": 26263,
+  "cachedInputTokens": 15360,
+  "outputTokens": 2567,
+  "reasoningTokens": 453,
+  "durationMs": 46007,
+  "calls": 2,
+  "retries": 0,
+  "costUsd": 0,
+  "costNote": "Runs on your ChatGPT plan through Codex; no per-call charge.",
+  "cache": "miss"
+ },
+ "ms": 46007
+}

@@ -1,0 +1,95 @@
+{
+ "posting": "m12-backend",
+ "writer": "gpt-6.2-sol (medium)",
+ "content": {
+  "kind": "cover_letter",
+  "header": {
+   "name": "Riley Chen",
+   "headline": "Computer Engineering Student",
+   "email": "riley.chen@example.com",
+   "phone": "+1 587 555 0199",
+   "location": "Calgary, AB",
+   "links": [
+    {
+     "label": "GitHub",
+     "url": "https://github.com/rileychen-example"
+    }
+   ]
+  },
+  "date": "December 4, 2026",
+  "recipient": {
+   "company": "Synthetic Payments Ltd.",
+   "lines": []
+  },
+  "greeting": "Dear Hiring Team,",
+  "paragraphs": [
+   {
+    "id": "p-e80512cc",
+    "text": "For the Backend Software Developer Co-op at Synthetic Payments Ltd., I bring experience building Python APIs that serve PostgreSQL data to customer portals. At Prairie Grid Analytics, I used FastAPI to make meter readings available with pagination and role-based access. That work is directly relevant to building merchant APIs, where how callers retrieve data and what they can access are part of the service design.",
+    "sourceIds": [
+     "exp:22222222-0000-0000-0000-000000000002",
+     "m12-be-1"
+    ],
+    "origin": "ai"
+   },
+   {
+    "id": "p-ba3c9abc",
+    "text": "When reporting queries slowed a customer dashboard, I addressed the problem in PostgreSQL. I rewrote the queries using composite indexes and materialized views, reducing p95 dashboard load time from 4.2 s to 0.9 s. That experience would inform how I approach performance on the merchant platform, tracing slow requests to the underlying queries and measuring the improvement where users experience it.",
+    "sourceIds": [
+     "exp:22222222-0000-0000-0000-000000000002",
+     "m12-be-2"
+    ],
+    "origin": "ai"
+   },
+   {
+    "id": "p-f74dd605",
+    "text": "I also containerized 4 services with Docker and configured GitHub Actions to run unit and integration tests on every pull request. Running both sets of tests at that point gives reviewers evidence about individual changes and how they behave in combination. I would bring that approach to reviewing changes to the merchant platform’s services.",
+    "sourceIds": [
+     "exp:22222222-0000-0000-0000-000000000002",
+     "m12-be-3"
+    ],
+    "origin": "ai"
+   },
+   {
+    "id": "p-72a420c6",
+    "text": "Deploying services to AWS ECS gave me experience with the operational side of backend development. I configured CloudWatch alarms and wrote the on-call runbook the team used. That work showed me the importance of pairing service monitoring with a documented response so the team has a procedure to follow when an alarm fires.",
+    "sourceIds": [
+     "exp:22222222-0000-0000-0000-000000000002",
+     "m12-be-4"
+    ],
+    "origin": "ai"
+   },
+   {
+    "id": "p-7b263cbd",
+    "text": "I would bring experience in API design, database performance, and service reliability to the merchant platform. I would welcome a conversation about how I could contribute to that work.",
+    "sourceIds": [
+     "m12-be-1",
+     "m12-be-2",
+     "m12-be-3",
+     "m12-be-4"
+    ],
+    "origin": "ai"
+   }
+  ],
+  "closing": "Sincerely,",
+  "signature": "Riley Chen",
+  "tone": "formal",
+  "length": "standard"
+ },
+ "usage": {
+  "provider": "codex",
+  "model": "gpt-6.2-sol",
+  "effort": "medium",
+  "mode": "professional",
+  "inputTokens": 14571,
+  "cachedInputTokens": 0,
+  "outputTokens": 679,
+  "reasoningTokens": 98,
+  "durationMs": 14399,
+  "calls": 1,
+  "retries": 0,
+  "costUsd": 0,
+  "costNote": "Runs on your ChatGPT plan through Codex; no per-call charge.",
+  "cache": "miss"
+ }
+}

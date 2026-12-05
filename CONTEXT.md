@@ -1,51 +1,57 @@
 # ProRez: current context for AI agents
 
-Read this first. Keep it short (~5 KB): current state only. Detailed milestone, deployment and acceptance history lives in `apps/web/docs/HISTORY.md`; append history there, and update this file when status, commands, env, architecture or rules change.
+Read this first; keep it ~5 KB, current state only. History: `apps/web/docs/HISTORY.md`. Resume Intelligence contracts: `apps/web/docs/RESUME_INTELLIGENCE.md`. Design system: `DESIGN.md`. Update this file when status, commands, env, architecture or rules change.
 
-Last updated: 2026-12-04. `main` (pushed to GitHub, public repo) contains the frontend redesign (design system in `DESIGN.md`) and Resume Intelligence 2.0, both merged from `feat/resume-intelligence-2`. Next: frontend overhaul in Figma.
+Last updated: 2026-12-04. `main` has the frontend redesign and Resume Intelligence 2.0. **M12 (quality loop) and M13 (contextual ATS, planning, layout tools, formats, pre-apply checks) are in the working tree, uncommitted**; restart `worker:cloud` to run them.
+
+## Roadmap (owner priorities)
+1. Reliable résumé and cover-letter generation, editing and critique (M12 + M13 done; awaiting owner review, human blind comparison and the deferred Luna/Sol benchmark).
+2. GitHub Evidence & Skills Intelligence (evidence from repositories into the master record); optional LinkedIn integration.
+3. Auto Apply and application tracking.
+4. Dashboard, recommendations and projects.
+5. Frontend overhaul (not started; no broad visual redesign before it).
+6. Deployment on the owner's PC.
 
 ## What it is
-Personal career platform for one owner: discovers Canadian entry-level software jobs, matches them to the owner's skills, prepares tailored résumés/cover letters, tracks applications, alerts via Telegram. App in `apps/web` (run all commands there). Stack: Next.js 16 (App Router, Cache Components, `proxy.ts`), React 19, TS, Prisma 7 + `pg`, PostgreSQL 17, Vitest, Playwright. Next 16 notes: `apps/web/AGENTS.md`.
+Personal career platform for one owner: discovers Canadian entry-level software jobs, matches them to the owner's skills, prepares tailored résumés/cover letters, tracks applications, Telegram alerts. App in `apps/web`. Next.js 16 (App Router, Cache Components, `proxy.ts`), React 19, TS, Prisma 7 + `pg`, PostgreSQL 17, Vitest, Playwright. Next 16 notes: `apps/web/AGENTS.md`.
 
 ## Status
-- M1–M4 (jobs, ATS sync, worker, discovery, auth, documents, skills, recommendations, Telegram): done, live on Supabase.
-- M5 Project Builder: live-accepted; scanner build awaits publication approval (review found security defects; repair before publishing).
-- M6 Application Studio (`lib/studio`, `components/studio`, `app/jobs/[jobId]/apply`): live. AI: Gemini free tier (`gemini-3.8-flash` → `gemini-3.5-flash-lite`) via `lib/studio/router.ts`, GPT-6 Luna (Codex CLI) as fallback; résumé default `plan` = Luna plans, Gemini writes; Luna writes Recommended Fixes. Gemini needs owner consent; names pseudonymized.
-- **Resume Intelligence 2.0 (2026-12-04, on `main`; runs locally against Supabase via `web:cloud`/`worker:cloud`, no hosted deploy):** `lib/intelligence/` + `components/studio/intelligence-panel.tsx` / `letter-intelligence-panel.tsx`; contracts in `apps/web/docs/RESUME_INTELLIGENCE.md`. Quality modes: Quick (Gemini router), Professional (`gpt-6.2-sol` medium via Codex CLI, default), Deep (Sol high). Scores: ATS Compatibility (deterministic), Hiring Manager Review (1 call; model gives anchored levels, code aggregates), Overall = 0.4·ATS + 0.6·HM (only when both current), Cover Letter Score, separate Readiness. Edits are id-based recommendations applied as new versions. Results reuse `document_checks` (kind `alignment`, provider `intel:<kind>:<key>`); no migration. Sol verified live on synthetic data; benchmark (`docs/benchmarks/intel-2026-12-04/`) shows no measured writing-quality gain over legacy yet. Worker restarted with this code 2026-12-04.
+- M1–M4 (jobs, ATS sync, worker, discovery, auth, documents, skills, recommendations, Telegram): live on Supabase.
+- M5 Project Builder: live-accepted; scanner publication awaits approval (repair security defects first).
+- M6 Application Studio (`lib/studio`, `components/studio`, `app/jobs/[jobId]/apply`): live.
+- Resume Intelligence (`lib/intelligence/`): Quick (Gemini router), Professional (Codex `gpt-6.2-sol` medium, default), Deep (Sol high). Scores: ATS Compatibility (deterministic), Hiring Manager Review (rubric `hiring-review-v2`), Overall = 0.4·ATS + 0.6·HM, Cover Letter Score, Readiness.
+- **M12:** one automatic, version-bound review after each requested AI change; before/after comparison with noise bands; single-change revert; rendered-PDF utilization (target 85–97%); one corrective pass (never pad); semantic fact guard; apply-time revalidation. Writer and critic Sol medium; Luna ~2× faster (Quick option); Sol high only for Deep.
+- **M13:** contextual ATS (`ats-context.ts`: one validated AI interpretation per job + evidence, cached; rubric `ats-context-v1`, not comparable with v1; credit only for evidence readable in the rendered file); deterministic plan + retention ledger (`plan.ts`); Chromium DOM layout measurement (`layout-tools.ts`); shared template specs and per-application formats with approval snapshots (`lib/studio/format.ts`; no silent tech truncation or compact fallback); predicted impact + batched pre-apply check (`impact.ts`); writing proxies and reference loader (`quality.ts`, none ship). Benchmark (0 calls): `apps/web/docs/benchmarks/intel-m13-2026-12-04/`.
 - **Do not use résumé v3 or cover letter v6** (approved before guard fixes).
-- **Frontend visual overhaul (2026-12-04, on `main`):** Complete **Precision Editorial Studio** redesign (`DESIGN.md` at repo root). Centralized OKLCH tokens in `apps/web/app/globals.css` (Warm Alabaster light canvas, Obsidian Slate dark canvas, Northstar Teal `--primary`, `--surface-subtle`, `--canvas`, `.studio-canvas` drafting grid, `.surface-card`). Redesigned global shell (`Brand` SVG monogram, `DesktopSidebar`, `NavLinks` active rail bar, `AppShell` mode card), shared UI primitives (`Button`, `Card`, `Badge`, `Input`, `Table`, `Tabs`, `PageHeader`, `FitScore`, `StatusBadge`, `Pager`, `EmptyState`), Resume Studio (`PagePreview` drafting canvas, `TemplatePicker`, `AtsDonut`, `ResumeStudio`, `AtsAssistantPanel`), Cover Letter Builder (`LetterPanel`), Dashboard telemetry strip, Job Portal, Job Detail, Application Tracker CRM, Employer Boards, Document Libraries, Projects, Master Resume, Skills, Recommendations, Documents, Notifications, Settings, and Login. **Zero changes** to backend, Prisma schema, server actions, `lib/*`, ATS engine, AI router, or PDF/DOCX renderers; zero new npm dependencies.
-  - **Verified:** `npm run lint` (0 errors), `npx tsc --noEmit` (0 errors), `npm test` (637/637 passing; 636/637 sandboxed + 6/6 on `lib/careers/security.test.ts` unsandboxed, including PDF/DOCX export benchmark tests), isolated `npm run build` (25/25 routes), Playwright fixture E2E (`124/124` passing across desktop 1440px, tablet 768px, and mobile 390px, including new `e2e/redesign-visual.spec.ts`).
-  - **Latest checks (2026-12-04, after Resume Intelligence 2.0):** unit 663/663, DB 202/202, fixture e2e 124 passed / 94 skipped, DB e2e `application-studio.spec.ts` (desktop) pass, lint 0, tsc 0, isolated build pass. Not run: full `test:e2e:db`, `test:e2e:render`, live visual pass on real records; demo-data removal still open.
-  - **Conventions for future agents:** Follow `DESIGN.md`; always use semantic CSS tokens (`bg-background`, `bg-card`, `bg-surface-subtle`, `text-primary`, `studio-canvas`, `surface-card`) rather than ad-hoc hex colors or generic purple gradients.
+- Latest checks (M13): unit 735/735, DB 219/219, fixture e2e 124 passed / 94 skipped, DB e2e `application-studio.spec.ts` desktop pass, lint 0, tsc 0, build pass. Live smoke (synthetic): 5 Sol-medium calls with no failures, 75k input and 15k output tokens, 264 s.
 
 ## Commands (from `apps/web`)
-- Run: `npm run web:cloud` + `npm run worker:cloud` (one worker; restart the worker after studio/worker code changes). Never `dev:all` for real work (local DB is rollback-only).
-- Checks: `npm run lint`, `npx tsc --noEmit`, `npm test`, `npm run test:db`, `npm run test:e2e` (`:db`, `:render`), `npm run build`. Run DB suites one at a time.
-- `npx tsx scripts/intel-benchmark.mts [--postings embedded,backend] [--review] [--stability] [--letter] [--deep]` (live Codex calls on synthetic fixtures; ~2 calls per posting, +2 with `--review`).
-- `npm run gemini:smoke` (one synthetic Gemini call), `npm run board-audit`, `npm run discovery -- run|status|import`, `npm run -s db:maintenance -- …` (runbook `docs/SUPABASE_SETUP.md`).
+- Run: `npm run web:cloud` + `npm run worker:cloud` (one worker; restart after studio/worker/intelligence changes). Never `dev:all` for real work (local DB is rollback-only).
+- Checks: `npm run lint`, `npx tsc --noEmit`, `npm test`, `npm run test:db`, `npm run test:e2e` (`:db`, `:render`), `npm run build`. DB suites one at a time.
+- Benchmarks (synthetic only): `npx tsx scripts/intel-benchmark-m13.mts` (0 calls); live smoke `npx tsx scripts/intel-smoke-m13.mts [--budget 8]`; M12 live benchmark `scripts/intel-benchmark-m12.mts` (+ `-report.mts`).
+- `npm run gemini:smoke`, `npm run board-audit`, `npm run discovery -- run|status|import`, `npm run -s db:maintenance -- …` (`docs/SUPABASE_SETUP.md`).
 
 ## Environment
-- `.env.supabase.local` = cloud settings (authoritative, mode 600). `.env.worker.local` = worker secrets (Telegram token, `GEMINI_API_KEY`; `scripts/with-env.mjs` copies only the Gemini key into the web app). `.env` = frozen local DB. Never merge them, print or commit secrets.
-- `PROREZ_DATA_SOURCE` = `fixtures` (tests) or `database`. `PROREZ_AUTH_MODE` = `local` or `supabase`.
-- Remote migrations need `PROREZ_ALLOW_REMOTE_MIGRATIONS=true` and owner approval; `migrate dev/reset` and seeds are loopback-only. Test DBs must end in `_test`/`_e2e`.
-- Open item: the Supabase DB password was once pasted in chat; rotate it.
+- `.env.supabase.local` = cloud settings (authoritative). `.env.worker.local` = worker secrets (Telegram, `GEMINI_API_KEY`). `.env` = frozen local DB. Never merge, print or commit secrets.
+- `PROREZ_DATA_SOURCE` = `fixtures` | `database`; `PROREZ_AUTH_MODE` = `local` | `supabase`.
+- Intelligence: `PROREZ_INTEL_SOL_MODEL`, `_WRITER_MODEL`, `_CRITIC_MODEL`, `_ATS_MODEL`, `_PLANNER_MODEL` (reserved), `_DEFAULT_MODE`, `_AUTO_REVIEW=off`, `_CONTEXTUAL_ATS=0` (v1 only), `_FILL_MIN`/`_FILL_MAX` (0.85/0.97), `_CORRECTIVE_PASSES` (1), `_VISUAL_REVIEW` (off), `_REFERENCES` (path).
+- Remote migrations need `PROREZ_ALLOW_REMOTE_MIGRATIONS=true` + owner approval; test DBs end in `_test`/`_e2e`. Open item: rotate the Supabase DB password.
 
 ## Architecture
 - Pages read via `lib/data.ts` → `lib/repositories/` (`requireOwner()`); writes are Server Actions starting with `requireMutationAccess()`.
-- Worker `scripts/sync-worker.ts`: lanes for board sync, discovery, revalidation, Telegram, Project Builder, studio AI tasks. Coordination via PostgreSQL leases (`FOR UPDATE SKIP LOCKED`).
-- Studio: `workflow_runs` is the task queue (task CHECK: tailor_resume, regenerate_section, cover_letter, regenerate_paragraph, alignment, export); `resume_artifacts`/`cover_letter_artifacts` are immutable versions; `document_checks` caches checks (kind ats|alignment; Intelligence results are tagged `intel:*` in `provider`). Templates in `lib/studio/render.ts` (jakes, modern, classic, minimal, compact); page fit in `lib/studio/fit.ts`.
-- Rule: AI runs only on explicit request, never on page load (e2e enforced). Fact guard blocks claims not backed by the master résumé.
+- Worker `scripts/sync-worker.ts`: board sync, discovery, revalidation, Telegram, Project Builder, studio AI tasks; PostgreSQL leases.
+- Studio: `workflow_runs` = task queue (open-run dedupe index); `resume_artifacts`/`cover_letter_artifacts` = immutable versions (`approval.format` = format snapshot); `document_checks` caches results (`intel:review|letter-review|applied:*|ats-context:*`). Formats: global `letterPreferences.template` → `letterPreferences.applicationFormats[appId]` → approval snapshot. Templates `render.ts` + `format.ts`, fit `fit.ts`, layout `pdf-layout.ts`/`layout-tools.ts`, comparison `lib/intelligence/compare.ts`.
+- Rules: AI runs only on explicit request or as the one follow-up review of a requested AI change, never on page load. The fact guard blocks claims the master résumé does not support.
 
 ## Gotchas
-- tsx runs `.ts` as CJS: use `.mts` for top-level `await`. Scratch scripts go in the session scratchpad or `scripts/.tmp/`, then delete.
-- Intelligence pipeline functions own the renderer they create: pass a factory (`createChromiumRenderer`), not a shared instance.
-- Gemini rejects JSON schemas with size limits; `geminiSchema` strips them.
-- DB check constraints limit task and check kinds; reuse existing values (with payload tags) rather than migrating.
-- Cutover tooling rejects port 6543; use 5432. Supabase TLS needs `~/.prorez/supabase-ca.crt`.
-- A stale `.next/lock` from a killed build stalls builds; delete it when no build runs.
+- tsx runs `.ts` as CJS: use `.mts` for top-level `await`. Scratch scripts: scratchpad or `scripts/.tmp/`, then delete.
+- Pipeline functions own their renderer: pass a factory (`createChromiumRenderer`).
+- Gemini rejects schemas with size limits (`geminiSchema` strips them). DB check constraints limit task/check kinds: reuse values with payload tags.
+- Codex calls run in `$TMPDIR/prorez-codex-work`; measured prompt-cache share stayed low (5–7%).
+- In a git worktree Turbopack needs a real `node_modules` (not a symlink).
+- Cutover tooling rejects port 6543; use 5432. Delete a stale `.next/lock` only when no build runs.
 
 ## Working rules (owner)
 - Don't commit or push unless asked. Don't reset or delete data; destructive or production steps need explicit approval.
-- Don't edit the root `README.md` unless asked; don't disturb running dev processes. Codex may edit this repo concurrently.
-- Report results truthfully; only claim tests/live steps that actually ran.
-- Live AI tests use synthetic data only.
+- Don't edit the root `README.md`; don't disturb running dev processes. Codex may edit this repo concurrently.
+- Report results truthfully; claim only tests/live steps that ran. Live AI tests use synthetic data only.

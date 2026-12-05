@@ -1,0 +1,301 @@
+{
+ "posting": "m12-h-robotics",
+ "writer": "gpt-6.2-sol (medium)",
+ "pipeline": "post-m12",
+ "promptVersion": "resume-generate-v2",
+ "content": {
+  "kind": "resume",
+  "header": {
+   "name": "Riley Chen",
+   "headline": "Computer Engineering Student",
+   "email": "riley.chen@example.com",
+   "phone": "+1 587 555 0199",
+   "location": "Calgary, AB",
+   "links": [
+    {
+     "label": "GitHub",
+     "url": "https://github.com/rileychen-example"
+    }
+   ]
+  },
+  "summary": {
+   "text": "Computer engineering student with STM32 firmware internship experience and C++ experience on a student avionics team. Implemented barometer and IMU sensor fusion for apogee detection and built a Python ground-station decoder for launch telemetry.",
+   "sourceIds": [
+    "exp:22222222-0000-0000-0000-000000000010",
+    "exp:22222222-0000-0000-0000-000000000001",
+    "exp:22222222-0000-0000-0000-000000000004",
+    "m12-rk-2",
+    "m12-rk-3"
+   ],
+   "origin": "ai"
+  },
+  "skills": [
+   {
+    "group": "Languages",
+    "items": [
+     "C++",
+     "Python",
+     "C"
+    ]
+   },
+   {
+    "group": "Embedded Systems",
+    "items": [
+     "STM32",
+     "FreeRTOS",
+     "CAN",
+     "SPI",
+     "I2C",
+     "LoRa"
+    ]
+   },
+   {
+    "group": "Tools",
+    "items": [
+     "Linux",
+     "pytest",
+     "Git"
+    ]
+   }
+  ],
+  "entries": [
+   {
+    "experienceId": "22222222-0000-0000-0000-000000000001",
+    "section": "experience",
+    "title": "Firmware Engineering Intern",
+    "organization": "Northern Avionics Inc.",
+    "location": "Calgary, AB",
+    "dates": "May 2025 – Dec. 2025",
+    "technologies": "C, C++, STM32, FreeRTOS, CAN, SPI",
+    "bullets": [
+     {
+      "id": "b-57bb66dd",
+      "text": "Wrote DMA-driven SPI and I2C drivers in C for STM32F4 sensor boards under FreeRTOS, freeing about 18% of CPU time previously spent polling",
+      "sourceIds": [
+       "m12-fw-1"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-359111c2",
+      "text": "Designed a priority-queue CAN scheduler that eliminated dropped frames at 1 Mbit/s in bench tests",
+      "sourceIds": [
+       "m12-fw-2"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-d06e6fba",
+      "text": "Built a pytest hardware-in-the-loop rig that flashed firmware builds and replayed recorded CAN traffic, catching 6 regressions before release",
+      "sourceIds": [
+       "m12-fw-3"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-2a00be67",
+      "text": "Profiled power draw with a bench supply and logic analyzer, then moved idle tasks to tickless sleep, extending logger runtime from 9 to 13 hours on the test battery",
+      "sourceIds": [
+       "m12-fw-4"
+      ],
+      "origin": "ai"
+     }
+    ]
+   },
+   {
+    "experienceId": "22222222-0000-0000-0000-000000000002",
+    "section": "experience",
+    "title": "Software Developer Co-op",
+    "organization": "Prairie Grid Analytics",
+    "location": "Calgary, AB",
+    "dates": "Jan. 2024 – Aug. 2024",
+    "technologies": "Python, FastAPI, PostgreSQL, Docker, GitHub Actions, AWS",
+    "bullets": [
+     {
+      "id": "b-0529818a",
+      "text": "Wrote a Python ETL job that validated and loaded 2 million daily meter readings, flagging malformed rows for review",
+      "sourceIds": [
+       "m12-be-6"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-e19813d1",
+      "text": "Built FastAPI services backed by PostgreSQL that exposed meter readings with pagination and role-based access for 3 customer portals",
+      "sourceIds": [
+       "m12-be-1"
+      ],
+      "origin": "ai"
+     }
+    ]
+   },
+   {
+    "experienceId": "22222222-0000-0000-0000-000000000003",
+    "section": "experience",
+    "title": "Teaching Assistant",
+    "organization": "Example Polytechnic University",
+    "location": "Calgary, AB",
+    "dates": "Sep. 2023 – Dec. 2023",
+    "technologies": "Java, C++",
+    "bullets": [
+     {
+      "id": "b-adb10b64",
+      "text": "Led weekly labs on trees, graphs and hashing for 35 students and wrote autograder tests for 4 assignments",
+      "sourceIds": [
+       "m12-ta-1"
+      ],
+      "origin": "ai"
+     }
+    ]
+   },
+   {
+    "experienceId": "22222222-0000-0000-0000-000000000004",
+    "section": "projects",
+    "title": "Avionics Lead",
+    "organization": "Polytechnic Rocketry Team",
+    "location": "Calgary, AB",
+    "dates": "Sep. 2023 – Apr. 2025",
+    "technologies": "C++, STM32, Python, LoRa, KiCad",
+    "bullets": [
+     {
+      "id": "b-e5c338f9",
+      "text": "Implemented an extended Kalman filter that fused barometer and IMU data for apogee detection, then validated it in simulation against 12 recorded flights",
+      "sourceIds": [
+       "m12-rk-2"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-b907114a",
+      "text": "Built a LoRa link and Python ground-station decoder to stream altitude and state at 10 Hz during launches",
+      "sourceIds": [
+       "m12-rk-3"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-c80b6568",
+      "text": "Led a 5-person avionics subteam for two competition seasons, owning flight computer firmware and the integration schedule",
+      "sourceIds": [
+       "m12-rk-1"
+      ],
+      "origin": "ai"
+     }
+    ]
+   },
+   {
+    "experienceId": "22222222-0000-0000-0000-000000000010",
+    "section": "education",
+    "title": "BSc Computer Engineering",
+    "organization": "Example Polytechnic University",
+    "location": "Calgary, AB",
+    "dates": "Sep. 2022 – Apr. 2027 (expected)",
+    "technologies": "",
+    "bullets": []
+   }
+  ],
+  "awards": [
+   "Dean's Honour List, Example Polytechnic University (2023, 2024)"
+  ],
+  "sectionOrder": [
+   "summary",
+   "education",
+   "experience",
+   "projects",
+   "skills",
+   "awards"
+  ],
+  "pageLimit": 1
+ },
+ "pages": {
+  "initial": 1,
+  "final": 1,
+  "target": 1,
+  "basis": "measured",
+  "condensed": false,
+  "unresolved": null,
+  "fill": 0.831,
+  "fillBasis": "measured",
+  "fillStatus": "underfilled"
+ },
+ "correction": {
+  "kind": "expand",
+  "status": "rejected",
+  "reasons": [
+   "lowers ATS compatibility from 77 to 75"
+  ],
+  "before": {
+   "pages": 1,
+   "fill": 0.831,
+   "fillBasis": "measured",
+   "fillStatus": "underfilled",
+   "freeLines": 9,
+   "bullets": 10,
+   "blocking": 0,
+   "ats": 77
+  },
+  "after": {
+   "pages": 1,
+   "fill": 0.974,
+   "fillBasis": "measured",
+   "fillStatus": "full",
+   "freeLines": 1,
+   "bullets": 15,
+   "blocking": 0,
+   "ats": 75
+  }
+ },
+ "strategy": {
+  "roleFocus": "The role requires C++, ROS or ROS 2, and either sensor fusion or state estimation. The résumé emphasizes C++ avionics, Kalman-filter sensor fusion and embedded firmware, with Python as a preferred qualification.",
+  "lead": [
+   "E4",
+   "A15",
+   "E1",
+   "A1",
+   "A2",
+   "A3",
+   "A16"
+  ],
+  "excluded": [
+   {
+    "entry": "E5",
+    "why": "Web dashboard and log replay are less directly relevant than the embedded telemetry link and decoder."
+   },
+   {
+    "entry": "E6",
+    "why": "Sensor anomaly detection is relevant to sensor data work. The flight computer project more directly demonstrates fusion."
+   },
+   {
+    "entry": "E7",
+    "why": "The homelab shows Linux infrastructure experience. The Linux skill is already supported by the co-op record."
+   },
+   {
+    "entry": "E8",
+    "why": "Raft and gRPC testing have limited relevance to embedded robotics."
+   }
+  ],
+  "spacePlan": "Use roughly 16 of the 17 estimated bullet lines across three employment entries and one avionics project. Give the firmware internship and avionics project most of the space, with three short skills groups and the existing education line.",
+  "risks": [
+   "Keep Kalman filter validation tied to simulation against recorded flights and the CAN result tied to bench tests.",
+   "List Linux as a general skill and retain Embedded Linux as a preferred gap.",
+   "The bullet line count is an estimate based on the supplied template budget."
+  ]
+ },
+ "usage": {
+  "provider": "codex",
+  "model": "gpt-6.2-sol",
+  "effort": "medium",
+  "mode": "professional",
+  "inputTokens": 30690,
+  "cachedInputTokens": 0,
+  "outputTokens": 5411,
+  "reasoningTokens": 1364,
+  "durationMs": 88891,
+  "calls": 2,
+  "retries": 0,
+  "costUsd": 0,
+  "costNote": "Runs on your ChatGPT plan through Codex; no per-call charge.",
+  "cache": "miss"
+ },
+ "ms": 88891
+}

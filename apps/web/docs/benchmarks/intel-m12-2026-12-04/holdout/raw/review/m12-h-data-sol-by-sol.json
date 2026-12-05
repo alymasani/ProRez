@@ -1,0 +1,869 @@
+{
+ "result": {
+  "versions": {
+   "document": "m12-h-data-sol",
+   "documentHash": "f16989a89294a2e543c904323d813649741fbf6eb1d2352417dfdff377479fe7",
+   "job": "hash-m12-h-data",
+   "evidence": "bench-m12-master-v1",
+   "prompt": "hiring-review-v2",
+   "template": "jakes",
+   "pageTarget": 1
+  },
+  "ats": {
+   "rubric": {
+    "id": "ats-compat-v1",
+    "version": 1
+   },
+   "score": 80,
+   "categories": {
+    "mandatory": {
+     "score": 50,
+     "weight": 30,
+     "label": "Mandatory qualifications",
+     "detail": "1 of 2 satisfied, 0 partly."
+    },
+    "skills": {
+     "score": 75,
+     "weight": 20,
+     "label": "Relevant skills and terminology",
+     "detail": "3 of 4 posting skill requirements shown (alternatives count once)."
+    },
+    "parsing": {
+     "score": 100,
+     "weight": 20,
+     "label": "Parsing and text extraction",
+     "detail": "8 of 8 file checks passed.",
+     "basis": "rendered_file"
+    },
+    "structure": {
+     "score": 100,
+     "weight": 10,
+     "label": "Section recognition and structure",
+     "detail": "6 of 6 structure checks passed."
+    },
+    "preferred": {
+     "score": 100,
+     "weight": 10,
+     "label": "Preferred qualifications",
+     "detail": "1 of 1 satisfied."
+    },
+    "experienceEducation": {
+     "score": 100,
+     "weight": 10,
+     "label": "Experience and education recognition",
+     "detail": "Titles, employers, dates, education and skills recognition (from the file's text)."
+    }
+   },
+   "checks": [
+    {
+     "id": "pdf_text",
+     "label": "PDF text extraction",
+     "group": "parsing",
+     "status": "pass",
+     "detail": "100% of the document's words were extracted as text. (rendered for this analysis with the export renderer)"
+    },
+    {
+     "id": "docx_text",
+     "label": "DOCX text extraction",
+     "group": "parsing",
+     "status": "pass",
+     "detail": "100% of the document's words are present as editable text. (rendered for this analysis with the export renderer)"
+    },
+    {
+     "id": "reading_order",
+     "label": "Reading order",
+     "group": "parsing",
+     "status": "pass",
+     "detail": "Sections extract in the intended order. (rendered for this analysis with the export renderer)"
+    },
+    {
+     "id": "pdf_contact",
+     "label": "Contact details readable",
+     "group": "parsing",
+     "status": "pass",
+     "detail": "Email and phone extract as text. (rendered for this analysis with the export renderer)"
+    },
+    {
+     "id": "ligatures",
+     "label": "Character encoding",
+     "group": "parsing",
+     "status": "pass",
+     "detail": "Characters extract cleanly. (rendered for this analysis with the export renderer)"
+    },
+    {
+     "id": "pdf_cross_check",
+     "label": "Independent PDF cross-check",
+     "group": "parsing",
+     "status": "pass",
+     "detail": "Both pdf.js (100%) and native PDF parser (100%) agree. (rendered for this analysis with the export renderer)"
+    },
+    {
+     "id": "docx_cross_check",
+     "label": "Independent DOCX cross-check",
+     "group": "parsing",
+     "status": "pass",
+     "detail": "Both OOXML (100%) and mammoth (100%) extracted text cleanly. (rendered for this analysis with the export renderer)"
+    },
+    {
+     "id": "metadata",
+     "label": "File metadata",
+     "group": "parsing",
+     "status": "pass",
+     "detail": "No generation metadata. (rendered for this analysis with the export renderer)"
+    },
+    {
+     "id": "content_contact",
+     "label": "Contact information",
+     "group": "structure",
+     "status": "pass",
+     "detail": "Name, email, phone and location present."
+    },
+    {
+     "id": "content_headings",
+     "label": "Standard section headings",
+     "group": "structure",
+     "status": "pass",
+     "detail": "Standard headings: summary, education, experience, projects, skills, awards."
+    },
+    {
+     "id": "content_order",
+     "label": "Section order",
+     "group": "structure",
+     "status": "pass",
+     "detail": "Each section appears once."
+    },
+    {
+     "id": "content_structure",
+     "label": "Document structure",
+     "group": "structure",
+     "status": "pass",
+     "detail": "Every entry has a title, dates and content."
+    },
+    {
+     "id": "content_formatting",
+     "label": "Formatting risks",
+     "group": "structure",
+     "status": "pass",
+     "detail": "Plain text, standard characters, no placeholders."
+    },
+    {
+     "id": "content_branding",
+     "label": "No tool or AI references",
+     "group": "structure",
+     "status": "pass",
+     "detail": "None found."
+    },
+    {
+     "id": "employment_titles",
+     "group": "recognition",
+     "label": "Employment titles",
+     "status": "pass",
+     "detail": "3 of 3 job titles recognized in the text extracted from the file."
+    },
+    {
+     "id": "employers",
+     "group": "recognition",
+     "label": "Employers",
+     "status": "pass",
+     "detail": "3 of 3 employers found in the text extracted from the file."
+    },
+    {
+     "id": "employment_dates",
+     "group": "recognition",
+     "label": "Employment dates",
+     "status": "pass",
+     "detail": "3 of 3 roles have a date range a parser can read."
+    },
+    {
+     "id": "education",
+     "group": "recognition",
+     "label": "Education",
+     "status": "pass",
+     "detail": "2 education entries recognized."
+    },
+    {
+     "id": "skills_section",
+     "group": "recognition",
+     "label": "Skills section",
+     "status": "pass",
+     "detail": "A skills section is present."
+    }
+   ],
+   "mandatory": [
+    {
+     "id": "r-6f9d2a859b",
+     "text": "Python and SQL",
+     "importance": "required",
+     "kind": "skill",
+     "claimedWithoutEvidence": false,
+     "resumeEvidence": [
+      "Computer engineering student with co-op experience building Python ETL and data APIs for utility meter readings. Developed SQL extraction queries and a pandas feature pipeline in a course project and deployed data services to AWS ECS during",
+      "Software Developer Co-op | Prairie Grid Analytics | Python, FastAPI, PostgreSQL, Docker, GitHub Actions, AWS | Calgary, AB | Jan. 2024 – Aug. 2024",
+      "Wrote a Python ETL job that validated and loaded 2 million daily meter readings and flagged malformed rows for review"
+     ],
+     "masterEvidence": [],
+     "explanation": "Shown in the résumé.",
+     "confidence": 1,
+     "status": "satisfied"
+    },
+    {
+     "id": "r-e08d4ded00",
+     "text": "Airflow or Dagster",
+     "importance": "required",
+     "kind": "skill",
+     "claimedWithoutEvidence": false,
+     "resumeEvidence": [],
+     "masterEvidence": [],
+     "explanation": "Missing: Apache Airflow.",
+     "confidence": 0.9,
+     "status": "unsupported"
+    }
+   ],
+   "preferred": [
+    {
+     "id": "r-0b243ae12a",
+     "text": "AWS",
+     "importance": "preferred",
+     "kind": "skill",
+     "claimedWithoutEvidence": false,
+     "resumeEvidence": [
+      "Computer engineering student with co-op experience building Python ETL and data APIs for utility meter readings. Developed SQL extraction queries and a pandas feature pipeline in a course project and deployed data services to AWS ECS during",
+      "Software Developer Co-op | Prairie Grid Analytics | Python, FastAPI, PostgreSQL, Docker, GitHub Actions, AWS | Calgary, AB | Jan. 2024 – Aug. 2024",
+      "Deployed data services to AWS ECS with S3-backed exports and CloudWatch alarms and wrote the team's on-call runbook"
+     ],
+     "masterEvidence": [],
+     "explanation": "Shown in the résumé.",
+     "confidence": 1,
+     "status": "satisfied"
+    }
+   ],
+   "eligibility": [],
+   "missingSupported": [],
+   "genuineGaps": [
+    {
+     "id": "r-e08d4ded00",
+     "text": "Airflow or Dagster",
+     "importance": "required",
+     "kind": "skill",
+     "claimedWithoutEvidence": false,
+     "resumeEvidence": [],
+     "masterEvidence": [],
+     "explanation": "Missing: Apache Airflow.",
+     "confidence": 0.9,
+     "status": "unsupported"
+    }
+   ],
+   "formattingRisks": [
+    "Heavy repetition of postgresql (repetition adds no credit and reads as keyword stuffing)."
+   ],
+   "keywords": {
+    "matched": [
+     "Python",
+     "SQL",
+     "Amazon Web Services"
+    ],
+    "missing": [
+     "Apache Airflow"
+    ],
+    "unsupported": []
+   },
+   "findings": [
+    {
+     "id": "ats-repetition",
+     "severity": "low",
+     "area": "skills",
+     "title": "Repeated keywords",
+     "detail": "Heavy repetition of postgresql (repetition adds no credit and reads as keyword stuffing).",
+     "action": "Name each skill where it is demonstrated once or twice; remove repeats."
+    }
+   ],
+   "confidence": "high",
+   "basis": "rendered_file",
+   "unavailable": [],
+   "versions": {
+    "documentHash": "f16989a89294a2e543c904323d813649741fbf6eb1d2352417dfdff377479fe7",
+    "jobHash": "hash-m12-h-data",
+    "rubric": "ats-compat-v1",
+    "engine": "2.2"
+   },
+   "note": "Local ATS compatibility assessment: machine readability of this file and how well it shows the posting's qualifications with your verified evidence. It is not any employer's ATS result and does not predict screening outcomes."
+  },
+  "hiring": {
+   "rubric": {
+    "id": "hiring-review-v2",
+    "version": 2
+   },
+   "score": 75,
+   "categories": {
+    "technical_depth": {
+     "level": 4,
+     "score": 80,
+     "weight": 15,
+     "label": "Technical depth",
+     "rationale": "The SQL bullet names the optimization methods, and the ETL bullet shows validation at scale. Pipeline scheduling, recovery, and data model decisions are largely invisible.",
+     "locators": [
+      "X2.1",
+      "X2.2",
+      "X2.3",
+      "X5.1"
+     ]
+    },
+    "ownership_judgment": {
+     "level": 4,
+     "score": 80,
+     "weight": 10,
+     "label": "Ownership and engineering judgment",
+     "rationale": "Personal contributions are clear. Flagging malformed records, choosing indexes and materialized views, and replaying recorded traffic for regression testing show engineering judgment appropriate to a co-op.",
+     "locators": [
+      "X2.1",
+      "X2.2",
+      "X3.1"
+     ]
+    },
+    "impact": {
+     "level": 4,
+     "score": 80,
+     "weight": 15,
+     "label": "Achievement and impact",
+     "rationale": "The strongest bullets quantify throughput, latency, database reads, or regressions caught. The résumé distinguishes bench results and course-project metrics from employer work.",
+     "locators": [
+      "X2.1",
+      "X2.2",
+      "X2.5",
+      "X3.1",
+      "X3.2",
+      "X5.2"
+     ]
+    },
+    "role_relevance": {
+     "level": 3,
+     "score": 60,
+     "weight": 15,
+     "label": "Role relevance",
+     "rationale": "Python ETL, SQL performance work, and preferred AWS experience are prominent. The résumé does not show Airflow or Dagster, a stated requirement.",
+     "locators": [
+      "SUMMARY",
+      "X2.1",
+      "X2.2",
+      "X2.3",
+      "SKILLS"
+     ]
+    },
+    "writing_quality": {
+     "level": 4,
+     "score": 80,
+     "weight": 10,
+     "label": "Specificity and writing quality",
+     "rationale": "Bullets use direct verbs and name concrete systems, methods, and results. The summary repeats lower-priority course detail, and PostgreSQL recurs across tech lists, bullets, and skills.",
+     "locators": [
+      "SUMMARY",
+      "X2.2",
+      "X2.4",
+      "X5.1",
+      "X6.1",
+      "SKILLS"
+     ]
+    },
+    "prioritization": {
+     "level": 3,
+     "score": 60,
+     "weight": 10,
+     "label": "Content prioritization",
+     "rationale": "The utility co-op and its strongest bullets lead Experience. The summary gives course work space that could highlight professional SQL tuning, and the telemetry dashboard gives UI details a separate bullet.",
+     "locators": [
+      "SUMMARY",
+      "X2",
+      "X5.1",
+      "X6.2"
+     ]
+    },
+    "credibility": {
+     "level": 4,
+     "score": 80,
+     "weight": 10,
+     "label": "Credibility and authenticity",
+     "rationale": "The résumé ties claims to specific work and preserves the distinction between AWS deployment, bench tests, and a course project. The cache result retains its approximate qualifier.",
+     "locators": [
+      "X2.3",
+      "X2.5",
+      "X3.2",
+      "X5",
+      "X5.2"
+     ]
+    },
+    "information_density": {
+     "level": 4,
+     "score": 80,
+     "weight": 5,
+     "label": "Information density",
+     "rationale": "The rendered page uses about 94% of its usable height, and the bullets are generally compact and specific. Summary overlap and repeated stack mentions are the main opportunities to recover space.",
+     "locators": [
+      "SUMMARY",
+      "X2",
+      "X5.1",
+      "X6",
+      "SKILLS"
+     ]
+    },
+    "differentiation": {
+     "level": 4,
+     "score": 80,
+     "weight": 5,
+     "label": "Differentiation",
+     "rationale": "Handling 2 million daily meter readings and cutting p95 dashboard load time from 4.2 s to 0.9 s are prominent, specific accomplishments for a co-op applicant.",
+     "locators": [
+      "X2.1",
+      "X2.2"
+     ]
+    },
+    "visual_presentation": {
+     "level": 4,
+     "score": 80,
+     "weight": 5,
+     "label": "Visual presentation",
+     "rationale": "The measured PDF meets the one-page target at about 94% usable height. The single-column format, standard headings, and compact bullet lengths support skimming.",
+     "locators": [
+      "SUMMARY",
+      "X2",
+      "X5",
+      "SKILLS"
+     ]
+    }
+   },
+   "assessment": "Riley shows practical data engineering experience at co-op level, with Python ETL at meaningful scale, measurable SQL tuning, and AWS deployment experience. The utility co-op gives me enough technical substance for an interview if the team can flex on orchestration tooling. Airflow or Dagster is required and unshown, so a strict screen may stop the application. I would probe how the ETL job was scheduled and recovered after failures.",
+   "strengths": [
+    {
+     "point": "The Python ETL bullet establishes both scale and data quality by naming the volume processed and how malformed records were handled.",
+     "locators": [
+      "X2.1"
+     ]
+    },
+    {
+     "point": "The SQL tuning bullet connects concrete database techniques to a measured p95 result.",
+     "locators": [
+      "X2.2"
+     ]
+    },
+    {
+     "point": "AWS deployment, alarms, and a runbook show operational work beyond building data APIs.",
+     "locators": [
+      "X2.3",
+      "X2.4"
+     ]
+    },
+    {
+     "point": "The course project pairs a baseline comparison with a specific explanation of false positives.",
+     "locators": [
+      "X5.2",
+      "X5.3"
+     ]
+    }
+   ],
+   "weaknesses": [
+    {
+     "point": "The résumé shows neither Airflow nor Dagster, leaving an explicit mandatory qualification unmet on the page.",
+     "severity": "critical",
+     "locators": [
+      "X2.1",
+      "X5.1",
+      "SKILLS"
+     ]
+    },
+    {
+     "point": "The ETL bullet establishes volume and validation, but leaves scheduling, retries, and recovery unclear. AWS alarms and a service runbook do not establish how the ETL job itself operated.",
+     "severity": "major",
+     "locators": [
+      "X2.1",
+      "X2.3"
+     ]
+    },
+    {
+     "point": "The summary repeats the course project's SQL extraction and pandas feature work while omitting the stronger professional SQL performance result.",
+     "severity": "minor",
+     "locators": [
+      "SUMMARY",
+      "X2.2",
+      "X5.1"
+     ]
+    },
+    {
+     "point": "PostgreSQL appears in skills, entry stacks, and several bullets. Some mentions identify the system under discussion, while others duplicate adjacent information.",
+     "severity": "minor",
+     "locators": [
+      "X2",
+      "X2.2",
+      "X2.4",
+      "X6",
+      "X6.1",
+      "SKILLS"
+     ]
+    },
+    {
+     "point": "The telemetry dashboard spends a full bullet on UI and replay details even though its ingestion API and integration tests are the more relevant project evidence.",
+     "severity": "minor",
+     "locators": [
+      "X6.1",
+      "X6.2"
+     ]
+    }
+   ],
+   "underrepresented": [
+    {
+     "point": "The AWS deployment bullet says Riley wrote the team's on-call runbook, but leaves out that the team used it.",
+     "evidence": [
+      {
+       "id": "m12-be-4",
+       "text": "Deployed the services to AWS ECS with S3-backed exports and CloudWatch alarms; wrote the on-call runbook used by the team"
+      }
+     ]
+    },
+    {
+     "point": "The omitted rocketry work includes a Python ground-station decoder and a telemetry link that streamed altitude and state data at 10 Hz during launches.",
+     "evidence": [
+      {
+       "id": "exp:22222222-0000-0000-0000-000000000004",
+       "text": "Avionics Lead — Polytechnic Rocketry Team"
+      },
+      {
+       "id": "m12-rk-3",
+       "text": "Built a LoRa telemetry link and Python ground-station decoder that streamed altitude and state data at 10 Hz during launches"
+      }
+     ]
+    }
+   ],
+   "prioritization": [],
+   "writing": [],
+   "technical": [],
+   "uncertainty": "The rendered measurements support the page-fit and density scores. Without the page image, I could not judge typography, alignment, or visual hierarchy directly. The evidence does not establish ETL scheduling or recovery mechanisms, or familiarity with preferred dbt.",
+   "visualBasis": "layout_metrics_measured"
+  },
+  "layout": {
+   "pages": 1,
+   "pagesBasis": "measured",
+   "pageTarget": 1,
+   "fillOfLastPage": 0.94,
+   "fillBasis": "measured",
+   "targetFill": 0.941,
+   "fillStatus": "within_target",
+   "fillRange": {
+    "min": 0.85,
+    "max": 0.97
+   },
+   "freeLines": 3,
+   "bottomWhitespacePt": 43.3,
+   "perPage": [
+    0.941
+   ],
+   "orphanedHeadings": [],
+   "clippedItems": 0,
+   "overlappingItems": 0,
+   "spillLines": null,
+   "bullets": 15,
+   "longBullets": 0,
+   "avgBulletChars": 112,
+   "entries": 6,
+   "skillsItems": 13,
+   "template": "jakes",
+   "wrappedBullets": 0
+  },
+  "recommendations": [
+   {
+    "engines": [
+     "hiring"
+    ],
+    "title": "Verify how the meter-reading ETL job ran and recovered",
+    "issueType": "missing_context",
+    "priority": "high",
+    "explanation": "X2.1 is the closest match to the role, but it stops at throughput and validation. If Riley personally worked on scheduling or recovery, a concrete detail would help the reviewer judge pipeline reliability. The supplied evidence leaves the Airflow or Dagster requirement unmet.",
+    "operations": [],
+    "action": "Confirm what triggered the Prairie Grid ETL job and what happened after a failed or partial run. Identify any scheduling, retry, or recovery behavior you personally implemented and can substantiate.",
+    "evidence": [],
+    "improves": [
+     "technical_depth",
+     "ownership_judgment",
+     "role_relevance"
+    ],
+    "tradeoffs": null,
+    "confirmations": [],
+    "id": "rec-dfb433b7b8f9ff",
+    "documentId": "m12-h-data-sol",
+    "documentVersion": 1,
+    "jobHash": "hash-m12-h-data",
+    "preview": [],
+    "section": "Whole résumé",
+    "spaceImpactLines": null,
+    "guardIssues": [],
+    "autoApplicable": false,
+    "dependsOn": [],
+    "conflictsWith": []
+   },
+   {
+    "engines": [
+     "hiring"
+    ],
+    "title": "Lead the summary with professional ETL, SQL tuning, and AWS",
+    "issueType": "section_order",
+    "priority": "high",
+    "explanation": "The summary spends a sentence repeating course-project details. A shorter opening makes the professional ETL, SQL, and AWS experience visible on the first scan and leaves the measured results in the experience bullets.",
+    "operations": [
+     {
+      "op": "replace_summary",
+      "text": "Computer engineering co-op student with experience building Python ETL for utility meter data, tuning SQL reporting queries, and deploying data services on AWS.",
+      "sourceIds": [
+       "exp:22222222-0000-0000-0000-000000000010",
+       "m12-be-6",
+       "m12-be-2",
+       "m12-be-4"
+      ]
+     }
+    ],
+    "action": null,
+    "evidence": [
+     {
+      "id": "exp:22222222-0000-0000-0000-000000000010",
+      "text": "BSc Computer Engineering — Example Polytechnic University"
+     },
+     {
+      "id": "m12-be-6",
+      "text": "Wrote a Python ETL job that validated and loaded 2 million daily meter readings, flagging malformed rows for review"
+     },
+     {
+      "id": "m12-be-2",
+      "text": "Rewrote slow reporting queries with composite indexes and materialized views, cutting the p95 dashboard load time from 4.2 s to 0.9 s"
+     },
+     {
+      "id": "m12-be-4",
+      "text": "Deployed the services to AWS ECS with S3-backed exports and CloudWatch alarms; wrote the on-call runbook used by the team"
+     }
+    ],
+    "improves": [
+     "prioritization",
+     "role_relevance",
+     "information_density"
+    ],
+    "tradeoffs": null,
+    "confirmations": [],
+    "id": "rec-d32aa83a95387c",
+    "documentId": "m12-h-data-sol",
+    "documentVersion": 1,
+    "jobHash": "hash-m12-h-data",
+    "preview": [
+     {
+      "label": "Rewrite summary",
+      "before": [
+       "Computer engineering student with co-op experience building Python ETL and data APIs for utility meter readings. Developed SQL extraction queries and a pandas feature pipeline in a course project and deployed data services to AWS ECS during a co-op."
+      ],
+      "after": [
+       "Computer engineering co-op student with experience building Python ETL for utility meter data, tuning SQL reporting queries, and deploying data services on AWS."
+      ]
+     }
+    ],
+    "section": "Summary",
+    "spaceImpactLines": -1,
+    "guardIssues": [],
+    "autoApplicable": true,
+    "dependsOn": [],
+    "conflictsWith": []
+   },
+   {
+    "engines": [
+     "hiring",
+     "ats"
+    ],
+    "title": "Trim repeated PostgreSQL mentions and tighten the dashboard entry",
+    "issueType": "repetition",
+    "priority": "medium",
+    "explanation": "Use the reporting bullet to connect SQL to a measured result and keep the portal bullet focused on the API. Consolidate the dashboard around ingestion, testing, and replay. PostgreSQL remains visible in the entry stacks and skills.",
+    "operations": [
+     {
+      "op": "replace_bullet",
+      "bulletId": "b-a3e9e8c7",
+      "text": "Rewrote SQL reporting queries and used composite indexes and materialized views, cutting p95 dashboard load time from 4.2 s to 0.9 s",
+      "sourceIds": [
+       "m12-be-2",
+       "exp:22222222-0000-0000-0000-000000000002"
+      ]
+     },
+     {
+      "op": "replace_bullet",
+      "bulletId": "b-82e31194",
+      "text": "Built paginated FastAPI services with role-based access to meter readings for 3 customer portals",
+      "sourceIds": [
+       "m12-be-1"
+      ]
+     },
+     {
+      "op": "merge_bullets",
+      "bulletIds": [
+       "b-a631be5c",
+       "b-e941d873"
+      ],
+      "text": "Built a Node.js API to ingest and store parsed flight logs, added Jest integration tests, and built a React dashboard to replay logs over WebSockets",
+      "sourceIds": [
+       "m12-wd-2",
+       "m12-wd-1"
+      ]
+     }
+    ],
+    "action": null,
+    "evidence": [
+     {
+      "id": "m12-be-2",
+      "text": "Rewrote slow reporting queries with composite indexes and materialized views, cutting the p95 dashboard load time from 4.2 s to 0.9 s"
+     },
+     {
+      "id": "exp:22222222-0000-0000-0000-000000000002",
+      "text": "Software Developer Co-op — Prairie Grid Analytics"
+     },
+     {
+      "id": "m12-be-1",
+      "text": "Built FastAPI services exposing meter-reading data from PostgreSQL, with pagination and role-based access for 3 customer portals"
+     },
+     {
+      "id": "m12-wd-2",
+      "text": "Wrote a Node.js ingestion API storing parsed logs in PostgreSQL, with integration tests in Jest"
+     },
+     {
+      "id": "m12-wd-1",
+      "text": "Built a React and TypeScript dashboard that replays flight logs over WebSockets with synchronized charts and event markers"
+     }
+    ],
+    "improves": [
+     "ats-repetition",
+     "writing_quality",
+     "prioritization",
+     "information_density"
+    ],
+    "tradeoffs": "The dashboard loses chart and event-marker detail while retaining its ingestion, testing, and replay work.",
+    "confirmations": [],
+    "id": "rec-c166167d67a043",
+    "documentId": "m12-h-data-sol",
+    "documentVersion": 1,
+    "jobHash": "hash-m12-h-data",
+    "preview": [
+     {
+      "label": "Rewrite bullet",
+      "before": [
+       "Optimized PostgreSQL reporting queries with composite indexes and materialized views, cutting p95 dashboard load time from 4.2 s to 0.9 s"
+      ],
+      "after": [
+       "Rewrote SQL reporting queries and used composite indexes and materialized views, cutting p95 dashboard load time from 4.2 s to 0.9 s"
+      ]
+     },
+     {
+      "label": "Rewrite bullet",
+      "before": [
+       "Built paginated FastAPI services with role-based access to PostgreSQL meter readings for 3 customer portals"
+      ],
+      "after": [
+       "Built paginated FastAPI services with role-based access to meter readings for 3 customer portals"
+      ]
+     },
+     {
+      "label": "Merge bullets",
+      "before": [
+       "Wrote a Node.js ingestion API that stored parsed flight logs in PostgreSQL, with integration tests in Jest",
+       "Built a React and TypeScript dashboard that replays flight logs over WebSockets with synchronized charts and event markers"
+      ],
+      "after": [
+       "Built a Node.js API to ingest and store parsed flight logs, added Jest integration tests, and built a React dashboard to replay logs over WebSockets"
+      ]
+     }
+    ],
+    "section": "Software Developer Co-op",
+    "spaceImpactLines": -1,
+    "guardIssues": [],
+    "autoApplicable": true,
+    "dependsOn": [],
+    "conflictsWith": []
+   },
+   {
+    "engines": [
+     "hiring"
+    ],
+    "title": "Show that the team used the AWS on-call runbook",
+    "issueType": "underrepresented_achievement",
+    "priority": "medium",
+    "explanation": "The current bullet shows that Riley wrote documentation. Stating that the team used the runbook gives the AWS deployment bullet a concrete operational outcome.",
+    "operations": [
+     {
+      "op": "replace_bullet",
+      "bulletId": "b-a88a3c21",
+      "text": "Deployed data services to AWS ECS with S3-backed exports and CloudWatch alarms. Wrote the on-call runbook used by the team",
+      "sourceIds": [
+       "m12-be-4"
+      ]
+     }
+    ],
+    "action": null,
+    "evidence": [
+     {
+      "id": "m12-be-4",
+      "text": "Deployed the services to AWS ECS with S3-backed exports and CloudWatch alarms; wrote the on-call runbook used by the team"
+     }
+    ],
+    "improves": [
+     "impact",
+     "ownership_judgment",
+     "role_relevance"
+    ],
+    "tradeoffs": null,
+    "confirmations": [],
+    "id": "rec-7964bbe856002e",
+    "documentId": "m12-h-data-sol",
+    "documentVersion": 1,
+    "jobHash": "hash-m12-h-data",
+    "preview": [
+     {
+      "label": "Rewrite bullet",
+      "before": [
+       "Deployed data services to AWS ECS with S3-backed exports and CloudWatch alarms and wrote the team's on-call runbook"
+      ],
+      "after": [
+       "Deployed data services to AWS ECS with S3-backed exports and CloudWatch alarms. Wrote the on-call runbook used by the team"
+      ]
+     }
+    ],
+    "section": "Software Developer Co-op",
+    "spaceImpactLines": 0,
+    "guardIssues": [],
+    "autoApplicable": true,
+    "dependsOn": [],
+    "conflictsWith": []
+   }
+  ],
+  "dropped": [],
+  "factual": {
+   "blocking": 0,
+   "warnings": 0
+  },
+  "interpretation": {
+   "roleFamily": "data",
+   "seniority": "coop",
+   "hash": "dda9369c8082a0af14a7cab5"
+  },
+  "usage": {
+   "provider": "codex",
+   "model": "gpt-6.2-sol",
+   "effort": "medium",
+   "mode": "professional",
+   "inputTokens": 17402,
+   "cachedInputTokens": 0,
+   "outputTokens": 4903,
+   "reasoningTokens": 1145,
+   "durationMs": 78476,
+   "calls": 1,
+   "retries": 0,
+   "costUsd": 0,
+   "costNote": "Runs on your ChatGPT plan through Codex; no per-call charge.",
+   "cache": "miss"
+  },
+  "model": {
+   "provider": "codex",
+   "model": "gpt-6.2-sol",
+   "effort": "medium",
+   "label": "gpt-6.2-sol (medium)"
+  },
+  "createdAt": "2026-12-05T01:54:34.445Z"
+ }
+}

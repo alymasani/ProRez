@@ -1,14 +1,19 @@
 "use client";
 
 import { createContext, useContext, useState, useTransition, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
 import { Check } from "lucide-react";
 import { setTemplateAction } from "@/app/jobs/[jobId]/apply/actions";
-import type { TemplateId } from "@/lib/studio/render";
+import { defaultFormat, describeFormat, formatKey, type FormatSettings, type TemplateId } from "@/lib/studio/format";
 import { PagePreview } from "./page-preview";
 
 export interface TemplateOption { id: TemplateId; label: string; description: string }
 
-const Ctx = createContext<{ template: TemplateId; options: readonly TemplateOption[]; choose: (t: TemplateId) => void; saving: boolean; error: string | null } | null>(null);
+type Density = FormatSettings["density"];
+const Ctx = createContext<{
+  template: TemplateId; density: Density; options: readonly TemplateOption[]; choose: (t: TemplateId) => void; setDensity: (d: Density) => void;
+  makeDefault: () => void; saving: boolean; error: string | null; writable: boolean;
+} | null>(null);
 
 function useTemplate() {
   const c = useContext(Ctx);
@@ -17,29 +22,36 @@ function useTemplate() {
 }
 
 /**
- * The chosen document template, shared by the résumé and cover-letter tabs.
- * Every template's preview is already on the page, so switching is instant;
- * the choice is saved in the background and used for the next export.
+ * This application's format (template + density), shared by the résumé and cover-letter tabs.
+ * Every template's preview is already on the page, so switching is instant; the choice is
+ * saved for this application in the background (no content change, no AI call). Approved
+ * versions keep the format they were approved with.
  */
-export function TemplateProvider({ initial, options, writable, children }: { initial: TemplateId; options: readonly TemplateOption[]; writable: boolean; children: ReactNode }) {
+export function TemplateProvider({ initial, initialDensity = "standard", applicationId, options, writable, children }: { initial: TemplateId; initialDensity?: Density; applicationId?: string; options: readonly TemplateOption[]; writable: boolean; children: ReactNode }) {
+  const router = useRouter();
   const [template, setTemplate] = useState(initial);
+  const [density, setDensityState] = useState<Density>(initialDensity);
   const [saving, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const choose = (t: TemplateId) => {
-    setTemplate(t);
+  const save = (t: TemplateId, d: Density, opts: { makeDefault?: boolean; refresh?: boolean } = {}) => {
     setError(null);
     if (!writable) return;
     start(async () => {
-      const r = await setTemplateAction(t);
+      const r = await setTemplateAction(t, { applicationId, density: d, makeDefault: opts.makeDefault });
       if (!r.ok) setError(r.message);
+      // Density changes the rendered previews (server-rendered); template previews are already on the page.
+      else if (opts.refresh) router.refresh();
     });
   };
-  return <Ctx.Provider value={{ template, options, choose, saving, error }}>{children}</Ctx.Provider>;
+  const choose = (t: TemplateId) => { setTemplate(t); save(t, density); };
+  const setDensity = (d: Density) => { setDensityState(d); save(template, d, { refresh: true }); };
+  const makeDefault = () => save(template, density, { makeDefault: true });
+  return <Ctx.Provider value={{ template, density, options, choose, setDensity, makeDefault, saving, error, writable }}>{children}</Ctx.Provider>;
 }
 
 /** Template choice with a thumbnail of the owner's own résumé in each style. */
 export function TemplatePicker({ thumbnails, columns = 2 }: { thumbnails: Record<TemplateId, string>; columns?: 2 | 3 | 5 }) {
-  const { template, options, choose, saving, error } = useTemplate();
+  const { template, density, options, choose, setDensity, makeDefault, saving, error, writable } = useTemplate();
   const gridCols = columns === 5 ? "grid-cols-2 sm:grid-cols-3 lg:grid-cols-5" : columns === 3 ? "grid-cols-2 sm:grid-cols-3" : "grid-cols-2";
   return (
     <fieldset className="surface-card min-w-0 rounded-lg border border-border bg-card p-3.5">
@@ -50,10 +62,26 @@ export function TemplatePicker({ thumbnails, columns = 2 }: { thumbnails: Record
             Template
           </span>
           <span className="text-xs text-muted-foreground">
-            Used for the preview, the PDF and Word files, and your cover letter.{saving ? " Saving…" : ""}
+            For this application: the preview, the PDF and Word files, and your cover letter. Approved versions keep the format they were approved with.{saving ? " Saving…" : ""}
           </span>
         </div>
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <span role="radiogroup" aria-label="Text density" className="inline-flex overflow-hidden rounded-md border border-border">
+            {(["standard", "compact"] as const).map((d) => (
+              <button key={d} type="button" role="radio" aria-checked={density === d} disabled={!writable} onClick={() => setDensity(d)}
+                className={`px-2 py-0.5 ${density === d ? "bg-primary text-primary-foreground" : "bg-card text-muted-foreground hover:text-foreground"}`}>
+                {d === "standard" ? "Standard" : "Compact"}
+              </button>
+            ))}
+          </span>
+          {writable ? (
+            <button type="button" onClick={makeDefault} className="text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">
+              Use for new applications
+            </button>
+          ) : null}
+        </div>
       </div>
+      {density === "compact" ? <p className="mt-1.5 text-xs text-muted-foreground">Compact density: text and spacing about 6% smaller. Shown in the preview and recorded with each approval and export.</p> : null}
       {error ? <p role="alert" className="mt-1.5 text-xs text-destructive">{error}</p> : null}
       <div
         role="radiogroup"
@@ -134,10 +162,29 @@ export function TemplatedPreview({
   return <PagePreview html={previews[template]} title={title} pageLimit={pageLimit} templateLabel={label} unsaved={unsaved} overflowAction={overflowAction} />;
 }
 
-/** Sends the chosen template with a form (export). */
+/** Sends the chosen template and density with a form (fit to page). */
 export function TemplateInput() {
-  const { template } = useTemplate();
-  return <input type="hidden" name="template" value={template} />;
+  const { template, density } = useTemplate();
+  return <><input type="hidden" name="template" value={template} /><input type="hidden" name="density" value={density} /></>;
+}
+
+/**
+ * Export format for an approved version: its approval snapshot by default. When the
+ * application's current format differs, the owner can explicitly export with it instead.
+ */
+export function ExportFormatChoice({ approved }: { approved: FormatSettings }) {
+  const { template, density, options } = useTemplate();
+  const current: FormatSettings = { ...defaultFormat(template), density };
+  const label = (f: FormatSettings) => `${options.find((o) => o.id === f.template)?.label ?? f.template}${describeFormat(f) ? ` (${describeFormat(f)})` : ""}`;
+  if (formatKey(current) === formatKey(approved)) return <p className="text-xs text-muted-foreground">Format: {label(approved)}, as approved.</p>;
+  return (
+    <div className="space-y-1 text-xs text-muted-foreground">
+      <p>Approved format: <span className="font-medium text-foreground">{label(approved)}</span>. Current format: {label(current)}.</p>
+      <label className="flex items-center gap-2">
+        <input type="checkbox" name="useCurrentFormat" value="1" className="accent-primary" /> Export with the current format instead (content unchanged; recorded on the files)
+      </label>
+    </div>
+  );
 }
 
 export function TemplateName() {
@@ -145,18 +192,19 @@ export function TemplateName() {
   return <>{options.find((o) => o.id === template)?.label}</>;
 }
 
-/** Shows the files already exported in the chosen template, or the export form when there are none. */
-export function TemplateFiles({ files, form }: { files: { id: string; template: string | null; node: ReactNode }[]; form: ReactNode }) {
-  const { template } = useTemplate();
-  const mine = files.filter((f) => (f.template ?? "legacy") === template);
-  const others = files.filter((f) => (f.template ?? "legacy") !== template);
+/** Shows the files already exported in the approved or current format, or the export form when there are none. */
+export function TemplateFiles({ files, form, approved }: { files: { id: string; formatKey: string | null; node: ReactNode }[]; form: ReactNode; approved?: FormatSettings }) {
+  const { template, density } = useTemplate();
+  const keys = new Set([formatKey({ ...defaultFormat(template), density }), ...(approved ? [formatKey(approved)] : [])]);
+  const mine = files.filter((f) => f.formatKey && keys.has(f.formatKey));
+  const others = files.filter((f) => !(f.formatKey && keys.has(f.formatKey)));
   return (
     <>
       {mine.length ? <ul className="space-y-1.5 text-xs">{mine.map((f) => <li key={f.id}>{f.node}</li>)}</ul> : form}
       {others.length ? (
         <details className="text-xs">
           <summary className="cursor-pointer font-medium text-muted-foreground hover:text-foreground">
-            Files in other templates ({others.length})
+            Files in other formats ({others.length})
           </summary>
           <ul className="mt-1.5 space-y-1">{others.map((f) => <li key={f.id}>{f.node}</li>)}</ul>
         </details>

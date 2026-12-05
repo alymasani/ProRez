@@ -1,0 +1,294 @@
+{
+ "ok": true,
+ "posting": "m12-devops",
+ "writer": "gpt-6.2-sol (medium)",
+ "pipeline": "pre-m12@4d2482c",
+ "promptVersion": "resume-generate-v1",
+ "content": {
+  "kind": "resume",
+  "header": {
+   "name": "Riley Chen",
+   "headline": "Computer Engineering Student",
+   "email": "riley.chen@example.com",
+   "phone": "+1 587 555 0199",
+   "location": "Calgary, AB",
+   "links": [
+    {
+     "label": "GitHub",
+     "url": "https://github.com/rileychen-example"
+    }
+   ]
+  },
+  "summary": {
+   "text": "Computer engineering co-op student with platform team experience deploying services to AWS ECS and automating tests with GitHub Actions. Operated a Linux Kubernetes homelab with Helm-managed services, Prometheus metrics, and Grafana dashboards.",
+   "sourceIds": [
+    "exp:22222222-0000-0000-0000-000000000010",
+    "exp:22222222-0000-0000-0000-000000000002",
+    "m12-be-3",
+    "m12-be-4",
+    "exp:22222222-0000-0000-0000-000000000007",
+    "m12-k8-1"
+   ],
+   "origin": "ai"
+  },
+  "skills": [
+   {
+    "group": "Cloud & Infrastructure",
+    "items": [
+     "Linux",
+     "Docker",
+     "Kubernetes",
+     "k3s",
+     "Helm",
+     "AWS",
+     "Amazon ECS",
+     "Amazon S3"
+    ]
+   },
+   {
+    "group": "CI/CD & Testing",
+    "items": [
+     "GitHub Actions",
+     "GitLab CI",
+     "pytest",
+     "cppcheck"
+    ]
+   },
+   {
+    "group": "Observability",
+    "items": [
+     "Prometheus",
+     "Grafana",
+     "Amazon CloudWatch"
+    ]
+   },
+   {
+    "group": "Languages & Scripting",
+    "items": [
+     "Bash",
+     "Python",
+     "Go",
+     "SQL"
+    ]
+   }
+  ],
+  "entries": [
+   {
+    "experienceId": "22222222-0000-0000-0000-000000000002",
+    "section": "experience",
+    "title": "Software Developer Co-op",
+    "organization": "Prairie Grid Analytics",
+    "location": "Calgary, AB",
+    "dates": "Jan. 2024 – Aug. 2024",
+    "technologies": "Python, FastAPI, PostgreSQL, Docker, GitHub Actions, AWS",
+    "bullets": [
+     {
+      "id": "b-4a02597e",
+      "text": "Containerized 4 services with Docker and used GitHub Actions to run unit and integration tests on every pull request",
+      "sourceIds": [
+       "m12-be-3"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-42611d79",
+      "text": "Deployed services to AWS ECS with S3-backed exports and CloudWatch alarms, and wrote the team's on-call runbook",
+      "sourceIds": [
+       "m12-be-4"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-5305084f",
+      "text": "Validated and loaded 2 million daily meter readings with a Python ETL job that flagged malformed rows for review",
+      "sourceIds": [
+       "m12-be-6"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-9b359636",
+      "text": "Cut p95 dashboard load time from 4.2 s to 0.9 s by rewriting reporting queries with composite indexes and materialized views",
+      "sourceIds": [
+       "m12-be-2"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-1cdd80ed",
+      "text": "Built FastAPI services that exposed PostgreSQL meter readings with pagination and role-based access for 3 customer portals",
+      "sourceIds": [
+       "m12-be-1"
+      ],
+      "origin": "ai"
+     }
+    ]
+   },
+   {
+    "experienceId": "22222222-0000-0000-0000-000000000001",
+    "section": "experience",
+    "title": "Firmware Engineering Intern",
+    "organization": "Northern Avionics Inc.",
+    "location": "Calgary, AB",
+    "dates": "May 2025 – Dec. 2025",
+    "technologies": "C, C++, STM32, FreeRTOS, CAN, SPI",
+    "bullets": [
+     {
+      "id": "b-87ed44ed",
+      "text": "Added cppcheck static analysis to the team's GitLab CI pipeline and reviewed 40+ merge requests",
+      "sourceIds": [
+       "m12-fw-6"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-a77ec1a5",
+      "text": "Built a pytest hardware-in-the-loop rig that flashed firmware builds and replayed recorded CAN traffic, catching 6 regressions before release",
+      "sourceIds": [
+       "m12-fw-3"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-a916a38b",
+      "text": "Implemented a CRC-checked dual-bank bootloader update path and documented recovery steps for the test team",
+      "sourceIds": [
+       "m12-fw-5"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-b6f67b60",
+      "text": "Wrote DMA-driven SPI and I2C drivers in C for STM32F4 boards under FreeRTOS, freeing about 18% of CPU time previously spent polling",
+      "sourceIds": [
+       "m12-fw-1"
+      ],
+      "origin": "ai"
+     }
+    ]
+   },
+   {
+    "experienceId": "22222222-0000-0000-0000-000000000003",
+    "section": "experience",
+    "title": "Teaching Assistant",
+    "organization": "Example Polytechnic University",
+    "location": "Calgary, AB",
+    "dates": "Sep. 2023 – Dec. 2023",
+    "technologies": "Java, C++",
+    "bullets": [
+     {
+      "id": "b-76e923af",
+      "text": "Led weekly labs for 35 students on trees, graphs, and hashing, and wrote autograder tests for 4 assignments",
+      "sourceIds": [
+       "m12-ta-1"
+      ],
+      "origin": "ai"
+     }
+    ]
+   },
+   {
+    "experienceId": "22222222-0000-0000-0000-000000000007",
+    "section": "projects",
+    "title": "Homelab Kubernetes Cluster",
+    "organization": "Personal project",
+    "location": "Calgary, AB",
+    "dates": "Oct. 2024 – Present",
+    "technologies": "Kubernetes, k3s, Helm, Prometheus, Grafana, Linux",
+    "bullets": [
+     {
+      "id": "b-b7f945ed",
+      "text": "Operated a 3-node k3s homelab cluster on Linux with Helm-managed services, Prometheus metrics, and Grafana dashboards",
+      "sourceIds": [
+       "m12-k8-1"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-10e77593",
+      "text": "Automated homelab image builds and rolling deployments with GitHub Actions and Bash scripts, including a rollback step",
+      "sourceIds": [
+       "exp:22222222-0000-0000-0000-000000000007",
+       "m12-k8-2"
+      ],
+      "origin": "ai"
+     }
+    ]
+   },
+   {
+    "experienceId": "22222222-0000-0000-0000-000000000008",
+    "section": "projects",
+    "title": "Replicated Key-Value Store",
+    "organization": "Distributed Systems course project",
+    "location": "Calgary, AB",
+    "dates": "Sep. 2025 – Dec. 2025",
+    "technologies": "Go, gRPC",
+    "bullets": [
+     {
+      "id": "b-147dc9d2",
+      "text": "Implemented Raft leader election and log replication in Go with gRPC, passing course tests for partitions and crashes",
+      "sourceIds": [
+       "m12-kv-1"
+      ],
+      "origin": "ai"
+     },
+     {
+      "id": "b-24b092dd",
+      "text": "Added snapshotting to bound log growth during a 50k-operation course soak test",
+      "sourceIds": [
+       "exp:22222222-0000-0000-0000-000000000008",
+       "m12-kv-2"
+      ],
+      "origin": "ai"
+     }
+    ]
+   },
+   {
+    "experienceId": "22222222-0000-0000-0000-000000000010",
+    "section": "education",
+    "title": "BSc Computer Engineering",
+    "organization": "Example Polytechnic University",
+    "location": "Calgary, AB",
+    "dates": "Sep. 2022 – Apr. 2027 (expected)",
+    "technologies": "",
+    "bullets": []
+   }
+  ],
+  "awards": [
+   "Dean's Honour List, Example Polytechnic University (2023, 2024)"
+  ],
+  "sectionOrder": [
+   "summary",
+   "education",
+   "experience",
+   "projects",
+   "skills",
+   "awards"
+  ],
+  "pageLimit": 1
+ },
+ "pages": {
+  "initial": 1,
+  "final": 1,
+  "target": 1,
+  "basis": "measured",
+  "condensed": false,
+  "unresolved": null
+ },
+ "usage": {
+  "provider": "codex",
+  "model": "gpt-6.2-sol",
+  "effort": "medium",
+  "mode": "professional",
+  "inputTokens": 15135,
+  "cachedInputTokens": 0,
+  "outputTokens": 1962,
+  "reasoningTokens": 249,
+  "durationMs": 37151,
+  "calls": 1,
+  "retries": 0,
+  "costUsd": 0,
+  "costNote": "Runs on your ChatGPT plan through Codex; no per-call charge.",
+  "cache": "miss"
+ },
+ "ms": 37152
+}

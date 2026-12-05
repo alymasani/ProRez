@@ -6,6 +6,7 @@
  * comes from lib/intelligence (contracts in docs/RESUME_INTELLIGENCE.md), so
  * this component can be replaced without touching the engines.
  */
+import type { ContextualQualification, ContextualReport } from "@/lib/intelligence/ats-context";
 import { useMemo, useState } from "react";
 import { AlertTriangle, CheckCircle2, ChevronDown, CircleDashed, Clock, XCircle } from "lucide-react";
 import { ActionForm } from "@/components/action-form";
@@ -18,6 +19,7 @@ import { applyRecommendations, describeOp } from "@/lib/intelligence/operations"
 import { QUALITY_MODES, QUALITY_MODE_LABEL, type QualityMode } from "@/lib/intelligence/config";
 import { SCORE_NOTE } from "@/lib/intelligence/scoring";
 import { Hidden } from "./bits";
+import { appliedMessage, VersionComparisonView } from "./version-comparison";
 
 export const tone = (score: number | null) =>
   score === null ? "text-muted-foreground stroke-muted-foreground/40" : score >= 80 ? "text-emerald-700 dark:text-emerald-400 stroke-emerald-500" : score >= 60 ? "text-amber-700 dark:text-amber-400 stroke-amber-500" : "text-rose-700 dark:text-rose-400 stroke-rose-500";
@@ -80,6 +82,7 @@ export function IntelligencePanel({ intel, content, applicationId, versionId, ve
   const review = intel.review;
   const shown = review ?? intel.stale?.result ?? null;
   const recs: Recommendation[] = useMemo(() => review?.recommendations ?? [], [review]);
+  const impacts = review?.impacts;
   const preview = useMemo(() => {
     if (!selected.length) return null;
     const r = applyRecommendations(content, recs, selected, { idFactory: (() => { let n = 0; return () => `preview-${n++}`; })() });
@@ -98,7 +101,9 @@ export function IntelligencePanel({ intel, content, applicationId, versionId, ve
             {review ? <span><Clock className="mr-0.5 inline size-3" aria-hidden="true" />{new Date(review.createdAt).toLocaleString()} · {review.model.label}{review.usage.cache === "hit" ? " · cached" : ""}</span> : null}
             {intel.stale ? <span>Last review {intel.stale.fromVersion ? `of v${intel.stale.fromVersion} ` : ""}is stale: {intel.stale.reason}.</span> : null}
           </p>
-          {intel.state === "failed" && intel.error ? <p role="alert" className="mt-1 text-[11px] text-rose-700 dark:text-rose-300">{intel.error}</p> : null}
+          {intel.autoReview ? <p role="status" className="mt-1 text-[11px] text-muted-foreground">Automatic review after {intel.autoReview.trigger.replace(/_/g, " ")} (queued {new Date(intel.autoReview.queuedAt).toLocaleTimeString()}). {intel.state === "running" ? "If it stays queued for several minutes, the background worker may be offline." : ""}</p> : null}
+          {!intel.autoReview ? <p className="mt-1 text-[10.5px] text-muted-foreground">Reviews run when you ask, and once automatically after each AI change you apply. Never on page load.</p> : null}
+          {intel.state === "failed" && intel.error ? <p role="alert" className="mt-1 text-[11px] text-rose-700 dark:text-rose-300">The review failed: {intel.error} Your document was saved and is unchanged; run the review again when ready.</p> : null}
         </div>
         <ActionForm action={studioAction} submit={intel.state === "current" ? "Re-run review" : "Run review"} successText="Queued. The review usually takes 1–3 minutes; it does not change your résumé." disabled={codexBlocked ? codexUnavailable! : intel.state === "running" ? "A review is already running." : false}>
           <Hidden values={{ intent: "intel_review", applicationId, artifactId: versionId }} />
@@ -113,10 +118,17 @@ export function IntelligencePanel({ intel, content, applicationId, versionId, ve
           <div className="flex items-baseline justify-between gap-2"><span className="font-medium">ATS Compatibility</span><span className={`font-mono font-semibold tabular-nums ${tone(ats.score)}`}>{ats.score === null ? "—" : `${ats.score}%`}</span></div>
           <div className="flex items-baseline justify-between gap-2"><span className="font-medium">Hiring Manager Review</span><span className={`font-mono font-semibold tabular-nums ${tone(review?.hiring.score ?? null)}`}>{review ? `${review.hiring.score}%` : intel.state === "running" ? "running…" : "—"}</span></div>
           <div className="flex items-baseline justify-between gap-2"><span className="font-medium">Pages</span><span className={`font-mono tabular-nums ${intel.pages.count > intel.pages.target ? "text-rose-700 dark:text-rose-300" : ""}`}>{intel.pages.count} / {intel.pages.target} <span className="text-muted-foreground">({intel.pages.basis})</span></span></div>
+          <div className="flex items-baseline justify-between gap-2"><span className="font-medium">Page used</span><span className={`font-mono tabular-nums ${intel.pages.fillStatus === "underfilled" ? "text-amber-700 dark:text-amber-300" : ""}`}>{Math.round(intel.pages.fill * 100)}% <span className="text-muted-foreground">({intel.pages.fillBasis === "measured" ? "measured on the rendered PDF" : "estimate"}{intel.pages.fillStatus === "underfilled" ? "; underfilled" : ""})</span></span></div>
           {intel.overall.reason ? <p className="text-[11px] text-muted-foreground">Overall score withheld: {intel.overall.reason}</p> : null}
           <p className="text-[10.5px] text-muted-foreground">{SCORE_NOTE} Overall = {Math.round(intel.overall.weights.ats * 100)}% ATS + {Math.round(intel.overall.weights.hiring * 100)}% Hiring Manager Review.</p>
         </div>
       </div>
+
+      {intel.comparison ? (
+        <Section title="Compared with the previous reviewed version" sub={intel.comparison.pending ? "pending" : `v${intel.comparison.baseline.version ?? "?"} → v${version}`} open>
+          <VersionComparisonView c={intel.comparison} />
+        </Section>
+      ) : null}
 
       {/* Readiness is separate from the score. */}
       <Section title="Readiness" sub={intel.readiness.ready ? "ready to submit" : "not ready"} open={!intel.readiness.ready}>
@@ -133,9 +145,16 @@ export function IntelligencePanel({ intel, content, applicationId, versionId, ve
       </Section>
 
       <Section title="ATS Compatibility" sub={ats.score === null ? "not scored" : `${ats.score}% · ${ats.basis.replace(/_/g, " ")} · confidence ${ats.confidence}`}>
-        <p className="text-[11px] text-muted-foreground">{ats.note}</p>
+        <p className="text-[11px] text-muted-foreground">{ats.note} <span className="font-mono">({ats.rubric.id})</span></p>
+        {"contextual" in ats && ats.contextual ? (
+          <p className="text-[11px] text-muted-foreground">
+            Requirements interpreted by {(ats as ContextualReport).contextual.model}{(ats as ContextualReport).contextual.reusedInterpretation ? " (reused; evidence relationships refreshed)" : ""} and validated by code
+            {(() => { const v = (ats as ContextualReport).contextual.validation; const n = v.droppedMatches + v.downgraded + v.ungrounded; return n ? `: ${v.downgraded} match(es) downgraded, ${v.droppedMatches} dropped, ${v.ungrounded} requirement(s) not found in the posting (not scored)` : ""; })()}.
+            {(ats as ContextualReport).contextual.unknownTechnologies.length ? ` Unrecognized or internal technologies: ${(ats as ContextualReport).contextual.unknownTechnologies.join(", ")}.` : ""}
+          </p>
+        ) : null}
         <ul className="space-y-1">
-          {Object.entries(ats.categories).map(([k, c]) => <li key={k} className="flex justify-between gap-2"><span>{c.label} <span className="text-muted-foreground">({c.weight}%) — {c.detail}{c.basis === "estimate" ? " (estimate)" : ""}</span></span><span className="font-mono tabular-nums">{c.score === null ? "n/a" : `${c.score}%`}</span></li>)}
+          {Object.entries(ats.categories).filter(([, c]) => c.weight > 0).map(([k, c]) => <li key={k} className="flex justify-between gap-2"><span>{c.label} <span className="text-muted-foreground">({c.weight}%) — {c.detail}{c.basis === "estimate" ? " (estimate)" : ""}</span></span><span className="font-mono tabular-nums">{c.score === null ? "n/a" : `${c.score}%`}</span></li>)}
         </ul>
         <Section title="Parsing, reading order and recognition checks" sub={`${ats.checks.filter((c) => c.status === "pass").length} pass · ${ats.checks.filter((c) => c.status === "unavailable").length} not run`}>
           <ul className="space-y-1">{ats.checks.map((c) => <li key={c.id} className="flex gap-1.5"><span className="mt-0.5">{STATUS_ICON[c.status]}</span><span><span className="font-medium">{c.label}</span> <span className="text-muted-foreground">{c.status === "unavailable" ? "not run — " : ""}{c.detail}</span></span></li>)}</ul>
@@ -143,10 +162,10 @@ export function IntelligencePanel({ intel, content, applicationId, versionId, ve
         </Section>
         <Section title="Qualifications" sub={`${ats.mandatory.length} mandatory · ${ats.preferred.length} preferred`}>
           {[["Mandatory", ats.mandatory], ["Preferred", ats.preferred], ["Eligibility (check yourself; not scored)", ats.eligibility]].map(([label, list]) => (list as typeof ats.mandatory).length ? (
-            <div key={label as string}><p className="font-medium">{label as string}</p><ul className="space-y-0.5">{(list as typeof ats.mandatory).map((q) => <li key={q.id}><Badge variant={q.status === "satisfied" ? "success" : q.status === "partially_satisfied" || q.status === "ambiguous" ? "warning" : q.status === "not_applicable" ? "outline" : "danger"}>{q.status.replace(/_/g, " ")}</Badge> {q.text}{q.resumeEvidence[0] ? <span className="block pl-2 text-muted-foreground">Shown by: “{q.resumeEvidence[0].slice(0, 120)}”</span> : null}</li>)}</ul></div>
+            <div key={label as string}><p className="font-medium">{label as string}</p><ul className="space-y-0.5">{(list as typeof ats.mandatory).map((q) => <li key={q.id}><Badge variant={q.status === "satisfied" ? "success" : q.status === "partially_satisfied" || q.status === "ambiguous" ? "warning" : q.status === "not_applicable" ? "outline" : "danger"}>{q.status.replace(/_/g, " ")}</Badge> {q.text}{"level" in q && !(q as ContextualQualification).known ? <Badge variant="outline">unrecognized technology</Badge> : null}{q.resumeEvidence[0] ? <span className="block pl-2 text-muted-foreground">Shown by: “{q.resumeEvidence[0].slice(0, 120)}”</span> : null}{"hidden" in q && (q as ContextualQualification).hidden.length ? <span className="block pl-2 text-rose-700 dark:text-rose-300">Not readable in the rendered file: {(q as ContextualQualification).hidden.join("; ")}</span> : null}{"uncertainty" in q && (q as ContextualQualification).uncertainty ? <span className="block pl-2 text-muted-foreground">Uncertain: {(q as ContextualQualification).uncertainty}</span> : null}</li>)}</ul></div>
           ) : null)}
         </Section>
-        {ats.missingSupported.length ? <Section title="Qualifications you have but do not show" sub={String(ats.missingSupported.length)}><ul className="list-disc pl-4">{ats.missingSupported.map((q) => <li key={q.id}>{q.text}<span className="block text-muted-foreground">Evidence: {q.masterEvidence.slice(0, 2).join(" / ")}</span></li>)}</ul></Section> : null}
+        {ats.missingSupported.length ? <Section title="Qualifications you have but do not show" sub={String(ats.missingSupported.length)}><ul className="list-disc pl-4">{ats.missingSupported.map((q) => <li key={q.id}>{q.text}<span className="block text-muted-foreground">Evidence (master record only; earns no score until shown): {q.masterEvidence.slice(0, 2).join(" / ")}</span>{"action" in q && (q as ContextualQualification).action ? <span className="block text-muted-foreground">Suggestion: {(q as ContextualQualification).action}</span> : null}</li>)}</ul></Section> : null}
         <Section title="Keywords" sub={`${ats.keywords.matched.length} shown · ${ats.keywords.missing.length} not shown`}>
           <p><span className="font-medium">Shown:</span> {ats.keywords.matched.join(", ") || "none"}</p>
           <p><span className="font-medium">Not shown (alternatives count once):</span> {ats.keywords.missing.join(", ") || "none"}</p>
@@ -170,15 +189,30 @@ export function IntelligencePanel({ intel, content, applicationId, versionId, ve
             {shown.hiring.underrepresented.length ? <div><p className="font-medium">Underrepresented achievements</p><ul className="list-disc pl-4">{shown.hiring.underrepresented.map((s) => <li key={s.point}>{s.point}{s.evidence.length ? <span className="block text-muted-foreground">From your records: {s.evidence.map((x) => `“${x.text.slice(0, 90)}”`).join("; ")}</span> : null}</li>)}</ul></div> : null}
             <p className="text-[10.5px] text-muted-foreground">Visual presentation was judged from {shown.hiring.visualBasis === "layout_metrics_measured" ? "layout measurements of the rendered PDF" : "estimated layout metrics"}, not from an image of the page. {shown.hiring.uncertainty}</p>
           </>
-        ) : <p className="text-muted-foreground">Run the review to get a hiring-manager assessment of this version. Nothing runs automatically.</p>}
+        ) : <p className="text-muted-foreground">Run the review to get a hiring-manager assessment of this version. Reviews run automatically only after AI changes you requested (generate, apply, revise), never on page load.</p>}
       </Section>
 
       {intel.applied ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-primary/40 bg-accent/40 p-2 text-[11px]">
-          <span>This version applied: {intel.applied.titles.join("; ")}.</span>
-          <ActionForm action={studioAction} submit="Undo (restore previous version)" successText="Restored as a new version.">
-            <Hidden values={{ intent: "restore", kind: "resume", versionId: intel.applied.fromVersionId }} />
-          </ActionForm>
+        <div className="space-y-1.5 rounded-md border border-primary/40 bg-accent/40 p-2 text-[11px]">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span>This version applied: {intel.applied.titles.join("; ")}.</span>
+            <ActionForm action={studioAction} submit="Undo (restore previous version)" successText="Restored as a new version (no review is run automatically for a restore).">
+              <Hidden values={{ intent: "restore", kind: "resume", versionId: intel.applied.fromVersionId }} />
+            </ActionForm>
+          </div>
+          {intel.applied.recommendationIds && intel.applied.recommendationIds.length > 1 ? (
+            <details>
+              <summary className="cursor-pointer">Revert a single change</summary>
+              <p className="text-muted-foreground">Rebuilds this version from v{intel.comparison?.baseline.version ?? "the previous one"} with the other changes. Only possible while this is the newest version, so later edits are never lost.</p>
+              <ul className="mt-1 space-y-1">{intel.applied.recommendationIds.map((rid, i) => (
+                <li key={rid} className="flex flex-wrap items-center justify-between gap-2"><span>{intel.applied!.titles[i] ?? rid}</span>
+                  <ActionForm action={studioAction} submit="Revert this change" successText="Reverted as a new version; run the review to measure it.">
+                    <Hidden values={{ intent: "intel_revert", versionId, rec: rid }} />
+                  </ActionForm>
+                </li>))}
+              </ul>
+            </details>
+          ) : null}
         </div>
       ) : null}
 
@@ -200,6 +234,8 @@ export function IntelligencePanel({ intel, content, applicationId, versionId, ve
                           {rec.spaceImpactLines ? <Badge variant="outline">{rec.spaceImpactLines > 0 ? "+" : ""}{rec.spaceImpactLines} line(s) est.</Badge> : null}
                           {!rec.autoApplicable ? <Badge variant="warning">{rec.operations.length ? "needs your confirmation" : "manual"}</Badge> : null}
                           {rec.conflictsWith.length ? <Badge variant="outline">conflicts with {rec.conflictsWith.length}</Badge> : null}
+                          {impacts?.[rec.id]?.atsDelta ? <Badge variant={impacts[rec.id].atsDelta! < 0 ? "warning" : "outline"}>ATS {impacts[rec.id].atsDelta! > 0 ? "+" : ""}{impacts[rec.id].atsDelta} predicted</Badge> : null}
+                          {impacts?.[rec.id]?.regressions.some((r) => r.severity === "material") ? <Badge variant="danger">regression</Badge> : null}
                         </span>
                       </summary>
                       <div className="mt-1.5 space-y-1.5">
@@ -217,9 +253,10 @@ export function IntelligencePanel({ intel, content, applicationId, versionId, ve
                         {rec.confirmations.length ? <div><p className="font-medium">Confirm first:</p><ul className="list-disc pl-4">{rec.confirmations.map((c) => <li key={c}>{c}</li>)}</ul></div> : null}
                         {rec.guardIssues.length ? <div className="text-rose-800 dark:text-rose-300"><p className="font-medium">Fact guard:</p><ul className="list-disc pl-4">{rec.guardIssues.map((c) => <li key={c}>{c}</li>)}</ul></div> : null}
                         {rec.conflictsWith.length ? <p className="text-muted-foreground">Edits the same content as: {rec.conflictsWith.map((id) => recs.find((r) => r.id === id)?.title ?? id).join("; ")}.</p> : null}
-                        <p className="text-[10.5px] text-muted-foreground">From: {rec.engines.map((e) => (e === "hiring" ? "Hiring Manager Review" : e === "ats" ? "ATS Compatibility" : "page length")).join(" + ")}{rec.improves.length ? ` · improves ${rec.improves.join(", ")}` : ""}. Score changes are not predicted; re-run the review to measure.</p>
+                        {impacts?.[rec.id]?.regressions.length ? <div><p className="font-medium">Predicted effect (structured content, before applying):</p><ul className="list-disc pl-4">{impacts[rec.id].regressions.map((r) => <li key={r.id} className={r.severity === "material" ? "text-rose-800 dark:text-rose-300" : "text-muted-foreground"}>{r.message}</li>)}</ul></div> : null}
+                        <p className="text-[10.5px] text-muted-foreground">From: {rec.engines.map((e) => (e === "hiring" ? "Hiring Manager Review" : e === "ats" ? "ATS Compatibility" : "page length")).join(" + ")}{rec.improves.length ? ` · aims at ${rec.improves.join(", ")}` : ""}. Predicted changes come from structured content; the automatic review after applying measures the rendered file.</p>
                         {!rec.autoApplicable ? (
-                          <ActionForm action={studioAction} submit="Ask the writer to revise this" successText="Queued. A proposal will appear for your review." disabled={codexBlocked ? codexUnavailable! : runningGenerate ? "A generation is already running." : false}>
+                          <ActionForm action={studioAction} submit="Ask the writer to revise this" successText="Queued. A proposal will appear for your review; accepting it creates a new version and queues one review of it." disabled={codexBlocked ? codexUnavailable! : runningGenerate ? "A generation is already running." : false}>
                             <Hidden values={{ intent: "intel_generate", applicationId, baseVersionId: versionId, mode, instruction: `Apply only this recommendation and change nothing else: ${rec.title}. ${rec.explanation} ${rec.action ?? ""}`.slice(0, 1500) }} />
                           </ActionForm>
                         ) : null}
@@ -235,9 +272,14 @@ export function IntelligencePanel({ intel, content, applicationId, versionId, ve
                 {!preview.ok ? <p role="alert" className="text-rose-700 dark:text-rose-300">{preview.errors.join(" ")}</p> : (
                   <ul className="space-y-1">{recs.filter((r) => selected.includes(r.id)).flatMap((r) => r.operations.map((o, i) => { const d = describeOp(o, content); return <li key={`${r.id}-${i}`}><span className="font-medium">{d.label}:</span> {d.after.length ? d.after.join(" / ").slice(0, 200) : "removed"}</li>; }))}</ul>
                 )}
-                <ActionForm action={studioAction} submit={`Apply ${selected.length} change(s) as a new version`} successText="Applied as a new version. The review of the new version is now stale; re-run it to measure the result." disabled={!preview.ok ? "Resolve the conflict first." : false} onSuccess={() => setSelected([])}>
+                <p className="text-[10.5px] text-muted-foreground">Applying creates a new version (this one stays available through Undo) and automatically queues one review of the new version{review ? ` with ${review.model.label}` : ""} so you can see what changed. Nothing else runs automatically.</p>
+                <ActionForm action={studioAction} submit={`Apply ${selected.length} change(s) as a new version`} successText={(v) => appliedMessage(v)} disabled={!preview.ok ? "Resolve the conflict first." : false} onSuccess={() => setSelected([])}>
                   <Hidden values={{ intent: "intel_apply", checkId: intel.checkId }} />
                   {selected.map((id) => <input key={id} type="hidden" name="rec" value={id} />)}
+                  {selected.some((id) => impacts?.[id]?.regressions.some((r) => r.severity === "material")) ? (
+                    <p className="text-rose-800 dark:text-rose-300">Predicted regressions: {selected.flatMap((id) => impacts?.[id]?.regressions.filter((r) => r.severity === "material").map((r) => r.message) ?? []).join(" ")}</p>
+                  ) : null}
+                  <label className="flex items-center gap-1.5 text-muted-foreground"><input type="checkbox" name="acceptRegressions" value="1" /> Apply despite these regressions (the selection is re-checked as a whole first; material regressions need this)</label>
                 </ActionForm>
               </div>
             ) : null}

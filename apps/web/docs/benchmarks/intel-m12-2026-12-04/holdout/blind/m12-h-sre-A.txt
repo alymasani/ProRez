@@ -1,0 +1,40 @@
+Riley Chen
+Computer Engineering Student
+Calgary, AB
+Summary
+Computer engineering student with internship experience in firmware and software systems. Built Linux and Bash infrastructure on a three-node Kubernetes cluster, with Prometheus monitoring and automated deployments, and brings Python experience from firmware testing and data pipelines.
+Education
+BSc Computer Engineering Example Polytechnic University Calgary, AB Sep. 2022 – Apr. 2027 (expected)
+Experience
+Firmware Engineering Intern Northern Avionics Inc. Calgary, AB May 2025 – Dec. 2025
+C, C++, STM32, FreeRTOS, CAN, SPI
+Built a pytest hardware-in-the-loop rig to flash builds and replay CAN traffic, catching 6 regressions before release
+Added cppcheck static analysis to the team's GitLab CI pipeline
+Wrote DMA-driven SPI and I2C drivers in C for STM32F4 under FreeRTOS, freeing about 18% of CPU time
+Implemented a CRC-checked dual-bank bootloader update path and documented test-team recovery procedures
+Software Developer Co-op Prairie Grid Analytics Calgary, AB Jan. 2024 – Aug. 2024
+Python, FastAPI, PostgreSQL, Docker, GitHub Actions, AWS
+Containerized 4 services with Docker and added GitHub Actions pipelines running unit and integration tests on every pull request
+Deployed services to AWS ECS with S3-backed exports and CloudWatch alarms; wrote the team's on-call runbook
+Teaching Assistant Example Polytechnic University Calgary, AB Sep. 2023 – Dec. 2023
+Java, C++
+Led weekly labs for 35 students on trees, graphs and hashing, and wrote autograder tests for 4 assignments
+Projects
+Homelab Kubernetes Cluster Personal project Calgary, AB Oct. 2024 – Present
+Kubernetes, k3s, Helm, Prometheus, Grafana, Linux
+Ran a 3-node k3s cluster on Linux with Helm-managed services, Prometheus metrics and Grafana dashboards
+Automated image builds and rolling deploys with GitHub Actions and Bash scripts, including a rollback step
+Avionics Lead Polytechnic Rocketry Team Calgary, AB Sep. 2023 – Apr. 2025
+C++, STM32, Python, LoRa, KiCad
+Built a LoRa telemetry link and Python ground-station decoder streaming altitude and state data at 10 Hz during launches
+Implemented an extended Kalman filter for apogee detection, validated in simulation against 12 recorded flights
+Replicated Key-Value Store Distributed Systems course project Calgary, AB Sep. 2025 – Dec. 2025
+Go, gRPC
+Implemented Raft leader election and log replication in Go with gRPC, passing course partition and crash tests
+Added snapshotting that bounded log growth during a 50k-operation soak test
+Skills
+Systems: Linux, Bash, Kubernetes, Prometheus
+Languages: Python, Go, C, C++
+Infrastructure & Tools: Helm, GitHub Actions, Docker, AWS
+Awards
+Dean's Honour List, Example Polytechnic University (2023, 2024)

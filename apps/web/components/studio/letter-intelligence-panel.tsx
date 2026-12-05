@@ -16,6 +16,7 @@ import { applyLetterRecommendations } from "@/lib/intelligence/operations";
 import type { QualityMode } from "@/lib/intelligence/config";
 import { SCORE_NOTE } from "@/lib/intelligence/scoring";
 import { Hidden } from "./bits";
+import { appliedMessage, VersionComparisonView } from "./version-comparison";
 import { Donut, ModeSelect, Section, STATE_LABEL, STATE_VARIANT, STATUS_ICON } from "./intelligence-panel";
 
 export function LetterIntelligencePanel({ intel, content, applicationId, versionId, version, resumeVersionId, codexUnavailable }: {
@@ -39,7 +40,8 @@ export function LetterIntelligencePanel({ intel, content, applicationId, version
             {result ? <span>{new Date(result.createdAt).toLocaleString()} · {result.model.label}{result.usage.cache === "hit" ? " · cached" : ""}</span> : null}
             {intel.stale ? <span>Last review is stale: {intel.stale.reason}.</span> : null}
           </p>
-          {intel.state === "failed" && intel.error ? <p role="alert" className="mt-1 text-[11px] text-rose-700 dark:text-rose-300">{intel.error}</p> : null}
+          {intel.autoReview ? <p role="status" className="mt-1 text-[11px] text-muted-foreground">Automatic review after {intel.autoReview.trigger.replace(/_/g, " ")} (queued {new Date(intel.autoReview.queuedAt).toLocaleTimeString()}).</p> : null}
+          {intel.state === "failed" && intel.error ? <p role="alert" className="mt-1 text-[11px] text-rose-700 dark:text-rose-300">The review failed: {intel.error} Your letter was saved and is unchanged.</p> : null}
         </div>
         <ActionForm action={studioAction} submit={intel.state === "current" ? "Re-run letter review" : "Run letter review"} successText="Queued. The review usually takes 1–2 minutes; it does not change your letter." disabled={codexBlocked ? codexUnavailable! : intel.state === "running" ? "A review is already running." : false}>
           <Hidden values={{ intent: "intel_letter_review", applicationId, artifactId: versionId, resumeVersionId: resumeVersionId ?? "" }} />
@@ -51,9 +53,23 @@ export function LetterIntelligencePanel({ intel, content, applicationId, version
         <Donut score={result ? result.review.score : null} label="Cover Letter Score" />
         <div className="min-w-0 flex-1 space-y-1 text-xs">
           {shown ? <p className="text-[11px]">{shown.words} words · {shown.pages.count} page ({shown.pages.basis})</p> : null}
-          <p className="text-[10.5px] text-muted-foreground">{result ? SCORE_NOTE : intel.stale ? "Score withheld: the last review is stale." : "Run the review to score this letter. Nothing runs automatically."}</p>
+          <p className="text-[10.5px] text-muted-foreground">{result ? SCORE_NOTE : intel.stale ? "Score withheld: the last review is stale." : "Run the review to score this letter. A review runs automatically only after AI writes or changes the letter at your request."}</p>
         </div>
       </div>
+
+      {intel.comparison ? (
+        <Section title="Compared with the previous reviewed version" sub={intel.comparison.pending ? "pending" : `v${intel.comparison.baseline.version ?? "?"} → v${version}`} open>
+          <VersionComparisonView c={intel.comparison} />
+        </Section>
+      ) : null}
+      {intel.applied ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-primary/40 bg-accent/40 p-2 text-[11px]">
+          <span>This version applied: {intel.applied.titles.join("; ")}.</span>
+          <ActionForm action={studioAction} submit="Undo (restore previous version)" successText="Restored as a new version.">
+            <Hidden values={{ intent: "restore", kind: "cover_letter", versionId: intel.applied.fromVersionId }} />
+          </ActionForm>
+        </div>
+      ) : null}
 
       {shown ? (
         <>
@@ -109,7 +125,7 @@ export function LetterIntelligencePanel({ intel, content, applicationId, version
             {preview ? (
               <div className="space-y-1.5 rounded-md border border-primary/40 bg-accent/30 p-2">
                 {!preview.ok ? <p role="alert" className="text-rose-700 dark:text-rose-300">{preview.errors.join(" ")}</p> : <p>{selected.length} change(s) selected.</p>}
-                <ActionForm action={studioAction} submit={`Apply ${selected.length} change(s) as a new version`} successText="Applied as a new letter version. Re-run the review to measure it." disabled={!preview.ok ? "Resolve the conflict first." : false} onSuccess={() => setSelected([])}>
+                <ActionForm action={studioAction} submit={`Apply ${selected.length} change(s) as a new version`} successText={(v) => appliedMessage(v, "Applied as a new letter version.")} disabled={!preview.ok ? "Resolve the conflict first." : false} onSuccess={() => setSelected([])}>
                   <Hidden values={{ intent: "intel_letter_apply", checkId: intel.checkId ?? "" }} />
                   {selected.map((id) => <input key={id} type="hidden" name="rec" value={id} />)}
                 </ActionForm>

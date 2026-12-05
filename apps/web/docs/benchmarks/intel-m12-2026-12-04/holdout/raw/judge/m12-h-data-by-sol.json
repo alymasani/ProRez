@@ -1,0 +1,59 @@
+{
+ "posting": "m12-h-data",
+ "judge": "gpt-6.2-sol (medium)",
+ "value": {
+  "documents": [
+   {
+    "label": "A",
+    "scores": {
+     "role_relevance": 3,
+     "technical_depth": 4,
+     "ownership_judgment": 4,
+     "impact_specificity": 5,
+     "credibility": 4,
+     "writing_quality": 4,
+     "information_density": 5
+    },
+    "unsupported_claims": [
+     "The records do not establish Calgary, AB as the candidate's location or as the location of the education, employment, or project entries."
+    ],
+    "strongest": "Leads with a Python ETL job that validated and loaded 2 million daily meter readings, then shows how composite indexes and materialized views cut p95 dashboard load time from 4.2 s to 0.9 s.",
+    "weakest": "Leaves the Airflow or Dagster requirement unmet. The summary also describes the strongest ETL work indirectly, and the sensor project omits reproducible experiment tracking."
+   },
+   {
+    "label": "B",
+    "scores": {
+     "role_relevance": 3,
+     "technical_depth": 4,
+     "ownership_judgment": 4,
+     "impact_specificity": 5,
+     "credibility": 4,
+     "writing_quality": 5,
+     "information_density": 4
+    },
+    "unsupported_claims": [
+     "The records do not establish Calgary, AB as the candidate's location or as the location of the education, employment, or project entries."
+    ],
+    "strongest": "Puts Python ETL, PostgreSQL performance tuning, and AWS deployment in the first three experience bullets. The sensor project adds SQL extraction, pandas transformations, and reproducible experiment tracking.",
+    "weakest": "Leaves the Airflow or Dagster requirement unmet. The CAN scheduler, teaching, and dashboard UI add detail with limited relevance to data engineering."
+   }
+  ],
+  "ranking": [
+   "B",
+   "A"
+  ],
+  "margin": "slight",
+  "rationale": "B makes Python ETL, SQL, and AWS easier to find and adds verified evidence of reproducible experiment tracking. A is leaner and presents the same strongest measured outcomes, so the margin is slight. Both lack Airflow or Dagster, a mandatory qualification. Neither shows dbt, which is preferred."
+ },
+ "usage": {
+  "provider": "codex",
+  "model": "gpt-6.2-sol",
+  "inputTokens": 14011,
+  "outputTokens": 869,
+  "cachedInputTokens": 0,
+  "reasoningTokens": 181,
+  "latencyMs": 17109,
+  "costUsd": 0,
+  "costNote": "Runs on your ChatGPT plan through Codex; no per-call charge."
+ }
+}

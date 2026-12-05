@@ -39,12 +39,30 @@ const EXTRA: Concept[] = [
   { id: "pcb", name: "PCB design", category: "Hardware", aliases: ["PCB design", "printed circuit board", "Altium", "KiCad"] },
   { id: "oscilloscope", name: "Lab instruments", category: "Hardware", aliases: ["oscilloscope", "oscilloscopes", "logic analyzer", "logic analyser", "multimeter"] },
   { id: "bash", name: "Shell scripting", category: "Languages", aliases: ["Bash", "shell scripting", "shell scripts"] },
+  // M12F: verified terminology. pytest demonstrates automated testing; hardware-in-the-loop is a specific
+  // technique that only a direct mention supports (hardware tests or simulation are related, not sufficient).
+  { id: "pytest", name: "pytest", category: "Testing", aliases: ["pytest"] },
+  { id: "hil", name: "Hardware-in-the-loop testing", category: "Testing", aliases: ["hardware-in-the-loop", "hardware in the loop", "HIL testing", "HIL"] },
+  // M12: postings ask for these; without a concept the requirement was silently dropped from ATS scoring.
+  { id: "kafka", name: "Apache Kafka", category: "Data", aliases: ["Kafka", "Apache Kafka"] },
+  { id: "rabbitmq", name: "RabbitMQ", category: "Backend", aliases: ["RabbitMQ"] },
+  { id: "databricks", name: "Databricks", category: "Data", aliases: ["Databricks"] },
+  { id: "safety-standards", name: "Functional safety standards", category: "Engineering methods", aliases: ["DO-178C", "DO-178", "ISO 26262", "IEC 61508", "functional safety"] },
+  { id: "cloudformation", name: "AWS CloudFormation", category: "DevOps", aliases: ["CloudFormation", "AWS CloudFormation"] },
 ];
+
+/** Extra aliases for catalogue concepts (case-sensitive when the alias starts with an upper-case acronym). */
+const ALIAS_EXTRA: Record<string, string[]> = {
+  spark: ["Spark", "Apache Spark", "PySpark"],
+  "device-drivers": ["device driver", "device drivers", "SPI drivers", "I2C drivers", "UART drivers", "sensor drivers", "firmware drivers"],
+  // "CAN" alone is prose; CAN followed by a protocol noun is the bus.
+  can: ["CAN message", "CAN messages", "CAN traffic", "CAN frame", "CAN frames", "CAN controller", "CAN driver", "CAN drivers", "CAN peripheral", "CAN peripherals", "CAN interface"],
+};
 
 export const CONCEPTS: Concept[] = [
   ...skillCatalog.map((s) => ({ id: s.id, name: s.name, category: s.category, aliases: [...s.aliases] })),
   ...EXTRA.filter((e) => !skillCatalog.some((s) => s.id === e.id)),
-];
+].map((c) => (ALIAS_EXTRA[c.id] ? { ...c, aliases: [...new Set([...c.aliases, ...ALIAS_EXTRA[c.id]])] } : c));
 const byId = new Map(CONCEPTS.map((c) => [c.id, c]));
 export const conceptName = (id: string) => byId.get(id)?.name ?? id;
 
@@ -69,6 +87,7 @@ export const SATISFIES: readonly (readonly [string, string, number])[] = [
   ["cpp", "oop", 0.7], ["java", "oop", 0.75], ["csharp", "oop", 0.75],
   ["assembly", "systems", 0.7], ["c", "systems", 0.7], ["cpp", "systems", 0.7], ["concurrency", "systems", 0.6],
   ["typescript", "javascript", 0.8],
+  ["pytest", "testing", 0.9], ["pytest", "unit-testing", 0.8], ["pytest", "python", 0.85],
 ];
 
 /** Related but insufficient: listed so the explanation can say why it does not count. */
@@ -77,6 +96,7 @@ export const RELATED: readonly (readonly [string, string])[] = [
   ["docker", "kubernetes"], ["kubernetes", "docker"], ["javascript", "typescript"], ["react", "react-native"], ["react-native", "react"],
   ["sql", "postgresql"], ["sql", "mysql"], ["linux", "embedded"], ["python", "ml"], ["arduino", "stm32"], ["freertos", "linux"],
   ["aws", "azure"], ["azure", "aws"], ["gcp", "aws"], ["aws", "gcp"], ["sensor-fusion", "kalman"], ["svelte", "react"], ["vue", "react"], ["react", "vue"],
+  ["testing", "hil"], ["pytest", "hil"], ["embedded", "hil"],
 ];
 
 export function satisfiers(requirementId: string): { id: string; confidence: number }[] {
@@ -89,7 +109,7 @@ export function relatedTo(requirementId: string): string[] {
 const patterns = CONCEPTS.flatMap((c) => c.aliases.map((alias) => {
   const escaped = alias.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\\ /g, "[\\s-]+").replace(/ /g, "[\\s-]+");
   // Never let C match C++/C#, Java match JavaScript, or a short upper-case token match prose ("go", "can", "ros").
-  const short = alias.length <= 3;
+  const short = alias.length <= 3 || /^[A-Z]{2,}\s/.test(alias);
   return { id: c.id, alias, re: new RegExp(`(?<![\\p{L}\\p{N}_+#.])${escaped}(?![\\p{L}\\p{N}_+#]|\\.js\\b|-?script\\b)`, short ? "gu" : "giu") };
 }));
 
