@@ -19,7 +19,8 @@ import { extractRequirements, REQUIREMENTS_VERSION, type Requirement } from "./r
 import { fromContent, fromText, type ResumeDoc } from "./resume-doc";
 import { conceptName, mentions } from "./taxonomy";
 
-export const ATS_ENGINE_VERSION = 1;
+/** 2: keyword slots respect OR-groups; degree alternatives (REQUIREMENTS_VERSION 2). */
+export const ATS_ENGINE_VERSION = 2;
 export const VERIWORKLY_VERSION = "0.22.0";
 /** Stored in document_checks.schema_version: changes whenever extraction, matching or policy changes. */
 export const atsSchemaVersion = (policy: ScoringPolicy = DEFAULT_POLICY) => 1000 * ATS_ENGINE_VERSION + 100 * REQUIREMENTS_VERSION + policy.version;
@@ -83,12 +84,16 @@ export function analyzeResume(input: AnalyzeInput): AtsAnalysis {
   };
 
   // Keyword searchability: literal presence of the posting's skill terms (recruiter search is literal); unsupported claims do not count.
-  const jdConcepts = [...new Set(requirements.flatMap((r) => r.groups.flatMap((g) => g.anyOf)))];
+  // Each OR-group is one term slot: "Python, Java or Kotlin" is satisfied by any one of them, so an
+  // unused alternative is neither missing nor a penalty. Repetition never counts (sets, not counts).
   const inResume = new Set(mentions(resumeText).map((m) => m.id));
   const unsupportedIds = new Set(master ? [...inResume].filter((c) => !master.supported.has(c)) : []);
-  const matched = jdConcepts.filter((c) => inResume.has(c) && !unsupportedIds.has(c));
-  const keywordScore: MetricScore = jdConcepts.length
-    ? { score: pct(matched.length / jdConcepts.length), detail: `${matched.length} of ${jdConcepts.length} posting skill terms appear as written.` }
+  const slots = [...new Map(requirements.flatMap((r) => r.groups).map((g) => [[...g.anyOf].sort().join("|"), g.anyOf])).values()];
+  const slotHit = (g: string[]) => g.find((c) => inResume.has(c) && !unsupportedIds.has(c));
+  const matched = [...new Set(slots.map(slotHit).filter((c): c is string => !!c))];
+  const metSlots = slots.filter((g) => slotHit(g)).length;
+  const keywordScore: MetricScore = slots.length
+    ? { score: pct(metSlots / slots.length), detail: `${metSlots} of ${slots.length} posting skill terms (alternatives count once) appear as written.` }
     : { score: null, detail: "The posting names no recognisable skill terms." };
 
   const shown = scored.filter((r) => r.kind === "skill" && (r.status === "met" || r.status === "partially_met"));
@@ -136,7 +141,7 @@ export function analyzeResume(input: AnalyzeInput): AtsAnalysis {
     if (!area || (area === "parsing" && !input.file && f.category === "format")) continue;
     issues.push({ severity: f.category === "integrity" || f.severity === "error" ? "high" : "low", area, title: area === "integrity" ? "Integrity check failed" : "Readability check", detail: f.evidence, fix: f.fix });
   }
-  const missingTerms = jdConcepts.filter((c) => !inResume.has(c));
+  const missingTerms = [...new Set(slots.filter((g) => !slotHit(g)).flatMap((g) => (g.length === 1 ? g : [g[0]])))];
   const order = { critical: 0, high: 1, medium: 2, low: 3 };
   issues.sort((a, b) => order[a.severity] - order[b.severity]);
 

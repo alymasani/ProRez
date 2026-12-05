@@ -51,12 +51,14 @@ test.describe("Application Studio", () => {
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
     expect(overflow).toBe(false);
 
-    // ATS Donut + 4 breakdown metrics + AI assistant controls.
-    await expect(panel.getByRole("heading", { name: "ProRez ATS Alignment" })).toBeVisible();
-    await expect(panel.getByText("ATS Readability", { exact: true })).toBeVisible();
-    await expect(panel.getByText("Writing Quality", { exact: true })).toBeVisible();
-    await expect(panel.getByText("Candidate Fit", { exact: true })).toBeVisible();
-    await expect(panel.getByText("Keyword Matching", { exact: true })).toBeVisible();
+    // Resume Intelligence: one overall donut (withheld until a review runs), ATS + hiring-manager scores, readiness, AI assistant controls.
+    await expect(panel.getByRole("heading", { name: /Résumé analysis · v1/ })).toBeVisible();
+    await expect(panel.getByRole("img", { name: "Overall Resume Score: not available" })).toBeVisible();
+    await expect(panel.getByText("ATS Compatibility", { exact: true }).first()).toBeVisible();
+    await expect(panel.getByText("Hiring Manager Review", { exact: true }).first()).toBeVisible();
+    await expect(panel.getByText(/Overall score withheld/)).toBeVisible();
+    await expect(panel.getByText("Readiness", { exact: true })).toBeVisible();
+    await expect(panel.getByRole("button", { name: "Run review" })).toBeVisible();
     await expect(panel.getByRole("heading", { name: /Custom AI Assistant/ })).toBeVisible();
     await expect(panel.getByRole("button", { name: "Improve my bullets" })).toBeVisible();
     await panel.getByRole("button", { name: "Improve my bullets" }).click();

@@ -11,7 +11,8 @@
 import { createHash } from "node:crypto";
 import { mentions } from "./taxonomy";
 
-export const REQUIREMENTS_VERSION = 1;
+/** 2: degree alternatives ("Bachelor's or Master's") resolve to the lowest accepted level. */
+export const REQUIREMENTS_VERSION = 2;
 
 export type Importance = "required" | "preferred" | "context";
 export type RequirementKind = "skill" | "experience_years" | "education" | "coop_enrolment" | "certification" | "authorization" | "location" | "availability" | "other";
@@ -53,6 +54,20 @@ const LOCATION = /\b(?:on[- ]site|in[- ]office|in person|hybrid|relocat\w*|commu
 const AVAILABILITY = /\b(?:available to start|start date|\d{1,2}[- ](?:to[- ]\d{1,2}[- ])?months?(?: work term| term| internship| co-?op)?|full[- ]time (?:for|during)|summer \d{4}|(?:january|may|september|fall|winter|spring|summer) \d{4} (?:start|term))\b/i;
 const CERT = /\b(?:certification|certified|certificate|P\.?\s?Eng|EIT|licen[cs]e[d]?|registration with)\b/i;
 const FIELDS = ["computer engineering", "software engineering", "electrical engineering", "mechanical engineering", "computer science", "mechatronics", "engineering physics", "mathematics", "physics", "data science", "information technology", "engineering"];
+
+/**
+ * The lowest degree level a line accepts. Degree levels named together are
+ * alternatives ("Bachelor's or Master's", "BSc/MSc", "Master's preferred" on a
+ * bachelor's line): any one of them satisfies the requirement, so the lowest wins.
+ */
+export function minimumDegreeLevel(line: string): DegreeLevel {
+  const levels: DegreeLevel[] = [];
+  if (/diploma/i.test(line)) levels.push("diploma");
+  if (/bachelor|B\.?\s?(?:Sc|Eng|A|S)\b|undergraduate/i.test(line)) levels.push("bachelor");
+  if (/master|M\.?\s?(?:Sc|Eng|S)\b/i.test(line)) levels.push("master");
+  if (/ph\.?\s?d|doctor/i.test(line)) levels.push("phd");
+  return levels[0] ?? "any";
+}
 
 const hash = (s: string) => createHash("sha1").update(s).digest("hex").slice(0, 10);
 
@@ -163,7 +178,7 @@ export function extractRequirements(description: string): Requirement[] {
     if (kind === "other" && (importance === "context" || line.split(/\s+/).length < 4)) continue;
     if (kind === "skill" && importance === "context" && !groups.length) continue;
     const degree = kind === "education" ? {
-      level: (/ph\.?\s?d|doctor/i.test(line) ? "phd" : /master|M\.?\s?(?:Sc|Eng|S)\b/i.test(line) ? "master" : /bachelor|B\.?\s?(?:Sc|Eng|A|S)\b|undergraduate/i.test(line) ? "bachelor" : /diploma/i.test(line) ? "diploma" : "any") as DegreeLevel,
+      level: minimumDegreeLevel(line),
       fields: FIELDS.filter((f) => new RegExp(`\\b${f}\\b`, "i").test(line)),
       inProgressAccepted: IN_PROGRESS.test(line),
     } : null;

@@ -1,0 +1,10 @@
+{
+  "bench-embedded-1": {
+    "A": "legacy",
+    "B": "intel"
+  },
+  "bench-backend-1": {
+    "A": "legacy",
+    "B": "intel"
+  }
+}

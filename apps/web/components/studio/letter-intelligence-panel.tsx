@@ -1,0 +1,123 @@
+"use client";
+
+/**
+ * Cover Letter Intelligence panel (functional integration only). Shows the
+ * Cover Letter Score, deterministic cross-document checks and sentence /
+ * paragraph recommendations from lib/intelligence; applying selected
+ * recommendations creates a new letter version.
+ */
+import { useMemo, useState } from "react";
+import { ActionForm } from "@/components/action-form";
+import { Badge } from "@/components/ui/badge";
+import { studioAction } from "@/app/jobs/[jobId]/apply/actions";
+import type { LetterContent } from "@/lib/studio/content";
+import type { LetterIntelView } from "@/lib/intelligence/service";
+import { applyLetterRecommendations } from "@/lib/intelligence/operations";
+import type { QualityMode } from "@/lib/intelligence/config";
+import { SCORE_NOTE } from "@/lib/intelligence/scoring";
+import { Hidden } from "./bits";
+import { Donut, ModeSelect, Section, STATE_LABEL, STATE_VARIANT, STATUS_ICON } from "./intelligence-panel";
+
+export function LetterIntelligencePanel({ intel, content, applicationId, versionId, version, resumeVersionId, codexUnavailable }: {
+  intel: LetterIntelView; content: LetterContent; applicationId: string; versionId: string; version: string | number; resumeVersionId: string | null; codexUnavailable: string | null;
+}) {
+  const [mode, setMode] = useState<QualityMode>(intel.defaultMode);
+  const [selected, setSelected] = useState<string[]>([]);
+  const result = intel.review;
+  const shown = result ?? intel.stale?.result ?? null;
+  const recs = useMemo(() => result?.recommendations ?? [], [result]);
+  const preview = useMemo(() => (selected.length ? applyLetterRecommendations(content, recs, selected) : null), [content, recs, selected]);
+  const codexBlocked = mode !== "quick" && !!codexUnavailable;
+
+  return (
+    <section aria-label="Cover letter intelligence" className="min-w-0 space-y-3 rounded-lg border border-border/80 bg-surface-subtle/35 p-3">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0">
+          <h3 className="text-[13.5px] font-semibold text-foreground">Cover letter analysis · v{version}</h3>
+          <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
+            <Badge variant={STATE_VARIANT[intel.state]}>{STATE_LABEL[intel.state]}</Badge>
+            {result ? <span>{new Date(result.createdAt).toLocaleString()} · {result.model.label}{result.usage.cache === "hit" ? " · cached" : ""}</span> : null}
+            {intel.stale ? <span>Last review is stale: {intel.stale.reason}.</span> : null}
+          </p>
+          {intel.state === "failed" && intel.error ? <p role="alert" className="mt-1 text-[11px] text-rose-700 dark:text-rose-300">{intel.error}</p> : null}
+        </div>
+        <ActionForm action={studioAction} submit={intel.state === "current" ? "Re-run letter review" : "Run letter review"} successText="Queued. The review usually takes 1–2 minutes; it does not change your letter." disabled={codexBlocked ? codexUnavailable! : intel.state === "running" ? "A review is already running." : false}>
+          <Hidden values={{ intent: "intel_letter_review", applicationId, artifactId: versionId, resumeVersionId: resumeVersionId ?? "" }} />
+          <ModeSelect value={mode} onChange={setMode} />
+        </ActionForm>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-4">
+        <Donut score={result ? result.review.score : null} label="Cover Letter Score" />
+        <div className="min-w-0 flex-1 space-y-1 text-xs">
+          {shown ? <p className="text-[11px]">{shown.words} words · {shown.pages.count} page ({shown.pages.basis})</p> : null}
+          <p className="text-[10.5px] text-muted-foreground">{result ? SCORE_NOTE : intel.stale ? "Score withheld: the last review is stale." : "Run the review to score this letter. Nothing runs automatically."}</p>
+        </div>
+      </div>
+
+      {shown ? (
+        <>
+          <Section title="Checks against your résumé and records" sub={`${shown.checks.filter((c) => c.status === "pass").length}/${shown.checks.length} pass`} open={shown.checks.some((c) => c.status === "fail")}>
+            <ul className="space-y-1">{shown.checks.map((c) => <li key={c.id} className="flex gap-1.5"><span className="mt-0.5">{STATUS_ICON[c.status]}</span><span><span className="font-medium">{c.label}:</span> <span className="text-muted-foreground">{c.detail}</span></span></li>)}</ul>
+          </Section>
+          <Section title="Review" sub={result ? `${result.review.score}%` : "stale"}>
+            <p className="text-foreground">{shown.review.assessment}</p>
+            <ul className="space-y-1">
+              {Object.entries(shown.review.categories).map(([k, c]) => (
+                <li key={k}><div className="flex justify-between gap-2"><span>{c.label} <span className="text-muted-foreground">({c.weight}%) · level {c.level}/5</span></span><span className="font-mono tabular-nums">{c.score}%</span></div><p className="text-muted-foreground">{c.rationale}</p></li>
+              ))}
+            </ul>
+            {shown.review.uncertainty ? <p className="text-[10.5px] text-muted-foreground">{shown.review.uncertainty}</p> : null}
+          </Section>
+        </>
+      ) : null}
+
+      <Section title="Recommendations" sub={result ? `${recs.length} for v${version}` : "run the review first"} open={!!recs.length}>
+        {!result ? <p className="text-muted-foreground">No current review.</p> : !recs.length ? <p className="text-muted-foreground">No changes recommended.</p> : (
+          <>
+            <ul className="space-y-1.5">
+              {recs.map((rec) => (
+                <li key={rec.id} className="rounded border border-border/70 bg-background/60 p-2">
+                  <div className="flex items-start gap-2">
+                    <input type="checkbox" aria-label={`Select: ${rec.title}`} className="mt-0.5" disabled={!rec.autoApplicable} checked={selected.includes(rec.id)} onChange={(e) => setSelected((s) => (e.target.checked ? [...s, rec.id] : s.filter((x) => x !== rec.id)))} />
+                    <details className="min-w-0 flex-1">
+                      <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+                        <span className="font-medium text-foreground">{rec.title}</span>
+                        <span className="ml-1.5 inline-flex flex-wrap gap-1 align-middle">
+                          <Badge variant={rec.priority === "high" ? "danger" : rec.priority === "medium" ? "warning" : "outline"}>{rec.priority}</Badge>
+                          <Badge variant="outline">{rec.level}</Badge>
+                          {!rec.autoApplicable ? <Badge variant="warning">{rec.operations.length ? "needs your confirmation" : "manual"}</Badge> : null}
+                        </span>
+                      </summary>
+                      <div className="mt-1.5 space-y-1.5">
+                        <p className="text-muted-foreground">{rec.explanation}</p>
+                        {rec.preview.map((p, i) => (
+                          <div key={i} className="rounded border border-border/60 p-1.5">
+                            <p className="font-medium">{p.label}</p>
+                            {p.before.length ? <p className="text-rose-800 line-through decoration-rose-400/60 dark:text-rose-300">− {p.before.join(" ")}</p> : null}
+                            {p.after.length ? <p className="text-emerald-800 dark:text-emerald-300">+ {p.after.join(" ")}</p> : null}
+                          </div>
+                        ))}
+                        {rec.action ? <p><span className="font-medium">What to do:</span> {rec.action}</p> : null}
+                        {rec.confirmations.length ? <div><p className="font-medium">Confirm first:</p><ul className="list-disc pl-4">{rec.confirmations.map((c) => <li key={c}>{c}</li>)}</ul></div> : null}
+                      </div>
+                    </details>
+                  </div>
+                </li>
+              ))}
+            </ul>
+            {preview ? (
+              <div className="space-y-1.5 rounded-md border border-primary/40 bg-accent/30 p-2">
+                {!preview.ok ? <p role="alert" className="text-rose-700 dark:text-rose-300">{preview.errors.join(" ")}</p> : <p>{selected.length} change(s) selected.</p>}
+                <ActionForm action={studioAction} submit={`Apply ${selected.length} change(s) as a new version`} successText="Applied as a new letter version. Re-run the review to measure it." disabled={!preview.ok ? "Resolve the conflict first." : false} onSuccess={() => setSelected([])}>
+                  <Hidden values={{ intent: "intel_letter_apply", checkId: intel.checkId ?? "" }} />
+                  {selected.map((id) => <input key={id} type="hidden" name="rec" value={id} />)}
+                </ActionForm>
+              </div>
+            ) : null}
+          </>
+        )}
+      </Section>
+    </section>
+  );
+}

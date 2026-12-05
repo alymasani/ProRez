@@ -114,7 +114,9 @@ export function matchRequirement(r: Requirement, doc: ResumeDoc, master: MasterI
 
   if (r.kind === "education") {
     const d = r.degree!;
-    const levelRe = d.level === "phd" ? /ph\.?\s?d|doctor/i : d.level === "master" ? /master|M\.?\s?(?:Sc|Eng|A|S)\b|MBA/i : d.level === "bachelor" ? /bachelor|B\.?\s?(?:Sc|Eng|A|S|Comm)\b|BSc|BEng|BASc/i : d.level === "diploma" ? /diploma|bachelor|master|B\.?\s?Sc|BSc|BEng/i : /./;
+    // A higher degree satisfies a lower requirement (a master's meets "bachelor's or equivalent").
+    const PHD = /ph\.?\s?d|doctor/i.source, MASTER = /master|M\.?\s?(?:Sc|Eng|A|S)\b|MBA/i.source, BACHELOR = /bachelor|B\.?\s?(?:Sc|Eng|A|S|Comm)\b|BSc|BEng|BASc/i.source;
+    const levelRe = d.level === "phd" ? new RegExp(PHD, "i") : d.level === "master" ? new RegExp(`${MASTER}|${PHD}`, "i") : d.level === "bachelor" ? new RegExp(`${BACHELOR}|${MASTER}|${PHD}`, "i") : d.level === "diploma" ? new RegExp(`diploma|${BACHELOR}|${MASTER}|${PHD}`, "i") : /./;
     const hits = doc.education.filter((e) => levelRe.test(e.text));
     if (!hits.length) return { ...b, status: "missing", method: "none", confidence: 0.8, explanation: `No ${d.level === "any" ? "" : `${d.level} `}degree found in the education section.`, recommendation: null };
     const fieldOk = !d.fields.length || d.fields.some((f) => hits.some((h) => new RegExp(f.replace(/ /g, "\\s+"), "i").test(h.text))) || (r.equivalentAccepted && hits.some((h) => /engineering|science/i.test(h.text)));

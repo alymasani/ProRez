@@ -12,6 +12,8 @@ import { AiProviderCard } from "./ai-provider-card";
 import { Field, Hidden, IssueList, ProviderSelect } from "./bits";
 import { TemplateName, TemplatedPreview } from "./template-context";
 import { ExportSection, RailSection, Workbench } from "./resume-panel";
+import { LetterIntelligencePanel } from "./letter-intelligence-panel";
+import { QUALITY_MODES, QUALITY_MODE_LABEL } from "@/lib/intelligence/config";
 
 const SOURCE_LABEL: Record<string, string> = {
   ai: "AI draft",
@@ -58,6 +60,12 @@ export function LetterPanel({ ws, base }: { ws: Workspace; base: string }) {
         </div>
         <Field label="Writing preferences (optional)" hint="For example: mention I'm based in Calgary; avoid the word “passionate”.">
           <Textarea name="instructions" rows={2} defaultValue={prefs.instructions ?? ""} maxLength={1000} className="min-h-0 text-xs" />
+        </Field>
+        <Field label="Quality" hint="Standard uses the AI worker below. Professional and Deep use the Cover Letter Intelligence pipeline (GPT-6.2 Sol through Codex); Quick uses the free Gemini tier.">
+          <select name="mode" defaultValue="standard" className="h-9 rounded-md border border-input bg-card px-2.5 text-xs shadow-xs dark:bg-surface-subtle/60">
+            <option value="standard">Standard (existing writer)</option>
+            {QUALITY_MODES.map((m) => <option key={m} value={m}>{QUALITY_MODE_LABEL[m]}</option>)}
+          </select>
         </Field>
         <ProviderSelect providers={ws.providers} exclude={["openai", "plan"]} />
       </ActionForm>
@@ -133,6 +141,10 @@ export function LetterPanel({ ws, base }: { ws: Workspace; base: string }) {
           </ol>
         </details>
       </header>
+
+      <div className="py-3">
+        <LetterIntelligencePanel intel={l.intel} content={l.content} applicationId={ws.app.id} versionId={l.row.id} version={l.row.version} resumeVersionId={ws.resume?.row.id ?? null} codexUnavailable={ws.providers.codex} />
+      </div>
 
       {!l.row.approvedAt ? (
         <RailSection

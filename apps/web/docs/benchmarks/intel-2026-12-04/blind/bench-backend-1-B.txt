@@ -1,0 +1,28 @@
+Jordan Patel
+Software Engineering Student
+jordan.patel@example.com | +1 403 555 0142 | Calgary, AB | https://github.com/jordanpatel
+Summary
+Software engineering undergraduate with backend development co-op experience. Built FastAPI endpoints backed by PostgreSQL and optimized Python ETL workflows.
+Education
+BSc Software Engineering Example University Calgary, AB Sep. 2022 – May 2027 (expected)
+Experience
+Backend Developer Co-op Prairie Grid Analytics Edmonton, AB May 2024 – Dec. 2024
+Python, PostgreSQL, FastAPI, Docker, SQL, Linux
+Built FastAPI REST endpoints backed by PostgreSQL using Docker Compose and wrote 35 pytest integration tests
+Optimized Python ETL workflows and PostgreSQL indexes, cutting report runtime from 2 minutes to 15 seconds
+Automated nightly health checks with Linux cron and added structured JSON logging for 4 internal services
+Embedded Software Intern Apex Avionics Ltd. Calgary, AB May 2025 – Aug. 2025
+C, C++, STM32, FreeRTOS, SPI, CAN
+Built a CAN telemetry decoder and packet logger in C++ with automated pytest hardware-in-the-loop regression checks
+Implemented DMA-driven SPI sensor drivers in C on STM32 under FreeRTOS, reducing polling overhead by 40%
+Projects
+Software Subteam Member Student Aerospace Team Calgary, AB Sep. 2024 – Apr. 2025
+TypeScript, React, Next.js, Node.js, PostgreSQL, WebSockets
+Built a Node.js service that stored flight packets in PostgreSQL and exposed them through REST query endpoints
+Built a live TypeScript and React telemetry dashboard that consumed WebSocket frames at 20 Hz
+Skills
+Backend & Databases: PostgreSQL, FastAPI, Node.js
+Languages: Python, SQL, TypeScript, C++, C
+Testing & Tools: pytest, Docker Compose, Linux, Git
+Awards
+Dean's List, Example University

@@ -1,0 +1,29 @@
+Jordan Patel
+Software Engineering Student
+jordan.patel@example.com | +1 403 555 0142 | Calgary, AB | https://github.com/jordanpatel
+Summary
+Software engineering undergraduate with internship experience in STM32 telemetry firmware. Implemented DMA-driven SPI drivers in C under FreeRTOS and built C++ CAN telemetry tools with automated hardware-in-the-loop tests.
+Education
+BSc Software Engineering Example University Calgary, AB Sep. 2022 – May 2027 (expected)
+Experience
+Embedded Software Intern Apex Avionics Ltd. Calgary, AB May 2025 – Aug. 2025
+C, C++, STM32, FreeRTOS, SPI, CAN
+Implemented DMA-driven SPI sensor drivers in C on STM32 under FreeRTOS, cutting polling overhead by 40%
+Built a C++ CAN telemetry decoder and packet logger with automated hardware-in-the-loop regression tests in pytest
+Simulated altitude estimation with an Unscented Kalman Filter in Python using recorded flight logs
+Backend Developer Co-op Prairie Grid Analytics Edmonton, AB May 2024 – Dec. 2024
+Python, PostgreSQL, FastAPI, Docker, SQL, Linux
+Built PostgreSQL-backed REST endpoints with FastAPI and Docker Compose, with 35 pytest integration tests
+Optimized Python ETL batches and PostgreSQL indexes, reducing report runtime from 2 minutes to 15 seconds
+Automated nightly health checks with Linux cron and structured JSON logging for 4 internal services
+Projects
+Software Subteam Member Student Aerospace Team Calgary, AB Sep. 2024 – Apr. 2025
+TypeScript, React, Next.js, Node.js, PostgreSQL, WebSockets
+Built a live ground-station telemetry dashboard in TypeScript and React that consumed WebSocket frames at 20 Hz
+Implemented a Node.js ingestion service that stored flight packets in PostgreSQL and exposed REST query endpoints
+Skills
+Embedded: C, C++, FreeRTOS, STM32, DMA, SPI, CAN
+Testing & Tools: pytest, Hardware-in-the-loop testing, Git, Linux, Docker
+Software & Data: Python, TypeScript, SQL, PostgreSQL
+Awards
+Dean's List, Example University

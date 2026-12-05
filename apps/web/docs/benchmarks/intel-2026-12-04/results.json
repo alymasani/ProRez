@@ -1,0 +1,682 @@
+{
+  "createdAt": "2026-12-05T00:18:54.485Z",
+  "synthetic": true,
+  "postings": [
+    {
+      "posting": "bench-embedded-1",
+      "title": "Embedded Firmware Intern",
+      "roleFamily": "embedded",
+      "seniority": "intern",
+      "base": {
+        "atsScore": 79,
+        "atsCategories": {
+          "mandatory": 67,
+          "skills": 55,
+          "parsing": 100,
+          "structure": 100,
+          "preferred": null,
+          "experienceEducation": 100
+        },
+        "mandatorySatisfied": "2/3",
+        "missingSupported": 0,
+        "genuineGaps": 1,
+        "unsupportedKeywords": [
+          "Data engineering",
+          "Embedded systems"
+        ],
+        "pages": 1,
+        "pageTarget": 1,
+        "blockingGuardIssues": [
+          "Marked \"verify\" in the master résumé: Incomplete feature"
+        ],
+        "duplicateEntries": 0,
+        "entries": 5,
+        "bullets": 11,
+        "avgBulletChars": 101
+      },
+      "legacy": {
+        "model": "gpt-6-luna",
+        "usage": {
+          "calls": 1,
+          "inputTokens": 11534,
+          "outputTokens": 952,
+          "costUsd": 0,
+          "durationMs": 24952
+        },
+        "metrics": {
+          "atsScore": 81,
+          "atsCategories": {
+            "mandatory": 67,
+            "skills": 65,
+            "parsing": 100,
+            "structure": 100,
+            "preferred": null,
+            "experienceEducation": 100
+          },
+          "mandatorySatisfied": "2/3",
+          "missingSupported": 0,
+          "genuineGaps": 1,
+          "unsupportedKeywords": [
+            "Embedded systems"
+          ],
+          "pages": 1,
+          "pageTarget": 1,
+          "blockingGuardIssues": [],
+          "duplicateEntries": 0,
+          "entries": 5,
+          "bullets": 10,
+          "avgBulletChars": 105
+        },
+        "review": {
+          "ok": true,
+          "model": "gpt-6.2-sol (medium)",
+          "hiring": 76,
+          "dropped": [],
+          "ats": 81,
+          "categories": {
+            "technical_depth": 4,
+            "impact": 4,
+            "role_relevance": 4,
+            "writing_quality": 3,
+            "prioritization": 3,
+            "credibility": 4,
+            "visual_presentation": 4,
+            "conciseness": 4,
+            "differentiation": 4
+          },
+          "recommendations": [
+            "high: Clarify the firmware benchmark and hardware test coverage",
+            "high: Trim the summary and make DMA easy to find",
+            "medium: Lead with the backend runtime result and trim repeated Python mentions",
+            "medium: Name the ground-station use case in the dashboard bullet"
+          ],
+          "assessment": "The résumé makes a strong case for the firmware work SynthCorp assigns to interns. It shows C on STM32 and FreeRTOS, C++ CAN telemetry, and automated testing on hardware. The required exposure to Verilog in production systems is unsupported and could stop the application at screening. The best improvements are to clarify how the 40% polling-overhead reduction was measured and make DMA easier to spot.",
+          "usage": {
+            "provider": "codex",
+            "model": "gpt-6.2-sol",
+            "effort": "medium",
+            "mode": "professional",
+            "inputTokens": 16323,
+            "cachedInputTokens": 0,
+            "outputTokens": 4303,
+            "reasoningTokens": 787,
+            "durationMs": 73477,
+            "calls": 1,
+            "retries": 0,
+            "costUsd": 0,
+            "costNote": "Runs on your ChatGPT plan through Codex; no per-call charge.",
+            "cache": "miss"
+          }
+        }
+      },
+      "intel": {
+        "model": "gpt-6.2-sol (medium)",
+        "usage": {
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "effort": "medium",
+          "mode": "professional",
+          "inputTokens": 14174,
+          "cachedInputTokens": 0,
+          "outputTokens": 1432,
+          "reasoningTokens": 254,
+          "durationMs": 27611,
+          "calls": 1,
+          "retries": 0,
+          "costUsd": 0,
+          "costNote": "Runs on your ChatGPT plan through Codex; no per-call charge.",
+          "cache": "miss"
+        },
+        "pages": {
+          "initial": 1,
+          "final": 1,
+          "target": 1,
+          "basis": "measured",
+          "condensed": false,
+          "unresolved": null
+        },
+        "strategy": {
+          "roleFocus": "SynthCorp needs an intern who can build and test embedded software in C and C++ and has experience with FreeRTOS. DMA is preferred, and exposure to Verilog in production systems is mandatory.",
+          "lead": [
+            "E1",
+            "A1",
+            "A2",
+            "E5"
+          ],
+          "excluded": [
+            {
+              "entry": "E4",
+              "why": "The classifier coursework is less relevant to firmware development and testing than the selected telemetry project."
+            }
+          ],
+          "spacePlan": "Use a two-sentence summary, three bullets for each internship, two for the telemetry project, the supplied education line, and a compact skills block. Verify the one-page fit after rendering on US Letter.",
+          "risks": [
+            "The 40% reduction applies to polling overhead.",
+            "The altitude estimator was simulated using recorded flight logs.",
+            "The ground-station telemetry portal was a student team project.",
+            "The supplied education line gives May 2027 as the expected graduation date."
+          ]
+        },
+        "dropped": [],
+        "metrics": {
+          "atsScore": 81,
+          "atsCategories": {
+            "mandatory": 67,
+            "skills": 65,
+            "parsing": 100,
+            "structure": 100,
+            "preferred": null,
+            "experienceEducation": 100
+          },
+          "mandatorySatisfied": "2/3",
+          "missingSupported": 0,
+          "genuineGaps": 1,
+          "unsupportedKeywords": [
+            "Embedded systems"
+          ],
+          "pages": 1,
+          "pageTarget": 1,
+          "blockingGuardIssues": [
+            "\"Hardware-in-the-loop testing\" is not in your skills or experience records."
+          ],
+          "duplicateEntries": 0,
+          "entries": 4,
+          "bullets": 8,
+          "avgBulletChars": 106
+        },
+        "review": {
+          "ok": true,
+          "model": "gpt-6.2-sol (medium)",
+          "hiring": 77,
+          "dropped": [],
+          "ats": 81,
+          "categories": {
+            "technical_depth": 4,
+            "impact": 4,
+            "role_relevance": 3,
+            "writing_quality": 4,
+            "prioritization": 4,
+            "credibility": 4,
+            "visual_presentation": 4,
+            "conciseness": 4,
+            "differentiation": 4
+          },
+          "recommendations": [
+            "high: Confirm whether the production Verilog requirement is met",
+            "high: Confirm what the polling benchmark and hardware tests measured",
+            "medium: Separate the C++ deliverable from its regression testing",
+            "medium: Shorten the summary to one role-specific sentence",
+            "medium: Identify the dashboard as a student rocket ground station",
+            "low: Add one sensor-data validation bullet under Projects"
+          ],
+          "assessment": "Relevant firmware experience for a SynthCorp intern. The STM32 DMA driver work and C++ CAN hardware-in-the-loop tests give me specific material for a technical interview. I would resolve the mandatory production Verilog requirement before advancing the application. The résumé would make the technical case more effectively with a shorter summary and clearer evidence of what the firmware benchmark and hardware tests verified.",
+          "usage": {
+            "provider": "codex",
+            "model": "gpt-6.2-sol",
+            "effort": "medium",
+            "mode": "professional",
+            "inputTokens": 16200,
+            "cachedInputTokens": 0,
+            "outputTokens": 4635,
+            "reasoningTokens": 922,
+            "durationMs": 77724,
+            "calls": 1,
+            "retries": 0,
+            "costUsd": 0,
+            "costNote": "Runs on your ChatGPT plan through Codex; no per-call charge.",
+            "cache": "miss"
+          }
+        }
+      }
+    },
+    {
+      "posting": "bench-backend-1",
+      "title": "Backend Engineering Intern",
+      "roleFamily": "backend",
+      "seniority": "intern",
+      "base": {
+        "atsScore": 78,
+        "atsCategories": {
+          "mandatory": 100,
+          "skills": 40,
+          "parsing": 100,
+          "structure": 100,
+          "preferred": 0,
+          "experienceEducation": 100
+        },
+        "mandatorySatisfied": "2/2",
+        "missingSupported": 0,
+        "genuineGaps": 1,
+        "unsupportedKeywords": [
+          "Data engineering",
+          "Embedded systems"
+        ],
+        "pages": 1,
+        "pageTarget": 1,
+        "blockingGuardIssues": [
+          "Marked \"verify\" in the master résumé: Incomplete feature"
+        ],
+        "duplicateEntries": 0,
+        "entries": 5,
+        "bullets": 11,
+        "avgBulletChars": 101
+      },
+      "legacy": {
+        "model": "gpt-6-luna",
+        "usage": {
+          "calls": 1,
+          "inputTokens": 11529,
+          "outputTokens": 932,
+          "costUsd": 0,
+          "durationMs": 16885
+        },
+        "metrics": {
+          "atsScore": 78,
+          "atsCategories": {
+            "mandatory": 100,
+            "skills": 40,
+            "parsing": 100,
+            "structure": 100,
+            "preferred": 0,
+            "experienceEducation": 100
+          },
+          "mandatorySatisfied": "2/2",
+          "missingSupported": 0,
+          "genuineGaps": 1,
+          "unsupportedKeywords": [
+            "Data engineering",
+            "Embedded systems"
+          ],
+          "pages": 1,
+          "pageTarget": 1,
+          "blockingGuardIssues": [],
+          "duplicateEntries": 0,
+          "entries": 5,
+          "bullets": 10,
+          "avgBulletChars": 104
+        },
+        "review": {
+          "ok": true,
+          "model": "gpt-6.2-sol (medium)",
+          "hiring": 73,
+          "dropped": [],
+          "ats": 78,
+          "categories": {
+            "technical_depth": 4,
+            "impact": 4,
+            "role_relevance": 3,
+            "writing_quality": 3,
+            "prioritization": 3,
+            "credibility": 4,
+            "visual_presentation": 4,
+            "conciseness": 4,
+            "differentiation": 4
+          },
+          "recommendations": [
+            "high: Verify whether the candidate has production Kafka exposure",
+            "high: Lead the co-op with FastAPI delivery and integration testing",
+            "medium: Replace the repeated stack in the summary with backend work",
+            "medium: Show the context for the telemetry ingestion service",
+            "medium: Lead the embedded internship with regression testing",
+            "low: Condense the ML coursework to one bullet"
+          ],
+          "assessment": "The backend co-op gives SynthCorp an intern-level case for building and testing PostgreSQL-backed APIs, improving batch performance, and supporting internal services. The report runtime improvement and pytest work merit interview follow-up. Required production Kafka exposure is undocumented in both the résumé and the supplied evidence, so mandatory fit remains unresolved despite the reported ATS score. Kubernetes is preferred, and the supplied evidence also leaves it unsubstantiated.",
+          "usage": {
+            "provider": "codex",
+            "model": "gpt-6.2-sol",
+            "effort": "medium",
+            "mode": "professional",
+            "inputTokens": 16352,
+            "cachedInputTokens": 0,
+            "outputTokens": 5215,
+            "reasoningTokens": 923,
+            "durationMs": 89571,
+            "calls": 1,
+            "retries": 0,
+            "costUsd": 0,
+            "costNote": "Runs on your ChatGPT plan through Codex; no per-call charge.",
+            "cache": "miss"
+          }
+        }
+      },
+      "intel": {
+        "model": "gpt-6.2-sol (medium)",
+        "usage": {
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "effort": "medium",
+          "mode": "professional",
+          "inputTokens": 14211,
+          "cachedInputTokens": 0,
+          "outputTokens": 1538,
+          "reasoningTokens": 339,
+          "durationMs": 27523,
+          "calls": 1,
+          "retries": 0,
+          "costUsd": 0,
+          "costNote": "Runs on your ChatGPT plan through Codex; no per-call charge.",
+          "cache": "miss"
+        },
+        "pages": {
+          "initial": 1,
+          "final": 1,
+          "target": 1,
+          "basis": "measured",
+          "condensed": false,
+          "unresolved": null
+        },
+        "strategy": {
+          "roleFocus": "The internship calls for an enrolled software engineering or computer science student who can build, test, and maintain Python services backed by PostgreSQL and demonstrate FastAPI experience. Production Kafka exposure is also required.",
+          "lead": [
+            "A5",
+            "A4",
+            "A6",
+            "E5"
+          ],
+          "excluded": [
+            {
+              "entry": "E4",
+              "why": "The coursework shows Python model evaluation. The telemetry portal provides more direct evidence of database and API development."
+            }
+          ],
+          "spacePlan": "Target one US Letter page with a two-sentence summary, three bullets for the backend co-op, two each for the firmware internship and telemetry project, a compact skills block, and the supplied education line.",
+          "risks": [
+            "Keep the telemetry portal identified as a student team project. The replay export is unverified and in progress.",
+            "Keep the health checks and logging scoped to 4 internal services."
+          ]
+        },
+        "dropped": [],
+        "metrics": {
+          "atsScore": 78,
+          "atsCategories": {
+            "mandatory": 100,
+            "skills": 40,
+            "parsing": 100,
+            "structure": 100,
+            "preferred": 0,
+            "experienceEducation": 100
+          },
+          "mandatorySatisfied": "2/2",
+          "missingSupported": 0,
+          "genuineGaps": 1,
+          "unsupportedKeywords": [
+            "Backend engineering",
+            "Embedded systems"
+          ],
+          "pages": 1,
+          "pageTarget": 1,
+          "blockingGuardIssues": [
+            "Backend engineering is not in your skills or experience records."
+          ],
+          "duplicateEntries": 0,
+          "entries": 4,
+          "bullets": 7,
+          "avgBulletChars": 106
+        },
+        "review": {
+          "ok": true,
+          "model": "gpt-6.2-sol (medium)",
+          "hiring": 73,
+          "dropped": [],
+          "ats": 78,
+          "categories": {
+            "technical_depth": 3,
+            "impact": 4,
+            "role_relevance": 4,
+            "writing_quality": 3,
+            "prioritization": 4,
+            "credibility": 4,
+            "visual_presentation": 3,
+            "conciseness": 4,
+            "differentiation": 4
+          },
+          "recommendations": [
+            "high: Verify production Kafka exposure",
+            "high: Clarify what the FastAPI endpoints and tests covered",
+            "medium: Use the summary to surface reliability and tighten the ETL bullet",
+            "medium: Describe the student project's telemetry ingestion service"
+          ],
+          "assessment": "Strong intern-level match for SynthCorp's Python, PostgreSQL, and FastAPI work. The backend co-op shows API delivery, integration testing, measurable performance improvement, and service monitoring. I would verify production Kafka exposure before advancing. The submitted résumé gives no evidence of it, and the reported ATS mandatory score of 100 does not resolve that requirement. The backend bullets would be stronger with one concrete detail about API behavior or failure coverage.",
+          "usage": {
+            "provider": "codex",
+            "model": "gpt-6.2-sol",
+            "effort": "medium",
+            "mode": "professional",
+            "inputTokens": 16200,
+            "cachedInputTokens": 0,
+            "outputTokens": 4272,
+            "reasoningTokens": 749,
+            "durationMs": 73817,
+            "calls": 1,
+            "retries": 0,
+            "costUsd": 0,
+            "costNote": "Runs on your ChatGPT plan through Codex; no per-call charge.",
+            "cache": "miss"
+          }
+        }
+      }
+    }
+  ],
+  "stability": {
+    "first": {
+      "ok": true,
+      "model": "gpt-6.2-sol (medium)",
+      "hiring": 73,
+      "dropped": [],
+      "ats": 79,
+      "categories": {
+        "technical_depth": 4,
+        "impact": 4,
+        "role_relevance": 4,
+        "writing_quality": 3,
+        "prioritization": 3,
+        "credibility": 3,
+        "visual_presentation": 4,
+        "conciseness": 3,
+        "differentiation": 4
+      },
+      "recommendations": [
+        "high: Confirm whether you have production Verilog exposure",
+        "high: Lead with the firmware work in the summary, first bullet, and skills",
+        "medium: Verify the benchmark method and hardware test contribution",
+        "medium: Name the ground-station system and cut the unfinished export",
+        "low: Trim repeated Python mentions from two bullets"
+      ],
+      "assessment": "A strong embedded firmware internship résumé on the core software work. The candidate demonstrates C on STM32 with FreeRTOS and DMA, plus C++ CAN telemetry and exposure to hardware-in-the-loop testing. I would interview on that evidence if there is flexibility on the production Verilog requirement. If it is a strict screen, the application lacks a mandatory qualification.",
+      "usage": {
+        "provider": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "mode": "professional",
+        "inputTokens": 16323,
+        "cachedInputTokens": 0,
+        "outputTokens": 5322,
+        "reasoningTokens": 1113,
+        "durationMs": 87443,
+        "calls": 1,
+        "retries": 0,
+        "costUsd": 0,
+        "costNote": "Runs on your ChatGPT plan through Codex; no per-call charge.",
+        "cache": "miss"
+      }
+    },
+    "second": {
+      "ok": true,
+      "model": "gpt-6.2-sol (medium)",
+      "hiring": 72,
+      "dropped": [],
+      "ats": 79,
+      "categories": {
+        "technical_depth": 4,
+        "impact": 4,
+        "role_relevance": 3,
+        "writing_quality": 3,
+        "prioritization": 3,
+        "credibility": 4,
+        "visual_presentation": 4,
+        "conciseness": 3,
+        "differentiation": 4
+      },
+      "recommendations": [
+        "high: Lead the summary with the STM32 firmware internship",
+        "high: Make the embedded and hardware testing skills easy to find",
+        "medium: Verify the benchmark and one hardware test case",
+        "medium: Give the telemetry project its ground-station context",
+        "low: Trim duplicate Python mentions and clarify the API bullet"
+      ],
+      "assessment": "I would consider this candidate for a firmware interview if SynthCorp has flexibility on production Verilog exposure. The résumé makes an intern-level case through C on STM32 and FreeRTOS, DMA-driven sensor I/O with a measured result, and C++ CAN telemetry with hardware regression checks. Production Verilog is a genuine mandatory qualification gap and could end the screen. The most valuable edits are to lead with the firmware work and sharpen the account of what was validated.",
+      "usage": {
+        "provider": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "mode": "professional",
+        "inputTokens": 16323,
+        "cachedInputTokens": 0,
+        "outputTokens": 4754,
+        "reasoningTokens": 811,
+        "durationMs": 82361,
+        "calls": 1,
+        "retries": 0,
+        "costUsd": 0,
+        "costNote": "Runs on your ChatGPT plan through Codex; no per-call charge.",
+        "cache": "miss"
+      }
+    }
+  },
+  "deepReview": {
+    "ok": true,
+    "model": "gpt-6.2-sol (high)",
+    "hiring": 73,
+    "dropped": [],
+    "ats": 79,
+    "categories": {
+      "technical_depth": 4,
+      "impact": 4,
+      "role_relevance": 3,
+      "writing_quality": 3,
+      "prioritization": 3,
+      "credibility": 4,
+      "visual_presentation": 4,
+      "conciseness": 4,
+      "differentiation": 4
+    },
+    "recommendations": [
+      "high: Confirm production-system Verilog exposure",
+      "high: Lead the summary with STM32 firmware and hardware testing",
+      "high: Verify the DMA benchmark and CAN regression coverage",
+      "medium: Put embedded platforms, interfaces, and testing first in Skills",
+      "medium: Show the ground-station use case and cut the unfinished replay line",
+      "medium: Trim repeated Python mentions and compress the coursework entry"
+    ],
+    "assessment": "The Apex internship gives Jordan a credible case for firmware work. It shows C, C++, and FreeRTOS experience, a reported 40% reduction in polling overhead, and automated regression checks on hardware. The degree in progress meets the education requirement. Production-system Verilog exposure is undocumented and would block a strict mandatory screen. If there is flexibility on that requirement, the driver and validation work merits a technical interview.",
+    "usage": {
+      "provider": "codex",
+      "model": "gpt-6.2-sol",
+      "effort": "high",
+      "mode": "deep",
+      "inputTokens": 16321,
+      "cachedInputTokens": 0,
+      "outputTokens": 7642,
+      "reasoningTokens": 2209,
+      "durationMs": 112255,
+      "calls": 1,
+      "retries": 0,
+      "costUsd": 0,
+      "costNote": "Runs on your ChatGPT plan through Codex; no per-call charge.",
+      "cache": "miss"
+    }
+  },
+  "letter": {
+    "generation": {
+      "usage": {
+        "provider": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "mode": "professional",
+        "inputTokens": 13530,
+        "cachedInputTokens": 0,
+        "outputTokens": 642,
+        "reasoningTokens": 97,
+        "durationMs": 14272,
+        "calls": 1,
+        "retries": 0,
+        "costUsd": 0,
+        "costNote": "Runs on your ChatGPT plan through Codex; no per-call charge.",
+        "cache": "miss"
+      },
+      "dropped": 0,
+      "motivationQuestions": [
+        "Which part of SynthCorp’s firmware work would you most like to take on, and what draws you to it?"
+      ],
+      "text": [
+        "For SynthCorp’s Embedded Firmware Intern role, I bring experience developing STM32 telemetry firmware in C and C++ during my internship at Apex Avionics Ltd. I am pursuing a bachelor’s degree in Software Engineering and would welcome the opportunity to build, test, and maintain embedded software at SynthCorp.",
+        "In my work on sensor acquisition at Apex Avionics, I used DMA to handle SPI transfers on STM32 microcontrollers, reducing the need for the C firmware to poll for data under FreeRTOS. The driver changes cut polling overhead by 40%. That work is directly relevant to SynthCorp’s use of C and FreeRTOS. It gave me practical experience making a change at the boundary between the microcontroller and its firmware and evaluating it against a specific source of overhead.",
+        "I also built a CAN bus telemetry decoder and packet logger in C++ and used pytest to automate hardware-in-the-loop regression checks. The checks made it possible to exercise the telemetry software against hardware repeatedly as part of regression testing. That approach fits SynthCorp’s responsibility for maintaining reliable C++ software because it gives developers a way to check existing behavior after changes. It is a testing practice I would bring to firmware work where the software’s interaction with hardware matters.",
+        "I would bring hands-on experience with embedded development and automated testing to the internship, with attention to how software changes affect behavior on the hardware. I would welcome a conversation about how I could contribute to the C and C++ development and testing work described for the role."
+      ]
+    },
+    "review": {
+      "score": 71,
+      "checks": [
+        {
+          "id": "repeats_resume",
+          "label": "Complements the résumé",
+          "status": "warn",
+          "detail": "1 sentence(s) restate résumé bullets almost word for word: \"I also built a CAN bus telemetry decoder and packet logger in C++ and used pytest to autom…\""
+        },
+        {
+          "id": "unsupported",
+          "label": "Claims backed by your records",
+          "status": "fail",
+          "detail": "Automated testing is not in your skills or experience records."
+        },
+        {
+          "id": "company_claims",
+          "label": "Claims about the employer",
+          "status": "pass",
+          "detail": "Only what the posting says."
+        },
+        {
+          "id": "contradictions",
+          "label": "Consistent with the résumé",
+          "status": "pass",
+          "detail": "No contradictions found."
+        },
+        {
+          "id": "length",
+          "label": "Length",
+          "status": "pass",
+          "detail": "252 words (target 250-350; one page)."
+        },
+        {
+          "id": "generic",
+          "label": "Specific, not generic",
+          "status": "pass",
+          "detail": "No stock phrases found."
+        }
+      ],
+      "recommendations": [
+        "Tie the driver example to the stated qualifications",
+        "Make the testing paragraph about maintaining software",
+        "Give the opening a clear build-and-test focus",
+        "Close with a concrete invitation"
+      ],
+      "usage": {
+        "provider": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "mode": "professional",
+        "inputTokens": 14569,
+        "cachedInputTokens": 0,
+        "outputTokens": 2943,
+        "reasoningTokens": 540,
+        "durationMs": 52379,
+        "calls": 1,
+        "retries": 0,
+        "costUsd": 0,
+        "costNote": "Runs on your ChatGPT plan through Codex; no per-call charge.",
+        "cache": "miss"
+      }
+    }
+  }
+}

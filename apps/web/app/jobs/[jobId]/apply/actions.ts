@@ -19,6 +19,8 @@ import { loadEvidence } from "@/lib/studio/master";
 import type { Proposal } from "@/lib/studio/proposals";
 import { isProviderName, type ProviderName } from "@/lib/studio/providers";
 import { DEFAULT_TEMPLATE, isTemplate } from "@/lib/studio/render";
+import { intelConfigFromEnv, isQualityMode, modelFor, QUALITY_MODE_LABEL, type QualityMode } from "@/lib/intelligence/config";
+import { applyLetterRecommendationsAction, applyResumeRecommendationsAction } from "@/lib/intelligence/service";
 import {
   applyProposal, applySafeMasterSkillFix, approveVersion, cancelTask, dismissProposal, enqueueTask, markSubmitted, ownedApplication, ownedLetter, ownedResume, restoreVersion,
   saveGeminiConsent, saveLetterEdit, saveResumeEdit, saveTemplatePreference, startWorkspace, supplementDescription, updateApplicationLinks,
@@ -35,6 +37,10 @@ const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const provider = (v: FormDataEntryValue | null): ProviderName => (isProviderName(v) ? v : "codex");
 
 const s = (form: FormData, name: string) => String(form.get(name) ?? "");
+const modeOf = (form: FormData): QualityMode => { const m = form.get("mode"); return isQualityMode(m) ? m : intelConfigFromEnv().defaultMode; };
+/** The provider a quality mode runs on ("codex" = GPT-6.2 Sol via Codex, "auto" = Gemini router). */
+const intelProvider = (mode: QualityMode, op: Parameters<typeof modelFor>[2]) => modelFor(mode, intelConfigFromEnv(), op).provider;
+const recIds = (form: FormData) => form.getAll("rec").map(String).filter((x) => /^l?rec-[0-9a-f]{14}$/.test(x)).slice(0, 12);
 
 export async function studioAction(form: FormData): Promise<MutationResult<{ id?: string } & Record<string, unknown>>> {
   const gate = await requireMutationAccess();
@@ -120,6 +126,41 @@ async function dispatch(intent: string, form: FormData, userId: string, db: Retu
       // An "alignment"-task variant (the task list is a DB constraint): GPT-6 Luna reviews this version.
       return enqueueTask(db, userId, { applicationId, task: "alignment", provider: "codex", payload: { kind: "recommendations", artifactId, findings }, dedupeKey: `recommend:${artifactId}`, label: "GPT-6 Luna's recommended fixes" });
     }
+    // --- Resume Intelligence 2.0 -------------------------------------------------------------
+    case "intel_generate": {
+      const applicationId = id.parse(form.get("applicationId")), baseVersionId = id.parse(form.get("baseVersionId"));
+      const mode = modeOf(form);
+      const instruction = s(form, "instruction").trim().slice(0, 1500);
+      return enqueueTask(db, userId, { applicationId, task: "tailor_resume", provider: intelProvider(mode, "generate"), payload: { engine: "intel", mode, baseVersionId, scope: "all", ...(instruction ? { instruction } : {}) }, dedupeKey: `intel_generate:${baseVersionId}:${mode}`, label: `Professional résumé generation (${QUALITY_MODE_LABEL[mode]})` });
+    }
+    case "intel_review": {
+      const applicationId = id.parse(form.get("applicationId")), artifactId = id.parse(form.get("artifactId"));
+      const mode = modeOf(form);
+      return enqueueTask(db, userId, { applicationId, task: "alignment", provider: intelProvider(mode, "hiringReview"), payload: { kind: "intel_review", artifactId, mode }, dedupeKey: `intel_review:${artifactId}:${mode}`, label: `Résumé review (${QUALITY_MODE_LABEL[mode]})` });
+    }
+    case "intel_apply": {
+      const ids = recIds(form);
+      if (!ids.length) return fail("validation", "Choose at least one recommendation.");
+      return applyResumeRecommendationsAction(db, userId, { checkId: id.parse(form.get("checkId")), recommendationIds: ids });
+    }
+    case "intel_letter": {
+      const p = z.object({ applicationId: id, tone: z.enum(letterTones), length: z.enum(letterLengths), instructions: z.string().max(1000), resumeVersionId: z.string().max(200) }).safeParse(Object.fromEntries(form));
+      if (!p.success) return fail("validation", "Choose a tone and length.");
+      const mode = modeOf(form);
+      return enqueueTask(db, userId, { applicationId: p.data.applicationId, task: "cover_letter", provider: intelProvider(mode, "letterGenerate"),
+        payload: { engine: "intel", mode, options: { tone: p.data.tone, length: p.data.length, instructions: p.data.instructions }, resumeVersionId: p.data.resumeVersionId || null }, dedupeKey: "cover_letter", label: `Cover letter (${QUALITY_MODE_LABEL[mode]})` });
+    }
+    case "intel_letter_review": {
+      const applicationId = id.parse(form.get("applicationId")), artifactId = id.parse(form.get("artifactId"));
+      const resumeVersionId = s(form, "resumeVersionId").slice(0, 200) || null;
+      const mode = modeOf(form);
+      return enqueueTask(db, userId, { applicationId, task: "alignment", provider: intelProvider(mode, "letterReview"), payload: { kind: "intel_letter_review", artifactId, resumeVersionId, mode }, dedupeKey: `intel_letter_review:${artifactId}:${resumeVersionId ?? "none"}:${mode}`, label: `Cover letter review (${QUALITY_MODE_LABEL[mode]})` });
+    }
+    case "intel_letter_apply": {
+      const ids = recIds(form);
+      if (!ids.length) return fail("validation", "Choose at least one recommendation.");
+      return applyLetterRecommendationsAction(db, userId, { checkId: id.parse(form.get("checkId")), recommendationIds: ids });
+    }
     case "ai_consent": {
       await saveGeminiConsent(db, userId, s(form, "grant") === "1");
       return { ok: true, value: {} };
@@ -143,6 +184,8 @@ async function dispatch(intent: string, form: FormData, userId: string, db: Retu
     case "restore": return restoreVersion(db, userId, { kind: s(form, "kind") === "cover_letter" ? "cover_letter" : "resume", id: id.parse(form.get("versionId")) });
     case "approve": return approveVersion(db, userId, { kind: s(form, "kind") === "cover_letter" ? "cover_letter" : "resume", id: id.parse(form.get("versionId")), acknowledged: form.getAll("ack").map(String).slice(0, 200) });
     case "letter": {
+      // The Quality select routes to the Intelligence pipeline; "standard" keeps the legacy writer.
+      if (isQualityMode(s(form, "mode"))) return dispatch("intel_letter", form, userId, db);
       const p = z.object({ applicationId: id, tone: z.enum(letterTones), length: z.enum(letterLengths), instructions: z.string().max(1000), resumeVersionId: z.string().max(200) }).safeParse(Object.fromEntries(form));
       if (!p.success) return fail("validation", "Choose a tone and length.");
       return enqueueTask(db, userId, { applicationId: p.data.applicationId, task: "cover_letter", provider: provider(form.get("provider")),

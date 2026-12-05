@@ -1,0 +1,35 @@
+Jordan Patel
+Software Engineering Student
+jordan.patel@example.com | +1 403 555 0142 | Calgary, AB | https://github.com/jordanpatel
+Summary
+Software Engineering undergraduate with experience building Python and PostgreSQL data pipelines and FastAPI services. Has also developed and tested embedded firmware and telemetry software.
+Education
+BSc Software Engineering Example University Calgary, AB Sep. 2022 – May 2027 (expected)
+Experience
+Backend Developer Co-op Prairie Grid Analytics Edmonton, AB May 2024 – Dec. 2024
+Python, PostgreSQL, FastAPI, Docker, SQL, Linux
+Optimized Python ETL workflows and PostgreSQL indexes, reducing report runtime from 2 minutes to 15 seconds
+Built FastAPI REST endpoints backed by PostgreSQL and Docker Compose, with 35 integration tests in pytest
+Automated nightly Linux cron health checks and structured JSON logging for 4 internal services
+Embedded Software Intern Apex Avionics Ltd. Calgary, AB May 2025 – Aug. 2025
+C, C++, STM32, FreeRTOS, SPI, CAN
+Simulated Unscented Kalman Filter altitude estimation in Python against recorded flight logs
+Built a C++ CAN bus telemetry decoder and packet logger with automated pytest hardware-in-the-loop regression checks
+Implemented DMA-driven SPI sensor drivers in C on STM32 microcontrollers under FreeRTOS, cutting polling overhead by 40%
+Projects
+Software Subteam Member Student Aerospace Team Calgary, AB Sep. 2024 – Apr. 2025
+TypeScript, React, Next.js, Node.js, PostgreSQL, WebSockets
+Implemented a Node.js ingestion service persisting flight packets into PostgreSQL with REST query endpoints
+Built a TypeScript and React live telemetry dashboard consuming WebSocket frames at 20 Hz
+Student Researcher Academic Coursework Calgary, AB Jan. 2025 – Apr. 2025
+Python, PyTorch, scikit-learn, Pandas, NumPy
+Trained PyTorch and scikit-learn classifiers on 12,000 labeled sensor windows using Pandas feature pipelines
+Evaluated precision-recall tradeoffs across 5 cross-validation folds in reproducible Python notebooks
+Skills
+Languages: Python, SQL
+Backend & Databases: FastAPI, PostgreSQL
+Testing & Tools: pytest, Docker, Linux
+Other Languages & Frameworks: C, C++, TypeScript, Node.js, React
+Data & ML: Pandas, PyTorch
+Awards
+Dean's List, Example University

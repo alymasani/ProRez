@@ -21,6 +21,9 @@ import { aiUsageToday, geminiConsent, geminiSettings, providerAvailability } fro
 import { studioAiConfigFromEnv } from "./providers";
 import { DEFAULT_TEMPLATE, TEMPLATE_IDS, TEMPLATES, blocksToHtml, documentTitle, isTemplate, letterBlocks, resumeBlocks, type Block, type TemplateId } from "./render";
 import { letterReview, loadJobContext, ownedLetter, ownedResume, resumeReview } from "./service";
+import { letterIntelView, resumeIntelView } from "../intelligence/service";
+import type { GenerationIntelMeta } from "../intelligence/tasks";
+import { contentHash } from "./content";
 
 const VERSION_FIELDS = { id: true, version: true, source: true, parentId: true, approvedAt: true, createdAt: true, contentHash: true, jobDescriptionHash: true } as const;
 
@@ -56,7 +59,8 @@ export async function loadWorkspace(db: PrismaClient, userId: string, jobId: str
   const [resume, letter, checks] = await Promise.all([
     resumeId ? ownedResume(db, userId, resumeId) : null,
     letterId ? ownedLetter(db, userId, letterId) : null,
-    db.documentCheck.findMany({ where: { userId, applicationId: app.id, artifactId: { in: [resumeId, letterId].filter((x): x is string => !!x) } } }),
+    // The parent's checks too: after an edit, its review is shown as stale context (never as current).
+    db.documentCheck.findMany({ where: { userId, applicationId: app.id, artifactId: { in: [resumeId, letterId, resumes.find((r) => r.id === resumeId)?.parentId].filter((x): x is string => !!x) } } }),
   ]);
   const template: TemplateId = isTemplate(evidence.letterPreferences.template) ? evidence.letterPreferences.template : DEFAULT_TEMPLATE;
   const previewsFor = (blocks: Block[], title: string, kind: "resume" | "cover_letter") =>
@@ -146,6 +150,10 @@ export async function loadWorkspace(db: PrismaClient, userId: string, jobId: str
       atsDelta,
       resolvedFixes,
       appliedFixKeys,
+      intel: resumeIntelView({
+        resume: { id: resume.id, parentId: resume.parentId, parsed: resume.parsed }, parentVersion: parentMeta?.version ?? null, evidence, job, userId, checks, runs,
+        exportFile: resumeExport ? { checks: resumeExport.checks, pdfText: resumeExport.pdfText, pages: resumeExport.pages } : null,
+      }),
       luna: (() => {
         const c = checks.find((x) => x.kind === "alignment" && x.provider === REVIEW_PROVIDER && x.artifactId === resume.id && x.jobDescriptionHash === job.hash && x.schemaVersion === RECOMMEND_SCHEMA_VERSION);
         const run = runs.find((x) => x.task === "alignment" && (x.payload as { kind?: string; artifactId?: string } | null)?.kind === "recommendations" && (x.payload as { artifactId?: string }).artifactId === resume.id);
@@ -160,6 +168,7 @@ export async function loadWorkspace(db: PrismaClient, userId: string, jobId: str
   const candidateFit = assessCandidateFit(evidence, { description: job.description, qualifications: job.qualifications });
   const letterView = letter ? {
     row: letter, content: letter.parsed as LetterContent, review: letterReview(letter.parsed, evidence, jobForLetter),
+    intel: letterIntelView({ letter: { id: letter.id, parsed: letter.parsed }, resumeId: resume?.id ?? null, resumeHash: resume ? contentHash(resume.parsed) : null, evidence, job, userId, checks, runs }),
     previews: previewsFor(letterBlocks(letter.parsed), documentTitle(letter.parsed.header.name, "cover_letter", job.company), "cover_letter"),
   } : null;
 
@@ -167,7 +176,7 @@ export async function loadWorkspace(db: PrismaClient, userId: string, jobId: str
     .map((c) => ({ provider: c.provider, createdAt: c.createdAt, result: (c.result as unknown as { ai: AlignmentOutput }).ai }));
   const proposalRun = runs.find((r) => (r.task === "tailor_resume" || r.task === "regenerate_section") && r.status === "succeeded"
     && !(r.result as { appliedVersionId?: string; dismissed?: boolean } | null)?.appliedVersionId && !(r.result as { dismissed?: boolean } | null)?.dismissed);
-  const proposalData = proposalRun ? (proposalRun.result as unknown as { proposal: Proposal; baseVersionId: string; scope: string; plan?: PlanOutput }) : null;
+  const proposalData = proposalRun ? (proposalRun.result as unknown as { proposal: Proposal; baseVersionId: string; scope: string; plan?: PlanOutput; intel?: GenerationIntelMeta }) : null;
   // A proposal applies only to the version it was generated from; once a newer version exists it is stale.
   const proposal = proposalRun && proposalData ? { run: proposalRun, ...proposalData, stale: !!resumes[0] && resumes[0].id !== proposalData.baseVersionId } : null;
   const exportFiles = exports.map((e) => ({ ...e, meta: (e.structuredContent ?? {}) as { artifactId?: string; format?: string; pages?: number; artifactVersion?: string; template?: string } }));

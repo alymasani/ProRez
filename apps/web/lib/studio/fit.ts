@@ -90,8 +90,9 @@ export interface FitResult { content: ResumeContent; removedBullets: number; rem
  * beyond the first two can be dropped last. Locked entries and sections are
  * never touched. Returns `fits: false` if that is not enough.
  */
-export function fitResumeToPages(content: ResumeContent, template: TemplateId = DEFAULT_TEMPLATE, pages: number = content.pageLimit): FitResult {
-  const budget = pageBudget(pages, template);
+export function fitResumeToPages(content: ResumeContent, template: TemplateId = DEFAULT_TEMPLATE, pages: number = content.pageLimit, budgetPx?: number): FitResult {
+  // budgetPx: an explicit height budget, e.g. calibrated against a measured render that disagrees with the estimate.
+  const budget = budgetPx ?? pageBudget(pages, template);
   let c: ResumeContent = { ...content, entries: content.entries.map((e) => ({ ...e, bullets: [...e.bullets] })) };
   let removedBullets = 0;
   const removedEntries: string[] = [];

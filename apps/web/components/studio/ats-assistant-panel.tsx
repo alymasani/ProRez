@@ -1,18 +1,15 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { CheckCircle2, ChevronDown, Sparkles, Wand2, Wrench } from "lucide-react";
+import { ChevronDown, Sparkles, Wand2 } from "lucide-react";
 import { ActionForm } from "@/components/action-form";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
 import { studioAction } from "@/app/jobs/[jobId]/apply/actions";
 import type { EditorSectionId } from "@/lib/studio/diff";
-import { buildImprovements } from "@/lib/studio/improvements";
 import type { Workspace } from "@/lib/studio/load";
 import { resumeProvider } from "@/lib/studio/provider-meta";
 import { AiProviderCard } from "./ai-provider-card";
-import { AtsDonut } from "./ats-donut";
+import { IntelligencePanel } from "./intelligence-panel";
 import { Hidden, IssueList, ProviderSelect, RunRow } from "./bits";
 
 const QUICK_CHIPS: { label: string; scope: string; prompt: string }[] = [
@@ -26,14 +23,6 @@ const QUICK_CHIPS: { label: string; scope: string; prompt: string }[] = [
 
 const QUEUED = "Queued. The AI is drafting changes (usually 30–60 s). They will appear under “Proposed AI edits” at the top of this panel; your résumé does not change until you review them and click Apply.";
 
-const SEV_VARIANT = { critical: "danger", high: "danger", medium: "warning", low: "outline" } as const;
-const SEV_BORDER = {
-  critical: "border-l-rose-500",
-  high: "border-l-rose-500",
-  medium: "border-l-amber-500",
-  low: "border-l-border",
-} as const;
-
 /**
  * Right-hand panel: ATS Donut & 4-dimension breakdown, live AI proposal review,
  * actionable Recommended Fixes (auto-marked as Fixed once resolved), and Custom
@@ -41,11 +30,11 @@ const SEV_BORDER = {
  */
 export function AtsAssistantPanel({
   ws,
-  onNavigateSection,
   onVersionCreated,
 }: {
   ws: Workspace;
-  onNavigateSection: (section: EditorSectionId) => void;
+  /** Kept for callers; section navigation now happens from the editor. */
+  onNavigateSection?: (section: EditorSectionId) => void;
   onVersionCreated?: () => void;
 }) {
   const r = ws.resume;
@@ -56,25 +45,12 @@ export function AtsAssistantPanel({
 
   if (!r || !app) return null;
 
-  const { cards: rawCards, safeSkills } = buildImprovements({
-    content: r.content,
-    atsAnalysis: r.atsAnalysis,
-    writingQuality: r.writingQuality,
-    evidence: ws.evidence,
-  });
-  const appliedFixSet = new Set(r.appliedFixKeys);
-  const cards = rawCards.filter((c) => !appliedFixSet.has(c.key));
   const resumeRuns = ws.activeRuns.filter((x) => x.task === "tailor_resume" || x.task === "regenerate_section");
   const busy = resumeRuns.length > 0;
-  const runningFix = new Set(resumeRuns.map((x) => String((x.payload as { fixKey?: string } | null)?.fixKey ?? "")).filter(Boolean));
   const assistantRunning = resumeRuns.some((x) => !(x.payload as { fixKey?: string } | null)?.fixKey);
   const aiRuns = ws.runs.filter((run) => run.task === "tailor_resume" || run.task === "regenerate_section").slice(0, 4);
   const intent = aiScope === "all" ? "tailor" : "regenerate_section";
   const preferredProvider = resumeProvider(ws.providers);
-  const lunaAvailable = !ws.providers.codex;
-  const luna = r.luna;
-  const lunaCards = luna.result ? luna.result.recommendations.filter((c) => !appliedFixSet.has(c.key)) : null;
-  const findings = rawCards.map((c) => `${c.title}: ${c.detail}`.slice(0, 300)).slice(0, 15);
 
   const loadIntoAssistant = (nextPrompt: string, nextScope = "all") => {
     setAiScope(nextScope);
@@ -126,6 +102,20 @@ export function AtsAssistantPanel({
               <li key={i}><span className="font-medium text-foreground">{e.action} {e.target}</span>: {e.directive}</li>
             ))}
           </ol>
+        </details>
+      ) : null}
+      {ws.proposal.intel ? (
+        <details className="rounded-md border border-border/80 bg-card/85 p-2.5 text-[11px]">
+          <summary className="cursor-pointer font-medium text-foreground">
+            Strategy ({ws.proposal.intel.model.label}) · {ws.proposal.intel.pages.final} / {ws.proposal.intel.pages.target} page(s) {ws.proposal.intel.pages.basis}{ws.proposal.intel.pages.condensed ? " after one condense pass" : ""}
+          </summary>
+          <div className="mt-1.5 space-y-1 text-muted-foreground">
+            <p><span className="font-medium text-foreground">Role focus:</span> {ws.proposal.intel.strategy.roleFocus}</p>
+            <p><span className="font-medium text-foreground">Space plan:</span> {ws.proposal.intel.strategy.spacePlan}</p>
+            {ws.proposal.intel.strategy.excluded.length ? <p><span className="font-medium text-foreground">Left out:</span> {ws.proposal.intel.strategy.excluded.map((e) => e.why).join("; ")}</p> : null}
+            {ws.proposal.intel.strategy.risks.length ? <p><span className="font-medium text-foreground">Handle with care:</span> {ws.proposal.intel.strategy.risks.join("; ")}</p> : null}
+            {ws.proposal.intel.pages.unresolved ? <p role="alert" className="text-amber-800 dark:text-amber-300">{ws.proposal.intel.pages.unresolved}</p> : null}
+          </div>
         </details>
       ) : null}
       {ws.proposal.proposal.dropped.length ? (
@@ -188,233 +178,21 @@ export function AtsAssistantPanel({
     </div>
   ) : null;
 
-  const renderRuleCards = () => (
-    <>
-      {safeSkills.length >= 2 && !r.content.locks?.skills ? (
-        <ActionForm action={studioAction} submit={`Apply ${safeSkills.length} safe fixes`} onSuccess={onVersionCreated}>
-          <Hidden values={{ intent: "apply_safe_fix", parentId: r.row.id }} />
-          {safeSkills.map((sk) => <input key={sk} type="hidden" name="skill" value={sk} />)}
-        </ActionForm>
-      ) : null}
-
-      {!cards.length ? (
-        <p className="rounded-md border border-border/70 bg-surface-subtle/50 p-2.5 text-xs text-muted-foreground">
-          No open ATS or writing deductions found on v{r.row.version}.
-        </p>
-      ) : (
-        <ul className="space-y-2">
-          {cards.map((card) => (
-            <li
-              key={card.id}
-              className={`rounded-md border border-border/80 border-l-2 ${SEV_BORDER[card.severity]} bg-card p-2.5 text-xs`}
-            >
-              <div className="flex flex-wrap items-center justify-between gap-1.5">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <Badge variant={SEV_VARIANT[card.severity]}>{card.severity}</Badge>
-                  <span className="font-semibold text-foreground">{card.title}</span>
-                </div>
-                <span className="text-[11px] text-muted-foreground">{card.sectionLabel}</span>
-              </div>
-              <p className="mt-1.5 leading-snug text-muted-foreground">{card.detail}</p>
-              {card.fixReason ? <p className="mt-1 text-[11px] text-foreground/85">{card.fixReason}</p> : null}
-              <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                {card.safeSkill && !r.content.locks?.skills ? (
-                  <ActionForm action={studioAction} submit="Apply Fix" onSuccess={onVersionCreated}>
-                    <Hidden values={{ intent: "apply_safe_fix", parentId: r.row.id, skill: card.safeSkill }} />
-                  </ActionForm>
-                ) : null}
-                <ActionForm
-                  action={studioAction}
-                  submit={runningFix.has(card.key) ? "AI running…" : "Improve with AI"}
-                  successText={QUEUED}
-                  disabled={busy ? "Wait for the current AI run to finish" : false}
-                >
-                  <Hidden
-                    values={{
-                      intent: card.aiScope === "all" ? "tailor" : "regenerate_section",
-                      applicationId: app.id,
-                      baseVersionId: r.row.id,
-                      provider: preferredProvider,
-                      instruction: card.aiPrompt,
-                      fixKey: card.key,
-                      fixTitle: card.title,
-                      ...(card.aiScope !== "all" ? { scope: card.aiScope } : {}),
-                    }}
-                  />
-                </ActionForm>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="h-7 px-2 text-[11px]"
-                  onClick={() => onNavigateSection(card.editorSection)}
-                >
-                  <Wrench className="mr-1 size-3" aria-hidden="true" />
-                  Edit Section
-                </Button>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
-    </>
-  );
-
   return (
     <div className="min-w-0 space-y-3.5">
-      {/* 1. ATS Score Breakdown */}
-      <details open aria-label="ATS score breakdown" className="group min-w-0 rounded-lg border border-border/80 bg-surface-subtle/35 p-3">
-        <summary className="flex cursor-pointer list-none items-start justify-between gap-2 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
-          <span className="min-w-0">
-            <span className="flex flex-wrap items-center gap-1.5">
-              <h3 className="text-[13.5px] font-semibold text-foreground">1. ATS Score Breakdown</h3>
-              {r.atsDelta !== null && r.atsDelta !== 0 ? (
-                <Badge variant={r.atsDelta > 0 ? "success" : "warning"}>
-                  {r.atsDelta > 0 ? "+" : ""}{r.atsDelta}% vs v{r.parentVersion}
-                </Badge>
-              ) : null}
-            </span>
-            <span className="mt-0.5 block text-[11px] text-muted-foreground">
-              Scanned v{r.row.version} · internal ProRez alignment &amp; 4 diagnostic checks
-            </span>
-          </span>
-          <ChevronDown aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-muted-foreground transition-transform duration-150 group-open:rotate-180 motion-reduce:transition-none" />
-        </summary>
-        <div className="mt-3 min-w-0">
-          <AtsDonut ats={r.atsAnalysis} quality={r.writingQuality} fit={ws.candidateFit} />
-        </div>
-      </details>
+      {/* 1. Résumé analysis: Overall / ATS / Hiring Manager Review, readiness, one consolidated recommendation list. */}
+      <IntelligencePanel
+        intel={r.intel}
+        content={r.content}
+        applicationId={app.id}
+        versionId={r.row.id}
+        version={r.row.version}
+        codexUnavailable={ws.providers.codex}
+        runningGenerate={busy}
+      />
 
       {/* Live AI Proposal Review surfaced right below score breakdown */}
       {proposalBox}
-
-      {/* 2. Recommended Fixes */}
-      <details open aria-label="Areas for improvement" className="group min-w-0 rounded-lg border border-border/80 bg-surface-subtle/35 p-3">
-        <summary className="flex cursor-pointer list-none items-start justify-between gap-2 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
-          <span className="min-w-0">
-            <h3 className="text-[13.5px] font-semibold text-foreground">
-              2. Recommended Fixes{lunaCards ? ` (${lunaCards.length})` : ""}
-            </h3>
-            <span className="mt-0.5 block text-[11px] text-muted-foreground">
-              {lunaAvailable ? `GPT-6 Luna's review of v${r.row.version} for this job` : "Rule-based checks (GPT-6 Luna is unavailable)"}
-            </span>
-          </span>
-          <ChevronDown aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-muted-foreground transition-transform duration-150 group-open:rotate-180 motion-reduce:transition-none" />
-        </summary>
-        <div className="mt-3 min-w-0 space-y-2.5">
-          {r.resolvedFixes.length > 0 ? (
-            <div className="space-y-1.5 rounded-md border border-emerald-500/35 bg-emerald-500/[0.06] p-2.5 text-xs">
-              <p className="flex items-center gap-1.5 font-semibold text-foreground">
-                <CheckCircle2 className="size-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-                Fixed in v{r.row.version} ({r.resolvedFixes.length})
-              </p>
-              <ul className="space-y-1">
-                {r.resolvedFixes.map((fx) => (
-                  <li key={fx.key} className="flex flex-wrap items-center justify-between gap-1.5">
-                    <span className="text-foreground/90">{fx.title}</span>
-                    <Badge variant="success">{fx.via === "ai" ? "Fixed via AI" : "Fixed"}</Badge>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
-
-          {lunaAvailable ? (
-            <>
-              {luna.status === "none" ? (
-                <div className="space-y-2 rounded-md border border-border/80 bg-card p-3 text-xs">
-                  <p className="leading-snug text-muted-foreground">
-                    GPT-6 Luna reviews this version against the job and writes specific fixes (about 20–60 s; saved for this version).
-                  </p>
-                  <ActionForm action={studioAction} submit={`Get GPT-6 Luna's fixes for v${r.row.version}`} successText="Queued. GPT-6 Luna is reviewing this version; the fixes appear here.">
-                    <Hidden values={{ intent: "recommend", applicationId: app.id, artifactId: r.row.id }} />
-                    {findings.map((f, i) => <input key={i} type="hidden" name="finding" value={f} />)}
-                  </ActionForm>
-                </div>
-              ) : luna.status === "running" ? (
-                <p role="status" className="rounded-md border border-border/80 bg-card p-3 text-xs text-muted-foreground">
-                  GPT-6 Luna is reviewing v{r.row.version} against this job (usually under a minute)…
-                </p>
-              ) : luna.status === "failed" ? (
-                <div className="space-y-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-xs">
-                  <p>{luna.error ?? "GPT-6 Luna could not review this version."}</p>
-                  <ActionForm action={studioAction} submit="Ask GPT-6 Luna again" successText="Queued.">
-                    <Hidden values={{ intent: "recommend", applicationId: app.id, artifactId: r.row.id }} />
-                    {findings.map((f, i) => <input key={i} type="hidden" name="finding" value={f} />)}
-                  </ActionForm>
-                </div>
-              ) : !lunaCards?.length ? (
-                <p className="rounded-md border border-border/80 bg-card p-3 text-xs text-muted-foreground">
-                  GPT-6 Luna has no further fixes for v{r.row.version}.
-                </p>
-              ) : (
-                <ul className="space-y-2">
-                  {lunaCards.map((card) => (
-                    <li
-                      key={card.key}
-                      className={`rounded-md border border-border/80 border-l-2 ${SEV_BORDER[card.severity]} bg-card p-2.5 text-xs`}
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-1.5">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <Badge variant={SEV_VARIANT[card.severity]}>{card.severity}</Badge>
-                          <span className="font-semibold text-foreground">{card.title}</span>
-                        </div>
-                        <span className="text-[11px] text-muted-foreground">{card.sectionLabel}</span>
-                      </div>
-                      <p className="mt-1.5 leading-snug text-muted-foreground">{card.problem}</p>
-                      <p className="mt-1 text-[11px] text-foreground/90"><span className="font-semibold">Fix:</span> {card.fix}</p>
-                      <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                        <ActionForm
-                          action={studioAction}
-                          submit={runningFix.has(card.key) ? "AI running…" : "Improve with AI"}
-                          successText={QUEUED}
-                          disabled={busy ? "Wait for the current AI run to finish" : false}
-                        >
-                          <Hidden
-                            values={{
-                              intent: card.scope === "all" ? "tailor" : "regenerate_section",
-                              applicationId: app.id,
-                              baseVersionId: r.row.id,
-                              provider: preferredProvider,
-                              instruction: card.fix,
-                              fixKey: card.key,
-                              fixTitle: card.title,
-                              ...(card.scope !== "all" ? { scope: card.scope } : {}),
-                              ...(preferredProvider === "plan" ? { planItem: JSON.stringify(card.planItem) } : {}),
-                            }}
-                          />
-                        </ActionForm>
-                        <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-[11px]" onClick={() => onNavigateSection(card.editorSection)}>
-                          <Wrench className="mr-1 size-3" aria-hidden="true" />
-                          Edit Section
-                        </Button>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {luna.result?.gaps.length ? (
-                <div className="rounded-md border border-border/80 bg-card p-2.5 text-xs">
-                  <p className="font-semibold text-foreground">Not supported by your evidence ({luna.result.gaps.length})</p>
-                  <ul className="mt-1.5 list-disc space-y-0.5 pl-4 text-muted-foreground">
-                    {luna.result.gaps.map((g, i) => (
-                      <li key={i}><span className="text-foreground/90">{g.requirement}</span>{g.note ? ` — ${g.note}` : ""}</li>
-                    ))}
-                  </ul>
-                </div>
-              ) : null}
-              <details className="rounded-md border border-border/70 bg-card/70 p-2.5 text-xs" open={luna.status !== "ready"}>
-                <summary className="cursor-pointer font-medium text-foreground">
-                  Automatic checks ({cards.length}){safeSkills.length ? ` · ${safeSkills.length} one-click skill fix${safeSkills.length === 1 ? "" : "es"}` : ""}
-                </summary>
-                <div className="mt-2.5 space-y-2.5">{renderRuleCards()}</div>
-              </details>
-            </>
-          ) : (
-            renderRuleCards()
-          )}
-        </div>
-      </details>
 
       <AiProviderCard ws={ws} />
 

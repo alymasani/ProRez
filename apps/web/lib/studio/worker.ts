@@ -26,6 +26,7 @@ import { REVIEW_PROVIDER, planFromItems, toStoredRecommendations, type PlanItem 
 import { isProviderName, PROVIDER_LABEL, providerFor, studioAiConfigFromEnv, type ProviderName, type StudioProvider, type Usage } from "./providers";
 import { DEFAULT_TEMPLATE, TEMPLATES, blocksText, blocksToHtml, documentTitle, exportFilename, isTemplate, letterBlocks, resumeBlocks, type TemplateId } from "./render";
 import { loadSkill, withSkill } from "./writing-skills";
+import { isIntelPayload, runIntelTask } from "../intelligence/tasks";
 import { createLetterVersion, hasGeminiConsent, letterScaffold, loadJobContext, ownedLetter, ownedResume, saveLetterPreferences, setPreparation } from "./service";
 
 type Log = (event: string, fields: Record<string, unknown>) => void;
@@ -116,6 +117,12 @@ async function runTask(db: PrismaClient, run: RunRow, signal: AbortSignal, deps:
   };
 
   const pseudonyms = studioAiConfigFromEnv().geminiPseudonymize ? pseudonymsFor(await loadEvidence(db, userId)) : [];
+
+  // Resume Intelligence 2.0 (payload-tagged variants of the existing task types).
+  if (run.task && isIntelPayload(run.task, payload)) {
+    const evidence = await loadEvidence(db, userId);
+    return runIntelTask(run.task, { db, userId, applicationId: app.id, job, evidence, payload, signal, pseudonyms, record, legacyProvider: deps.provider ? (n) => deps.provider!(n) : undefined, renderer: deps.renderer });
+  }
 
   if (run.task === "tailor_resume" || run.task === "regenerate_section") {
     const base = await ownedResume(db, userId, String(payload.baseVersionId ?? ""));

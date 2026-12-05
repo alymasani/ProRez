@@ -264,7 +264,7 @@ function Checks({ ws }: { ws: Workspace }) {
             <ul className="space-y-1">
               {r.alignment.requirements.map((q) => (
                 <li key={q.skillId} className="flex flex-wrap items-center gap-2">
-                  <Badge variant={q.status === "covered" ? "success" : q.status === "available" ? "warning" : "danger"}>{q.status === "covered" ? "In résumé" : q.status === "available" ? "In master; not shown" : "Gap"}</Badge>
+                  <Badge variant={q.status === "covered" ? "success" : q.status === "available" ? "warning" : q.status === "alternative" ? "outline" : "danger"}>{q.status === "covered" ? "In résumé" : q.status === "available" ? "In master; not shown" : q.status === "alternative" ? `Alternative to ${q.alternativeTo ?? "another option"}` : "Gap"}</Badge>
                   <span className="font-medium">{q.name}</span><span className="text-xs text-muted-foreground">{q.priority}</span>
                 </li>
               ))}
