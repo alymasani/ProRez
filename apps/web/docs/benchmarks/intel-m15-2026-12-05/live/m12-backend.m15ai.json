@@ -1,0 +1,273 @@
+{
+ "kind": "resume",
+ "header": {
+  "name": "Riley Chen",
+  "headline": "Computer Engineering Student",
+  "email": "riley.chen@example.com",
+  "phone": "+1 587 555 0199",
+  "location": "Calgary, AB",
+  "links": [
+   {
+    "label": "GitHub",
+    "url": "https://github.com/rileychen-example"
+   }
+  ]
+ },
+ "summary": {
+  "text": "",
+  "sourceIds": [],
+  "origin": "ai"
+ },
+ "skills": [
+  {
+   "group": "Languages",
+   "items": [
+    "Go",
+    "Python",
+    "SQL"
+   ]
+  },
+  {
+   "group": "DevOps & Cloud",
+   "items": [
+    "Docker",
+    "AWS"
+   ]
+  },
+  {
+   "group": "Databases",
+   "items": [
+    "PostgreSQL"
+   ]
+  },
+  {
+   "group": "Frameworks",
+   "items": [
+    "React",
+    "Redis"
+   ]
+  }
+ ],
+ "entries": [
+  {
+   "experienceId": "22222222-0000-0000-0000-000000000010",
+   "section": "education",
+   "title": "BSc Computer Engineering",
+   "organization": "Example Polytechnic University",
+   "location": "Calgary, AB",
+   "dates": "Sep. 2022 – Apr. 2027 (expected)",
+   "technologies": "",
+   "bullets": []
+  },
+  {
+   "experienceId": "22222222-0000-0000-0000-000000000001",
+   "section": "experience",
+   "title": "Firmware Engineering Intern",
+   "organization": "Northern Avionics Inc.",
+   "location": "Calgary, AB",
+   "dates": "May 2025 – Dec. 2025",
+   "technologies": "Python, Git, C, C++, STM32, FreeRTOS",
+   "bullets": [
+    {
+     "id": "b-m12-fw-3",
+     "text": "Built a pytest hardware-in-the-loop rig that flashed firmware builds and replayed recorded CAN traffic, catching 6 regressions before release",
+     "sourceIds": [
+      "m12-fw-3"
+     ],
+     "origin": "ai"
+    },
+    {
+     "id": "b-m12-fw-6",
+     "text": "Reviewed 40+ merge requests and added static analysis (cppcheck) to the team's GitLab CI pipeline",
+     "sourceIds": [
+      "m12-fw-6"
+     ],
+     "origin": "master"
+    },
+    {
+     "id": "b-m12-fw-2",
+     "text": "Designed a CAN message scheduler using priority queues, eliminating dropped frames at 1 Mbit/s bus load in bench tests",
+     "sourceIds": [
+      "m12-fw-2"
+     ],
+     "origin": "ai"
+    }
+   ]
+  },
+  {
+   "experienceId": "22222222-0000-0000-0000-000000000002",
+   "section": "experience",
+   "title": "Software Developer Co-op",
+   "organization": "Prairie Grid Analytics",
+   "location": "Calgary, AB",
+   "dates": "Jan. 2024 – Aug. 2024",
+   "technologies": "Python, PostgreSQL, Docker, AWS, Redis, FastAPI",
+   "bullets": [
+    {
+     "id": "b-m12-be-6",
+     "text": "Wrote a Python ETL job that validated and loaded 2 million daily meter readings, flagging malformed rows for review",
+     "sourceIds": [
+      "m12-be-6"
+     ],
+     "origin": "master"
+    },
+    {
+     "id": "b-m12-be-1",
+     "text": "Built FastAPI services that exposed PostgreSQL meter-reading data to 3 customer portals, with pagination and role-based access",
+     "sourceIds": [
+      "m12-be-1"
+     ],
+     "origin": "ai"
+    },
+    {
+     "id": "b-m12-be-3",
+     "text": "Containerized 4 services with Docker and configured GitHub Actions to run unit and integration tests on every pull request",
+     "sourceIds": [
+      "m12-be-3"
+     ],
+     "origin": "ai"
+    },
+    {
+     "id": "b-m12-be-5",
+     "text": "Added Redis caching for repeated tariff lookups, reducing database reads on that endpoint by roughly 70%",
+     "sourceIds": [
+      "m12-be-5"
+     ],
+     "origin": "master"
+    },
+    {
+     "id": "b-m12-be-4",
+     "text": "Deployed services to AWS ECS with S3-backed exports and CloudWatch alarms, and wrote the on-call runbook the team used",
+     "sourceIds": [
+      "m12-be-4"
+     ],
+     "origin": "ai"
+    },
+    {
+     "id": "b-m12-be-2",
+     "text": "Rewrote reporting queries using composite indexes and materialized views, cutting p95 dashboard load time from 4.2 s to 0.9 s",
+     "sourceIds": [
+      "m12-be-2"
+     ],
+     "origin": "ai"
+    }
+   ]
+  },
+  {
+   "experienceId": "22222222-0000-0000-0000-000000000005",
+   "section": "projects",
+   "title": "Telemetry Dashboard",
+   "organization": "Personal project",
+   "location": "Calgary, AB",
+   "dates": "Sep. 2024 – Jan. 2025",
+   "technologies": "TypeScript, React, PostgreSQL, Node.js, WebSockets",
+   "bullets": [
+    {
+     "id": "b-m12-wd-2",
+     "text": "Built a Node.js ingestion API for a personal flight-log dashboard, storing parsed logs in PostgreSQL and covering the API with Jest integration tests",
+     "sourceIds": [
+      "m12-wd-2"
+     ],
+     "origin": "ai"
+    },
+    {
+     "id": "b-m12-wd-1",
+     "text": "Built a React and TypeScript dashboard that replayed flight logs over WebSockets and kept charts and event markers synchronized during playback",
+     "sourceIds": [
+      "m12-wd-1"
+     ],
+     "origin": "ai"
+    }
+   ]
+  },
+  {
+   "experienceId": "22222222-0000-0000-0000-000000000004",
+   "section": "projects",
+   "title": "Avionics Lead",
+   "organization": "Polytechnic Rocketry Team",
+   "location": "Calgary, AB",
+   "dates": "Sep. 2023 – Apr. 2025",
+   "technologies": "Python, C++, STM32, LoRa, KiCad",
+   "bullets": [
+    {
+     "id": "b-m12-rk-3",
+     "text": "Built a LoRa telemetry link and Python ground-station decoder for a student rocketry team, streaming altitude and state data at 10 Hz during launches",
+     "sourceIds": [
+      "m12-rk-3"
+     ],
+     "origin": "ai"
+    },
+    {
+     "id": "b-m12-rk-2",
+     "text": "Implemented an extended Kalman filter for apogee detection by fusing barometer and IMU data, then validated it in simulation against 12 recorded flights",
+     "sourceIds": [
+      "m12-rk-2"
+     ],
+     "origin": "ai"
+    }
+   ]
+  },
+  {
+   "experienceId": "22222222-0000-0000-0000-000000000008",
+   "section": "projects",
+   "title": "Replicated Key-Value Store",
+   "organization": "Distributed Systems course project",
+   "location": "Calgary, AB",
+   "dates": "Sep. 2025 – Dec. 2025",
+   "technologies": "Go, gRPC",
+   "bullets": [
+    {
+     "id": "b-m12-kv-1",
+     "text": "Implemented Raft leader election and log replication in Go with gRPC for a distributed systems course project, passing the course's partition and crash tests",
+     "sourceIds": [
+      "m12-kv-1"
+     ],
+     "origin": "ai"
+    },
+    {
+     "id": "b-m12-kv-2",
+     "text": "Added snapshotting to a replicated key-value store for a distributed systems course project, bounding log growth during a 50k-operation soak test",
+     "sourceIds": [
+      "m12-kv-2"
+     ],
+     "origin": "ai"
+    }
+   ]
+  },
+  {
+   "experienceId": "22222222-0000-0000-0000-000000000006",
+   "section": "projects",
+   "title": "Sensor Anomaly Detection",
+   "organization": "Machine Learning course project",
+   "location": "Calgary, AB",
+   "dates": "Jan. 2025 – Apr. 2025",
+   "technologies": "Python, SQL, PyTorch, scikit-learn, pandas, NumPy",
+   "bullets": [
+    {
+     "id": "b-m12-ml-2",
+     "text": "Wrote SQL extraction queries and built a pandas feature pipeline for a sensor anomaly detection course project, tracking experiments in reproducible notebooks",
+     "sourceIds": [
+      "m12-ml-2"
+     ],
+     "origin": "ai"
+    },
+    {
+     "id": "b-m12-ml-1",
+     "text": "Trained a PyTorch LSTM autoencoder on 400k sensor windows to flag faults for a machine learning course project, outperforming an isolation-forest baseline on F1 (0.81 vs 0.67)",
+     "sourceIds": [
+      "m12-ml-1"
+     ],
+     "origin": "ai"
+    }
+   ]
+  }
+ ],
+ "awards": [],
+ "sectionOrder": [
+  "education",
+  "experience",
+  "projects",
+  "skills"
+ ],
+ "pageLimit": 1
+}

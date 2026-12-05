@@ -1,0 +1,399 @@
+{
+ "version": "ats-context-v1",
+ "interpretationKey": "fb0a5ca7e59588a07653caf8a16bfeee",
+ "key": "4677044cb1ce0032ff61c0d850f182b8",
+ "model": {
+  "provider": "codex",
+  "model": "gpt-6.2-sol",
+  "effort": "medium",
+  "label": "gpt-6.2-sol (medium)"
+ },
+ "roleSummary": "Data Engineering Intern on the manufacturing data platform team. The role moves production data into the warehouse, uses SQL to model and validate datasets for analysts, and automates manual reporting workflows.",
+ "requirements": [
+  {
+   "id": "R1",
+   "text": "Build and maintain data pipelines that move production data into the warehouse",
+   "importance": "context",
+   "kind": "responsibility",
+   "terms": [
+    "data pipelines",
+    "production data",
+    "warehouse"
+   ],
+   "alternatives": [],
+   "years": null,
+   "known": true,
+   "grounded": true,
+   "matches": [
+    {
+     "ref": {
+      "type": "accomplishment",
+      "id": "d-tr-1",
+      "label": "Loaded 3 years of open transit ridership data into PostgreSQL and wrote SQL views for week (Transit Ridership Analysis)",
+      "text": "Loaded 3 years of open transit ridership data into PostgreSQL and wrote SQL views for weekday and seasonal trends Python, pandas, SQL, PostgreSQL, Tableau"
+     },
+     "level": "transferable",
+     "explanation": "Loaded open transit ridership data into PostgreSQL in a course project and created SQL views for analysis.",
+     "confidence": 0.98
+    },
+    {
+     "ref": {
+      "type": "accomplishment",
+      "id": "d-so-3",
+      "label": "Maintained playbook unit tests and fixed parsing bugs reported by analysts (Security Operations Co-op)",
+      "text": "Maintained playbook unit tests and fixed parsing bugs reported by analysts Python, SOAR, REST APIs, Splunk, JSON"
+     },
+     "level": "transferable",
+     "explanation": "Maintained automation tests and fixed parsing bugs in SOAR playbooks.",
+     "confidence": 0.94
+    }
+   ],
+   "gap": null,
+   "uncertainty": "The evidence covers database loading and automation maintenance. Production data warehouse pipeline experience remains unverified.",
+   "action": "Show A8 under Transit Ridership Analysis to demonstrate database loading in a course project."
+  },
+  {
+   "id": "R2",
+   "text": "Write SQL to model and validate datasets used by analysts",
+   "importance": "context",
+   "kind": "responsibility",
+   "terms": [
+    "SQL",
+    "model",
+    "validate datasets",
+    "analysts"
+   ],
+   "alternatives": [],
+   "years": null,
+   "known": true,
+   "grounded": true,
+   "matches": [
+    {
+     "ref": {
+      "type": "accomplishment",
+      "id": "d-tr-1",
+      "label": "Loaded 3 years of open transit ridership data into PostgreSQL and wrote SQL views for week (Transit Ridership Analysis)",
+      "text": "Loaded 3 years of open transit ridership data into PostgreSQL and wrote SQL views for weekday and seasonal trends Python, pandas, SQL, PostgreSQL, Tableau"
+     },
+     "level": "direct",
+     "explanation": "Wrote SQL views for weekday and seasonal ridership trends, demonstrating the modeling part of the responsibility.",
+     "confidence": 0.98
+    },
+    {
+     "ref": {
+      "type": "accomplishment",
+      "id": "d-at-2",
+      "label": "Wrote SQL queries that reconciled SharePoint list exports against the finance database, fl (Business Systems Intern)",
+      "text": "Wrote SQL queries that reconciled SharePoint list exports against the finance database, flagging mismatched records for review Power Automate, SharePoint, Excel, SQL, Python, Power BI"
+     },
+     "level": "direct",
+     "explanation": "Wrote SQL to reconcile SharePoint exports against a finance database and flagged mismatched records for review.",
+     "confidence": 0.99
+    }
+   ],
+   "gap": null,
+   "uncertainty": "The evidence demonstrates SQL modeling and validation. It does not identify analysts as users of those datasets.",
+   "action": "Show A2 under Business Systems Intern and A8 under Transit Ridership Analysis."
+  },
+  {
+   "id": "R3",
+   "text": "Automate manual reporting workflows",
+   "importance": "context",
+   "kind": "responsibility",
+   "terms": [
+    "Automate",
+    "manual reporting workflows"
+   ],
+   "alternatives": [],
+   "years": null,
+   "known": true,
+   "grounded": true,
+   "matches": [
+    {
+     "ref": {
+      "type": "accomplishment",
+      "id": "d-at-1",
+      "label": "Rebuilt a Power Automate approval workflow that processed monthly vendor files, reducing m (Business Systems Intern)",
+      "text": "Rebuilt a Power Automate approval workflow that processed monthly vendor files, reducing memory use from about 2–3 GB to about 600 MB and runtime from about 2 minutes to 15 seconds Power Automate, SharePoint, Excel, SQL, Python, Power BI"
+     },
+     "level": "transferable",
+     "explanation": "Rebuilt an automated vendor-file approval workflow, demonstrating workflow automation in an adjacent activity.",
+     "confidence": 0.98
+    },
+    {
+     "ref": {
+      "type": "accomplishment",
+      "id": "d-at-3",
+      "label": "Built a Power BI report on workflow volumes used by the operations lead in weekly reviews (Business Systems Intern)",
+      "text": "Built a Power BI report on workflow volumes used by the operations lead in weekly reviews Power Automate, SharePoint, Excel, SQL, Python, Power BI"
+     },
+     "level": "transferable",
+     "explanation": "Built a Power BI report used in weekly operations reviews, demonstrating recurring reporting experience.",
+     "confidence": 0.98
+    }
+   ],
+   "gap": null,
+   "uncertainty": "A1 covers approval automation and A3 covers report development. Whether a manual reporting workflow was automated remains unverified.",
+   "action": "Show A1 and A3 as separate accomplishments under Business Systems Intern."
+  },
+  {
+   "id": "R4",
+   "text": "Python",
+   "importance": "mandatory",
+   "kind": "technology",
+   "terms": [
+    "Python"
+   ],
+   "alternatives": [],
+   "years": null,
+   "known": true,
+   "grounded": true,
+   "matches": [
+    {
+     "ref": {
+      "type": "accomplishment",
+      "id": "d-so-1",
+      "label": "Wrote Python playbooks in the SOAR platform that enriched phishing alerts through 3 REST A (Security Operations Co-op)",
+      "text": "Wrote Python playbooks in the SOAR platform that enriched phishing alerts through 3 REST APIs, cutting manual triage steps for analysts Python, SOAR, REST APIs, Splunk, JSON"
+     },
+     "level": "direct",
+     "explanation": "Wrote Python playbooks that enriched phishing alerts through 3 REST APIs.",
+     "confidence": 1
+    }
+   ],
+   "gap": null,
+   "uncertainty": null,
+   "action": "Show A5 under Security Operations Co-op."
+  },
+  {
+   "id": "R5",
+   "text": "SQL",
+   "importance": "mandatory",
+   "kind": "technology",
+   "terms": [
+    "SQL"
+   ],
+   "alternatives": [],
+   "years": null,
+   "known": true,
+   "grounded": true,
+   "matches": [
+    {
+     "ref": {
+      "type": "accomplishment",
+      "id": "d-at-2",
+      "label": "Wrote SQL queries that reconciled SharePoint list exports against the finance database, fl (Business Systems Intern)",
+      "text": "Wrote SQL queries that reconciled SharePoint list exports against the finance database, flagging mismatched records for review Power Automate, SharePoint, Excel, SQL, Python, Power BI"
+     },
+     "level": "direct",
+     "explanation": "Wrote SQL queries to reconcile SharePoint list exports against the finance database.",
+     "confidence": 1
+    },
+    {
+     "ref": {
+      "type": "accomplishment",
+      "id": "d-tr-1",
+      "label": "Loaded 3 years of open transit ridership data into PostgreSQL and wrote SQL views for week (Transit Ridership Analysis)",
+      "text": "Loaded 3 years of open transit ridership data into PostgreSQL and wrote SQL views for weekday and seasonal trends Python, pandas, SQL, PostgreSQL, Tableau"
+     },
+     "level": "direct",
+     "explanation": "Wrote SQL views for weekday and seasonal ridership trends in a course project.",
+     "confidence": 1
+    }
+   ],
+   "gap": null,
+   "uncertainty": null,
+   "action": "Show A2 under Business Systems Intern."
+  },
+  {
+   "id": "R6",
+   "text": "Experience building ETL or ELT pipelines",
+   "importance": "mandatory",
+   "kind": "responsibility",
+   "terms": [
+    "ETL",
+    "ELT",
+    "pipelines"
+   ],
+   "alternatives": [
+    [
+     "ETL",
+     "ELT"
+    ]
+   ],
+   "years": null,
+   "known": true,
+   "grounded": true,
+   "matches": [
+    {
+     "ref": {
+      "type": "accomplishment",
+      "id": "d-pf-1",
+      "label": "Built a React and Node.js app that imports bank CSV exports into SQLite and categorizes tr (Personal Finance Tracker)",
+      "text": "Built a React and Node.js app that imports bank CSV exports into SQLite and categorizes transactions with editable rules TypeScript, React, Node.js, SQLite"
+     },
+     "level": "contextual",
+     "explanation": "Built a personal app that imports bank CSV exports into SQLite and categorizes transactions with editable rules.",
+     "confidence": 0.94
+    },
+    {
+     "ref": {
+      "type": "accomplishment",
+      "id": "d-tr-1",
+      "label": "Loaded 3 years of open transit ridership data into PostgreSQL and wrote SQL views for week (Transit Ridership Analysis)",
+      "text": "Loaded 3 years of open transit ridership data into PostgreSQL and wrote SQL views for weekday and seasonal trends Python, pandas, SQL, PostgreSQL, Tableau"
+     },
+     "level": "contextual",
+     "explanation": "Loaded open transit ridership data into PostgreSQL and wrote SQL views as part of a course project.",
+     "confidence": 0.92
+    },
+    {
+     "ref": {
+      "type": "accomplishment",
+      "id": "d-tr-2",
+      "label": "Built pandas cleaning steps that removed duplicate and malformed trip records before analy (Transit Ridership Analysis)",
+      "text": "Built pandas cleaning steps that removed duplicate and malformed trip records before analysis Python, pandas, SQL, PostgreSQL, Tableau"
+     },
+     "level": "contextual",
+     "explanation": "Built pandas steps to remove duplicate and malformed records in the same transit course project as A8.",
+     "confidence": 0.92
+    }
+   ],
+   "gap": null,
+   "uncertainty": "The examples show import, cleaning, or transformation in projects. The evidence does not establish the order of the transit cleaning and loading steps.",
+   "action": "Show A11 under Personal Finance Tracker with its CSV import, SQLite storage, and categorization details."
+  },
+  {
+   "id": "R7",
+   "text": "Currently enrolled in a degree program",
+   "importance": "mandatory",
+   "kind": "education",
+   "terms": [
+    "Currently enrolled",
+    "degree program"
+   ],
+   "alternatives": [],
+   "years": null,
+   "known": true,
+   "grounded": true,
+   "matches": [
+    {
+     "ref": {
+      "type": "experience",
+      "id": "33333333-0000-0000-0000-000000000099",
+      "label": "BSc Software Engineering",
+      "text": " BSc Software Engineering Example Polytechnic University Co-op stream. "
+     },
+     "level": "contextual",
+     "explanation": "Lists a BSc Software Engineering in the co-op stream from 2022-09 to 2027-04, a span that includes the current date.",
+     "confidence": 0.99,
+     "downgraded": "the evidence does not contain the posting's term literally"
+    }
+   ],
+   "gap": null,
+   "uncertainty": null,
+   "action": "Show E6 with its listed dates in the Education section."
+  },
+  {
+   "id": "R8",
+   "text": "Airflow or Databricks",
+   "importance": "preferred",
+   "kind": "technology",
+   "terms": [
+    "Airflow",
+    "Databricks"
+   ],
+   "alternatives": [
+    [
+     "Airflow",
+     "Databricks"
+    ]
+   ],
+   "years": null,
+   "known": true,
+   "grounded": true,
+   "matches": [],
+   "gap": "No evidence of Airflow or Databricks experience.",
+   "uncertainty": null,
+   "action": null
+  },
+  {
+   "id": "R9",
+   "text": "Power BI or Tableau",
+   "importance": "preferred",
+   "kind": "technology",
+   "terms": [
+    "Power BI",
+    "Tableau"
+   ],
+   "alternatives": [
+    [
+     "Power BI",
+     "Tableau"
+    ]
+   ],
+   "years": null,
+   "known": true,
+   "grounded": true,
+   "matches": [
+    {
+     "ref": {
+      "type": "accomplishment",
+      "id": "d-at-3",
+      "label": "Built a Power BI report on workflow volumes used by the operations lead in weekly reviews (Business Systems Intern)",
+      "text": "Built a Power BI report on workflow volumes used by the operations lead in weekly reviews Power Automate, SharePoint, Excel, SQL, Python, Power BI"
+     },
+     "level": "direct",
+     "explanation": "Built a Power BI report on workflow volumes used by the operations lead in weekly reviews.",
+     "confidence": 1
+    },
+    {
+     "ref": {
+      "type": "accomplishment",
+      "id": "d-tr-3",
+      "label": "Presented Tableau dashboards comparing ridership recovery across routes (Transit Ridership Analysis)",
+      "text": "Presented Tableau dashboards comparing ridership recovery across routes Python, pandas, SQL, PostgreSQL, Tableau"
+     },
+     "level": "direct",
+     "explanation": "Presented Tableau dashboards comparing ridership recovery across routes in a course project.",
+     "confidence": 1
+    }
+   ],
+   "gap": null,
+   "uncertainty": null,
+   "action": "Show A3 under Business Systems Intern."
+  },
+  {
+   "id": "R10",
+   "text": "Experience with cloud data warehouses such as Snowflake or BigQuery",
+   "importance": "preferred",
+   "kind": "technology",
+   "terms": [
+    "cloud data warehouses",
+    "Snowflake",
+    "BigQuery"
+   ],
+   "alternatives": [
+    [
+     "Snowflake",
+     "BigQuery"
+    ]
+   ],
+   "years": null,
+   "known": true,
+   "grounded": true,
+   "matches": [],
+   "gap": "No evidence of experience with Snowflake, BigQuery, or another cloud data warehouse.",
+   "uncertainty": null,
+   "action": null
+  }
+ ],
+ "validation": {
+  "droppedMatches": 0,
+  "downgraded": 1,
+  "ungrounded": 0,
+  "droppedTerms": 0
+ },
+ "reusedInterpretation": false,
+ "createdAt": "2026-12-05T08:49:10.143Z"
+}

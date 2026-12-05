@@ -45,6 +45,10 @@ export interface DomMeasurement {
   sections: { heading: string; heightPx: number }[];
   /** Entry header rows that wrapped to more than one line (e.g. long technology lists). */
   wrappedEntryRows: number;
+  /** M15F: loaded font faces (family + FontFace status) so fallback fonts are detected; absent on older measurements. */
+  fonts?: { family: string; status: string }[];
+  /** M15F: rows wider than the text column (horizontal overflow). */
+  overflowRows?: number;
 }
 
 /**
@@ -78,7 +82,10 @@ const DOM_MEASURE_SCRIPT = `(() => {
           const end = body.getBoundingClientRect().bottom - parseFloat(cs.paddingBottom);
           const sections = h2s.map((h, i) => ({ heading: (h.textContent || "").trim(), heightPx: (h2s[i + 1]?.getBoundingClientRect().top ?? end) - h.getBoundingClientRect().top }));
           const wrappedEntryRows = Array.from(document.querySelectorAll(".entry .row")).filter((row) => lines(row).length > 1).length;
-          return { contentWidthPx, linePx, contentHeightPx: end - top, bullets, sections, wrappedEntryRows };
+          const fonts = document.fonts ? Array.from(document.fonts).map((f) => ({ family: String(f.family).replace(/["']/g, ""), status: f.status })) : [];
+          const right = body.getBoundingClientRect().right - parseFloat(cs.paddingRight) + 1;
+          const overflowRows = Array.from(document.querySelectorAll("li, .row, p")).filter((el) => el.getBoundingClientRect().right > right || el.scrollWidth > el.clientWidth + 1).length;
+          return { contentWidthPx, linePx, contentHeightPx: end - top, bullets, sections, wrappedEntryRows, fonts, overflowRows };
 })()`;
 
 export async function createChromiumRenderer(): Promise<PdfRenderer> {

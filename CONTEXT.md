@@ -2,7 +2,7 @@
 
 Read this first; keep it ~5 KB, current state only. History: `apps/web/docs/HISTORY.md`. Resume Intelligence contracts: `apps/web/docs/RESUME_INTELLIGENCE.md`. Design system: `DESIGN.md`. Update this file when status, commands, env, architecture or rules change.
 
-Last updated: 2026-12-04. `main` has the frontend redesign and Resume Intelligence 2.0. **M12 (quality loop) and M13 (contextual ATS, planning, layout tools, formats, pre-apply checks) are in the working tree, uncommitted**; restart `worker:cloud` to run them.
+Last updated: 2026-12-05. `main` has Resume Intelligence 2.0, M12–M13 and **M14A/M14B (committed `4ec462b`, `c4f2455`)**. **M15 Resume Composition Intelligence (`lib/composition/`) is in the working tree, uncommitted, behind `PROREZ_INTEL_COMPOSER` (default `m14` = unchanged behaviour).** Restart `worker:cloud` (one worker) to pick it up.
 
 ## Roadmap (owner priorities)
 1. Reliable résumé and cover-letter generation, editing and critique (M12 + M13 done; awaiting owner review, human blind comparison and the deferred Luna/Sol benchmark).
@@ -22,25 +22,27 @@ Personal career platform for one owner: discovers Canadian entry-level software 
 - Resume Intelligence (`lib/intelligence/`): Quick (Gemini router), Professional (Codex `gpt-6.2-sol` medium, default), Deep (Sol high). Scores: ATS Compatibility (deterministic), Hiring Manager Review (rubric `hiring-review-v2`), Overall = 0.4·ATS + 0.6·HM, Cover Letter Score, Readiness.
 - **M12:** one automatic, version-bound review after each requested AI change; before/after comparison with noise bands; single-change revert; rendered-PDF utilization (target 85–97%); one corrective pass (never pad); semantic fact guard; apply-time revalidation. Writer and critic Sol medium; Luna ~2× faster (Quick option); Sol high only for Deep.
 - **M13:** contextual ATS (`ats-context.ts`: one validated AI interpretation per job + evidence, cached; rubric `ats-context-v1`, not comparable with v1; credit only for evidence readable in the rendered file); deterministic plan + retention ledger (`plan.ts`); Chromium DOM layout measurement (`layout-tools.ts`); shared template specs and per-application formats with approval snapshots (`lib/studio/format.ts`; no silent tech truncation or compact fallback); predicted impact + batched pre-apply check (`impact.ts`); writing proxies and reference loader (`quality.ts`, none ship). Benchmark (0 calls): `apps/web/docs/benchmarks/intel-m13-2026-12-04/`.
+- **M14A/B:** reliable review loop (protocol/contract handshake, newest compatible review), independent job-specific fresh generation (`fresh_generate`, no starter draft). Open M14C–E items: `apps/web/docs/RESUME_GENERATION_AUDIT.md`.
+- **M15 (flag-gated):** requirement matrix → protected retrieval → validated candidate bank (one batched writer call, or verified master sentences) → deterministic scoring F = 60C+35A+5B−P → packages + beam search → batched DOM measurement + renderer local search → PDF check. Diagnostics persisted with the version and shown as an internal utility (not a score). Synthetic benchmark: dev E fill 0.926 / essential recall 1.0; sealed holdout fill 0.957, 0 blocking/overflow. Human blind review PENDING; constants are HYPOTHESIS. Summary: `apps/web/docs/benchmarks/intel-m15-2026-12-05/summary.md`.
 - **Do not use résumé v3 or cover letter v6** (approved before guard fixes).
-- Latest checks (M13): unit 735/735, DB 219/219, fixture e2e 124 passed / 94 skipped, DB e2e `application-studio.spec.ts` desktop pass, lint 0, tsc 0, build pass. Live smoke (synthetic): 5 Sol-medium calls with no failures, 75k input and 15k output tokens, 264 s.
+- Latest checks (M15, 2026-12-05): unit 788/788, DB 229/229 (+2 new M15G DB tests pass in `m14b-fresh-generation.db.test.ts`), fixture e2e 124 passed / 100 skipped, DB e2e studio specs 4/4 (desktop), lint 0, tsc 0, isolated build pass. M15 live pilot (synthetic): 15 Sol-medium calls, 0 failures, 222k in / 50k out tokens.
 
 ## Commands (from `apps/web`)
 - Run: `npm run web:cloud` + `npm run worker:cloud` (one worker; restart after studio/worker/intelligence changes). Never `dev:all` for real work (local DB is rollback-only).
 - Checks: `npm run lint`, `npx tsc --noEmit`, `npm test`, `npm run test:db`, `npm run test:e2e` (`:db`, `:render`), `npm run build`. DB suites one at a time.
-- Benchmarks (synthetic only): `npx tsx scripts/intel-benchmark-m13.mts` (0 calls); live smoke `npx tsx scripts/intel-smoke-m13.mts [--budget 8]`; M12 live benchmark `scripts/intel-benchmark-m12.mts` (+ `-report.mts`).
+- Benchmarks (synthetic only): M15 `npx tsx scripts/intel-benchmark-m15.mts [--holdout]` (0 calls, ~15 min), M15 live pilot `npx tsx --env-file-if-exists=.env.worker.local scripts/intel-live-m15.mts [--budget 20]`; `npx tsx scripts/intel-benchmark-m13.mts` (0 calls); live smoke `npx tsx scripts/intel-smoke-m13.mts [--budget 8]`; M12 live benchmark `scripts/intel-benchmark-m12.mts` (+ `-report.mts`).
 - `npm run gemini:smoke`, `npm run board-audit`, `npm run discovery -- run|status|import`, `npm run -s db:maintenance -- …` (`docs/SUPABASE_SETUP.md`).
 
 ## Environment
 - `.env.supabase.local` = cloud settings (authoritative). `.env.worker.local` = worker secrets (Telegram, `GEMINI_API_KEY`). `.env` = frozen local DB. Never merge, print or commit secrets.
 - `PROREZ_DATA_SOURCE` = `fixtures` | `database`; `PROREZ_AUTH_MODE` = `local` | `supabase`.
-- Intelligence: `PROREZ_INTEL_SOL_MODEL`, `_WRITER_MODEL`, `_CRITIC_MODEL`, `_ATS_MODEL`, `_PLANNER_MODEL` (reserved), `_DEFAULT_MODE`, `_AUTO_REVIEW=off`, `_CONTEXTUAL_ATS=0` (v1 only), `_FILL_MIN`/`_FILL_MAX` (0.85/0.97), `_CORRECTIVE_PASSES` (1), `_VISUAL_REVIEW` (off), `_REFERENCES` (path).
+- Intelligence: `PROREZ_INTEL_SOL_MODEL`, `_WRITER_MODEL`, `_CRITIC_MODEL`, `_ATS_MODEL`, `_PLANNER_MODEL` (reserved), `_DEFAULT_MODE`, `_AUTO_REVIEW=off`, `_CONTEXTUAL_ATS=0` (v1 only), `_FILL_MIN`/`_FILL_MAX` (0.85/0.97), `_CORRECTIVE_PASSES` (1), `_VISUAL_REVIEW` (off), `_REFERENCES` (path), `PROREZ_INTEL_COMPOSER` = `m14` (default) | `m15` (writer bank) | `m15-master` (no writer call); an owner instruction always uses M14B.
 - Remote migrations need `PROREZ_ALLOW_REMOTE_MIGRATIONS=true` + owner approval; test DBs end in `_test`/`_e2e`. Open item: rotate the Supabase DB password.
 
 ## Architecture
 - Pages read via `lib/data.ts` → `lib/repositories/` (`requireOwner()`); writes are Server Actions starting with `requireMutationAccess()`.
 - Worker `scripts/sync-worker.ts`: board sync, discovery, revalidation, Telegram, Project Builder, studio AI tasks; PostgreSQL leases.
-- Studio: `workflow_runs` = task queue (open-run dedupe index); `resume_artifacts`/`cover_letter_artifacts` = immutable versions (`approval.format` = format snapshot); `document_checks` caches results (`intel:review|letter-review|applied:*|ats-context:*`). Formats: global `letterPreferences.template` → `letterPreferences.applicationFormats[appId]` → approval snapshot. Templates `render.ts` + `format.ts`, fit `fit.ts`, layout `pdf-layout.ts`/`layout-tools.ts`, comparison `lib/intelligence/compare.ts`.
+- Studio: `workflow_runs` = task queue (open-run dedupe index); `resume_artifacts`/`cover_letter_artifacts` = immutable versions (`approval.format` = format snapshot); `document_checks` caches results (`intel:review|letter-review|applied|ats-context|bank:*`). Formats: global `letterPreferences.template` → `letterPreferences.applicationFormats[appId]` → approval snapshot. Templates `render.ts` + `format.ts`, fit `fit.ts`, layout `pdf-layout.ts`/`layout-tools.ts`, comparison `lib/intelligence/compare.ts`.
 - Rules: AI runs only on explicit request or as the one follow-up review of a requested AI change, never on page load. The fact guard blocks claims the master résumé does not support.
 
 ## Gotchas

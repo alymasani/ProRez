@@ -3,6 +3,7 @@
  * no AI calls). Only the selected versions' content is loaded; lists carry
  * metadata only.
  */
+import type { CompositionDiagnostics } from "../composition/pipeline";
 import { latestAtsContext } from "../intelligence/ats-context";
 import { describeFormat, resolveFormat, versionFormat, type FormatPreferences, type FormatSettings } from "./format";
 import type { PrismaClient } from "../generated/prisma/client";
@@ -44,6 +45,9 @@ export interface ResumeGenerationViewMeta {
   model: GenerationIntelMeta["model"];
   mode: QualityMode;
   atsNote?: string | null;
+  /** M15: which generator produced the version, and the composition diagnostics when composed. */
+  composer?: string;
+  composition?: CompositionDiagnostics | null;
   createdAt: Date;
 }
 

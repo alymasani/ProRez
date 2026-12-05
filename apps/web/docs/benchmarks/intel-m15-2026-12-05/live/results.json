@@ -1,0 +1,709 @@
+{
+ "budget": 20,
+ "sent": 15,
+ "rows": [
+  {
+   "posting": "m12-embedded",
+   "writer": {
+    "provider": "codex",
+    "model": "gpt-6.2-sol",
+    "effort": "medium",
+    "label": "gpt-6.2-sol (medium)"
+   },
+   "ats": {
+    "provider": "codex",
+    "model": "gpt-6.2-sol",
+    "effort": "medium",
+    "label": "gpt-6.2-sol (medium)"
+   },
+   "atsContext": {
+    "requirements": 10,
+    "validation": {
+     "droppedMatches": 0,
+     "downgraded": 3,
+     "ungrounded": 0,
+     "droppedTerms": 0
+    }
+   },
+   "m14b": {
+    "arm": "m14b",
+    "pages": 1,
+    "fill": 0.976,
+    "bullets": 20,
+    "blocking": [],
+    "essentialRecall": 1,
+    "usage": {
+     "provider": "codex",
+     "model": "gpt-6.2-sol",
+     "effort": "medium",
+     "mode": "professional",
+     "requestedProvider": "codex",
+     "requestedModel": "gpt-6.2-sol",
+     "modelVerified": false,
+     "inputTokens": 32242,
+     "cachedInputTokens": 0,
+     "outputTokens": 5499,
+     "reasoningTokens": 1108,
+     "durationMs": 94547,
+     "calls": 2,
+     "retries": 0,
+     "costUsd": 0,
+     "costNote": "Runs on your ChatGPT plan through Codex CLI; no per-call charge.",
+     "cache": "miss"
+    },
+    "correction": "accepted"
+   },
+   "m15ai": {
+    "arm": "m15ai",
+    "pages": 1,
+    "fill": 0.9,
+    "bullets": 14,
+    "blocking": [],
+    "essentialRecall": 1,
+    "status": {
+     "primary": "optimized_within_budget",
+     "flags": [],
+     "explanation": "Best document found within the search budget (90% of the usable page; approximate search, not a proven optimum)."
+    },
+    "bank": {
+     "candidates": 65,
+     "ai": 26,
+     "rejected": 0,
+     "rejectedSamples": []
+    },
+    "timings": {
+     "intelligence": 10,
+     "bank": 119222,
+     "measureComponents": 136,
+     "search": 952,
+     "layout": 4773,
+     "finalRender": 236
+    },
+    "calls": 1,
+    "tokens": 19959
+   },
+   "m15master": {
+    "arm": "m15master",
+    "pages": 1,
+    "fill": 0.912,
+    "bullets": 15,
+    "blocking": [],
+    "essentialRecall": 1,
+    "status": {
+     "primary": "optimized_within_budget",
+     "flags": [],
+     "explanation": "Best document found within the search budget (91% of the usable page; approximate search, not a proven optimum)."
+    }
+   }
+  },
+  {
+   "posting": "m12-backend",
+   "writer": {
+    "provider": "codex",
+    "model": "gpt-6.2-sol",
+    "effort": "medium",
+    "label": "gpt-6.2-sol (medium)"
+   },
+   "ats": {
+    "provider": "codex",
+    "model": "gpt-6.2-sol",
+    "effort": "medium",
+    "label": "gpt-6.2-sol (medium)"
+   },
+   "atsContext": {
+    "requirements": 14,
+    "validation": {
+     "droppedMatches": 0,
+     "downgraded": 4,
+     "ungrounded": 0,
+     "droppedTerms": 0
+    }
+   },
+   "m14b": {
+    "arm": "m14b",
+    "pages": 1,
+    "fill": 0.984,
+    "bullets": 21,
+    "blocking": [],
+    "essentialRecall": 1,
+    "usage": {
+     "provider": "codex",
+     "model": "gpt-6.2-sol",
+     "effort": "medium",
+     "mode": "professional",
+     "requestedProvider": "codex",
+     "requestedModel": "gpt-6.2-sol",
+     "modelVerified": false,
+     "inputTokens": 32215,
+     "cachedInputTokens": 0,
+     "outputTokens": 5865,
+     "reasoningTokens": 1218,
+     "durationMs": 99383,
+     "calls": 2,
+     "retries": 0,
+     "costUsd": 0,
+     "costNote": "Runs on your ChatGPT plan through Codex CLI; no per-call charge.",
+     "cache": "miss"
+    },
+    "correction": "accepted"
+   },
+   "m15ai": {
+    "arm": "m15ai",
+    "pages": 1,
+    "fill": 0.992,
+    "bullets": 17,
+    "blocking": [],
+    "essentialRecall": 1,
+    "status": {
+     "primary": "optimized_within_budget",
+     "flags": [
+      "layout_limited"
+     ],
+     "explanation": "Best document found within the search budget (99% of the usable page; approximate search, not a proven optimum)."
+    },
+    "bank": {
+     "candidates": 67,
+     "ai": 27,
+     "rejected": 0,
+     "rejectedSamples": []
+    },
+    "timings": {
+     "intelligence": 4,
+     "bank": 121823,
+     "measureComponents": 121,
+     "search": 2836,
+     "layout": 2828,
+     "finalRender": 223
+    },
+    "calls": 1,
+    "tokens": 20010
+   },
+   "m15master": {
+    "arm": "m15master",
+    "pages": 1,
+    "fill": 0.98,
+    "bullets": 17,
+    "blocking": [],
+    "essentialRecall": 1,
+    "status": {
+     "primary": "optimized_within_budget",
+     "flags": [
+      "layout_limited"
+     ],
+     "explanation": "Best document found within the search budget (98% of the usable page; approximate search, not a proven optimum)."
+    }
+   }
+  },
+  {
+   "posting": "m15-rivian-like-de",
+   "writer": {
+    "provider": "codex",
+    "model": "gpt-6.2-sol",
+    "effort": "medium",
+    "label": "gpt-6.2-sol (medium)"
+   },
+   "ats": {
+    "provider": "codex",
+    "model": "gpt-6.2-sol",
+    "effort": "medium",
+    "label": "gpt-6.2-sol (medium)"
+   },
+   "atsContext": {
+    "requirements": 10,
+    "validation": {
+     "droppedMatches": 0,
+     "downgraded": 1,
+     "ungrounded": 0,
+     "droppedTerms": 0
+    }
+   },
+   "m14b": {
+    "arm": "m14b",
+    "pages": 1,
+    "fill": 0.73,
+    "bullets": 14,
+    "blocking": [],
+    "essentialRecall": 1,
+    "usage": {
+     "provider": "codex",
+     "model": "gpt-6.2-sol",
+     "effort": "medium",
+     "mode": "professional",
+     "requestedProvider": "codex",
+     "requestedModel": "gpt-6.2-sol",
+     "modelVerified": false,
+     "inputTokens": 15099,
+     "cachedInputTokens": 0,
+     "outputTokens": 2446,
+     "reasoningTokens": 618,
+     "durationMs": 39890,
+     "calls": 1,
+     "retries": 0,
+     "costUsd": 0,
+     "costNote": "Runs on your ChatGPT plan through Codex CLI; no per-call charge.",
+     "cache": "miss"
+    },
+    "correction": "skipped"
+   },
+   "m15ai": {
+    "arm": "m15ai",
+    "pages": 1,
+    "fill": 0.803,
+    "bullets": 12,
+    "blocking": [],
+    "essentialRecall": 1,
+    "status": {
+     "primary": "evidence_limited",
+     "flags": [
+      "evidence_limited"
+     ],
+     "explanation": "Underfilled (80%): no further eligible evidence adds value above the utility floor; space stays white rather than padded."
+    },
+    "bank": {
+     "candidates": 28,
+     "ai": 13,
+     "rejected": 0,
+     "rejectedSamples": []
+    },
+    "timings": {
+     "intelligence": 5,
+     "bank": 57977,
+     "measureComponents": 137,
+     "search": 348,
+     "layout": 6697,
+     "finalRender": 211
+    },
+    "calls": 1,
+    "tokens": 16365
+   },
+   "m15master": {
+    "arm": "m15master",
+    "pages": 1,
+    "fill": 0.787,
+    "bullets": 12,
+    "blocking": [],
+    "essentialRecall": 1,
+    "status": {
+     "primary": "evidence_limited",
+     "flags": [
+      "evidence_limited"
+     ],
+     "explanation": "Underfilled (79%): no further eligible evidence adds value above the utility floor; space stays white rather than padded."
+    }
+   }
+  },
+  {
+   "posting": "m12-h-systems",
+   "writer": {
+    "provider": "codex",
+    "model": "gpt-6.2-sol",
+    "effort": "medium",
+    "label": "gpt-6.2-sol (medium)"
+   },
+   "ats": {
+    "provider": "codex",
+    "model": "gpt-6.2-sol",
+    "effort": "medium",
+    "label": "gpt-6.2-sol (medium)"
+   },
+   "atsContext": {
+    "requirements": 5,
+    "validation": {
+     "droppedMatches": 0,
+     "downgraded": 0,
+     "ungrounded": 0,
+     "droppedTerms": 0
+    }
+   },
+   "m14b": {
+    "arm": "m14b",
+    "pages": 1,
+    "fill": 0.995,
+    "bullets": 20,
+    "blocking": [],
+    "essentialRecall": null,
+    "usage": {
+     "provider": "codex",
+     "model": "gpt-6.2-sol",
+     "effort": "medium",
+     "mode": "professional",
+     "requestedProvider": "codex",
+     "requestedModel": "gpt-6.2-sol",
+     "modelVerified": false,
+     "inputTokens": 33213,
+     "cachedInputTokens": 0,
+     "outputTokens": 5772,
+     "reasoningTokens": 1176,
+     "durationMs": 98245,
+     "calls": 2,
+     "retries": 0,
+     "costUsd": 0,
+     "costNote": "Runs on your ChatGPT plan through Codex CLI; no per-call charge.",
+     "cache": "miss"
+    },
+    "correction": "accepted"
+   },
+   "m15ai": {
+    "arm": "m15ai",
+    "pages": 1,
+    "fill": 0.973,
+    "bullets": 18,
+    "blocking": [],
+    "essentialRecall": null,
+    "status": {
+     "primary": "optimized_within_budget",
+     "flags": [
+      "layout_limited"
+     ],
+     "explanation": "Best document found within the search budget (97% of the usable page; approximate search, not a proven optimum)."
+    },
+    "bank": {
+     "candidates": 66,
+     "ai": 26,
+     "rejected": 0,
+     "rejectedSamples": []
+    },
+    "timings": {
+     "intelligence": 3,
+     "bank": 113738,
+     "measureComponents": 122,
+     "search": 1147,
+     "layout": 564,
+     "finalRender": 223
+    },
+    "calls": 1,
+    "tokens": 19866
+   },
+   "m15master": {
+    "arm": "m15master",
+    "pages": 1,
+    "fill": 0.956,
+    "bullets": 17,
+    "blocking": [],
+    "essentialRecall": null,
+    "status": {
+     "primary": "optimized_within_budget",
+     "flags": [],
+     "explanation": "Best document found within the search budget (96% of the usable page; approximate search, not a proven optimum)."
+    }
+   }
+  }
+ ],
+ "log": [
+  {
+   "step": "ats-context",
+   "posting": "m12-embedded",
+   "usage": {
+    "provider": "codex",
+    "model": "gpt-6.2-sol",
+    "requestedModel": "gpt-6.2-sol",
+    "servedModel": null,
+    "modelVerified": false,
+    "effort": "medium",
+    "inputTokens": 13561,
+    "outputTokens": 2301,
+    "cachedInputTokens": 0,
+    "reasoningTokens": 213,
+    "latencyMs": 44847,
+    "costUsd": 0,
+    "costNote": "Runs on your ChatGPT plan through Codex CLI; no per-call charge."
+   },
+   "ok": true,
+   "ms": 44849
+  },
+  {
+   "step": "m14b",
+   "posting": "m12-embedded",
+   "usage": {
+    "provider": "codex",
+    "model": "gpt-6.2-sol",
+    "requestedModel": "gpt-6.2-sol",
+    "servedModel": null,
+    "modelVerified": false,
+    "effort": "medium",
+    "inputTokens": 16110,
+    "outputTokens": 3200,
+    "cachedInputTokens": 0,
+    "reasoningTokens": 795,
+    "latencyMs": 51126,
+    "costUsd": 0,
+    "costNote": "Runs on your ChatGPT plan through Codex CLI; no per-call charge."
+   },
+   "ok": true,
+   "ms": 51128
+  },
+  {
+   "step": "m14b",
+   "posting": "m12-embedded",
+   "usage": {
+    "provider": "codex",
+    "model": "gpt-6.2-sol",
+    "requestedModel": "gpt-6.2-sol",
+    "servedModel": null,
+    "modelVerified": false,
+    "effort": "medium",
+    "inputTokens": 16132,
+    "outputTokens": 2299,
+    "cachedInputTokens": 0,
+    "reasoningTokens": 313,
+    "latencyMs": 42196,
+    "costUsd": 0,
+    "costNote": "Runs on your ChatGPT plan through Codex CLI; no per-call charge."
+   },
+   "ok": true,
+   "ms": 42197
+  },
+  {
+   "step": "m15-writer",
+   "posting": "m12-embedded",
+   "usage": {
+    "provider": "codex",
+    "model": "gpt-6.2-sol",
+    "requestedModel": "gpt-6.2-sol",
+    "servedModel": null,
+    "modelVerified": false,
+    "effort": "medium",
+    "inputTokens": 13817,
+    "outputTokens": 6142,
+    "cachedInputTokens": 0,
+    "reasoningTokens": 325,
+    "latencyMs": 119115,
+    "costUsd": 0,
+    "costNote": "Runs on your ChatGPT plan through Codex CLI; no per-call charge."
+   },
+   "ok": true,
+   "ms": 119120
+  },
+  {
+   "step": "ats-context",
+   "posting": "m12-backend",
+   "usage": {
+    "provider": "codex",
+    "model": "gpt-6.2-sol",
+    "requestedModel": "gpt-6.2-sol",
+    "servedModel": null,
+    "modelVerified": false,
+    "effort": "medium",
+    "inputTokens": 13521,
+    "outputTokens": 3973,
+    "cachedInputTokens": 0,
+    "reasoningTokens": 479,
+    "latencyMs": 72588,
+    "costUsd": 0,
+    "costNote": "Runs on your ChatGPT plan through Codex CLI; no per-call charge."
+   },
+   "ok": true,
+   "ms": 72591
+  },
+  {
+   "step": "m14b",
+   "posting": "m12-backend",
+   "usage": {
+    "provider": "codex",
+    "model": "gpt-6.2-sol",
+    "requestedModel": "gpt-6.2-sol",
+    "servedModel": null,
+    "modelVerified": false,
+    "effort": "medium",
+    "inputTokens": 16097,
+    "outputTokens": 3197,
+    "cachedInputTokens": 0,
+    "reasoningTokens": 773,
+    "latencyMs": 51583,
+    "costUsd": 0,
+    "costNote": "Runs on your ChatGPT plan through Codex CLI; no per-call charge."
+   },
+   "ok": true,
+   "ms": 51587
+  },
+  {
+   "step": "m14b",
+   "posting": "m12-backend",
+   "usage": {
+    "provider": "codex",
+    "model": "gpt-6.2-sol",
+    "requestedModel": "gpt-6.2-sol",
+    "servedModel": null,
+    "modelVerified": false,
+    "effort": "medium",
+    "inputTokens": 16118,
+    "outputTokens": 2668,
+    "cachedInputTokens": 0,
+    "reasoningTokens": 445,
+    "latencyMs": 47069,
+    "costUsd": 0,
+    "costNote": "Runs on your ChatGPT plan through Codex CLI; no per-call charge."
+   },
+   "ok": true,
+   "ms": 47071
+  },
+  {
+   "step": "m15-writer",
+   "posting": "m12-backend",
+   "usage": {
+    "provider": "codex",
+    "model": "gpt-6.2-sol",
+    "requestedModel": "gpt-6.2-sol",
+    "servedModel": null,
+    "modelVerified": false,
+    "effort": "medium",
+    "inputTokens": 13852,
+    "outputTokens": 6158,
+    "cachedInputTokens": 0,
+    "reasoningTokens": 222,
+    "latencyMs": 121719,
+    "costUsd": 0,
+    "costNote": "Runs on your ChatGPT plan through Codex CLI; no per-call charge."
+   },
+   "ok": true,
+   "ms": 121724
+  },
+  {
+   "step": "ats-context",
+   "posting": "m15-rivian-like-de",
+   "usage": {
+    "provider": "codex",
+    "model": "gpt-6.2-sol",
+    "requestedModel": "gpt-6.2-sol",
+    "servedModel": null,
+    "modelVerified": false,
+    "effort": "medium",
+    "inputTokens": 12693,
+    "outputTokens": 2728,
+    "cachedInputTokens": 0,
+    "reasoningTokens": 335,
+    "latencyMs": 50556,
+    "costUsd": 0,
+    "costNote": "Runs on your ChatGPT plan through Codex CLI; no per-call charge."
+   },
+   "ok": true,
+   "ms": 50559
+  },
+  {
+   "step": "m14b",
+   "posting": "m15-rivian-like-de",
+   "usage": {
+    "provider": "codex",
+    "model": "gpt-6.2-sol",
+    "requestedModel": "gpt-6.2-sol",
+    "servedModel": null,
+    "modelVerified": false,
+    "effort": "medium",
+    "inputTokens": 15099,
+    "outputTokens": 2446,
+    "cachedInputTokens": 0,
+    "reasoningTokens": 618,
+    "latencyMs": 39366,
+    "costUsd": 0,
+    "costNote": "Runs on your ChatGPT plan through Codex CLI; no per-call charge."
+   },
+   "ok": true,
+   "ms": 39368
+  },
+  {
+   "step": "m15-writer",
+   "posting": "m15-rivian-like-de",
+   "usage": {
+    "provider": "codex",
+    "model": "gpt-6.2-sol",
+    "requestedModel": "gpt-6.2-sol",
+    "servedModel": null,
+    "modelVerified": false,
+    "effort": "medium",
+    "inputTokens": 13635,
+    "outputTokens": 2730,
+    "cachedInputTokens": 0,
+    "reasoningTokens": 80,
+    "latencyMs": 57920,
+    "costUsd": 0,
+    "costNote": "Runs on your ChatGPT plan through Codex CLI; no per-call charge."
+   },
+   "ok": true,
+   "ms": 57923
+  },
+  {
+   "step": "ats-context",
+   "posting": "m12-h-systems",
+   "usage": {
+    "provider": "codex",
+    "model": "gpt-6.2-sol",
+    "requestedModel": "gpt-6.2-sol",
+    "servedModel": null,
+    "modelVerified": false,
+    "effort": "medium",
+    "inputTokens": 14113,
+    "outputTokens": 1024,
+    "cachedInputTokens": 0,
+    "reasoningTokens": 98,
+    "latencyMs": 21636,
+    "costUsd": 0,
+    "costNote": "Runs on your ChatGPT plan through Codex CLI; no per-call charge."
+   },
+   "ok": true,
+   "ms": 21637
+  },
+  {
+   "step": "m14b",
+   "posting": "m12-h-systems",
+   "usage": {
+    "provider": "codex",
+    "model": "gpt-6.2-sol",
+    "requestedModel": "gpt-6.2-sol",
+    "servedModel": null,
+    "modelVerified": false,
+    "effort": "medium",
+    "inputTokens": 16485,
+    "outputTokens": 3506,
+    "cachedInputTokens": 0,
+    "reasoningTokens": 920,
+    "latencyMs": 54775,
+    "costUsd": 0,
+    "costNote": "Runs on your ChatGPT plan through Codex CLI; no per-call charge."
+   },
+   "ok": true,
+   "ms": 54777
+  },
+  {
+   "step": "m14b",
+   "posting": "m12-h-systems",
+   "usage": {
+    "provider": "codex",
+    "model": "gpt-6.2-sol",
+    "requestedModel": "gpt-6.2-sol",
+    "servedModel": null,
+    "modelVerified": false,
+    "effort": "medium",
+    "inputTokens": 16728,
+    "outputTokens": 2266,
+    "cachedInputTokens": 0,
+    "reasoningTokens": 256,
+    "latencyMs": 42849,
+    "costUsd": 0,
+    "costNote": "Runs on your ChatGPT plan through Codex CLI; no per-call charge."
+   },
+   "ok": true,
+   "ms": 42851
+  },
+  {
+   "step": "m15-writer",
+   "posting": "m12-h-systems",
+   "usage": {
+    "provider": "codex",
+    "model": "gpt-6.2-sol",
+    "requestedModel": "gpt-6.2-sol",
+    "servedModel": null,
+    "modelVerified": false,
+    "effort": "medium",
+    "inputTokens": 14205,
+    "outputTokens": 5661,
+    "cachedInputTokens": 0,
+    "reasoningTokens": 103,
+    "latencyMs": 113645,
+    "costUsd": 0,
+    "costNote": "Runs on your ChatGPT plan through Codex CLI; no per-call charge."
+   },
+   "ok": true,
+   "ms": 113647
+  }
+ ]
+}

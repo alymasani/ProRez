@@ -1,0 +1,174 @@
+{
+ "version": "ats-context-v1",
+ "interpretationKey": "a996d773ba5ea26cdfd0b07df931abe9",
+ "key": "8594b55f6e66a269eeaa37b665ffd1e8",
+ "model": {
+  "provider": "codex",
+  "model": "gpt-6.2-sol",
+  "effort": "medium",
+  "label": "gpt-6.2-sol (medium)"
+ },
+ "roleSummary": "Systems Software Intern role requiring C++ or Go, distributed systems fundamentals, and Linux. gRPC and Rust are preferred.",
+ "requirements": [
+  {
+   "id": "R1",
+   "text": "C++ or Go",
+   "importance": "mandatory",
+   "kind": "technology",
+   "terms": [
+    "C++",
+    "Go"
+   ],
+   "alternatives": [
+    [
+     "C++",
+     "Go"
+    ]
+   ],
+   "years": null,
+   "known": true,
+   "grounded": true,
+   "matches": [
+    {
+     "ref": {
+      "type": "accomplishment",
+      "id": "m12-kv-1",
+      "label": "Implemented Raft leader election and log replication in Go with gRPC, passing the course's (Replicated Key-Value Store)",
+      "text": "Implemented Raft leader election and log replication in Go with gRPC, passing the course's partition and crash tests Go, gRPC"
+     },
+     "level": "direct",
+     "explanation": "Implemented Raft leader election and log replication in Go for a distributed systems course project.",
+     "confidence": 1
+    },
+    {
+     "ref": {
+      "type": "experience",
+      "id": "22222222-0000-0000-0000-000000000004",
+      "label": "Avionics Lead",
+      "text": "Avionics Lead Flight Computer and Telemetry Polytechnic Rocketry Team Student team; led a five-person avionics subteam for two competition seasons. C++, STM32, Python, LoRa, KiCad Led a 5-person avionics subteam through two competition seasons, owning the flight computer firmware and integration schedule Implemented an extended Kalman filter fusing barometer and IMU data for apogee detection, validated in simulation against 12 recorded flights Built a LoRa telemetry link and Python ground-station decoder that streamed altitude and state data at 10 Hz during launches Designed the flight computer's power and sensor board in KiCad with the electrical subteam"
+     },
+     "level": "mention_only",
+     "explanation": "C++ appears in the avionics project's technology list.",
+     "confidence": 1
+    }
+   ],
+   "gap": null,
+   "uncertainty": null,
+   "action": "Lead with A25 under Replicated Key-Value Store to show Go implementation experience."
+  },
+  {
+   "id": "R2",
+   "text": "Distributed systems fundamentals (consensus, replication)",
+   "importance": "mandatory",
+   "kind": "domain",
+   "terms": [
+    "Distributed systems fundamentals",
+    "consensus",
+    "replication"
+   ],
+   "alternatives": [],
+   "years": null,
+   "known": true,
+   "grounded": true,
+   "matches": [
+    {
+     "ref": {
+      "type": "accomplishment",
+      "id": "m12-kv-1",
+      "label": "Implemented Raft leader election and log replication in Go with gRPC, passing the course's (Replicated Key-Value Store)",
+      "text": "Implemented Raft leader election and log replication in Go with gRPC, passing the course's partition and crash tests Go, gRPC"
+     },
+     "level": "direct",
+     "explanation": "Implemented Raft leader election and log replication in a course project and passed the course's partition and crash tests.",
+     "confidence": 1
+    }
+   ],
+   "gap": null,
+   "uncertainty": null,
+   "action": "Use A25 under Replicated Key-Value Store to highlight Raft leader election, log replication, and the course test results."
+  },
+  {
+   "id": "R3",
+   "text": "Linux",
+   "importance": "mandatory",
+   "kind": "technology",
+   "terms": [
+    "Linux"
+   ],
+   "alternatives": [],
+   "years": null,
+   "known": true,
+   "grounded": true,
+   "matches": [
+    {
+     "ref": {
+      "type": "accomplishment",
+      "id": "m12-k8-1",
+      "label": "Run a 3-node k3s cluster on Linux with Helm-managed services, Prometheus metrics and Grafa (Homelab Kubernetes Cluster)",
+      "text": "Run a 3-node k3s cluster on Linux with Helm-managed services, Prometheus metrics and Grafana dashboards Kubernetes, k3s, Helm, Prometheus, Grafana, Linux, Bash, GitHub Actions"
+     },
+     "level": "direct",
+     "explanation": "Runs a 3-node k3s home cluster on Linux.",
+     "confidence": 1
+    }
+   ],
+   "gap": null,
+   "uncertainty": null,
+   "action": "Use A23 under Homelab Kubernetes Cluster to show hands-on Linux use."
+  },
+  {
+   "id": "R4",
+   "text": "gRPC",
+   "importance": "preferred",
+   "kind": "technology",
+   "terms": [
+    "gRPC"
+   ],
+   "alternatives": [],
+   "years": null,
+   "known": true,
+   "grounded": true,
+   "matches": [
+    {
+     "ref": {
+      "type": "accomplishment",
+      "id": "m12-kv-1",
+      "label": "Implemented Raft leader election and log replication in Go with gRPC, passing the course's (Replicated Key-Value Store)",
+      "text": "Implemented Raft leader election and log replication in Go with gRPC, passing the course's partition and crash tests Go, gRPC"
+     },
+     "level": "direct",
+     "explanation": "Used gRPC in the Go implementation of Raft for a distributed systems course project.",
+     "confidence": 1
+    }
+   ],
+   "gap": null,
+   "uncertainty": null,
+   "action": "Name gRPC in the A25 bullet under Replicated Key-Value Store."
+  },
+  {
+   "id": "R5",
+   "text": "Rust",
+   "importance": "preferred",
+   "kind": "technology",
+   "terms": [
+    "Rust"
+   ],
+   "alternatives": [],
+   "years": null,
+   "known": true,
+   "grounded": true,
+   "matches": [],
+   "gap": "No evidence of Rust experience.",
+   "uncertainty": null,
+   "action": null
+  }
+ ],
+ "validation": {
+  "droppedMatches": 0,
+  "downgraded": 0,
+  "ungrounded": 0,
+  "droppedTerms": 0
+ },
+ "reusedInterpretation": false,
+ "createdAt": "2026-12-05T08:51:21.456Z"
+}

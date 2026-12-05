@@ -1,0 +1,261 @@
+{
+ "kind": "resume",
+ "header": {
+  "name": "Riley Chen",
+  "headline": "Computer Engineering Student",
+  "email": "riley.chen@example.com",
+  "phone": "+1 587 555 0199",
+  "location": "Calgary, AB",
+  "links": [
+   {
+    "label": "GitHub",
+    "url": "https://github.com/rileychen-example"
+   }
+  ]
+ },
+ "summary": {
+  "text": "",
+  "sourceIds": [],
+  "origin": "ai"
+ },
+ "skills": [
+  {
+   "group": "Languages",
+   "items": [
+    "Go",
+    "C++",
+    "Bash",
+    "C"
+   ]
+  },
+  {
+   "group": "Technologies",
+   "items": [
+    "Linux",
+    "gRPC",
+    "CAN"
+   ]
+  },
+  {
+   "group": "DevOps & Cloud",
+   "items": [
+    "AWS"
+   ]
+  }
+ ],
+ "entries": [
+  {
+   "experienceId": "22222222-0000-0000-0000-000000000010",
+   "section": "education",
+   "title": "BSc Computer Engineering",
+   "organization": "Example Polytechnic University",
+   "location": "Calgary, AB",
+   "dates": "Sep. 2022 – Apr. 2027 (expected)",
+   "technologies": "",
+   "bullets": []
+  },
+  {
+   "experienceId": "22222222-0000-0000-0000-000000000001",
+   "section": "experience",
+   "title": "Firmware Engineering Intern",
+   "organization": "Northern Avionics Inc.",
+   "location": "Calgary, AB",
+   "dates": "May 2025 – Dec. 2025",
+   "technologies": "C++, C, STM32, FreeRTOS, CAN, SPI",
+   "bullets": [
+    {
+     "id": "b-m12-fw-2",
+     "text": "Designed a priority-queue scheduler for CAN messages that eliminated dropped frames at 1 Mbit/s bus load in bench tests",
+     "sourceIds": [
+      "m12-fw-2"
+     ],
+     "origin": "ai"
+    },
+    {
+     "id": "b-m12-fw-3",
+     "text": "Built a pytest hardware-in-the-loop rig that flashed firmware builds and replayed recorded CAN traffic, catching 6 regressions before release",
+     "sourceIds": [
+      "m12-fw-3"
+     ],
+     "origin": "ai"
+    },
+    {
+     "id": "b-m12-fw-4",
+     "text": "Profiled power draw with a bench supply and logic analyzer, then moved idle tasks to tickless sleep, extending logger runtime from 9 to 13 hours on the test battery",
+     "sourceIds": [
+      "m12-fw-4"
+     ],
+     "origin": "master"
+    },
+    {
+     "id": "b-m12-fw-1",
+     "text": "Wrote DMA-driven SPI and I2C drivers in C for STM32F4 sensor boards under FreeRTOS, freeing about 18% of CPU time previously spent polling",
+     "sourceIds": [
+      "m12-fw-1"
+     ],
+     "origin": "master"
+    },
+    {
+     "id": "b-m12-fw-5",
+     "text": "Implemented a dual-bank bootloader update path with CRC checks and documented the recovery procedure for the test team",
+     "sourceIds": [
+      "m12-fw-5"
+     ],
+     "origin": "ai"
+    },
+    {
+     "id": "b-m12-fw-6",
+     "text": "Reviewed 40+ merge requests and added static analysis (cppcheck) to the team's GitLab CI pipeline",
+     "sourceIds": [
+      "m12-fw-6"
+     ],
+     "origin": "master"
+    }
+   ]
+  },
+  {
+   "experienceId": "22222222-0000-0000-0000-000000000002",
+   "section": "experience",
+   "title": "Software Developer Co-op",
+   "organization": "Prairie Grid Analytics",
+   "location": "Calgary, AB",
+   "dates": "Jan. 2024 – Aug. 2024",
+   "technologies": "Linux, Python, FastAPI, PostgreSQL, Docker, GitHub Actions",
+   "bullets": [
+    {
+     "id": "b-m12-be-6",
+     "text": "Wrote a Python ETL job that validated and loaded 2 million daily meter readings, flagging malformed rows for review",
+     "sourceIds": [
+      "m12-be-6"
+     ],
+     "origin": "master"
+    },
+    {
+     "id": "b-m12-be-5",
+     "text": "Reduced database reads on the tariff lookup endpoint by roughly 70% by caching repeated lookups in Redis",
+     "sourceIds": [
+      "m12-be-5"
+     ],
+     "origin": "ai"
+    },
+    {
+     "id": "b-m12-be-4",
+     "text": "Deployed data API services to AWS ECS with S3-backed exports and CloudWatch alarms, and wrote the on-call runbook used by the team",
+     "sourceIds": [
+      "m12-be-4"
+     ],
+     "origin": "ai"
+    },
+    {
+     "id": "b-m12-be-1",
+     "text": "Built FastAPI services that exposed PostgreSQL meter readings to 3 customer portals, with pagination and role-based access",
+     "sourceIds": [
+      "m12-be-1"
+     ],
+     "origin": "ai"
+    },
+    {
+     "id": "b-m12-be-3",
+     "text": "Containerized 4 services with Docker and configured GitHub Actions to run unit and integration tests on every pull request",
+     "sourceIds": [
+      "m12-be-3"
+     ],
+     "origin": "ai"
+    },
+    {
+     "id": "b-m12-be-2",
+     "text": "Rewrote slow reporting queries with composite indexes and materialized views",
+     "sourceIds": [
+      "m12-be-2"
+     ],
+     "origin": "master"
+    }
+   ]
+  },
+  {
+   "experienceId": "22222222-0000-0000-0000-000000000008",
+   "section": "projects",
+   "title": "Replicated Key-Value Store",
+   "organization": "Distributed Systems course project",
+   "location": "Calgary, AB",
+   "dates": "Sep. 2025 – Dec. 2025",
+   "technologies": "Go, gRPC",
+   "bullets": [
+    {
+     "id": "b-m12-kv-1-m12-kv-2",
+     "text": "Implemented Raft leader election and log replication in Go with gRPC for a course key-value store. Passed partition and crash tests and used snapshotting to bound log growth during a 50k-operation soak test",
+     "sourceIds": [
+      "m12-kv-1",
+      "m12-kv-2"
+     ],
+     "origin": "ai"
+    }
+   ]
+  },
+  {
+   "experienceId": "22222222-0000-0000-0000-000000000007",
+   "section": "projects",
+   "title": "Homelab Kubernetes Cluster",
+   "organization": "Personal project",
+   "location": "Calgary, AB",
+   "dates": "Oct. 2024 – Present",
+   "technologies": "Linux, Kubernetes, k3s, Helm, Prometheus, Grafana",
+   "bullets": [
+    {
+     "id": "b-m12-k8-1",
+     "text": "Run a 3-node k3s cluster on Linux with Helm-managed services, Prometheus metrics and Grafana dashboards",
+     "sourceIds": [
+      "m12-k8-1"
+     ],
+     "origin": "master"
+    },
+    {
+     "id": "b-m12-k8-2",
+     "text": "Automated image builds and rolling deployments for a Kubernetes homelab using GitHub Actions and Bash, including a rollback step",
+     "sourceIds": [
+      "m12-k8-2"
+     ],
+     "origin": "ai"
+    }
+   ]
+  },
+  {
+   "experienceId": "22222222-0000-0000-0000-000000000004",
+   "section": "projects",
+   "title": "Avionics Lead",
+   "organization": "Polytechnic Rocketry Team",
+   "location": "Calgary, AB",
+   "dates": "Sep. 2023 – Apr. 2025",
+   "technologies": "C++, STM32, Python, LoRa, KiCad",
+   "bullets": [
+    {
+     "id": "b-m12-rk-2",
+     "text": "Implemented an extended Kalman filter that fused barometer and IMU data for apogee detection, validating it in simulation against 12 recorded flights",
+     "sourceIds": [
+      "m12-rk-2"
+     ],
+     "origin": "ai"
+    },
+    {
+     "id": "b-m12-rk-3",
+     "text": "Built a LoRa telemetry link and Python ground-station decoder that streamed altitude and state data at 10 Hz during student launches",
+     "sourceIds": [
+      "m12-rk-3"
+     ],
+     "origin": "ai"
+    }
+   ]
+  }
+ ],
+ "awards": [
+  "Dean's Honour List, Example Polytechnic University (2023, 2024)"
+ ],
+ "sectionOrder": [
+  "education",
+  "experience",
+  "projects",
+  "skills",
+  "awards"
+ ],
+ "pageLimit": 1
+}

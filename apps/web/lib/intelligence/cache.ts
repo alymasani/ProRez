@@ -14,7 +14,7 @@ import { createHash } from "node:crypto";
 import { ATS_RUBRIC, HIRING_RUBRIC, INTEL_SCHEMA_VERSION, LETTER_RUBRIC, OVERALL_WEIGHTS, PROMPT_VERSIONS, type ModelChoice } from "./config";
 import { JOB_INTERPRETATION_VERSION } from "./job";
 
-export type IntelKind = "review" | "letter-review" | "applied" | "ats-context" | "generation";
+export type IntelKind = "review" | "letter-review" | "applied" | "ats-context" | "generation" | "bank";
 export const INTEL_PARSER_VERSION = "pdfjs+native+mammoth-v1";
 
 export interface CacheInputs {

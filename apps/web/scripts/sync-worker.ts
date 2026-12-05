@@ -10,6 +10,7 @@
  * are claimed atomically with leases, so each due board is synced once.
  */
 import "dotenv/config";
+import { composerFromEnv } from "../lib/composition/studio";
 import { createPrismaClient } from "../lib/db/client";
 import { resolveTransport } from "../lib/ats/http";
 import { workerConfigFromEnv } from "../lib/ats/schedule";
@@ -63,7 +64,7 @@ async function main() {
   // Milestone 6 Application Studio lane: user-initiated tailoring, cover letters, alignment, PDF/DOCX export.
   const studio = process.env.PROREZ_STUDIO_ENABLED === "false" ? null : startStudioWorker(prisma, owner, consoleLogger);
   const startedAt = new Date().toISOString();
-  consoleLogger("worker_ready", { owner, pid: process.pid, protocol: STUDIO_TASK_PROTOCOL, buildId: currentBuildId(), reviewContract: INTEL_REVIEW_CONTRACT, startedAt });
+  consoleLogger("worker_ready", { owner, pid: process.pid, protocol: STUDIO_TASK_PROTOCOL, buildId: currentBuildId(), reviewContract: INTEL_REVIEW_CONTRACT, composer: composerFromEnv(), startedAt });
   const heartbeat = setInterval(() => {
     consoleLogger("worker_heartbeat", { owner, pid: process.pid, protocol: STUDIO_TASK_PROTOCOL, buildId: currentBuildId(), startedAt });
   }, 5 * 60_000);

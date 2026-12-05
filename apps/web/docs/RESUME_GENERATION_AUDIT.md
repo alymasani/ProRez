@@ -3,6 +3,7 @@
 - **Baseline audited commit:** `1979566da76651b9f4c67b32a9a19e6f4e8ce665` (combined M12/M13 on `main`, parent `4d2482ce59b5fe2816a5c23c40a6b138252d3ce9`)
 - **M14A checkpoint commit:** `4ec462b` (`M14A: live review reliability, honest model attribution, and provenance diffing`)
 - **Current completed milestones:** **M14A** (`LIVE-01`–`LIVE-09`, `VER-05`, `VER-07`) and **M14B** (Independent job-specific résumé generation: `GEN-01`–`GEN-09`, `GEN-11`, `GEN-12` (clean-slate planning), `EVD-01`, `INT-10`, `TST-03`, `TST-04`). M14C–M14E items remain explicitly tracked below without starting premature implementation.
+- **M15 (Resume Composition Intelligence, 2026-12-05):** implemented in the working tree (uncommitted) behind `PROREZ_INTEL_COMPOSER` (default `m14`, so live behaviour is unchanged). See *Part 3 — M15* at the end; M14C–E rows below keep their own status and are only cross-referenced there.
 - **Status legend:** `DONE (M14A)` / `DONE (M14B)` = implemented & verified; `IMPLEMENTED (M12/M13)` = already addressed by M12/M13, preserved & verified; `PARTIAL` = meaningful portion built, remainder scheduled in M14C–E; `OPEN` = unaddressed defect/feature scheduled for M14C–E; `VERIFY` = requires deeper inspection/benchmark in later milestone.
 
 ---
@@ -145,3 +146,37 @@
 | TST-04 | M14A/B/D | DONE (M14A/B) | `e2e/m14a-review-loop.spec.ts`, `e2e/m14b-fresh-generation.spec.ts`, `e2e/m14a-worker-step.ts`, `tests/db/m14a-live-reliability.db.test.ts`, `tests/db/m14b-fresh-generation.db.test.ts` | Partial (`application-studio.spec.ts`) | Verified full browser → ungenerated workspace → independent V1 generation → auto-review → apply → V2 auto-reassessment → comparison → approve → real PDF/DOCX export via out-of-process worker with 0 manual reloads; extended format-keyed export cross-checks tracked in M14D (`EXP-06`–`EXP-08`). | Playwright DB E2E (4/4: `application-studio`, `m14a-review-loop` x2, `m14b-fresh-generation`) + DB suites (38/38) | **PASS** (4/4 E2E, 38/38 DB) |
 | TST-05 | M14E | OPEN | Benchmark fixtures + blind eval | Partial (M12 holdout) | Stratified held-out job set across role families with blinded human paired review. | Human eval | Pending (M14E) |
 | TST-06 | M14E | PARTIAL | `lib/studio/worker.ts`, `lib/intelligence/pipeline.ts` | Partial (structured logs + retention ledger) | Ensure safe, complete decision/telemetry logging without leaking raw personal data or secrets. | Unit + log inspection | Pending (M14E) |
+
+
+---
+
+## Part 3 — M15 Resume Composition Intelligence (2026-12-05, working tree, uncommitted)
+
+Code: `apps/web/lib/composition/` (types, requirements, evidence, quality, bank, writer, scoring, compose, layout, pipeline, studio). Studio wiring: `lib/intelligence/tasks.ts` (fresh_generate branch), `lib/studio/load.ts`, `components/studio/resume-studio.tsx` (provenance details). Benchmarks: `docs/benchmarks/intel-m15-2026-12-05/summary.md`.
+
+Flag: `PROREZ_INTEL_COMPOSER` = `m14` (default, M14B writer) | `m15` (writer bank + composition) | `m15-master` (verified master sentences only, 0 writer calls). An owner instruction always keeps the M14B path. No schema change; the bank cache reuses `document_checks` (`kind=alignment`, provider `intel:bank:<key>`). Protocol stays 2; build id `m15-p2`.
+
+| ID | Phase | Status | What M15 did | Evidence |
+|---|---|---|---|---|
+| M15A | Benchmarks | VERIFIED | 16 dev + 12 sealed holdout synthetic postings, 3 profiles (rich, data/automation, sparse) + adversarial; arms A/C′/D/E; sweeps, ablations, renderer calibration | `scripts/intel-benchmark-m15.mts`, `results.json`, `holdout-results.json` |
+| M15B | Requirement matrix, retrieval, mapping, anchored quality | IMPLEMENTED + VERIFIED (unit) | Weighted matrix (importance × AND share), eligibility separated, ungrounded requirements excluded; explicit "X or Y" alternatives taken literally (`textAlternatives`); protected retrieval; literal/taxonomy/AI-capped mapping; anchored 0–4 quality | `composition.test.ts` (M15B) |
+| M15C | Candidate bank | IMPLEMENTED + VERIFIED (unit, live pilot) | One batched writer call (≤60 candidates), master floor always kept, per-candidate guard + entry-scoped attribution + exact metric preservation, ≤1 repair, cache | `bank.ts`, `writer.ts`; live: `live/results.json` |
+| M15D | Deterministic scoring | IMPLEMENTED + VERIFIED (hand-calculated tests) | F = 60C + 35A + 5B − P; R = max (w/5)·m; U = Q·R | `scoring.ts` |
+| M15E | Packages + search | VERIFIED | Beam (≥8) matched exact optimum on 16/16 sub-problems; greedy gap mean 3.7% | `results.json.search` |
+| M15F | DOM measurement + local search | VERIFIED | DOM within +2–4 px of PDF on 5 templates; local search +8 pts fill (ablation); never returns overflow when a valid doc exists | `results.json.renderer`, unit tests |
+| M15G | Studio integration | IMPLEMENTED + VERIFIED (DB) | Flag-gated; composer + diagnostics persisted and shown as "internal composition utility (not an ATS, hiring or overall score)" | `tests/db/m14b-fresh-generation.db.test.ts` (M15G block, 2 tests) |
+| M15H | Calibration, holdout, release | PARTIAL | Config frozen (`m15-config-2026-12-05-b`), holdout E fill 0.957 (all ≥0.90), 0 blocking/overflow. **Human blind review PENDING; constants are HYPOTHESIS** | `summary.md` |
+
+Cross-reference to open M14C items (status of the M14 rows above is unchanged; M15 covers them only inside the composer path):
+
+| Item | M15 coverage |
+|---|---|
+| INT-01 | PARTIAL: composer candidates pass an entry-scoped technology attribution check (`attributionViolations`); the global `guardResume` itself is unchanged. |
+| JOB-05 / CTX-04 | PARTIAL: AND groups split with weight share, literal OR alternatives, eligibility separated; years/degree are only partly enforced. |
+| PLN-01–04, GEN-12 | PARTIAL: composer selects per-bullet candidates by marginal value with full selection/omission diagnostics; the M14B planner is unchanged. |
+| EVD-03 | IMPLEMENTED in composer: R = max over requirements, so interchangeable alternatives do not stack. |
+| EVD-06 | PARTIAL: one eligibility policy inside `lib/composition/evidence.ts` (unverified, archived, Project Builder drafts, to-confirm entries excluded); not yet shared with `lib/ats`. |
+| EVD-07 | PARTIAL: `EvidenceUnit.structured` + `limitations` are the M16 extension point; no structured metadata is invented. |
+| BEN-01 / TST-05 | PARTIAL: held-out synthetic benchmark done; human blinded adjudication PENDING (`live/blind-packets.md`). |
+
+Known limitations (recorded for M16 and later): the legacy text-only record cannot express per-bullet technologies, scale, ownership or dates, so quality and attribution are heuristic; the data/automation profile is evidence-limited (fills 0.787, reported as such, never padded); 2-page composition is untested; HYPOTHESIS constants (utility floor 0.05, domain credit 0.2, general credit 0.045, fill-shortfall 20, awards 0.5) need human calibration.

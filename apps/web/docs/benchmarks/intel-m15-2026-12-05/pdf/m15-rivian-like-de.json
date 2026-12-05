@@ -1,0 +1,225 @@
+{
+ "kind": "resume",
+ "header": {
+  "name": "Avery Kim",
+  "headline": "Engineering Student",
+  "email": "avery.kim@example.com",
+  "phone": "+1 587 555 0142",
+  "location": "Calgary, AB",
+  "links": [
+   {
+    "label": "GitHub",
+    "url": "https://github.com/example-user"
+   }
+  ]
+ },
+ "summary": {
+  "text": "",
+  "sourceIds": [],
+  "origin": "ai"
+ },
+ "skills": [
+  {
+   "group": "Languages",
+   "items": [
+    "SQL",
+    "Python"
+   ]
+  },
+  {
+   "group": "Tools",
+   "items": [
+    "Power BI"
+   ]
+  },
+  {
+   "group": "Technologies",
+   "items": [
+    "Tableau",
+    "Excel",
+    "JSON",
+    "Node.js"
+   ]
+  },
+  {
+   "group": "ML & Data",
+   "items": [
+    "pandas"
+   ]
+  }
+ ],
+ "entries": [
+  {
+   "experienceId": "33333333-0000-0000-0000-000000000099",
+   "section": "education",
+   "title": "BSc Software Engineering",
+   "organization": "Example Polytechnic University",
+   "location": "Calgary, AB",
+   "dates": "Sep. 2022 – Apr. 2027 (expected)",
+   "technologies": "",
+   "bullets": []
+  },
+  {
+   "experienceId": "33333333-0000-0000-0000-000000000001",
+   "section": "experience",
+   "title": "Business Systems Intern",
+   "organization": "Synthetic Power Corp.",
+   "location": "Calgary, AB",
+   "dates": "May 2025 – Aug. 2025",
+   "technologies": "SQL, Python, Power BI, Power Automate, SharePoint, Excel",
+   "bullets": [
+    {
+     "id": "b-d-at-3",
+     "text": "Built a Power BI report on workflow volumes used by the operations lead in weekly reviews",
+     "sourceIds": [
+      "d-at-3"
+     ],
+     "origin": "master"
+    },
+    {
+     "id": "b-d-at-2",
+     "text": "Wrote SQL queries that reconciled SharePoint list exports against the finance database, flagging mismatched records for review",
+     "sourceIds": [
+      "d-at-2"
+     ],
+     "origin": "master"
+    },
+    {
+     "id": "b-d-at-1",
+     "text": "Rebuilt a Power Automate approval workflow that processed monthly vendor files, reducing memory use from about 2–3 GB to about 600 MB and runtime from about 2 minutes to 15 seconds",
+     "sourceIds": [
+      "d-at-1"
+     ],
+     "origin": "master"
+    },
+    {
+     "id": "b-d-at-4",
+     "text": "Documented 5 automations with run books and handed them to the support team",
+     "sourceIds": [
+      "d-at-4"
+     ],
+     "origin": "master"
+    }
+   ]
+  },
+  {
+   "experienceId": "33333333-0000-0000-0000-000000000002",
+   "section": "experience",
+   "title": "Security Operations Co-op",
+   "organization": "Synthetic Telecom",
+   "location": "Calgary, AB",
+   "dates": "Jan. 2024 – Aug. 2024",
+   "technologies": "Python, SOAR, REST APIs, Splunk, JSON",
+   "bullets": [
+    {
+     "id": "b-d-so-1",
+     "text": "Wrote Python playbooks in the SOAR platform that enriched phishing alerts through 3 REST APIs, cutting manual triage steps for analysts",
+     "sourceIds": [
+      "d-so-1"
+     ],
+     "origin": "master"
+    },
+    {
+     "id": "b-d-so-2",
+     "text": "Parsed Splunk search results into structured JSON for automated case creation",
+     "sourceIds": [
+      "d-so-2"
+     ],
+     "origin": "master"
+    },
+    {
+     "id": "b-d-so-3",
+     "text": "Maintained playbook unit tests and fixed parsing bugs reported by analysts",
+     "sourceIds": [
+      "d-so-3"
+     ],
+     "origin": "master"
+    }
+   ]
+  },
+  {
+   "experienceId": "33333333-0000-0000-0000-000000000005",
+   "section": "experience",
+   "title": "Lab Assistant",
+   "organization": "Example Polytechnic University",
+   "location": "Calgary, AB",
+   "dates": "Sep. 2023 – Dec. 2023",
+   "technologies": "Excel",
+   "bullets": [
+    {
+     "id": "b-d-la-1",
+     "text": "Prepared lab equipment and tracked inventory in Excel for 4 first-year labs",
+     "sourceIds": [
+      "d-la-1"
+     ],
+     "origin": "master"
+    }
+   ]
+  },
+  {
+   "experienceId": "33333333-0000-0000-0000-000000000003",
+   "section": "projects",
+   "title": "Transit Ridership Analysis",
+   "organization": "Data science course project",
+   "location": "Calgary, AB",
+   "dates": "Jan. 2025 – Apr. 2025",
+   "technologies": "Python, SQL, Tableau, pandas, PostgreSQL",
+   "bullets": [
+    {
+     "id": "b-d-tr-1",
+     "text": "Loaded 3 years of open transit ridership data into PostgreSQL and wrote SQL views for weekday and seasonal trends",
+     "sourceIds": [
+      "d-tr-1"
+     ],
+     "origin": "master"
+    },
+    {
+     "id": "b-d-tr-2",
+     "text": "Built pandas cleaning steps that removed duplicate and malformed trip records before analysis",
+     "sourceIds": [
+      "d-tr-2"
+     ],
+     "origin": "master"
+    },
+    {
+     "id": "b-d-tr-3",
+     "text": "Presented Tableau dashboards comparing ridership recovery across routes",
+     "sourceIds": [
+      "d-tr-3"
+     ],
+     "origin": "master"
+    }
+   ]
+  },
+  {
+   "experienceId": "33333333-0000-0000-0000-000000000004",
+   "section": "projects",
+   "title": "Personal Finance Tracker",
+   "organization": "Personal project",
+   "location": "Calgary, AB",
+   "dates": "Sep. 2024 – Dec. 2024",
+   "technologies": "TypeScript, React, Node.js, SQLite",
+   "bullets": [
+    {
+     "id": "b-d-pf-1",
+     "text": "Built a React and Node.js app that imports bank CSV exports into SQLite and categorizes transactions with editable rules",
+     "sourceIds": [
+      "d-pf-1"
+     ],
+     "origin": "master"
+    }
+   ]
+  }
+ ],
+ "awards": [
+  "Engineering Students' Society Award (2024)"
+ ],
+ "sectionOrder": [
+  "education",
+  "experience",
+  "projects",
+  "skills",
+  "awards"
+ ],
+ "pageLimit": 1
+}

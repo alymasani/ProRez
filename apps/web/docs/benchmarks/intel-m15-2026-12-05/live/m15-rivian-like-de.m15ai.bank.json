@@ -1,0 +1,2549 @@
+{
+ "version": "bank-v1",
+ "key": "2a0d049015ddd4377ce77b7c",
+ "matrixKey": "a7c252ef04d3806fb9c01067",
+ "evidenceHash": "bench-m15-data-v1",
+ "candidates": [
+  {
+   "id": "c0-126cba61fe",
+   "experienceId": "33333333-0000-0000-0000-000000000003",
+   "accomplishmentGroupId": "d-tr-1+d-tr-2",
+   "sourceEvidenceIds": [
+    "d-tr-1",
+    "d-tr-2"
+   ],
+   "archetype": "data",
+   "variant": "detailed",
+   "text": "Built pandas cleaning steps to remove duplicate and malformed trip records, loaded 3 years of open transit ridership data into PostgreSQL, and wrote SQL views for weekday and seasonal trends in a data science course project",
+   "preservedFactIds": [
+    "d-tr-1#core",
+    "d-tr-1#metric:3",
+    "d-tr-1#tech:sql",
+    "d-tr-1#tech:postgresql",
+    "d-tr-2#core",
+    "d-tr-2#tech:pandas"
+   ],
+   "omittedFactIds": [],
+   "requirementMatches": [
+    {
+     "requirementId": "R1",
+     "relationship": "transferable",
+     "proficiency": "substantial",
+     "credit": 0.35,
+     "basis": "ai_validated",
+     "explanation": "model judged transferable; text retains the source substance"
+    },
+    {
+     "requirementId": "R2",
+     "relationship": "transferable",
+     "proficiency": "substantial",
+     "credit": 0.35,
+     "basis": "literal",
+     "explanation": "names \"SQL\" but not the responsibility's activity"
+    },
+    {
+     "requirementId": "R4",
+     "relationship": "contextual",
+     "proficiency": "substantial",
+     "credit": 0.8,
+     "basis": "taxonomy",
+     "explanation": "names a technology that satisfies the requirement (taxonomy)"
+    },
+    {
+     "requirementId": "R5",
+     "relationship": "direct",
+     "proficiency": "substantial",
+     "credit": 1,
+     "basis": "literal",
+     "explanation": "states \"SQL\""
+    },
+    {
+     "requirementId": "R6",
+     "relationship": "contextual",
+     "proficiency": "substantial",
+     "credit": 0.8,
+     "basis": "ai_validated",
+     "explanation": "model judged contextual; text retains the source substance"
+    }
+   ],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 3,
+     "impact": 2,
+     "ownership": 2,
+     "specificity": 4,
+     "professionalContext": 1
+    },
+    "justifications": {
+     "technicalDepth": "Covers data cleaning, relational loading, and SQL views for trend analysis.",
+     "impact": "Removed invalid records before analysis and created views for weekday and seasonal trends.",
+     "ownership": "Built cleaning steps, loaded data, and wrote views within the course project.",
+     "specificity": "Names the data span, record defects, tools, and analytical views.",
+     "professionalContext": "Uses open transit data in a course project."
+    },
+    "score": 0.625,
+    "basis": "ai_capped",
+    "unknowns": []
+   },
+   "writingQuality": {
+    "score": 77,
+    "dims": {
+     "technicalClarity": 100,
+     "informationDensity": 57.77777777777778,
+     "outcomeCommunication": 70,
+     "readability": 75,
+     "roleEmphasis": 75,
+     "language": 100
+    },
+    "flags": [],
+    "band": "inspect"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: personal ownership is not explicit",
+     "unknown: individual vs team share unspecified"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c17-7e47155f90",
+    "c18-6fb7396548",
+    "c19-e1d9984b5c",
+    "c3-b26f16a25a",
+    "c6-65a1cbc535"
+   ],
+   "provenance": {
+    "provider": "codex",
+    "model": "gpt-6.2-sol",
+    "effort": "medium",
+    "promptVersion": "m15-writer-v1",
+    "bankKey": "2a0d049015ddd4377ce77b7c",
+    "origin": "ai"
+   },
+   "domainRelevance": 1
+  },
+  {
+   "id": "c1-2a54aca9b4",
+   "experienceId": "33333333-0000-0000-0000-000000000001",
+   "accomplishmentGroupId": "d-at-2",
+   "sourceEvidenceIds": [
+    "d-at-2"
+   ],
+   "archetype": "data",
+   "variant": "standard",
+   "text": "Wrote SQL reconciliation queries to compare SharePoint list exports with the finance database and flag mismatched records for review",
+   "preservedFactIds": [
+    "d-at-2#core",
+    "d-at-2#tech:sharepoint",
+    "d-at-2#tech:sql"
+   ],
+   "omittedFactIds": [],
+   "requirementMatches": [
+    {
+     "requirementId": "R2",
+     "relationship": "transferable",
+     "proficiency": "practical",
+     "credit": 0.35,
+     "basis": "literal",
+     "explanation": "names \"SQL\" but not the responsibility's activity"
+    },
+    {
+     "requirementId": "R5",
+     "relationship": "direct",
+     "proficiency": "practical",
+     "credit": 1,
+     "basis": "literal",
+     "explanation": "states \"SQL\""
+    }
+   ],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 2,
+     "impact": 2,
+     "ownership": 2,
+     "specificity": 4,
+     "professionalContext": 3
+    },
+    "justifications": {
+     "technicalDepth": "Implements record reconciliation across two data sources in SQL.",
+     "impact": "Surfaced mismatched records for review.",
+     "ownership": "Wrote the reconciliation queries.",
+     "specificity": "Identifies both sources, the SQL comparison, and the resulting review flags.",
+     "professionalContext": "Validated SharePoint exports against a finance database and surfaced exceptions for review."
+    },
+    "score": 0.6,
+    "basis": "ai_capped",
+    "unknowns": [
+     "no measured outcome recorded"
+    ]
+   },
+   "writingQuality": {
+    "score": 73,
+    "dims": {
+     "technicalClarity": 80,
+     "informationDensity": 69.47368421052632,
+     "outcomeCommunication": 35,
+     "readability": 95,
+     "roleEmphasis": 95,
+     "language": 100
+    },
+    "flags": [],
+    "band": "inspect"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: no measured outcome recorded"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c15-6282437dae",
+    "c16-2f28c9cd42"
+   ],
+   "provenance": {
+    "provider": "codex",
+    "model": "gpt-6.2-sol",
+    "effort": "medium",
+    "promptVersion": "m15-writer-v1",
+    "bankKey": "2a0d049015ddd4377ce77b7c",
+    "origin": "ai"
+   },
+   "domainRelevance": 1
+  },
+  {
+   "id": "c2-7dde4e4bed",
+   "experienceId": "33333333-0000-0000-0000-000000000001",
+   "accomplishmentGroupId": "d-at-1",
+   "sourceEvidenceIds": [
+    "d-at-1"
+   ],
+   "archetype": "performance",
+   "variant": "standard",
+   "text": "Rebuilt a Power Automate approval workflow for monthly vendor files, reducing memory use from about 2–3 GB to about 600 MB and runtime from about 2 minutes to 15 seconds",
+   "preservedFactIds": [
+    "d-at-1#core",
+    "d-at-1#metric:2",
+    "d-at-1#metric:3gb",
+    "d-at-1#metric:600mb",
+    "d-at-1#metric:2minutes",
+    "d-at-1#metric:15seconds",
+    "d-at-1#tech:power automate"
+   ],
+   "omittedFactIds": [],
+   "requirementMatches": [
+    {
+     "requirementId": "R3",
+     "relationship": "direct",
+     "proficiency": "practical",
+     "credit": 1,
+     "basis": "literal",
+     "explanation": "states \"Automate\""
+    }
+   ],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 2,
+     "impact": 4,
+     "ownership": 1,
+     "specificity": 4,
+     "professionalContext": 3
+    },
+    "justifications": {
+     "technicalDepth": "Rebuilt a workflow with measurable resource gains. The implementation changes are unspecified.",
+     "impact": "Provides before-and-after measurements showing substantial reductions in memory use and runtime.",
+     "ownership": "Rebuilt the approval workflow itself.",
+     "specificity": "Names the platform, the file cadence, and both before-and-after measurements.",
+     "professionalContext": "Addresses resource use and runtime in a recurring vendor-file approval workflow."
+    },
+    "score": 0.675,
+    "basis": "ai_capped",
+    "unknowns": [
+     "personal ownership unclear"
+    ]
+   },
+   "writingQuality": {
+    "score": 79,
+    "dims": {
+     "technicalClarity": 60,
+     "informationDensity": 63.33333333333333,
+     "outcomeCommunication": 95,
+     "readability": 95,
+     "roleEmphasis": 95,
+     "language": 100
+    },
+    "flags": [],
+    "band": "inspect"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: personal ownership is not explicit",
+     "unknown: implementation status not recorded"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c22-d883076955",
+    "c23-71d7c642d1"
+   ],
+   "provenance": {
+    "provider": "codex",
+    "model": "gpt-6.2-sol",
+    "effort": "medium",
+    "promptVersion": "m15-writer-v1",
+    "bankKey": "2a0d049015ddd4377ce77b7c",
+    "origin": "ai"
+   },
+   "domainRelevance": 1
+  },
+  {
+   "id": "c3-b26f16a25a",
+   "experienceId": "33333333-0000-0000-0000-000000000003",
+   "accomplishmentGroupId": "d-tr-1",
+   "sourceEvidenceIds": [
+    "d-tr-1"
+   ],
+   "archetype": "data",
+   "variant": "standard",
+   "text": "Loaded 3 years of open transit ridership data into PostgreSQL and wrote SQL views to analyze weekday and seasonal trends for a data science course project",
+   "preservedFactIds": [
+    "d-tr-1#core",
+    "d-tr-1#metric:3",
+    "d-tr-1#tech:sql",
+    "d-tr-1#tech:postgresql"
+   ],
+   "omittedFactIds": [],
+   "requirementMatches": [
+    {
+     "requirementId": "R1",
+     "relationship": "transferable",
+     "proficiency": "practical",
+     "credit": 0.35,
+     "basis": "ai_validated",
+     "explanation": "model judged transferable; text retains the source substance"
+    },
+    {
+     "requirementId": "R2",
+     "relationship": "transferable",
+     "proficiency": "practical",
+     "credit": 0.35,
+     "basis": "literal",
+     "explanation": "names \"SQL\" but not the responsibility's activity"
+    },
+    {
+     "requirementId": "R5",
+     "relationship": "direct",
+     "proficiency": "practical",
+     "credit": 1,
+     "basis": "literal",
+     "explanation": "states \"SQL\""
+    },
+    {
+     "requirementId": "R6",
+     "relationship": "contextual",
+     "proficiency": "practical",
+     "credit": 0.8,
+     "basis": "ai_validated",
+     "explanation": "model judged contextual; text retains the source substance"
+    }
+   ],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 2,
+     "impact": 2,
+     "ownership": 2,
+     "specificity": 4,
+     "professionalContext": 1
+    },
+    "justifications": {
+     "technicalDepth": "Combines relational data loading with SQL view development.",
+     "impact": "Created views for weekday and seasonal analysis.",
+     "ownership": "Loaded the data and wrote the views.",
+     "specificity": "Names the data span, database, SQL artifacts, and trends analyzed.",
+     "professionalContext": "Uses open transit data in a course project."
+    },
+    "score": 0.55,
+    "basis": "ai_capped",
+    "unknowns": [
+     "no measured outcome recorded"
+    ]
+   },
+   "writingQuality": {
+    "score": 70,
+    "dims": {
+     "technicalClarity": 80,
+     "informationDensity": 58.84615384615384,
+     "outcomeCommunication": 35,
+     "readability": 95,
+     "roleEmphasis": 95,
+     "language": 100
+    },
+    "flags": [],
+    "band": "inspect"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: personal ownership is not explicit",
+     "unknown: individual vs team share unspecified"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c0-126cba61fe",
+    "c17-7e47155f90",
+    "c18-6fb7396548"
+   ],
+   "provenance": {
+    "provider": "codex",
+    "model": "gpt-6.2-sol",
+    "effort": "medium",
+    "promptVersion": "m15-writer-v1",
+    "bankKey": "2a0d049015ddd4377ce77b7c",
+    "origin": "ai"
+   },
+   "domainRelevance": 1
+  },
+  {
+   "id": "c4-c21652174a",
+   "experienceId": "33333333-0000-0000-0000-000000000002",
+   "accomplishmentGroupId": "d-so-1",
+   "sourceEvidenceIds": [
+    "d-so-1"
+   ],
+   "archetype": "operations",
+   "variant": "standard",
+   "text": "Reduced manual phishing triage steps for analysts by writing Python playbooks that enriched alerts in the SOAR platform through 3 REST APIs",
+   "preservedFactIds": [
+    "d-so-1#core",
+    "d-so-1#metric:3",
+    "d-so-1#tech:python",
+    "d-so-1#tech:soar",
+    "d-so-1#tech:rest apis"
+   ],
+   "omittedFactIds": [],
+   "requirementMatches": [
+    {
+     "requirementId": "R2",
+     "relationship": "transferable",
+     "proficiency": "practical",
+     "credit": 0.35,
+     "basis": "literal",
+     "explanation": "names \"analysts\" but not the responsibility's activity"
+    },
+    {
+     "requirementId": "R4",
+     "relationship": "direct",
+     "proficiency": "practical",
+     "credit": 1,
+     "basis": "literal",
+     "explanation": "states \"Python\""
+    }
+   ],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 2,
+     "impact": 3,
+     "ownership": 1,
+     "specificity": 3,
+     "professionalContext": 3
+    },
+    "justifications": {
+     "technicalDepth": "Integrates multiple REST data sources into Python alert-enrichment playbooks.",
+     "impact": "Reduced the manual steps analysts performed during phishing triage.",
+     "ownership": "Wrote the Python playbooks that performed enrichment.",
+     "specificity": "Names the tools, API count, alert type, and analyst workflow improvement.",
+     "professionalContext": "Automates part of an analyst-facing security operations workflow."
+    },
+    "score": 0.575,
+    "basis": "ai_capped",
+    "unknowns": [
+     "personal ownership unclear"
+    ]
+   },
+   "writingQuality": {
+    "score": 87,
+    "dims": {
+     "technicalClarity": 100,
+     "informationDensity": 75.45454545454545,
+     "outcomeCommunication": 70,
+     "readability": 95,
+     "roleEmphasis": 95,
+     "language": 100
+    },
+    "flags": [],
+    "band": "strong"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: individual vs team share unspecified"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c13-6f509075af",
+    "c14-70f9bee232"
+   ],
+   "provenance": {
+    "provider": "codex",
+    "model": "gpt-6.2-sol",
+    "effort": "medium",
+    "promptVersion": "m15-writer-v1",
+    "bankKey": "2a0d049015ddd4377ce77b7c",
+    "origin": "ai"
+   },
+   "domainRelevance": 1
+  },
+  {
+   "id": "c5-5affe34725",
+   "experienceId": "33333333-0000-0000-0000-000000000001",
+   "accomplishmentGroupId": "d-at-3",
+   "sourceEvidenceIds": [
+    "d-at-3"
+   ],
+   "archetype": "data",
+   "variant": "standard",
+   "text": "Built a Power BI report that the operations lead used to review workflow volumes each week",
+   "preservedFactIds": [
+    "d-at-3#core",
+    "d-at-3#tech:power bi"
+   ],
+   "omittedFactIds": [],
+   "requirementMatches": [
+    {
+     "requirementId": "R3",
+     "relationship": "transferable",
+     "proficiency": "substantial",
+     "credit": 0.35,
+     "basis": "ai_validated",
+     "explanation": "model judged transferable; text retains the source substance"
+    },
+    {
+     "requirementId": "R9",
+     "relationship": "direct",
+     "proficiency": "substantial",
+     "credit": 1,
+     "basis": "literal",
+     "explanation": "states \"Power BI\""
+    }
+   ],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 2,
+     "impact": 2,
+     "ownership": 3,
+     "specificity": 4,
+     "professionalContext": 3
+    },
+    "justifications": {
+     "technicalDepth": "Built a functional report on an operational measure in Power BI.",
+     "impact": "The operations lead used the report in weekly reviews.",
+     "ownership": "Built the Power BI report.",
+     "specificity": "Names the reporting tool, measure, stakeholder, and review cadence.",
+     "professionalContext": "Shows recurring use by an operations stakeholder."
+    },
+    "score": 0.65,
+    "basis": "ai_capped",
+    "unknowns": [
+     "no measured outcome recorded"
+    ]
+   },
+   "writingQuality": {
+    "score": 66,
+    "dims": {
+     "technicalClarity": 60,
+     "informationDensity": 61.25,
+     "outcomeCommunication": 35,
+     "readability": 95,
+     "roleEmphasis": 95,
+     "language": 100
+    },
+    "flags": [],
+    "band": "repair"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: no measured outcome recorded"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c21-5820b5823e"
+   ],
+   "provenance": {
+    "provider": "codex",
+    "model": "gpt-6.2-sol",
+    "effort": "medium",
+    "promptVersion": "m15-writer-v1",
+    "bankKey": "2a0d049015ddd4377ce77b7c",
+    "origin": "ai"
+   },
+   "domainRelevance": 1
+  },
+  {
+   "id": "c6-65a1cbc535",
+   "experienceId": "33333333-0000-0000-0000-000000000003",
+   "accomplishmentGroupId": "d-tr-2",
+   "sourceEvidenceIds": [
+    "d-tr-2"
+   ],
+   "archetype": "data",
+   "variant": "standard",
+   "text": "Built pandas cleaning steps to remove duplicate and malformed trip records before analysis in a transit ridership course project",
+   "preservedFactIds": [
+    "d-tr-2#core",
+    "d-tr-2#tech:pandas"
+   ],
+   "omittedFactIds": [],
+   "requirementMatches": [
+    {
+     "requirementId": "R4",
+     "relationship": "contextual",
+     "proficiency": "practical",
+     "credit": 0.8,
+     "basis": "taxonomy",
+     "explanation": "names a technology that satisfies the requirement (taxonomy)"
+    },
+    {
+     "requirementId": "R6",
+     "relationship": "contextual",
+     "proficiency": "practical",
+     "credit": 0.8,
+     "basis": "ai_validated",
+     "explanation": "model judged contextual; text retains the source substance"
+    }
+   ],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 2,
+     "impact": 2,
+     "ownership": 2,
+     "specificity": 4,
+     "professionalContext": 1
+    },
+    "justifications": {
+     "technicalDepth": "Implements preprocessing for two types of data-quality defects.",
+     "impact": "Removed duplicate and malformed records before analysis.",
+     "ownership": "Built the data-cleaning steps.",
+     "specificity": "Identifies pandas, the input records, both defects, and when they were removed.",
+     "professionalContext": "Addresses dataset quality in a course project."
+    },
+    "score": 0.55,
+    "basis": "ai_capped",
+    "unknowns": [
+     "no measured outcome recorded"
+    ]
+   },
+   "writingQuality": {
+    "score": 67,
+    "dims": {
+     "technicalClarity": 60,
+     "informationDensity": 56.315789473684205,
+     "outcomeCommunication": 70,
+     "readability": 95,
+     "roleEmphasis": 50,
+     "language": 100
+    },
+    "flags": [],
+    "band": "repair"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: no measured outcome recorded",
+     "unknown: individual vs team share unspecified"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c0-126cba61fe",
+    "c19-e1d9984b5c"
+   ],
+   "provenance": {
+    "provider": "codex",
+    "model": "gpt-6.2-sol",
+    "effort": "medium",
+    "promptVersion": "m15-writer-v1",
+    "bankKey": "2a0d049015ddd4377ce77b7c",
+    "origin": "ai"
+   },
+   "domainRelevance": 0.5
+  },
+  {
+   "id": "c7-d269e85537",
+   "experienceId": "33333333-0000-0000-0000-000000000004",
+   "accomplishmentGroupId": "d-pf-1",
+   "sourceEvidenceIds": [
+    "d-pf-1"
+   ],
+   "archetype": "feature",
+   "variant": "standard",
+   "text": "Built a personal finance app with React and Node.js that imports bank CSV exports into SQLite and categorizes transactions using editable rules",
+   "preservedFactIds": [
+    "d-pf-1#core",
+    "d-pf-1#tech:react",
+    "d-pf-1#tech:node.js",
+    "d-pf-1#tech:sqlite"
+   ],
+   "omittedFactIds": [],
+   "requirementMatches": [
+    {
+     "requirementId": "R2",
+     "relationship": "transferable",
+     "proficiency": "substantial",
+     "credit": 0.35,
+     "basis": "taxonomy",
+     "explanation": "related technology without the responsibility's activity (taxonomy)"
+    },
+    {
+     "requirementId": "R5",
+     "relationship": "contextual",
+     "proficiency": "substantial",
+     "credit": 0.8,
+     "basis": "taxonomy",
+     "explanation": "names a technology that satisfies the requirement (taxonomy)"
+    },
+    {
+     "requirementId": "R6",
+     "relationship": "contextual",
+     "proficiency": "substantial",
+     "credit": 0.8,
+     "basis": "ai_validated",
+     "explanation": "model judged contextual; text retains the source substance"
+    }
+   ],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 3,
+     "impact": 2,
+     "ownership": 3,
+     "specificity": 4,
+     "professionalContext": 1
+    },
+    "justifications": {
+     "technicalDepth": "Combines CSV ingestion, relational storage, and configurable transaction categorization.",
+     "impact": "Provides working transaction import and categorization features.",
+     "ownership": "Built the app, including its import and categorization features.",
+     "specificity": "Names the source format, destination, application stack, and categorization method.",
+     "professionalContext": "Personal project handles bank export files and user-editable rules."
+    },
+    "score": 0.675,
+    "basis": "ai_capped",
+    "unknowns": [
+     "no measured outcome recorded"
+    ]
+   },
+   "writingQuality": {
+    "score": 75,
+    "dims": {
+     "technicalClarity": 100,
+     "informationDensity": 64.0909090909091,
+     "outcomeCommunication": 35,
+     "readability": 95,
+     "roleEmphasis": 75,
+     "language": 100
+    },
+    "flags": [],
+    "band": "inspect"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: no measured outcome recorded"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c20-f917205fa7"
+   ],
+   "provenance": {
+    "provider": "codex",
+    "model": "gpt-6.2-sol",
+    "effort": "medium",
+    "promptVersion": "m15-writer-v1",
+    "bankKey": "2a0d049015ddd4377ce77b7c",
+    "origin": "ai"
+   },
+   "domainRelevance": 0.4
+  },
+  {
+   "id": "c8-b3b8751da1",
+   "experienceId": "33333333-0000-0000-0000-000000000002",
+   "accomplishmentGroupId": "d-so-2",
+   "sourceEvidenceIds": [
+    "d-so-2"
+   ],
+   "archetype": "data",
+   "variant": "standard",
+   "text": "Parsed Splunk search results into structured JSON to support automated case creation",
+   "preservedFactIds": [
+    "d-so-2#core",
+    "d-so-2#tech:splunk",
+    "d-so-2#tech:json"
+   ],
+   "omittedFactIds": [],
+   "requirementMatches": [],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 2,
+     "impact": 2,
+     "ownership": 2,
+     "specificity": 3,
+     "professionalContext": 2
+    },
+    "justifications": {
+     "technicalDepth": "Implements a data transformation for a downstream workflow.",
+     "impact": "Produced structured output for automated case creation.",
+     "ownership": "Performed the parsing that produced the JSON output.",
+     "specificity": "Identifies the source, output format, and downstream purpose.",
+     "professionalContext": "Connects search output to automated case creation in security operations."
+    },
+    "score": 0.538,
+    "basis": "ai_capped",
+    "unknowns": [
+     "no measured outcome recorded"
+    ]
+   },
+   "writingQuality": {
+    "score": 74,
+    "dims": {
+     "technicalClarity": 80,
+     "informationDensity": 92.5,
+     "outcomeCommunication": 35,
+     "readability": 95,
+     "roleEmphasis": 50,
+     "language": 100
+    },
+    "flags": [],
+    "band": "inspect"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: no measured outcome recorded",
+     "unknown: personal ownership is not explicit"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c28-48f5a9b1eb"
+   ],
+   "provenance": {
+    "provider": "codex",
+    "model": "gpt-6.2-sol",
+    "effort": "medium",
+    "promptVersion": "m15-writer-v1",
+    "bankKey": "2a0d049015ddd4377ce77b7c",
+    "origin": "ai"
+   },
+   "domainRelevance": 0.5
+  },
+  {
+   "id": "c9-7ab92022dc",
+   "experienceId": "33333333-0000-0000-0000-000000000002",
+   "accomplishmentGroupId": "d-so-3",
+   "sourceEvidenceIds": [
+    "d-so-3"
+   ],
+   "archetype": "testing",
+   "variant": "standard",
+   "text": "Maintained SOAR playbook unit tests and fixed parsing bugs reported by analysts",
+   "preservedFactIds": [
+    "d-so-3#core",
+    "d-so-3#tech:unit tests"
+   ],
+   "omittedFactIds": [],
+   "requirementMatches": [
+    {
+     "requirementId": "R1",
+     "relationship": "transferable",
+     "proficiency": "practical",
+     "credit": 0.35,
+     "basis": "ai_validated",
+     "explanation": "model judged transferable; text retains the source substance"
+    },
+    {
+     "requirementId": "R2",
+     "relationship": "transferable",
+     "proficiency": "practical",
+     "credit": 0.35,
+     "basis": "literal",
+     "explanation": "names \"analysts\" but not the responsibility's activity"
+    }
+   ],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 2,
+     "impact": 1,
+     "ownership": 1,
+     "specificity": 3,
+     "professionalContext": 3
+    },
+    "justifications": {
+     "technicalDepth": "Combines unit test maintenance with parsing bug fixes.",
+     "impact": "Resolved parsing bugs reported by analysts.",
+     "ownership": "Maintained the tests and implemented the fixes.",
+     "specificity": "Names the tested component, defect type, and source of reports.",
+     "professionalContext": "Shows test maintenance and response to defects identified by analysts."
+    },
+    "score": 0.45,
+    "basis": "ai_capped",
+    "unknowns": [
+     "no measured outcome recorded",
+     "personal ownership unclear"
+    ]
+   },
+   "writingQuality": {
+    "score": 67,
+    "dims": {
+     "technicalClarity": 60,
+     "informationDensity": 71.66666666666667,
+     "outcomeCommunication": 35,
+     "readability": 95,
+     "roleEmphasis": 75,
+     "language": 100
+    },
+    "flags": [],
+    "band": "repair"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: no measured outcome recorded",
+     "unknown: personal ownership is not explicit"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c25-43880be1bd"
+   ],
+   "provenance": {
+    "provider": "codex",
+    "model": "gpt-6.2-sol",
+    "effort": "medium",
+    "promptVersion": "m15-writer-v1",
+    "bankKey": "2a0d049015ddd4377ce77b7c",
+    "origin": "ai"
+   },
+   "domainRelevance": 1
+  },
+  {
+   "id": "c10-5a19eddcf5",
+   "experienceId": "33333333-0000-0000-0000-000000000003",
+   "accomplishmentGroupId": "d-tr-3",
+   "sourceEvidenceIds": [
+    "d-tr-3"
+   ],
+   "archetype": "data",
+   "variant": "standard",
+   "text": "Presented Tableau dashboards comparing ridership recovery across transit routes for a data science course project",
+   "preservedFactIds": [
+    "d-tr-3#core",
+    "d-tr-3#tech:tableau"
+   ],
+   "omittedFactIds": [],
+   "requirementMatches": [
+    {
+     "requirementId": "R9",
+     "relationship": "direct",
+     "proficiency": "familiarity",
+     "credit": 0.85,
+     "basis": "literal",
+     "explanation": "states \"Tableau\""
+    }
+   ],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 1,
+     "impact": 1,
+     "ownership": 1,
+     "specificity": 3,
+     "professionalContext": 1
+    },
+    "justifications": {
+     "technicalDepth": "Shows use of Tableau dashboards to communicate an analysis.",
+     "impact": "Communicated how ridership recovery compared across routes.",
+     "ownership": "Owned the presentation activity. Dashboard authorship is unspecified.",
+     "specificity": "Names the visualization tool and the comparison presented.",
+     "professionalContext": "Presentation took place in a course project."
+    },
+    "score": 0.325,
+    "basis": "ai_capped",
+    "unknowns": [
+     "no measured outcome recorded",
+     "personal ownership unclear"
+    ]
+   },
+   "writingQuality": {
+    "score": 67,
+    "dims": {
+     "technicalClarity": 60,
+     "informationDensity": 63.33333333333333,
+     "outcomeCommunication": 35,
+     "readability": 95,
+     "roleEmphasis": 95,
+     "language": 100
+    },
+    "flags": [],
+    "band": "repair"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: no measured outcome recorded",
+     "unknown: individual vs team share unspecified"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c24-f0914a31d4"
+   ],
+   "provenance": {
+    "provider": "codex",
+    "model": "gpt-6.2-sol",
+    "effort": "medium",
+    "promptVersion": "m15-writer-v1",
+    "bankKey": "2a0d049015ddd4377ce77b7c",
+    "origin": "ai"
+   },
+   "domainRelevance": 0.5
+  },
+  {
+   "id": "c11-f66c70179d",
+   "experienceId": "33333333-0000-0000-0000-000000000001",
+   "accomplishmentGroupId": "d-at-4",
+   "sourceEvidenceIds": [
+    "d-at-4"
+   ],
+   "archetype": "operations",
+   "variant": "standard",
+   "text": "Wrote run books for 5 automations and handed the automations over to the support team",
+   "preservedFactIds": [
+    "d-at-4#core",
+    "d-at-4#metric:5"
+   ],
+   "omittedFactIds": [],
+   "requirementMatches": [],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 1,
+     "impact": 2,
+     "ownership": 2,
+     "specificity": 3,
+     "professionalContext": 3
+    },
+    "justifications": {
+     "technicalDepth": "Documents automation operations at the run book level.",
+     "impact": "Completed a documented handoff to the support team.",
+     "ownership": "Wrote the documentation and carried out the handoff.",
+     "specificity": "Names the automation count, documentation artifact, and recipient.",
+     "professionalContext": "Shows operational documentation and a cross-team support handoff."
+    },
+    "score": 0.488,
+    "basis": "ai_capped",
+    "unknowns": [
+     "no measured outcome recorded"
+    ]
+   },
+   "writingQuality": {
+    "score": 58,
+    "dims": {
+     "technicalClarity": 40,
+     "informationDensity": 46.666666666666664,
+     "outcomeCommunication": 60,
+     "readability": 95,
+     "roleEmphasis": 50,
+     "language": 100
+    },
+    "flags": [],
+    "band": "repair"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: personal ownership is not explicit",
+     "unknown: individual vs team share unspecified"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c26-3db39644e8"
+   ],
+   "provenance": {
+    "provider": "codex",
+    "model": "gpt-6.2-sol",
+    "effort": "medium",
+    "promptVersion": "m15-writer-v1",
+    "bankKey": "2a0d049015ddd4377ce77b7c",
+    "origin": "ai"
+   },
+   "domainRelevance": 0.5
+  },
+  {
+   "id": "c12-9a832e51b4",
+   "experienceId": "33333333-0000-0000-0000-000000000005",
+   "accomplishmentGroupId": "d-la-1",
+   "sourceEvidenceIds": [
+    "d-la-1"
+   ],
+   "archetype": "operations",
+   "variant": "standard",
+   "text": "Prepared equipment and tracked inventory in Excel for 4 first-year labs",
+   "preservedFactIds": [
+    "d-la-1#core",
+    "d-la-1#metric:4",
+    "d-la-1#tech:excel"
+   ],
+   "omittedFactIds": [],
+   "requirementMatches": [],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 1,
+     "impact": 1,
+     "ownership": 1,
+     "specificity": 3,
+     "professionalContext": 2
+    },
+    "justifications": {
+     "technicalDepth": "Uses Excel to track lab inventory.",
+     "impact": "Supported lab preparation and routine inventory tracking.",
+     "ownership": "Performed equipment preparation and inventory tracking.",
+     "specificity": "Names the tool, operational task, and number of labs supported.",
+     "professionalContext": "Maintained inventory records for first-year lab operations."
+    },
+    "score": 0.35,
+    "basis": "ai_capped",
+    "unknowns": [
+     "no measured outcome recorded",
+     "personal ownership unclear"
+    ]
+   },
+   "writingQuality": {
+    "score": 70,
+    "dims": {
+     "technicalClarity": 60,
+     "informationDensity": 75.45454545454545,
+     "outcomeCommunication": 60,
+     "readability": 95,
+     "roleEmphasis": 50,
+     "language": 100
+    },
+    "flags": [],
+    "band": "inspect"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: personal ownership is not explicit"
+    ]
+   },
+   "conflictsWithCandidateIds": [],
+   "provenance": {
+    "provider": "codex",
+    "model": "gpt-6.2-sol",
+    "effort": "medium",
+    "promptVersion": "m15-writer-v1",
+    "bankKey": "2a0d049015ddd4377ce77b7c",
+    "origin": "ai"
+   },
+   "domainRelevance": 0
+  },
+  {
+   "id": "c13-6f509075af",
+   "experienceId": "33333333-0000-0000-0000-000000000002",
+   "accomplishmentGroupId": "d-so-1",
+   "sourceEvidenceIds": [
+    "d-so-1"
+   ],
+   "archetype": "performance",
+   "variant": "standard",
+   "text": "Wrote Python playbooks in the SOAR platform that enriched phishing alerts through 3 REST APIs, cutting manual triage steps for analysts",
+   "preservedFactIds": [
+    "d-so-1#core",
+    "d-so-1#metric:3",
+    "d-so-1#tech:python",
+    "d-so-1#tech:soar",
+    "d-so-1#tech:rest apis"
+   ],
+   "omittedFactIds": [],
+   "requirementMatches": [
+    {
+     "requirementId": "R2",
+     "relationship": "transferable",
+     "proficiency": "practical",
+     "credit": 0.35,
+     "basis": "literal",
+     "explanation": "names \"analysts\" but not the responsibility's activity"
+    },
+    {
+     "requirementId": "R4",
+     "relationship": "direct",
+     "proficiency": "practical",
+     "credit": 1,
+     "basis": "literal",
+     "explanation": "states \"Python\""
+    }
+   ],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 2,
+     "impact": 3,
+     "ownership": 2,
+     "specificity": 3,
+     "professionalContext": 2
+    },
+    "justifications": {
+     "technicalDepth": "names Python, SOAR, REST APIs",
+     "impact": "states an unquantified result",
+     "ownership": "implemented personally (as written)"
+    },
+    "score": 0.6,
+    "basis": "heuristic",
+    "unknowns": []
+   },
+   "writingQuality": {
+    "score": 87,
+    "dims": {
+     "technicalClarity": 100,
+     "informationDensity": 77.61904761904762,
+     "outcomeCommunication": 70,
+     "readability": 95,
+     "roleEmphasis": 95,
+     "language": 100
+    },
+    "flags": [],
+    "band": "strong"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: individual vs team share unspecified"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c14-70f9bee232",
+    "c4-c21652174a"
+   ],
+   "provenance": {
+    "origin": "master",
+    "provider": null,
+    "model": null,
+    "effort": null,
+    "promptVersion": null,
+    "bankKey": "2a0d049015ddd4377ce77b7c"
+   },
+   "domainRelevance": 1
+  },
+  {
+   "id": "c14-70f9bee232",
+   "experienceId": "33333333-0000-0000-0000-000000000002",
+   "accomplishmentGroupId": "d-so-1",
+   "sourceEvidenceIds": [
+    "d-so-1"
+   ],
+   "archetype": "feature",
+   "variant": "compact",
+   "text": "Wrote Python playbooks in the SOAR platform that enriched phishing alerts through 3 REST APIs",
+   "preservedFactIds": [
+    "d-so-1#core",
+    "d-so-1#metric:3",
+    "d-so-1#tech:python",
+    "d-so-1#tech:soar",
+    "d-so-1#tech:rest apis"
+   ],
+   "omittedFactIds": [],
+   "requirementMatches": [
+    {
+     "requirementId": "R4",
+     "relationship": "direct",
+     "proficiency": "practical",
+     "credit": 1,
+     "basis": "literal",
+     "explanation": "states \"Python\""
+    }
+   ],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 2,
+     "impact": 1,
+     "ownership": 2,
+     "specificity": 3,
+     "professionalContext": 2
+    },
+    "justifications": {
+     "technicalDepth": "names Python, SOAR, REST APIs",
+     "impact": "activity without a stated result",
+     "ownership": "implemented personally (as written)"
+    },
+    "score": 0.475,
+    "basis": "heuristic",
+    "unknowns": [
+     "no measured outcome recorded"
+    ]
+   },
+   "writingQuality": {
+    "score": 81,
+    "dims": {
+     "technicalClarity": 100,
+     "informationDensity": 80,
+     "outcomeCommunication": 35,
+     "readability": 95,
+     "roleEmphasis": 95,
+     "language": 100
+    },
+    "flags": [],
+    "band": "inspect"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: individual vs team share unspecified"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c13-6f509075af",
+    "c4-c21652174a"
+   ],
+   "provenance": {
+    "origin": "derived",
+    "provider": null,
+    "model": null,
+    "effort": null,
+    "promptVersion": null,
+    "bankKey": "2a0d049015ddd4377ce77b7c"
+   },
+   "domainRelevance": 1
+  },
+  {
+   "id": "c15-6282437dae",
+   "experienceId": "33333333-0000-0000-0000-000000000001",
+   "accomplishmentGroupId": "d-at-2",
+   "sourceEvidenceIds": [
+    "d-at-2"
+   ],
+   "archetype": "data",
+   "variant": "standard",
+   "text": "Wrote SQL queries that reconciled SharePoint list exports against the finance database, flagging mismatched records for review",
+   "preservedFactIds": [
+    "d-at-2#core",
+    "d-at-2#tech:sharepoint",
+    "d-at-2#tech:sql"
+   ],
+   "omittedFactIds": [],
+   "requirementMatches": [
+    {
+     "requirementId": "R2",
+     "relationship": "transferable",
+     "proficiency": "practical",
+     "credit": 0.35,
+     "basis": "literal",
+     "explanation": "names \"SQL\" but not the responsibility's activity"
+    },
+    {
+     "requirementId": "R5",
+     "relationship": "direct",
+     "proficiency": "practical",
+     "credit": 1,
+     "basis": "literal",
+     "explanation": "states \"SQL\""
+    }
+   ],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 2,
+     "impact": 2,
+     "ownership": 2,
+     "specificity": 3,
+     "professionalContext": 3
+    },
+    "justifications": {
+     "technicalDepth": "names SharePoint, SQL",
+     "impact": "states an unquantified result",
+     "ownership": "implemented personally (as written)"
+    },
+    "score": 0.563,
+    "basis": "heuristic",
+    "unknowns": [
+     "no measured outcome recorded"
+    ]
+   },
+   "writingQuality": {
+    "score": 81,
+    "dims": {
+     "technicalClarity": 80,
+     "informationDensity": 74.11764705882354,
+     "outcomeCommunication": 70,
+     "readability": 95,
+     "roleEmphasis": 95,
+     "language": 100
+    },
+    "flags": [],
+    "band": "inspect"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: no measured outcome recorded"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c1-2a54aca9b4",
+    "c16-2f28c9cd42"
+   ],
+   "provenance": {
+    "origin": "master",
+    "provider": null,
+    "model": null,
+    "effort": null,
+    "promptVersion": null,
+    "bankKey": "2a0d049015ddd4377ce77b7c"
+   },
+   "domainRelevance": 1
+  },
+  {
+   "id": "c16-2f28c9cd42",
+   "experienceId": "33333333-0000-0000-0000-000000000001",
+   "accomplishmentGroupId": "d-at-2",
+   "sourceEvidenceIds": [
+    "d-at-2"
+   ],
+   "archetype": "data",
+   "variant": "compact",
+   "text": "Wrote SQL queries that reconciled SharePoint list exports against the finance database",
+   "preservedFactIds": [
+    "d-at-2#core",
+    "d-at-2#tech:sharepoint",
+    "d-at-2#tech:sql"
+   ],
+   "omittedFactIds": [],
+   "requirementMatches": [
+    {
+     "requirementId": "R2",
+     "relationship": "transferable",
+     "proficiency": "practical",
+     "credit": 0.35,
+     "basis": "literal",
+     "explanation": "names \"SQL\" but not the responsibility's activity"
+    },
+    {
+     "requirementId": "R5",
+     "relationship": "direct",
+     "proficiency": "practical",
+     "credit": 1,
+     "basis": "literal",
+     "explanation": "states \"SQL\""
+    }
+   ],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 2,
+     "impact": 1,
+     "ownership": 2,
+     "specificity": 3,
+     "professionalContext": 2
+    },
+    "justifications": {
+     "technicalDepth": "names SharePoint, SQL",
+     "impact": "activity without a stated result",
+     "ownership": "implemented personally (as written)"
+    },
+    "score": 0.475,
+    "basis": "heuristic",
+    "unknowns": [
+     "no measured outcome recorded"
+    ]
+   },
+   "writingQuality": {
+    "score": 74,
+    "dims": {
+     "technicalClarity": 80,
+     "informationDensity": 71.66666666666667,
+     "outcomeCommunication": 35,
+     "readability": 95,
+     "roleEmphasis": 95,
+     "language": 100
+    },
+    "flags": [],
+    "band": "inspect"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: no measured outcome recorded"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c1-2a54aca9b4",
+    "c15-6282437dae"
+   ],
+   "provenance": {
+    "origin": "derived",
+    "provider": null,
+    "model": null,
+    "effort": null,
+    "promptVersion": null,
+    "bankKey": "2a0d049015ddd4377ce77b7c"
+   },
+   "domainRelevance": 1
+  },
+  {
+   "id": "c17-7e47155f90",
+   "experienceId": "33333333-0000-0000-0000-000000000003",
+   "accomplishmentGroupId": "d-tr-1",
+   "sourceEvidenceIds": [
+    "d-tr-1"
+   ],
+   "archetype": "data",
+   "variant": "standard",
+   "text": "Loaded 3 years of open transit ridership data into PostgreSQL and wrote SQL views for weekday and seasonal trends",
+   "preservedFactIds": [
+    "d-tr-1#core",
+    "d-tr-1#metric:3",
+    "d-tr-1#tech:sql",
+    "d-tr-1#tech:postgresql"
+   ],
+   "omittedFactIds": [],
+   "requirementMatches": [
+    {
+     "requirementId": "R1",
+     "relationship": "transferable",
+     "proficiency": "practical",
+     "credit": 0.35,
+     "basis": "ai_validated",
+     "explanation": "model judged transferable; text retains the source substance"
+    },
+    {
+     "requirementId": "R2",
+     "relationship": "transferable",
+     "proficiency": "practical",
+     "credit": 0.35,
+     "basis": "literal",
+     "explanation": "names \"SQL\" but not the responsibility's activity"
+    },
+    {
+     "requirementId": "R5",
+     "relationship": "direct",
+     "proficiency": "practical",
+     "credit": 1,
+     "basis": "literal",
+     "explanation": "states \"SQL\""
+    },
+    {
+     "requirementId": "R6",
+     "relationship": "contextual",
+     "proficiency": "practical",
+     "credit": 0.8,
+     "basis": "ai_validated",
+     "explanation": "model judged contextual; text retains the source substance"
+    }
+   ],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 2,
+     "impact": 1,
+     "ownership": 2,
+     "specificity": 3,
+     "professionalContext": 1
+    },
+    "justifications": {
+     "technicalDepth": "names SQL, PostgreSQL",
+     "impact": "activity without a stated result",
+     "ownership": "implemented personally (as written)"
+    },
+    "score": 0.45,
+    "basis": "heuristic",
+    "unknowns": [
+     "no measured outcome recorded"
+    ]
+   },
+   "writingQuality": {
+    "score": 71,
+    "dims": {
+     "technicalClarity": 80,
+     "informationDensity": 69.47368421052632,
+     "outcomeCommunication": 35,
+     "readability": 95,
+     "roleEmphasis": 75,
+     "language": 100
+    },
+    "flags": [],
+    "band": "inspect"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: personal ownership is not explicit",
+     "unknown: individual vs team share unspecified"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c0-126cba61fe",
+    "c18-6fb7396548",
+    "c3-b26f16a25a"
+   ],
+   "provenance": {
+    "origin": "master",
+    "provider": null,
+    "model": null,
+    "effort": null,
+    "promptVersion": null,
+    "bankKey": "2a0d049015ddd4377ce77b7c"
+   },
+   "domainRelevance": 1
+  },
+  {
+   "id": "c18-6fb7396548",
+   "experienceId": "33333333-0000-0000-0000-000000000003",
+   "accomplishmentGroupId": "d-tr-1",
+   "sourceEvidenceIds": [
+    "d-tr-1"
+   ],
+   "archetype": "data",
+   "variant": "compact",
+   "text": "Loaded 3 years of open transit ridership data into PostgreSQL",
+   "preservedFactIds": [
+    "d-tr-1#core",
+    "d-tr-1#metric:3",
+    "d-tr-1#tech:postgresql"
+   ],
+   "omittedFactIds": [
+    "d-tr-1#tech:sql"
+   ],
+   "requirementMatches": [
+    {
+     "requirementId": "R1",
+     "relationship": "transferable",
+     "proficiency": "familiarity",
+     "credit": 0.298,
+     "basis": "ai_validated",
+     "explanation": "model judged transferable; text retains the source substance"
+    },
+    {
+     "requirementId": "R2",
+     "relationship": "contextual",
+     "proficiency": "familiarity",
+     "credit": 0.68,
+     "basis": "ai_downgraded",
+     "explanation": "model judged direct; the text lacks the posting's term, counted as contextual"
+    },
+    {
+     "requirementId": "R5",
+     "relationship": "contextual",
+     "proficiency": "familiarity",
+     "credit": 0.68,
+     "basis": "ai_downgraded",
+     "explanation": "model judged direct; the text lacks the posting's term, counted as contextual"
+    },
+    {
+     "requirementId": "R6",
+     "relationship": "contextual",
+     "proficiency": "familiarity",
+     "credit": 0.68,
+     "basis": "ai_validated",
+     "explanation": "model judged contextual; text retains the source substance"
+    }
+   ],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 1,
+     "impact": 0,
+     "ownership": 0,
+     "specificity": 1,
+     "professionalContext": 1
+    },
+    "justifications": {
+     "technicalDepth": "names SQL, PostgreSQL",
+     "impact": "activity without a stated result",
+     "ownership": "unclear"
+    },
+    "score": 0.137,
+    "basis": "heuristic",
+    "unknowns": [
+     "no measured outcome recorded",
+     "personal ownership unclear"
+    ]
+   },
+   "writingQuality": {
+    "score": 74,
+    "dims": {
+     "technicalClarity": 80,
+     "informationDensity": 80,
+     "outcomeCommunication": 35,
+     "readability": 95,
+     "roleEmphasis": 75,
+     "language": 100
+    },
+    "flags": [],
+    "band": "inspect"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: personal ownership is not explicit",
+     "unknown: individual vs team share unspecified"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c0-126cba61fe",
+    "c17-7e47155f90",
+    "c3-b26f16a25a"
+   ],
+   "provenance": {
+    "origin": "derived",
+    "provider": null,
+    "model": null,
+    "effort": null,
+    "promptVersion": null,
+    "bankKey": "2a0d049015ddd4377ce77b7c"
+   },
+   "domainRelevance": 0.5
+  },
+  {
+   "id": "c19-e1d9984b5c",
+   "experienceId": "33333333-0000-0000-0000-000000000003",
+   "accomplishmentGroupId": "d-tr-2",
+   "sourceEvidenceIds": [
+    "d-tr-2"
+   ],
+   "archetype": "data",
+   "variant": "standard",
+   "text": "Built pandas cleaning steps that removed duplicate and malformed trip records before analysis",
+   "preservedFactIds": [
+    "d-tr-2#core",
+    "d-tr-2#tech:pandas"
+   ],
+   "omittedFactIds": [],
+   "requirementMatches": [
+    {
+     "requirementId": "R4",
+     "relationship": "contextual",
+     "proficiency": "practical",
+     "credit": 0.8,
+     "basis": "taxonomy",
+     "explanation": "names a technology that satisfies the requirement (taxonomy)"
+    },
+    {
+     "requirementId": "R6",
+     "relationship": "contextual",
+     "proficiency": "practical",
+     "credit": 0.8,
+     "basis": "ai_validated",
+     "explanation": "model judged contextual; text retains the source substance"
+    }
+   ],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 2,
+     "impact": 2,
+     "ownership": 2,
+     "specificity": 3,
+     "professionalContext": 1
+    },
+    "justifications": {
+     "technicalDepth": "names pandas",
+     "impact": "states an unquantified result",
+     "ownership": "implemented personally (as written)"
+    },
+    "score": 0.513,
+    "basis": "heuristic",
+    "unknowns": [
+     "no measured outcome recorded"
+    ]
+   },
+   "writingQuality": {
+    "score": 66,
+    "dims": {
+     "technicalClarity": 60,
+     "informationDensity": 49.230769230769226,
+     "outcomeCommunication": 70,
+     "readability": 95,
+     "roleEmphasis": 50,
+     "language": 100
+    },
+    "flags": [],
+    "band": "repair"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: no measured outcome recorded",
+     "unknown: individual vs team share unspecified"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c0-126cba61fe",
+    "c6-65a1cbc535"
+   ],
+   "provenance": {
+    "origin": "master",
+    "provider": null,
+    "model": null,
+    "effort": null,
+    "promptVersion": null,
+    "bankKey": "2a0d049015ddd4377ce77b7c"
+   },
+   "domainRelevance": 0.5
+  },
+  {
+   "id": "c20-f917205fa7",
+   "experienceId": "33333333-0000-0000-0000-000000000004",
+   "accomplishmentGroupId": "d-pf-1",
+   "sourceEvidenceIds": [
+    "d-pf-1"
+   ],
+   "archetype": "feature",
+   "variant": "standard",
+   "text": "Built a React and Node.js app that imports bank CSV exports into SQLite and categorizes transactions with editable rules",
+   "preservedFactIds": [
+    "d-pf-1#core",
+    "d-pf-1#tech:react",
+    "d-pf-1#tech:node.js",
+    "d-pf-1#tech:sqlite"
+   ],
+   "omittedFactIds": [],
+   "requirementMatches": [
+    {
+     "requirementId": "R2",
+     "relationship": "transferable",
+     "proficiency": "practical",
+     "credit": 0.35,
+     "basis": "taxonomy",
+     "explanation": "related technology without the responsibility's activity (taxonomy)"
+    },
+    {
+     "requirementId": "R5",
+     "relationship": "contextual",
+     "proficiency": "practical",
+     "credit": 0.8,
+     "basis": "taxonomy",
+     "explanation": "names a technology that satisfies the requirement (taxonomy)"
+    },
+    {
+     "requirementId": "R6",
+     "relationship": "contextual",
+     "proficiency": "practical",
+     "credit": 0.8,
+     "basis": "ai_validated",
+     "explanation": "model judged contextual; text retains the source substance"
+    }
+   ],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 2,
+     "impact": 1,
+     "ownership": 2,
+     "specificity": 3,
+     "professionalContext": 1
+    },
+    "justifications": {
+     "technicalDepth": "names React, Node.js, SQLite",
+     "impact": "activity without a stated result",
+     "ownership": "implemented personally (as written)"
+    },
+    "score": 0.45,
+    "basis": "heuristic",
+    "unknowns": [
+     "no measured outcome recorded"
+    ]
+   },
+   "writingQuality": {
+    "score": 76,
+    "dims": {
+     "technicalClarity": 100,
+     "informationDensity": 69.47368421052632,
+     "outcomeCommunication": 35,
+     "readability": 95,
+     "roleEmphasis": 75,
+     "language": 100
+    },
+    "flags": [],
+    "band": "inspect"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: no measured outcome recorded"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c7-d269e85537"
+   ],
+   "provenance": {
+    "origin": "master",
+    "provider": null,
+    "model": null,
+    "effort": null,
+    "promptVersion": null,
+    "bankKey": "2a0d049015ddd4377ce77b7c"
+   },
+   "domainRelevance": 0.4
+  },
+  {
+   "id": "c21-5820b5823e",
+   "experienceId": "33333333-0000-0000-0000-000000000001",
+   "accomplishmentGroupId": "d-at-3",
+   "sourceEvidenceIds": [
+    "d-at-3"
+   ],
+   "archetype": "feature",
+   "variant": "standard",
+   "text": "Built a Power BI report on workflow volumes used by the operations lead in weekly reviews",
+   "preservedFactIds": [
+    "d-at-3#core",
+    "d-at-3#tech:power bi"
+   ],
+   "omittedFactIds": [],
+   "requirementMatches": [
+    {
+     "requirementId": "R3",
+     "relationship": "transferable",
+     "proficiency": "practical",
+     "credit": 0.35,
+     "basis": "ai_validated",
+     "explanation": "model judged transferable; text retains the source substance"
+    },
+    {
+     "requirementId": "R9",
+     "relationship": "direct",
+     "proficiency": "practical",
+     "credit": 1,
+     "basis": "literal",
+     "explanation": "states \"Power BI\""
+    }
+   ],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 2,
+     "impact": 2,
+     "ownership": 2,
+     "specificity": 3,
+     "professionalContext": 2
+    },
+    "justifications": {
+     "technicalDepth": "names Power BI",
+     "impact": "activity without a stated result",
+     "ownership": "implemented personally (as written)"
+    },
+    "score": 0.538,
+    "basis": "heuristic",
+    "unknowns": [
+     "no measured outcome recorded"
+    ]
+   },
+   "writingQuality": {
+    "score": 71,
+    "dims": {
+     "technicalClarity": 60,
+     "informationDensity": 61.25,
+     "outcomeCommunication": 60,
+     "readability": 95,
+     "roleEmphasis": 95,
+     "language": 100
+    },
+    "flags": [],
+    "band": "inspect"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: no measured outcome recorded"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c5-5affe34725"
+   ],
+   "provenance": {
+    "origin": "master",
+    "provider": null,
+    "model": null,
+    "effort": null,
+    "promptVersion": null,
+    "bankKey": "2a0d049015ddd4377ce77b7c"
+   },
+   "domainRelevance": 1
+  },
+  {
+   "id": "c22-d883076955",
+   "experienceId": "33333333-0000-0000-0000-000000000001",
+   "accomplishmentGroupId": "d-at-1",
+   "sourceEvidenceIds": [
+    "d-at-1"
+   ],
+   "archetype": "performance",
+   "variant": "standard",
+   "text": "Rebuilt a Power Automate approval workflow that processed monthly vendor files, reducing memory use from about 2–3 GB to about 600 MB and runtime from about 2 minutes to 15 seconds",
+   "preservedFactIds": [
+    "d-at-1#core",
+    "d-at-1#metric:2",
+    "d-at-1#metric:3gb",
+    "d-at-1#metric:600mb",
+    "d-at-1#metric:2minutes",
+    "d-at-1#metric:15seconds",
+    "d-at-1#tech:power automate"
+   ],
+   "omittedFactIds": [],
+   "requirementMatches": [
+    {
+     "requirementId": "R3",
+     "relationship": "direct",
+     "proficiency": "familiarity",
+     "credit": 0.85,
+     "basis": "literal",
+     "explanation": "states \"Automate\""
+    }
+   ],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 1,
+     "impact": 3,
+     "ownership": 0,
+     "specificity": 3,
+     "professionalContext": 2
+    },
+    "justifications": {
+     "technicalDepth": "names Power Automate",
+     "impact": "states a measured result",
+     "ownership": "unclear"
+    },
+    "score": 0.425,
+    "basis": "heuristic",
+    "unknowns": [
+     "personal ownership unclear"
+    ]
+   },
+   "writingQuality": {
+    "score": 78,
+    "dims": {
+     "technicalClarity": 60,
+     "informationDensity": 62.25806451612903,
+     "outcomeCommunication": 95,
+     "readability": 95,
+     "roleEmphasis": 95,
+     "language": 100
+    },
+    "flags": [],
+    "band": "inspect"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: personal ownership is not explicit",
+     "unknown: implementation status not recorded"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c2-7dde4e4bed",
+    "c23-71d7c642d1"
+   ],
+   "provenance": {
+    "origin": "master",
+    "provider": null,
+    "model": null,
+    "effort": null,
+    "promptVersion": null,
+    "bankKey": "2a0d049015ddd4377ce77b7c"
+   },
+   "domainRelevance": 1
+  },
+  {
+   "id": "c23-71d7c642d1",
+   "experienceId": "33333333-0000-0000-0000-000000000001",
+   "accomplishmentGroupId": "d-at-1",
+   "sourceEvidenceIds": [
+    "d-at-1"
+   ],
+   "archetype": "other",
+   "variant": "compact",
+   "text": "Rebuilt a Power Automate approval workflow that processed monthly vendor files",
+   "preservedFactIds": [
+    "d-at-1#core",
+    "d-at-1#tech:power automate"
+   ],
+   "omittedFactIds": [
+    "d-at-1#metric:2",
+    "d-at-1#metric:3gb",
+    "d-at-1#metric:600mb",
+    "d-at-1#metric:2minutes",
+    "d-at-1#metric:15seconds"
+   ],
+   "requirementMatches": [
+    {
+     "requirementId": "R3",
+     "relationship": "direct",
+     "proficiency": "familiarity",
+     "credit": 0.85,
+     "basis": "literal",
+     "explanation": "states \"Automate\""
+    }
+   ],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 1,
+     "impact": 0,
+     "ownership": 0,
+     "specificity": 2,
+     "professionalContext": 2
+    },
+    "justifications": {
+     "technicalDepth": "names Power Automate",
+     "impact": "activity without a stated result",
+     "ownership": "unclear"
+    },
+    "score": 0.2,
+    "basis": "heuristic",
+    "unknowns": [
+     "no measured outcome recorded",
+     "personal ownership unclear"
+    ]
+   },
+   "writingQuality": {
+    "score": 64,
+    "dims": {
+     "technicalClarity": 60,
+     "informationDensity": 52.72727272727273,
+     "outcomeCommunication": 35,
+     "readability": 95,
+     "roleEmphasis": 95,
+     "language": 100
+    },
+    "flags": [],
+    "band": "repair"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: personal ownership is not explicit",
+     "unknown: implementation status not recorded"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c2-7dde4e4bed",
+    "c22-d883076955"
+   ],
+   "provenance": {
+    "origin": "derived",
+    "provider": null,
+    "model": null,
+    "effort": null,
+    "promptVersion": null,
+    "bankKey": "2a0d049015ddd4377ce77b7c"
+   },
+   "domainRelevance": 1
+  },
+  {
+   "id": "c24-f0914a31d4",
+   "experienceId": "33333333-0000-0000-0000-000000000003",
+   "accomplishmentGroupId": "d-tr-3",
+   "sourceEvidenceIds": [
+    "d-tr-3"
+   ],
+   "archetype": "other",
+   "variant": "standard",
+   "text": "Presented Tableau dashboards comparing ridership recovery across routes",
+   "preservedFactIds": [
+    "d-tr-3#core",
+    "d-tr-3#tech:tableau"
+   ],
+   "omittedFactIds": [],
+   "requirementMatches": [
+    {
+     "requirementId": "R9",
+     "relationship": "direct",
+     "proficiency": "familiarity",
+     "credit": 0.85,
+     "basis": "literal",
+     "explanation": "states \"Tableau\""
+    }
+   ],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 1,
+     "impact": 0,
+     "ownership": 0,
+     "specificity": 1,
+     "professionalContext": 1
+    },
+    "justifications": {
+     "technicalDepth": "names Tableau",
+     "impact": "activity without a stated result",
+     "ownership": "unclear"
+    },
+    "score": 0.137,
+    "basis": "heuristic",
+    "unknowns": [
+     "no measured outcome recorded",
+     "personal ownership unclear"
+    ]
+   },
+   "writingQuality": {
+    "score": 62,
+    "dims": {
+     "technicalClarity": 60,
+     "informationDensity": 55,
+     "outcomeCommunication": 35,
+     "readability": 75,
+     "roleEmphasis": 95,
+     "language": 100
+    },
+    "flags": [],
+    "band": "repair"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: no measured outcome recorded",
+     "unknown: individual vs team share unspecified"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c10-5a19eddcf5"
+   ],
+   "provenance": {
+    "origin": "master",
+    "provider": null,
+    "model": null,
+    "effort": null,
+    "promptVersion": null,
+    "bankKey": "2a0d049015ddd4377ce77b7c"
+   },
+   "domainRelevance": 0.5
+  },
+  {
+   "id": "c25-43880be1bd",
+   "experienceId": "33333333-0000-0000-0000-000000000002",
+   "accomplishmentGroupId": "d-so-3",
+   "sourceEvidenceIds": [
+    "d-so-3"
+   ],
+   "archetype": "testing",
+   "variant": "standard",
+   "text": "Maintained playbook unit tests and fixed parsing bugs reported by analysts",
+   "preservedFactIds": [
+    "d-so-3#core",
+    "d-so-3#tech:unit tests"
+   ],
+   "omittedFactIds": [],
+   "requirementMatches": [
+    {
+     "requirementId": "R1",
+     "relationship": "transferable",
+     "proficiency": "familiarity",
+     "credit": 0.298,
+     "basis": "ai_validated",
+     "explanation": "model judged transferable; text retains the source substance"
+    },
+    {
+     "requirementId": "R2",
+     "relationship": "transferable",
+     "proficiency": "familiarity",
+     "credit": 0.298,
+     "basis": "literal",
+     "explanation": "names \"analysts\" but not the responsibility's activity"
+    }
+   ],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 0,
+     "impact": 0,
+     "ownership": 0,
+     "specificity": 1,
+     "professionalContext": 3
+    },
+    "justifications": {
+     "technicalDepth": "no named technology or method",
+     "impact": "activity without a stated result",
+     "ownership": "unclear"
+    },
+    "score": 0.113,
+    "basis": "heuristic",
+    "unknowns": [
+     "no measured outcome recorded",
+     "personal ownership unclear"
+    ]
+   },
+   "writingQuality": {
+    "score": 57,
+    "dims": {
+     "technicalClarity": 40,
+     "informationDensity": 52.72727272727273,
+     "outcomeCommunication": 35,
+     "readability": 95,
+     "roleEmphasis": 75,
+     "language": 100
+    },
+    "flags": [],
+    "band": "repair"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: no measured outcome recorded",
+     "unknown: personal ownership is not explicit"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c9-7ab92022dc"
+   ],
+   "provenance": {
+    "origin": "master",
+    "provider": null,
+    "model": null,
+    "effort": null,
+    "promptVersion": null,
+    "bankKey": "2a0d049015ddd4377ce77b7c"
+   },
+   "domainRelevance": 1
+  },
+  {
+   "id": "c26-3db39644e8",
+   "experienceId": "33333333-0000-0000-0000-000000000001",
+   "accomplishmentGroupId": "d-at-4",
+   "sourceEvidenceIds": [
+    "d-at-4"
+   ],
+   "archetype": "other",
+   "variant": "standard",
+   "text": "Documented 5 automations with run books and handed them to the support team",
+   "preservedFactIds": [
+    "d-at-4#core",
+    "d-at-4#metric:5"
+   ],
+   "omittedFactIds": [],
+   "requirementMatches": [],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 0,
+     "impact": 0,
+     "ownership": 0,
+     "specificity": 1,
+     "professionalContext": 3
+    },
+    "justifications": {
+     "technicalDepth": "no named technology or method",
+     "impact": "activity without a stated result",
+     "ownership": "unclear"
+    },
+    "score": 0.113,
+    "basis": "heuristic",
+    "unknowns": [
+     "no measured outcome recorded",
+     "personal ownership unclear"
+    ]
+   },
+   "writingQuality": {
+    "score": 54,
+    "dims": {
+     "technicalClarity": 40,
+     "informationDensity": 49.230769230769226,
+     "outcomeCommunication": 35,
+     "readability": 95,
+     "roleEmphasis": 50,
+     "language": 100
+    },
+    "flags": [],
+    "band": "repair"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: personal ownership is not explicit",
+     "unknown: individual vs team share unspecified"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c11-f66c70179d"
+   ],
+   "provenance": {
+    "origin": "master",
+    "provider": null,
+    "model": null,
+    "effort": null,
+    "promptVersion": null,
+    "bankKey": "2a0d049015ddd4377ce77b7c"
+   },
+   "domainRelevance": 0.5
+  },
+  {
+   "id": "c28-48f5a9b1eb",
+   "experienceId": "33333333-0000-0000-0000-000000000002",
+   "accomplishmentGroupId": "d-so-2",
+   "sourceEvidenceIds": [
+    "d-so-2"
+   ],
+   "archetype": "other",
+   "variant": "standard",
+   "text": "Parsed Splunk search results into structured JSON for automated case creation",
+   "preservedFactIds": [
+    "d-so-2#core",
+    "d-so-2#tech:splunk",
+    "d-so-2#tech:json"
+   ],
+   "omittedFactIds": [],
+   "requirementMatches": [],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 2,
+     "impact": 1,
+     "ownership": 2,
+     "specificity": 3,
+     "professionalContext": 2
+    },
+    "justifications": {
+     "technicalDepth": "names Splunk, JSON",
+     "impact": "activity without a stated result",
+     "ownership": "implemented personally (as written)"
+    },
+    "score": 0.475,
+    "basis": "heuristic",
+    "unknowns": [
+     "no measured outcome recorded"
+    ]
+   },
+   "writingQuality": {
+    "score": 76,
+    "dims": {
+     "technicalClarity": 80,
+     "informationDensity": 98.18181818181817,
+     "outcomeCommunication": 35,
+     "readability": 95,
+     "roleEmphasis": 50,
+     "language": 100
+    },
+    "flags": [],
+    "band": "inspect"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: no measured outcome recorded",
+     "unknown: personal ownership is not explicit"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c8-b3b8751da1"
+   ],
+   "provenance": {
+    "origin": "master",
+    "provider": null,
+    "model": null,
+    "effort": null,
+    "promptVersion": null,
+    "bankKey": "2a0d049015ddd4377ce77b7c"
+   },
+   "domainRelevance": 0.5
+  }
+ ],
+ "rejected": [],
+ "questions": [
+  {
+   "evidenceId": "d-so-1",
+   "question": "\"Wrote Python playbooks in the SOAR platform that enriched phishing alerts throug…\": which part did you personally design or implement?"
+  },
+  {
+   "evidenceId": "d-at-2",
+   "question": "\"Wrote SQL queries that reconciled SharePoint list exports against the finance da…\": was there a measurable result (scale, speed, accuracy, time saved) with a baseline?"
+  },
+  {
+   "evidenceId": "d-tr-1",
+   "question": "\"Loaded 3 years of open transit ridership data into PostgreSQL and wrote SQL view…\": which part did you personally design or implement?"
+  },
+  {
+   "evidenceId": "d-tr-2",
+   "question": "\"Built pandas cleaning steps that removed duplicate and malformed trip records be…\": was there a measurable result (scale, speed, accuracy, time saved) with a baseline?"
+  },
+  {
+   "evidenceId": "d-pf-1",
+   "question": "\"Built a React and Node.js app that imports bank CSV exports into SQLite and cate…\": was there a measurable result (scale, speed, accuracy, time saved) with a baseline?"
+  },
+  {
+   "evidenceId": "d-at-3",
+   "question": "\"Built a Power BI report on workflow volumes used by the operations lead in weekl…\": was there a measurable result (scale, speed, accuracy, time saved) with a baseline?"
+  },
+  {
+   "evidenceId": "d-tr-3",
+   "question": "\"Presented Tableau dashboards comparing ridership recovery across routes…\": was there a measurable result (scale, speed, accuracy, time saved) with a baseline?"
+  }
+ ],
+ "usage": {
+  "calls": 1,
+  "inputTokens": 13635,
+  "outputTokens": 2730,
+  "ms": 57977
+ }
+}

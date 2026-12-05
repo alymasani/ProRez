@@ -1,0 +1,303 @@
+{
+ "kind": "resume",
+ "header": {
+  "name": "Riley Chen",
+  "headline": "Computer Engineering Student",
+  "email": "riley.chen@example.com",
+  "phone": "+1 587 555 0199",
+  "location": "Calgary, AB",
+  "links": [
+   {
+    "label": "GitHub",
+    "url": "https://github.com/rileychen-example"
+   }
+  ]
+ },
+ "summary": {
+  "text": "",
+  "sourceIds": [],
+  "origin": "ai"
+ },
+ "skills": [
+  {
+   "group": "Languages",
+   "items": [
+    "Go",
+    "C++",
+    "C",
+    "Python",
+    "SQL",
+    "Bash"
+   ]
+  },
+  {
+   "group": "Systems & Infrastructure",
+   "items": [
+    "Linux",
+    "gRPC",
+    "Docker",
+    "Kubernetes",
+    "AWS",
+    "Helm",
+    "Prometheus",
+    "Grafana"
+   ]
+  },
+  {
+   "group": "Backend & Testing",
+   "items": [
+    "PostgreSQL",
+    "Redis",
+    "FastAPI",
+    "pytest",
+    "GitHub Actions"
+   ]
+  }
+ ],
+ "entries": [
+  {
+   "experienceId": "22222222-0000-0000-0000-000000000010",
+   "section": "education",
+   "title": "BSc Computer Engineering",
+   "organization": "Example Polytechnic University",
+   "location": "Calgary, AB",
+   "dates": "Sep. 2022 – Apr. 2027 (expected)",
+   "technologies": "",
+   "bullets": []
+  },
+  {
+   "experienceId": "22222222-0000-0000-0000-000000000008",
+   "section": "projects",
+   "title": "Replicated Key-Value Store",
+   "organization": "Distributed Systems course project",
+   "location": "Calgary, AB",
+   "dates": "Sep. 2025 – Dec. 2025",
+   "technologies": "Go, gRPC",
+   "bullets": [
+    {
+     "id": "b-ea0bcb5d",
+     "text": "Implemented Raft leader election and log replication in Go with gRPC, passing the course's partition and crash tests",
+     "sourceIds": [
+      "m12-kv-1"
+     ],
+     "origin": "ai"
+    },
+    {
+     "id": "b-7934d163",
+     "text": "Added snapshotting that bounded log growth during a 50k-operation soak test",
+     "sourceIds": [
+      "m12-kv-2"
+     ],
+     "origin": "ai"
+    }
+   ]
+  },
+  {
+   "experienceId": "22222222-0000-0000-0000-000000000007",
+   "section": "projects",
+   "title": "Homelab Kubernetes Cluster",
+   "organization": "Personal project",
+   "location": "Calgary, AB",
+   "dates": "Oct. 2024 – Present",
+   "technologies": "Linux, k3s, Kubernetes, Helm, Prometheus, Grafana, Bash, GitHub Actions",
+   "bullets": [
+    {
+     "id": "b-f7cbf6ab",
+     "text": "Ran a 3-node k3s cluster on Linux with Helm-managed services, Prometheus metrics and Grafana dashboards",
+     "sourceIds": [
+      "m12-k8-1"
+     ],
+     "origin": "ai"
+    },
+    {
+     "id": "b-4a98caf8",
+     "text": "Automated image builds and rolling deploys with GitHub Actions and Bash scripts, including a rollback step",
+     "sourceIds": [
+      "m12-k8-2"
+     ],
+     "origin": "ai"
+    }
+   ]
+  },
+  {
+   "experienceId": "22222222-0000-0000-0000-000000000004",
+   "section": "projects",
+   "title": "Avionics Lead",
+   "organization": "Polytechnic Rocketry Team",
+   "location": "Calgary, AB",
+   "dates": "Sep. 2023 – Apr. 2025",
+   "technologies": "C++, STM32, Python, LoRa",
+   "bullets": [
+    {
+     "id": "b-6408d4b9",
+     "text": "Built a LoRa telemetry link and Python ground-station decoder that streamed altitude and state data at 10 Hz during launches",
+     "sourceIds": [
+      "m12-rk-3"
+     ],
+     "origin": "ai"
+    },
+    {
+     "id": "b-f2cadbce",
+     "text": "Led a 5-person avionics subteam for two seasons, owning flight computer firmware and the integration schedule",
+     "sourceIds": [
+      "m12-rk-1"
+     ],
+     "origin": "ai"
+    },
+    {
+     "id": "b-b9050d27",
+     "text": "Implemented an extended Kalman filter that fused barometer and IMU data for apogee detection, then validated it in simulation against 12 recorded flights",
+     "sourceIds": [
+      "m12-rk-2"
+     ],
+     "origin": "ai"
+    }
+   ]
+  },
+  {
+   "experienceId": "22222222-0000-0000-0000-000000000001",
+   "section": "experience",
+   "title": "Firmware Engineering Intern",
+   "organization": "Northern Avionics Inc.",
+   "location": "Calgary, AB",
+   "dates": "May 2025 – Dec. 2025",
+   "technologies": "C, C++, STM32, FreeRTOS, CAN, SPI, I2C, Python, pytest, cppcheck, GitLab CI",
+   "bullets": [
+    {
+     "id": "b-5c78ddff",
+     "text": "Built a pytest hardware-in-the-loop rig that flashed builds and replayed recorded CAN traffic, catching 6 regressions before release",
+     "sourceIds": [
+      "m12-fw-3"
+     ],
+     "origin": "ai"
+    },
+    {
+     "id": "b-5c093ab7",
+     "text": "Designed a priority-queue CAN scheduler that eliminated dropped frames at 1 Mbit/s bus load in bench tests",
+     "sourceIds": [
+      "m12-fw-2"
+     ],
+     "origin": "ai"
+    },
+    {
+     "id": "b-5ffc5a70",
+     "text": "Wrote DMA-driven SPI and I2C drivers in C for STM32F4 sensor boards under FreeRTOS, freeing about 18% of CPU time previously spent polling",
+     "sourceIds": [
+      "m12-fw-1"
+     ],
+     "origin": "ai"
+    },
+    {
+     "id": "b-6d8c49d7",
+     "text": "Implemented a CRC-checked dual-bank bootloader update path and documented the recovery procedure for the test team",
+     "sourceIds": [
+      "m12-fw-5"
+     ],
+     "origin": "ai"
+    },
+    {
+     "id": "b-7b2811fe",
+     "text": "Profiled power draw with a bench supply and logic analyzer, then moved idle tasks to tickless sleep, extending logger runtime from 9 to 13 hours on the test battery",
+     "sourceIds": [
+      "m12-fw-4"
+     ],
+     "origin": "ai"
+    },
+    {
+     "id": "b-f82c8b68",
+     "text": "Reviewed 40+ merge requests and added cppcheck static analysis to the team's GitLab CI pipeline",
+     "sourceIds": [
+      "m12-fw-6"
+     ],
+     "origin": "ai"
+    }
+   ]
+  },
+  {
+   "experienceId": "22222222-0000-0000-0000-000000000002",
+   "section": "experience",
+   "title": "Software Developer Co-op",
+   "organization": "Prairie Grid Analytics",
+   "location": "Calgary, AB",
+   "dates": "Jan. 2024 – Aug. 2024",
+   "technologies": "Python, FastAPI, PostgreSQL, Redis, Docker, GitHub Actions, Linux",
+   "bullets": [
+    {
+     "id": "b-55265d64",
+     "text": "Cut p95 dashboard load time from 4.2 s to 0.9 s by rewriting reporting queries with composite indexes and materialized views",
+     "sourceIds": [
+      "m12-be-2"
+     ],
+     "origin": "ai"
+    },
+    {
+     "id": "b-f94b3954",
+     "text": "Deployed services to AWS ECS with S3-backed exports and CloudWatch alarms, and wrote the team's on-call runbook",
+     "sourceIds": [
+      "m12-be-4"
+     ],
+     "origin": "ai"
+    },
+    {
+     "id": "b-f09def30",
+     "text": "Added Redis caching for repeated tariff lookups, reducing database reads on that endpoint by roughly 70%",
+     "sourceIds": [
+      "m12-be-5"
+     ],
+     "origin": "ai"
+    },
+    {
+     "id": "b-c4827653",
+     "text": "Built FastAPI services that exposed PostgreSQL meter-reading data with pagination and role-based access for 3 customer portals",
+     "sourceIds": [
+      "m12-be-1"
+     ],
+     "origin": "ai"
+    },
+    {
+     "id": "b-deab46d7",
+     "text": "Wrote a Python ETL job that validated and loaded 2 million daily meter readings, flagging malformed rows for review",
+     "sourceIds": [
+      "m12-be-6"
+     ],
+     "origin": "ai"
+    },
+    {
+     "id": "b-e089a1f5",
+     "text": "Containerized 4 services with Docker and configured GitHub Actions to run unit and integration tests on every pull request",
+     "sourceIds": [
+      "m12-be-3"
+     ],
+     "origin": "ai"
+    }
+   ]
+  },
+  {
+   "experienceId": "22222222-0000-0000-0000-000000000003",
+   "section": "experience",
+   "title": "Teaching Assistant",
+   "organization": "Example Polytechnic University",
+   "location": "Calgary, AB",
+   "dates": "Sep. 2023 – Dec. 2023",
+   "technologies": "C++",
+   "bullets": [
+    {
+     "id": "b-aba62f82",
+     "text": "Led weekly labs for 35 students on trees, graphs and hashing, and wrote autograder tests for 4 assignments",
+     "sourceIds": [
+      "m12-ta-1"
+     ],
+     "origin": "ai"
+    }
+   ]
+  }
+ ],
+ "awards": [],
+ "sectionOrder": [
+  "projects",
+  "experience",
+  "skills",
+  "education"
+ ],
+ "pageLimit": 1
+}

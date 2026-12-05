@@ -46,7 +46,7 @@ export interface TaskContractMeta {
 export function currentBuildId(env: Readonly<Record<string, string | undefined>> = typeof process === "undefined" ? {} : process.env): string {
   const sha = (env.PROREZ_BUILD_SHA || env.VERCEL_GIT_COMMIT_SHA || env.GIT_COMMIT_SHA || "").trim();
   if (sha) return `${sha.slice(0, 12)}-p${STUDIO_TASK_PROTOCOL}`;
-  return `m14a-p${STUDIO_TASK_PROTOCOL}`;
+  return `m15-p${STUDIO_TASK_PROTOCOL}`;
 }
 
 export function intelTaskContract(kind: "resume" | "cover_letter" = "resume", minProtocol = STUDIO_TASK_PROTOCOL): TaskContractMeta {

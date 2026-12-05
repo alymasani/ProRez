@@ -1,0 +1,230 @@
+{
+ "kind": "resume",
+ "header": {
+  "name": "Riley Chen",
+  "headline": "Computer Engineering Student",
+  "email": "riley.chen@example.com",
+  "phone": "+1 587 555 0199",
+  "location": "Calgary, AB",
+  "links": [
+   {
+    "label": "GitHub",
+    "url": "https://github.com/rileychen-example"
+   }
+  ]
+ },
+ "summary": {
+  "text": "",
+  "sourceIds": [],
+  "origin": "ai"
+ },
+ "skills": [
+  {
+   "group": "Languages",
+   "items": [
+    "C",
+    "Python",
+    "C++"
+   ]
+  },
+  {
+   "group": "Embedded",
+   "items": [
+    "FreeRTOS"
+   ]
+  },
+  {
+   "group": "Technologies",
+   "items": [
+    "CAN",
+    "I2C",
+    "SPI"
+   ]
+  },
+  {
+   "group": "DevOps & Cloud",
+   "items": [
+    "AWS"
+   ]
+  }
+ ],
+ "entries": [
+  {
+   "experienceId": "22222222-0000-0000-0000-000000000010",
+   "section": "education",
+   "title": "BSc Computer Engineering",
+   "organization": "Example Polytechnic University",
+   "location": "Calgary, AB",
+   "dates": "Sep. 2022 – Apr. 2027 (expected)",
+   "technologies": "",
+   "bullets": []
+  },
+  {
+   "experienceId": "22222222-0000-0000-0000-000000000001",
+   "section": "experience",
+   "title": "Firmware Engineering Intern",
+   "organization": "Northern Avionics Inc.",
+   "location": "Calgary, AB",
+   "dates": "May 2025 – Dec. 2025",
+   "technologies": "C, C++, FreeRTOS, CAN, SPI, I2C",
+   "bullets": [
+    {
+     "id": "b-m12-fw-1",
+     "text": "Wrote DMA-driven SPI and I2C drivers in C for STM32F4 sensor boards under FreeRTOS, freeing about 18% of CPU time previously spent polling",
+     "sourceIds": [
+      "m12-fw-1"
+     ],
+     "origin": "master"
+    },
+    {
+     "id": "b-m12-fw-4",
+     "text": "Profiled power draw with a bench supply and logic analyzer, then moved idle tasks to tickless sleep, extending logger runtime from 9 to 13 hours on the test battery",
+     "sourceIds": [
+      "m12-fw-4"
+     ],
+     "origin": "master"
+    },
+    {
+     "id": "b-m12-fw-3",
+     "text": "Built a hardware-in-the-loop firmware test rig with pytest that automated build flashing and replayed recorded CAN traffic, catching 6 regressions before release",
+     "sourceIds": [
+      "m12-fw-3"
+     ],
+     "origin": "ai"
+    },
+    {
+     "id": "b-m12-fw-2",
+     "text": "Designed a priority-queue scheduler for CAN messages that eliminated dropped frames at 1 Mbit/s bus load in bench tests",
+     "sourceIds": [
+      "m12-fw-2"
+     ],
+     "origin": "ai"
+    },
+    {
+     "id": "b-m12-fw-5",
+     "text": "Implemented a dual-bank bootloader update path with CRC checks and documented the recovery procedure for the test team",
+     "sourceIds": [
+      "m12-fw-5"
+     ],
+     "origin": "ai"
+    },
+    {
+     "id": "b-m12-fw-6",
+     "text": "Reviewed 40+ merge requests and added static analysis (cppcheck) to the team's GitLab CI pipeline",
+     "sourceIds": [
+      "m12-fw-6"
+     ],
+     "origin": "master"
+    }
+   ]
+  },
+  {
+   "experienceId": "22222222-0000-0000-0000-000000000002",
+   "section": "experience",
+   "title": "Software Developer Co-op",
+   "organization": "Prairie Grid Analytics",
+   "location": "Calgary, AB",
+   "dates": "Jan. 2024 – Aug. 2024",
+   "technologies": "Python, FastAPI, PostgreSQL, Docker, GitHub Actions, AWS",
+   "bullets": [
+    {
+     "id": "b-m12-be-6",
+     "text": "Wrote a Python ETL job that validated and loaded 2 million daily meter readings, flagging malformed rows for review",
+     "sourceIds": [
+      "m12-be-6"
+     ],
+     "origin": "master"
+    },
+    {
+     "id": "b-m12-be-1",
+     "text": "Built FastAPI services that exposed PostgreSQL meter readings through paginated endpoints with role-based access for 3 customer portals",
+     "sourceIds": [
+      "m12-be-1"
+     ],
+     "origin": "ai"
+    },
+    {
+     "id": "b-m12-be-2",
+     "text": "Rewrote reporting queries using composite indexes and materialized views, cutting p95 dashboard load time from 4.2 s to 0.9 s",
+     "sourceIds": [
+      "m12-be-2"
+     ],
+     "origin": "ai"
+    },
+    {
+     "id": "b-m12-be-5",
+     "text": "Added Redis caching for repeated tariff lookups, reducing database reads on that endpoint by roughly 70%",
+     "sourceIds": [
+      "m12-be-5"
+     ],
+     "origin": "master"
+    }
+   ]
+  },
+  {
+   "experienceId": "22222222-0000-0000-0000-000000000003",
+   "section": "experience",
+   "title": "Teaching Assistant",
+   "organization": "Example Polytechnic University",
+   "location": "Calgary, AB",
+   "dates": "Sep. 2023 – Dec. 2023",
+   "technologies": "C++, Java",
+   "bullets": [
+    {
+     "id": "b-m12-ta-1",
+     "text": "Led weekly labs for 35 students on trees, graphs and hashing, and wrote autograder tests for 4 assignments",
+     "sourceIds": [
+      "m12-ta-1"
+     ],
+     "origin": "master"
+    }
+   ]
+  },
+  {
+   "experienceId": "22222222-0000-0000-0000-000000000004",
+   "section": "projects",
+   "title": "Avionics Lead",
+   "organization": "Polytechnic Rocketry Team",
+   "location": "Calgary, AB",
+   "dates": "Sep. 2023 – Apr. 2025",
+   "technologies": "C++, Python, STM32, LoRa, KiCad",
+   "bullets": [
+    {
+     "id": "b-m12-rk-3",
+     "text": "Built a LoRa telemetry link and Python ground-station decoder to stream altitude and state data at 10 Hz during student rocketry launches",
+     "sourceIds": [
+      "m12-rk-3"
+     ],
+     "origin": "ai"
+    },
+    {
+     "id": "b-m12-rk-1",
+     "text": "Led a 5-person student avionics subteam through two competition seasons, owning the flight computer firmware and integration schedule",
+     "sourceIds": [
+      "m12-rk-1"
+     ],
+     "origin": "ai"
+    },
+    {
+     "id": "b-m12-rk-2",
+     "text": "Implemented an extended Kalman filter for apogee detection by fusing barometer and IMU data, then validated it in simulation against 12 recorded flights",
+     "sourceIds": [
+      "m12-rk-2"
+     ],
+     "origin": "ai"
+    }
+   ]
+  }
+ ],
+ "awards": [
+  "Dean's Honour List, Example Polytechnic University (2023, 2024)"
+ ],
+ "sectionOrder": [
+  "education",
+  "experience",
+  "projects",
+  "skills",
+  "awards"
+ ],
+ "pageLimit": 1
+}

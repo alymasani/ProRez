@@ -1,0 +1,366 @@
+{
+ "version": "ats-context-v1",
+ "interpretationKey": "3751679a16e2ccaf288fcdc656fc22a1",
+ "key": "d861ddf8983bdd879e0aabaecc30fb18",
+ "model": {
+  "provider": "codex",
+  "model": "gpt-6.2-sol",
+  "effort": "medium",
+  "label": "gpt-6.2-sol (medium)"
+ },
+ "roleSummary": "Embedded Software Engineering Intern on the flight controls software team, developing and testing real-time firmware for actuator controllers, writing peripheral drivers, and automating firmware verification.",
+ "requirements": [
+  {
+   "id": "R1",
+   "text": "Develop and test real-time firmware in C or C++ on ARM Cortex-M microcontrollers.",
+   "importance": "context",
+   "kind": "responsibility",
+   "terms": [
+    "real-time firmware",
+    "C",
+    "C++",
+    "ARM Cortex-M",
+    "microcontrollers"
+   ],
+   "alternatives": [
+    [
+     "C",
+     "C++"
+    ]
+   ],
+   "years": null,
+   "known": true,
+   "grounded": true,
+   "matches": [
+    {
+     "ref": {
+      "type": "accomplishment",
+      "id": "m12-fw-1",
+      "label": "Wrote DMA-driven SPI and I2C drivers in C for STM32F4 sensor boards under FreeRTOS, freein (Firmware Engineering Intern)",
+      "text": "Wrote DMA-driven SPI and I2C drivers in C for STM32F4 sensor boards under FreeRTOS, freeing about 18% of CPU time previously spent polling C, C++, STM32, FreeRTOS, CAN, SPI, I2C, Python, pytest, Git, Jira"
+     },
+     "level": "contextual",
+     "explanation": "Wrote C drivers under FreeRTOS for STM32F4 sensor boards. STM32F4 is an ARM Cortex-M family.",
+     "confidence": 0.99
+    },
+    {
+     "ref": {
+      "type": "accomplishment",
+      "id": "m12-fw-3",
+      "label": "Built a pytest-driven hardware-in-the-loop rig that flashed builds and replayed recorded C (Firmware Engineering Intern)",
+      "text": "Built a pytest-driven hardware-in-the-loop rig that flashed builds and replayed recorded CAN traffic, catching 6 regressions before release C, C++, STM32, FreeRTOS, CAN, SPI, I2C, Python, pytest, Git, Jira"
+     },
+     "level": "contextual",
+     "explanation": "Built a hardware-in-the-loop rig that flashed firmware builds and replayed recorded CAN traffic.",
+     "confidence": 0.98
+    }
+   ],
+   "gap": null,
+   "uncertainty": null,
+   "action": "Place A1 and A3 together under the firmware internship to show development and verification."
+  },
+  {
+   "id": "R2",
+   "text": "Write drivers for SPI, I2C and CAN peripherals.",
+   "importance": "context",
+   "kind": "responsibility",
+   "terms": [
+    "drivers",
+    "SPI",
+    "I2C",
+    "CAN"
+   ],
+   "alternatives": [],
+   "years": null,
+   "known": true,
+   "grounded": true,
+   "matches": [
+    {
+     "ref": {
+      "type": "accomplishment",
+      "id": "m12-fw-1",
+      "label": "Wrote DMA-driven SPI and I2C drivers in C for STM32F4 sensor boards under FreeRTOS, freein (Firmware Engineering Intern)",
+      "text": "Wrote DMA-driven SPI and I2C drivers in C for STM32F4 sensor boards under FreeRTOS, freeing about 18% of CPU time previously spent polling C, C++, STM32, FreeRTOS, CAN, SPI, I2C, Python, pytest, Git, Jira"
+     },
+     "level": "direct",
+     "explanation": "Wrote DMA-driven SPI and I2C drivers in C for STM32F4 sensor boards.",
+     "confidence": 1
+    },
+    {
+     "ref": {
+      "type": "accomplishment",
+      "id": "m12-fw-2",
+      "label": "Designed a CAN message scheduler with priority queues that removed dropped frames at 1 Mbi (Firmware Engineering Intern)",
+      "text": "Designed a CAN message scheduler with priority queues that removed dropped frames at 1 Mbit/s bus load in bench tests C, C++, STM32, FreeRTOS, CAN, SPI, I2C, Python, pytest, Git, Jira"
+     },
+     "level": "transferable",
+     "explanation": "Designed a CAN message scheduler and verified frame handling under bus load in bench tests.",
+     "confidence": 0.98
+    }
+   ],
+   "gap": null,
+   "uncertainty": "CAN peripheral driver authorship is unverified. A2 documents CAN message scheduling.",
+   "action": "Put A1 first under the firmware internship and describe A2 in a separate bullet as CAN message scheduling."
+  },
+  {
+   "id": "R3",
+   "text": "Automate firmware verification with Python test frameworks.",
+   "importance": "context",
+   "kind": "responsibility",
+   "terms": [
+    "firmware verification",
+    "Python test frameworks",
+    "Python"
+   ],
+   "alternatives": [],
+   "years": null,
+   "known": true,
+   "grounded": true,
+   "matches": [
+    {
+     "ref": {
+      "type": "accomplishment",
+      "id": "m12-fw-3",
+      "label": "Built a pytest-driven hardware-in-the-loop rig that flashed builds and replayed recorded C (Firmware Engineering Intern)",
+      "text": "Built a pytest-driven hardware-in-the-loop rig that flashed builds and replayed recorded CAN traffic, catching 6 regressions before release C, C++, STM32, FreeRTOS, CAN, SPI, I2C, Python, pytest, Git, Jira"
+     },
+     "level": "direct",
+     "explanation": "Built a pytest-driven rig that flashed builds, replayed recorded CAN traffic, and caught 6 regressions before release.",
+     "confidence": 1
+    }
+   ],
+   "gap": null,
+   "uncertainty": null,
+   "action": "Feature A3 under the firmware internship and name pytest."
+  },
+  {
+   "id": "R4",
+   "text": "Programming in C or C++ for microcontrollers.",
+   "importance": "mandatory",
+   "kind": "technology",
+   "terms": [
+    "C",
+    "C++",
+    "microcontrollers"
+   ],
+   "alternatives": [
+    [
+     "C",
+     "C++"
+    ]
+   ],
+   "years": null,
+   "known": true,
+   "grounded": true,
+   "matches": [
+    {
+     "ref": {
+      "type": "accomplishment",
+      "id": "m12-fw-1",
+      "label": "Wrote DMA-driven SPI and I2C drivers in C for STM32F4 sensor boards under FreeRTOS, freein (Firmware Engineering Intern)",
+      "text": "Wrote DMA-driven SPI and I2C drivers in C for STM32F4 sensor boards under FreeRTOS, freeing about 18% of CPU time previously spent polling C, C++, STM32, FreeRTOS, CAN, SPI, I2C, Python, pytest, Git, Jira"
+     },
+     "level": "direct",
+     "explanation": "Wrote C drivers for STM32F4 sensor boards.",
+     "confidence": 1
+    }
+   ],
+   "gap": null,
+   "uncertainty": null,
+   "action": "Name C and STM32F4 in the A1 bullet under the firmware internship."
+  },
+  {
+   "id": "R5",
+   "text": "Experience with an RTOS such as FreeRTOS or Zephyr.",
+   "importance": "mandatory",
+   "kind": "technology",
+   "terms": [
+    "RTOS",
+    "FreeRTOS",
+    "Zephyr"
+   ],
+   "alternatives": [
+    [
+     "FreeRTOS",
+     "Zephyr"
+    ]
+   ],
+   "years": null,
+   "known": true,
+   "grounded": true,
+   "matches": [
+    {
+     "ref": {
+      "type": "accomplishment",
+      "id": "m12-fw-1",
+      "label": "Wrote DMA-driven SPI and I2C drivers in C for STM32F4 sensor boards under FreeRTOS, freein (Firmware Engineering Intern)",
+      "text": "Wrote DMA-driven SPI and I2C drivers in C for STM32F4 sensor boards under FreeRTOS, freeing about 18% of CPU time previously spent polling C, C++, STM32, FreeRTOS, CAN, SPI, I2C, Python, pytest, Git, Jira"
+     },
+     "level": "direct",
+     "explanation": "Wrote DMA-driven SPI and I2C drivers under FreeRTOS.",
+     "confidence": 1
+    }
+   ],
+   "gap": null,
+   "uncertainty": null,
+   "action": "Name FreeRTOS in the A1 driver bullet under the firmware internship."
+  },
+  {
+   "id": "R6",
+   "text": "Debugging with oscilloscopes or logic analyzers.",
+   "importance": "mandatory",
+   "kind": "technology",
+   "terms": [
+    "Debugging",
+    "oscilloscopes",
+    "logic analyzers"
+   ],
+   "alternatives": [
+    [
+     "oscilloscopes",
+     "logic analyzers"
+    ]
+   ],
+   "years": null,
+   "known": true,
+   "grounded": true,
+   "matches": [
+    {
+     "ref": {
+      "type": "accomplishment",
+      "id": "m12-fw-4",
+      "label": "Profiled power draw with a bench supply and logic analyzer, then moved idle tasks to tickl (Firmware Engineering Intern)",
+      "text": "Profiled power draw with a bench supply and logic analyzer, then moved idle tasks to tickless sleep, extending logger runtime from 9 to 13 hours on the test battery C, C++, STM32, FreeRTOS, CAN, SPI, I2C, Python, pytest, Git, Jira"
+     },
+     "level": "contextual",
+     "explanation": "Used a logic analyzer and bench supply to profile power draw, then moved idle tasks to tickless sleep.",
+     "confidence": 0.96
+    }
+   ],
+   "gap": null,
+   "uncertainty": "A4 establishes logic analyzer use for power profiling. Fault diagnosis is unverified.",
+   "action": "Include A4 under the firmware internship as logic analyzer power profiling."
+  },
+  {
+   "id": "R7",
+   "text": "Familiarity with DO-178C or ISO 26262 safety processes.",
+   "importance": "mandatory",
+   "kind": "domain",
+   "terms": [
+    "DO-178C",
+    "ISO 26262",
+    "safety processes"
+   ],
+   "alternatives": [
+    [
+     "DO-178C",
+     "ISO 26262"
+    ]
+   ],
+   "years": null,
+   "known": true,
+   "grounded": true,
+   "matches": [],
+   "gap": "Familiarity with DO-178C or ISO 26262 safety processes is unverified.",
+   "uncertainty": null,
+   "action": null
+  },
+  {
+   "id": "R8",
+   "text": "Hardware-in-the-loop testing.",
+   "importance": "preferred",
+   "kind": "technology",
+   "terms": [
+    "Hardware-in-the-loop testing"
+   ],
+   "alternatives": [],
+   "years": null,
+   "known": true,
+   "grounded": true,
+   "matches": [
+    {
+     "ref": {
+      "type": "accomplishment",
+      "id": "m12-fw-3",
+      "label": "Built a pytest-driven hardware-in-the-loop rig that flashed builds and replayed recorded C (Firmware Engineering Intern)",
+      "text": "Built a pytest-driven hardware-in-the-loop rig that flashed builds and replayed recorded CAN traffic, catching 6 regressions before release C, C++, STM32, FreeRTOS, CAN, SPI, I2C, Python, pytest, Git, Jira"
+     },
+     "level": "contextual",
+     "explanation": "Built a pytest-driven hardware-in-the-loop rig that caught 6 regressions before release.",
+     "confidence": 1,
+     "downgraded": "the evidence does not contain the posting's term literally"
+    }
+   ],
+   "gap": null,
+   "uncertainty": null,
+   "action": "Use the phrase hardware-in-the-loop in the A3 bullet under the firmware internship."
+  },
+  {
+   "id": "R9",
+   "text": "Rust.",
+   "importance": "preferred",
+   "kind": "technology",
+   "terms": [
+    "Rust"
+   ],
+   "alternatives": [],
+   "years": null,
+   "known": true,
+   "grounded": true,
+   "matches": [],
+   "gap": "Rust experience is unverified.",
+   "uncertainty": null,
+   "action": null
+  },
+  {
+   "id": "R10",
+   "text": "Experience with CAN bus.",
+   "importance": "preferred",
+   "kind": "technology",
+   "terms": [
+    "CAN bus"
+   ],
+   "alternatives": [],
+   "years": null,
+   "known": true,
+   "grounded": true,
+   "matches": [
+    {
+     "ref": {
+      "type": "accomplishment",
+      "id": "m12-fw-2",
+      "label": "Designed a CAN message scheduler with priority queues that removed dropped frames at 1 Mbi (Firmware Engineering Intern)",
+      "text": "Designed a CAN message scheduler with priority queues that removed dropped frames at 1 Mbit/s bus load in bench tests C, C++, STM32, FreeRTOS, CAN, SPI, I2C, Python, pytest, Git, Jira"
+     },
+     "level": "contextual",
+     "explanation": "Designed a CAN message scheduler that removed dropped frames at 1 Mbit/s bus load in bench tests.",
+     "confidence": 1,
+     "downgraded": "the evidence does not contain the posting's term literally"
+    },
+    {
+     "ref": {
+      "type": "accomplishment",
+      "id": "m12-fw-3",
+      "label": "Built a pytest-driven hardware-in-the-loop rig that flashed builds and replayed recorded C (Firmware Engineering Intern)",
+      "text": "Built a pytest-driven hardware-in-the-loop rig that flashed builds and replayed recorded CAN traffic, catching 6 regressions before release C, C++, STM32, FreeRTOS, CAN, SPI, I2C, Python, pytest, Git, Jira"
+     },
+     "level": "contextual",
+     "explanation": "Replayed recorded CAN traffic on a hardware-in-the-loop verification rig.",
+     "confidence": 1,
+     "downgraded": "the evidence does not contain the posting's term literally"
+    }
+   ],
+   "gap": null,
+   "uncertainty": null,
+   "action": "Feature A2 under the firmware internship and retain the 1 Mbit/s bench-test condition."
+  }
+ ],
+ "validation": {
+  "droppedMatches": 0,
+  "downgraded": 3,
+  "ungrounded": 0,
+  "droppedTerms": 0
+ },
+ "reusedInterpretation": false,
+ "createdAt": "2026-12-05T08:39:29.917Z"
+}

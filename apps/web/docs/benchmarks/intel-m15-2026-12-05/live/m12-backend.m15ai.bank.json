@@ -1,0 +1,5543 @@
+{
+ "version": "bank-v1",
+ "key": "7199f1c0f4cdd1a9fd5dd204",
+ "matrixKey": "fbef5b72ca4eacee8e6a2d80",
+ "evidenceHash": "bench-m12-master-v1",
+ "candidates": [
+  {
+   "id": "c0-7a65d936d9",
+   "experienceId": "22222222-0000-0000-0000-000000000002",
+   "accomplishmentGroupId": "m12-be-1",
+   "sourceEvidenceIds": [
+    "m12-be-1"
+   ],
+   "archetype": "feature",
+   "variant": "standard",
+   "text": "Built FastAPI services that exposed PostgreSQL meter-reading data to 3 customer portals, with pagination and role-based access",
+   "preservedFactIds": [
+    "m12-be-1#core",
+    "m12-be-1#metric:3",
+    "m12-be-1#tech:fastapi",
+    "m12-be-1#tech:postgresql"
+   ],
+   "omittedFactIds": [],
+   "requirementMatches": [
+    {
+     "requirementId": "R1",
+     "relationship": "contextual",
+     "proficiency": "substantial",
+     "credit": 0.8,
+     "basis": "taxonomy",
+     "explanation": "names a technology that satisfies the requirement (taxonomy)"
+    },
+    {
+     "requirementId": "R2",
+     "relationship": "direct",
+     "proficiency": "substantial",
+     "credit": 1,
+     "basis": "literal",
+     "explanation": "states \"PostgreSQL\""
+    },
+    {
+     "requirementId": "R9",
+     "relationship": "contextual",
+     "proficiency": "substantial",
+     "credit": 0.8,
+     "basis": "ai_validated",
+     "explanation": "model judged contextual; text retains the source substance"
+    }
+   ],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 3,
+     "impact": 2,
+     "ownership": 3,
+     "specificity": 4,
+     "professionalContext": 3
+    },
+    "justifications": {
+     "technicalDepth": "Combines database-backed API development, pagination, and access control.",
+     "impact": "Made meter-reading data available to 3 customer portals.",
+     "ownership": "Built the services and their data access features.",
+     "specificity": "Names the API framework, database, access features, and portal count.",
+     "professionalContext": "Customer portal access and role-based permissions establish workplace constraints."
+    },
+    "score": 0.725,
+    "basis": "ai_capped",
+    "unknowns": [
+     "no measured outcome recorded"
+    ]
+   },
+   "writingQuality": {
+    "score": 74,
+    "dims": {
+     "technicalClarity": 80,
+     "informationDensity": 74.11764705882354,
+     "outcomeCommunication": 35,
+     "readability": 95,
+     "roleEmphasis": 95,
+     "language": 100
+    },
+    "flags": [],
+    "band": "inspect"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: individual vs team share unspecified"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c34-9fa667265f",
+    "c35-730a63c9a5"
+   ],
+   "provenance": {
+    "provider": "codex",
+    "model": "gpt-6.2-sol",
+    "effort": "medium",
+    "promptVersion": "m15-writer-v1",
+    "bankKey": "7199f1c0f4cdd1a9fd5dd204",
+    "origin": "ai"
+   },
+   "domainRelevance": 1
+  },
+  {
+   "id": "c1-a93aaa7fac",
+   "experienceId": "22222222-0000-0000-0000-000000000002",
+   "accomplishmentGroupId": "m12-be-3",
+   "sourceEvidenceIds": [
+    "m12-be-3"
+   ],
+   "archetype": "infrastructure",
+   "variant": "standard",
+   "text": "Containerized 4 services with Docker and configured GitHub Actions to run unit and integration tests on every pull request",
+   "preservedFactIds": [
+    "m12-be-3#core",
+    "m12-be-3#metric:4",
+    "m12-be-3#tech:docker",
+    "m12-be-3#tech:github actions"
+   ],
+   "omittedFactIds": [],
+   "requirementMatches": [
+    {
+     "requirementId": "R3",
+     "relationship": "direct",
+     "proficiency": "substantial",
+     "credit": 1,
+     "basis": "literal",
+     "explanation": "states \"Docker\""
+    },
+    {
+     "requirementId": "R12",
+     "relationship": "contextual",
+     "proficiency": "substantial",
+     "credit": 0.8,
+     "basis": "ai_validated",
+     "explanation": "model judged contextual; text retains the source substance"
+    },
+    {
+     "requirementId": "R13",
+     "relationship": "contextual",
+     "proficiency": "substantial",
+     "credit": 0.8,
+     "basis": "ai_validated",
+     "explanation": "model judged contextual; text retains the source substance"
+    }
+   ],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 3,
+     "impact": 2,
+     "ownership": 3,
+     "specificity": 4,
+     "professionalContext": 3
+    },
+    "justifications": {
+     "technicalDepth": "Paired service containerization with automated checks at two test levels.",
+     "impact": "Automated unit and integration test execution for every pull request.",
+     "ownership": "Containerized the services and configured the CI pipelines.",
+     "specificity": "Names the service count, tools, test levels, and trigger.",
+     "professionalContext": "Established automated validation in the team's pull request workflow."
+    },
+    "score": 0.725,
+    "basis": "ai_capped",
+    "unknowns": []
+   },
+   "writingQuality": {
+    "score": 92,
+    "dims": {
+     "technicalClarity": 80,
+     "informationDensity": 95.78947368421053,
+     "outcomeCommunication": 95,
+     "readability": 95,
+     "roleEmphasis": 95,
+     "language": 100
+    },
+    "flags": [],
+    "band": "strong"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: individual vs team share unspecified"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c2-9ec53cad3e",
+    "c30-6793fe8d24"
+   ],
+   "provenance": {
+    "provider": "codex",
+    "model": "gpt-6.2-sol",
+    "effort": "medium",
+    "promptVersion": "m15-writer-v1",
+    "bankKey": "7199f1c0f4cdd1a9fd5dd204",
+    "origin": "ai"
+   },
+   "domainRelevance": 1
+  },
+  {
+   "id": "c2-9ec53cad3e",
+   "experienceId": "22222222-0000-0000-0000-000000000002",
+   "accomplishmentGroupId": "m12-be-3",
+   "sourceEvidenceIds": [
+    "m12-be-3"
+   ],
+   "archetype": "testing",
+   "variant": "compact",
+   "text": "Automated unit and integration test runs on every pull request with GitHub Actions",
+   "preservedFactIds": [
+    "m12-be-3#core",
+    "m12-be-3#tech:github actions"
+   ],
+   "omittedFactIds": [
+    "m12-be-3#metric:4",
+    "m12-be-3#tech:docker"
+   ],
+   "requirementMatches": [],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 2,
+     "impact": 2,
+     "ownership": 2,
+     "specificity": 3,
+     "professionalContext": 3
+    },
+    "justifications": {
+     "technicalDepth": "Configured CI to run two levels of automated tests.",
+     "impact": "Established automatic test execution on every pull request.",
+     "ownership": "Implemented the automated test runs.",
+     "specificity": "Names the CI platform, test levels, and execution trigger.",
+     "professionalContext": "Ties automated validation to the pull request workflow."
+    },
+    "score": 0.563,
+    "basis": "ai_capped",
+    "unknowns": [
+     "no measured outcome recorded"
+    ]
+   },
+   "writingQuality": {
+    "score": 59,
+    "dims": {
+     "technicalClarity": 60,
+     "informationDensity": 49.230769230769226,
+     "outcomeCommunication": 35,
+     "readability": 95,
+     "roleEmphasis": 50,
+     "language": 100
+    },
+    "flags": [],
+    "band": "repair"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: individual vs team share unspecified"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c1-a93aaa7fac",
+    "c30-6793fe8d24"
+   ],
+   "provenance": {
+    "provider": "codex",
+    "model": "gpt-6.2-sol",
+    "effort": "medium",
+    "promptVersion": "m15-writer-v1",
+    "bankKey": "7199f1c0f4cdd1a9fd5dd204",
+    "origin": "ai"
+   },
+   "domainRelevance": 0.5
+  },
+  {
+   "id": "c3-6fa291ba3e",
+   "experienceId": "22222222-0000-0000-0000-000000000002",
+   "accomplishmentGroupId": "m12-be-5",
+   "sourceEvidenceIds": [
+    "m12-be-5"
+   ],
+   "archetype": "performance",
+   "variant": "standard",
+   "text": "Cached repeated tariff lookups in Redis, reducing database reads on the endpoint by roughly 70%",
+   "preservedFactIds": [
+    "m12-be-5#core",
+    "m12-be-5#metric:70%",
+    "m12-be-5#tech:redis"
+   ],
+   "omittedFactIds": [],
+   "requirementMatches": [
+    {
+     "requirementId": "R7",
+     "relationship": "direct",
+     "proficiency": "practical",
+     "credit": 1,
+     "basis": "literal",
+     "explanation": "states \"Redis\""
+    },
+    {
+     "requirementId": "R11",
+     "relationship": "contextual",
+     "proficiency": "practical",
+     "credit": 0.8,
+     "basis": "ai_validated",
+     "explanation": "model judged contextual; text retains the source substance"
+    }
+   ],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 2,
+     "impact": 4,
+     "ownership": 1,
+     "specificity": 4,
+     "professionalContext": 3
+    },
+    "justifications": {
+     "technicalDepth": "Integrated Redis caching into a database-backed lookup endpoint.",
+     "impact": "Reduced database reads on the endpoint by roughly 70%.",
+     "ownership": "Implemented caching for the endpoint.",
+     "specificity": "Identifies the cached operation, tool, and measured change in database reads.",
+     "professionalContext": "Addresses database read volume on an API endpoint and reports the result."
+    },
+    "score": 0.675,
+    "basis": "ai_capped",
+    "unknowns": [
+     "personal ownership unclear"
+    ]
+   },
+   "writingQuality": {
+    "score": 87,
+    "dims": {
+     "technicalClarity": 60,
+     "informationDensity": 96.66666666666666,
+     "outcomeCommunication": 95,
+     "readability": 95,
+     "roleEmphasis": 95,
+     "language": 100
+    },
+    "flags": [],
+    "band": "strong"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: individual vs team share unspecified"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c41-8bfdb6602e"
+   ],
+   "provenance": {
+    "provider": "codex",
+    "model": "gpt-6.2-sol",
+    "effort": "medium",
+    "promptVersion": "m15-writer-v1",
+    "bankKey": "7199f1c0f4cdd1a9fd5dd204",
+    "origin": "ai"
+   },
+   "domainRelevance": 1
+  },
+  {
+   "id": "c4-842c6268d7",
+   "experienceId": "22222222-0000-0000-0000-000000000002",
+   "accomplishmentGroupId": "m12-be-6",
+   "sourceEvidenceIds": [
+    "m12-be-6"
+   ],
+   "archetype": "data",
+   "variant": "standard",
+   "text": "Built a Python ETL job that validated and loaded 2 million daily meter readings and flagged malformed rows for review",
+   "preservedFactIds": [
+    "m12-be-6#core",
+    "m12-be-6#metric:2million",
+    "m12-be-6#tech:python"
+   ],
+   "omittedFactIds": [],
+   "requirementMatches": [
+    {
+     "requirementId": "R1",
+     "relationship": "direct",
+     "proficiency": "substantial",
+     "credit": 1,
+     "basis": "literal",
+     "explanation": "states \"Python\""
+    }
+   ],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 3,
+     "impact": 2,
+     "ownership": 3,
+     "specificity": 4,
+     "professionalContext": 3
+    },
+    "justifications": {
+     "technicalDepth": "Combined ingestion, validation, and handling of malformed records in one ETL job.",
+     "impact": "Validated and loaded 2 million daily meter readings while flagging malformed records.",
+     "ownership": "Built the ETL job and its validation behavior.",
+     "specificity": "Names the language, data type, daily volume, and handling of malformed rows.",
+     "professionalContext": "Addresses recurring data volume and makes malformed rows available for review."
+    },
+    "score": 0.725,
+    "basis": "ai_capped",
+    "unknowns": []
+   },
+   "writingQuality": {
+    "score": 91,
+    "dims": {
+     "technicalClarity": 80,
+     "informationDensity": 92.5,
+     "outcomeCommunication": 95,
+     "readability": 95,
+     "roleEmphasis": 95,
+     "language": 100
+    },
+    "flags": [],
+    "band": "strong"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: individual vs team share unspecified"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c28-ca67742b0c",
+    "c29-e4d6874fde"
+   ],
+   "provenance": {
+    "provider": "codex",
+    "model": "gpt-6.2-sol",
+    "effort": "medium",
+    "promptVersion": "m15-writer-v1",
+    "bankKey": "7199f1c0f4cdd1a9fd5dd204",
+    "origin": "ai"
+   },
+   "domainRelevance": 1
+  },
+  {
+   "id": "c5-e44c01547a",
+   "experienceId": "22222222-0000-0000-0000-000000000002",
+   "accomplishmentGroupId": "m12-be-4",
+   "sourceEvidenceIds": [
+    "m12-be-4"
+   ],
+   "archetype": "operations",
+   "variant": "standard",
+   "text": "Deployed services to AWS ECS with S3-backed exports and CloudWatch alarms, and wrote the on-call runbook the team used",
+   "preservedFactIds": [
+    "m12-be-4#core",
+    "m12-be-4#tech:aws"
+   ],
+   "omittedFactIds": [
+    "m12-be-4#metric:3"
+   ],
+   "requirementMatches": [
+    {
+     "requirementId": "R6",
+     "relationship": "direct",
+     "proficiency": "substantial",
+     "credit": 1,
+     "basis": "literal",
+     "explanation": "states \"AWS\""
+    },
+    {
+     "requirementId": "R12",
+     "relationship": "contextual",
+     "proficiency": "substantial",
+     "credit": 0.8,
+     "basis": "ai_validated",
+     "explanation": "model judged contextual; text retains the source substance"
+    }
+   ],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 3,
+     "impact": 2,
+     "ownership": 3,
+     "specificity": 4,
+     "professionalContext": 4
+    },
+    "justifications": {
+     "technicalDepth": "Combined container deployment, object storage exports, and service monitoring.",
+     "impact": "Deployed the services and provided a runbook adopted by the team.",
+     "ownership": "Handled deployment and authored the on-call runbook.",
+     "specificity": "Names three AWS services, their roles, and team use of the runbook.",
+     "professionalContext": "Shows deployment, operational monitoring, and team use of on-call documentation."
+    },
+    "score": 0.75,
+    "basis": "ai_capped",
+    "unknowns": [
+     "no measured outcome recorded"
+    ]
+   },
+   "writingQuality": {
+    "score": 65,
+    "dims": {
+     "technicalClarity": 60,
+     "informationDensity": 56.315789473684205,
+     "outcomeCommunication": 35,
+     "readability": 95,
+     "roleEmphasis": 95,
+     "language": 100
+    },
+    "flags": [],
+    "band": "repair"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: individual vs team share unspecified"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c46-acbe1e8dc7",
+    "c47-d001492127"
+   ],
+   "provenance": {
+    "provider": "codex",
+    "model": "gpt-6.2-sol",
+    "effort": "medium",
+    "promptVersion": "m15-writer-v1",
+    "bankKey": "7199f1c0f4cdd1a9fd5dd204",
+    "origin": "ai"
+   },
+   "domainRelevance": 1
+  },
+  {
+   "id": "c6-2c4a1b17bf",
+   "experienceId": "22222222-0000-0000-0000-000000000002",
+   "accomplishmentGroupId": "m12-be-2",
+   "sourceEvidenceIds": [
+    "m12-be-2"
+   ],
+   "archetype": "performance",
+   "variant": "standard",
+   "text": "Rewrote reporting queries using composite indexes and materialized views, cutting p95 dashboard load time from 4.2 s to 0.9 s",
+   "preservedFactIds": [
+    "m12-be-2#core",
+    "m12-be-2#metric:4.2s",
+    "m12-be-2#metric:0.9s"
+   ],
+   "omittedFactIds": [
+    "m12-be-2#metric:95"
+   ],
+   "requirementMatches": [
+    {
+     "requirementId": "R10",
+     "relationship": "transferable",
+     "proficiency": "substantial",
+     "credit": 0.35,
+     "basis": "ai_validated",
+     "explanation": "model judged transferable; text retains the source substance"
+    },
+    {
+     "requirementId": "R11",
+     "relationship": "contextual",
+     "proficiency": "substantial",
+     "credit": 0.8,
+     "basis": "ai_validated",
+     "explanation": "model judged contextual; text retains the source substance"
+    }
+   ],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 3,
+     "impact": 4,
+     "ownership": 3,
+     "specificity": 4,
+     "professionalContext": 3
+    },
+    "justifications": {
+     "technicalDepth": "Used composite indexes and materialized views to address slow reporting queries.",
+     "impact": "Cut p95 dashboard load time from 4.2 s to 0.9 s.",
+     "ownership": "Reworked the reporting queries and their supporting database structures.",
+     "specificity": "Names both optimization techniques and the before-and-after p95 latency.",
+     "professionalContext": "Reports a measured dashboard latency improvement in a workplace setting."
+    },
+    "score": 0.85,
+    "basis": "ai_capped",
+    "unknowns": []
+   },
+   "writingQuality": {
+    "score": 86,
+    "dims": {
+     "technicalClarity": 80,
+     "informationDensity": 92.5,
+     "outcomeCommunication": 95,
+     "readability": 95,
+     "roleEmphasis": 50,
+     "language": 100
+    },
+    "flags": [],
+    "band": "strong"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: individual vs team share unspecified",
+     "unknown: implementation status not recorded"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c44-327ec360dc",
+    "c45-b865e002e4"
+   ],
+   "provenance": {
+    "provider": "codex",
+    "model": "gpt-6.2-sol",
+    "effort": "medium",
+    "promptVersion": "m15-writer-v1",
+    "bankKey": "7199f1c0f4cdd1a9fd5dd204",
+    "origin": "ai"
+   },
+   "domainRelevance": 0.5
+  },
+  {
+   "id": "c7-b9bc4d10cd",
+   "experienceId": "22222222-0000-0000-0000-000000000008",
+   "accomplishmentGroupId": "m12-kv-1",
+   "sourceEvidenceIds": [
+    "m12-kv-1"
+   ],
+   "archetype": "algorithm",
+   "variant": "standard",
+   "text": "Implemented Raft leader election and log replication in Go with gRPC for a distributed systems course project, passing the course's partition and crash tests",
+   "preservedFactIds": [
+    "m12-kv-1#core",
+    "m12-kv-1#tech:go",
+    "m12-kv-1#tech:grpc"
+   ],
+   "omittedFactIds": [],
+   "requirementMatches": [
+    {
+     "requirementId": "R1",
+     "relationship": "direct",
+     "proficiency": "advanced",
+     "credit": 1,
+     "basis": "literal",
+     "explanation": "states \"Go\""
+    }
+   ],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 4,
+     "impact": 2,
+     "ownership": 2,
+     "specificity": 4,
+     "professionalContext": 2
+    },
+    "justifications": {
+     "technicalDepth": "Implemented core distributed consensus behavior and validated it under node and network failures.",
+     "impact": "Passed the course's partition and crash tests.",
+     "ownership": "Implemented two named components of the Raft protocol.",
+     "specificity": "Names the protocol, language, RPC framework, and failure tests.",
+     "professionalContext": "Coursework includes explicit testing for partitions and crashes."
+    },
+    "score": 0.725,
+    "basis": "ai_capped",
+    "unknowns": [
+     "no measured outcome recorded"
+    ]
+   },
+   "writingQuality": {
+    "score": 89,
+    "dims": {
+     "technicalClarity": 100,
+     "informationDensity": 92.5,
+     "outcomeCommunication": 60,
+     "readability": 95,
+     "roleEmphasis": 95,
+     "language": 100
+    },
+    "flags": [],
+    "band": "strong"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: no measured outcome recorded"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c13-f823ff452d",
+    "c32-31ac8123ca",
+    "c33-7f6e6997bc"
+   ],
+   "provenance": {
+    "provider": "codex",
+    "model": "gpt-6.2-sol",
+    "effort": "medium",
+    "promptVersion": "m15-writer-v1",
+    "bankKey": "7199f1c0f4cdd1a9fd5dd204",
+    "origin": "ai"
+   },
+   "domainRelevance": 0.5
+  },
+  {
+   "id": "c8-d53aa8a94f",
+   "experienceId": "22222222-0000-0000-0000-000000000005",
+   "accomplishmentGroupId": "m12-wd-2",
+   "sourceEvidenceIds": [
+    "m12-wd-2"
+   ],
+   "archetype": "feature",
+   "variant": "standard",
+   "text": "Built a Node.js ingestion API for a personal flight-log dashboard, storing parsed logs in PostgreSQL and covering the API with Jest integration tests",
+   "preservedFactIds": [
+    "m12-wd-2#core",
+    "m12-wd-2#tech:node.js",
+    "m12-wd-2#tech:postgresql"
+   ],
+   "omittedFactIds": [],
+   "requirementMatches": [
+    {
+     "requirementId": "R2",
+     "relationship": "direct",
+     "proficiency": "substantial",
+     "credit": 1,
+     "basis": "literal",
+     "explanation": "states \"PostgreSQL\""
+    },
+    {
+     "requirementId": "R10",
+     "relationship": "transferable",
+     "proficiency": "substantial",
+     "credit": 0.35,
+     "basis": "ai_validated",
+     "explanation": "model judged transferable; text retains the source substance"
+    },
+    {
+     "requirementId": "R13",
+     "relationship": "contextual",
+     "proficiency": "substantial",
+     "credit": 0.8,
+     "basis": "ai_validated",
+     "explanation": "model judged contextual; text retains the source substance"
+    }
+   ],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 3,
+     "impact": 2,
+     "ownership": 3,
+     "specificity": 4,
+     "professionalContext": 2
+    },
+    "justifications": {
+     "technicalDepth": "Combined API ingestion, relational persistence, and integration testing.",
+     "impact": "Provided an API to persist parsed logs for the dashboard.",
+     "ownership": "Built the ingestion API and its integration tests.",
+     "specificity": "Identifies the API runtime, database, data type, and integration test framework.",
+     "professionalContext": "Personal project with documented integration test coverage."
+    },
+    "score": 0.7,
+    "basis": "ai_capped",
+    "unknowns": [
+     "no measured outcome recorded"
+    ]
+   },
+   "writingQuality": {
+    "score": 80,
+    "dims": {
+     "technicalClarity": 100,
+     "informationDensity": 84.34782608695653,
+     "outcomeCommunication": 35,
+     "readability": 95,
+     "roleEmphasis": 75,
+     "language": 100
+    },
+    "flags": [],
+    "band": "inspect"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: no measured outcome recorded"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c38-89938d3b80",
+    "c39-898ccbc4bb"
+   ],
+   "provenance": {
+    "provider": "codex",
+    "model": "gpt-6.2-sol",
+    "effort": "medium",
+    "promptVersion": "m15-writer-v1",
+    "bankKey": "7199f1c0f4cdd1a9fd5dd204",
+    "origin": "ai"
+   },
+   "domainRelevance": 1
+  },
+  {
+   "id": "c9-7ea7143cb8",
+   "experienceId": "22222222-0000-0000-0000-000000000001",
+   "accomplishmentGroupId": "m12-fw-3",
+   "sourceEvidenceIds": [
+    "m12-fw-3"
+   ],
+   "archetype": "testing",
+   "variant": "standard",
+   "text": "Built a pytest hardware-in-the-loop rig that flashed firmware builds and replayed recorded CAN traffic, catching 6 regressions before release",
+   "preservedFactIds": [
+    "m12-fw-3#core",
+    "m12-fw-3#metric:6",
+    "m12-fw-3#tech:can",
+    "m12-fw-3#tech:pytest",
+    "m12-fw-3#tech:hardware-in-the-loop",
+    "m12-fw-3#tech:can traffic"
+   ],
+   "omittedFactIds": [],
+   "requirementMatches": [
+    {
+     "requirementId": "R1",
+     "relationship": "contextual",
+     "proficiency": "substantial",
+     "credit": 0.8,
+     "basis": "taxonomy",
+     "explanation": "names a technology that satisfies the requirement (taxonomy)"
+    },
+    {
+     "requirementId": "R13",
+     "relationship": "contextual",
+     "proficiency": "substantial",
+     "credit": 0.8,
+     "basis": "ai_validated",
+     "explanation": "model judged contextual; text retains the source substance"
+    }
+   ],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 3,
+     "impact": 3,
+     "ownership": 3,
+     "specificity": 4,
+     "professionalContext": 4
+    },
+    "justifications": {
+     "technicalDepth": "Integrated firmware flashing and recorded bus replay in automated hardware tests.",
+     "impact": "Caught 6 regressions before release.",
+     "ownership": "Built the hardware-in-the-loop test rig.",
+     "specificity": "Names the framework, test method, replay input, and regression count.",
+     "professionalContext": "Validated firmware on hardware and detected regressions ahead of release."
+    },
+    "score": 0.813,
+    "basis": "ai_capped",
+    "unknowns": []
+   },
+   "writingQuality": {
+    "score": 92,
+    "dims": {
+     "technicalClarity": 100,
+     "informationDensity": 95.78947368421053,
+     "outcomeCommunication": 95,
+     "readability": 95,
+     "roleEmphasis": 50,
+     "language": 100
+    },
+    "flags": [],
+    "band": "strong"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: individual vs team share unspecified"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c36-00da20862a",
+    "c37-c84f459481"
+   ],
+   "provenance": {
+    "provider": "codex",
+    "model": "gpt-6.2-sol",
+    "effort": "medium",
+    "promptVersion": "m15-writer-v1",
+    "bankKey": "7199f1c0f4cdd1a9fd5dd204",
+    "origin": "ai"
+   },
+   "domainRelevance": 0.5
+  },
+  {
+   "id": "c10-7f73c27a4e",
+   "experienceId": "22222222-0000-0000-0000-000000000001",
+   "accomplishmentGroupId": "m12-fw-6",
+   "sourceEvidenceIds": [
+    "m12-fw-6"
+   ],
+   "archetype": "testing",
+   "variant": "standard",
+   "text": "Reviewed 40+ merge requests and integrated cppcheck static analysis into the firmware team's GitLab CI pipeline",
+   "preservedFactIds": [
+    "m12-fw-6#core",
+    "m12-fw-6#metric:40"
+   ],
+   "omittedFactIds": [],
+   "requirementMatches": [
+    {
+     "requirementId": "R4",
+     "relationship": "contextual",
+     "proficiency": "practical",
+     "credit": 0.8,
+     "basis": "ai_validated",
+     "explanation": "model judged contextual; text retains the source substance"
+    },
+    {
+     "requirementId": "R14",
+     "relationship": "contextual",
+     "proficiency": "practical",
+     "credit": 0.8,
+     "basis": "ai_validated",
+     "explanation": "model judged contextual; text retains the source substance"
+    }
+   ],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 2,
+     "impact": 2,
+     "ownership": 2,
+     "specificity": 3,
+     "professionalContext": 3
+    },
+    "justifications": {
+     "technicalDepth": "Integrated a static analyzer into an established CI pipeline.",
+     "impact": "Added static analysis to team CI and contributed merge request reviews.",
+     "ownership": "Performed reviews and implemented the static analysis integration.",
+     "specificity": "Names the review volume, static analyzer, CI platform, and team context.",
+     "professionalContext": "Contributed to a firmware team's review and validation workflow."
+    },
+    "score": 0.563,
+    "basis": "ai_capped",
+    "unknowns": [
+     "no measured outcome recorded"
+    ]
+   },
+   "writingQuality": {
+    "score": 78,
+    "dims": {
+     "technicalClarity": 100,
+     "informationDensity": 76.875,
+     "outcomeCommunication": 35,
+     "readability": 95,
+     "roleEmphasis": 75,
+     "language": 100
+    },
+    "flags": [],
+    "band": "inspect"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: individual vs team share unspecified"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c40-24e2e4add5"
+   ],
+   "provenance": {
+    "provider": "codex",
+    "model": "gpt-6.2-sol",
+    "effort": "medium",
+    "promptVersion": "m15-writer-v1",
+    "bankKey": "7199f1c0f4cdd1a9fd5dd204",
+    "origin": "ai"
+   },
+   "domainRelevance": 0.5
+  },
+  {
+   "id": "c11-8ef444d6cc",
+   "experienceId": "22222222-0000-0000-0000-000000000005",
+   "accomplishmentGroupId": "m12-wd-1",
+   "sourceEvidenceIds": [
+    "m12-wd-1"
+   ],
+   "archetype": "feature",
+   "variant": "standard",
+   "text": "Built a React and TypeScript dashboard that replayed flight logs over WebSockets and kept charts and event markers synchronized during playback",
+   "preservedFactIds": [
+    "m12-wd-1#core",
+    "m12-wd-1#tech:typescript",
+    "m12-wd-1#tech:react",
+    "m12-wd-1#tech:websockets"
+   ],
+   "omittedFactIds": [],
+   "requirementMatches": [
+    {
+     "requirementId": "R8",
+     "relationship": "direct",
+     "proficiency": "substantial",
+     "credit": 1,
+     "basis": "literal",
+     "explanation": "states \"React\""
+    }
+   ],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 3,
+     "impact": 2,
+     "ownership": 3,
+     "specificity": 4,
+     "professionalContext": 1
+    },
+    "justifications": {
+     "technicalDepth": "Implemented WebSocket replay with synchronized charts and event markers.",
+     "impact": "Delivered synchronized flight-log playback.",
+     "ownership": "Built the dashboard and its playback feature.",
+     "specificity": "Names the frontend stack, transport, and synchronized playback elements.",
+     "professionalContext": "The bullet shows a functional personal project feature."
+    },
+    "score": 0.675,
+    "basis": "ai_capped",
+    "unknowns": [
+     "no measured outcome recorded"
+    ]
+   },
+   "writingQuality": {
+    "score": 77,
+    "dims": {
+     "technicalClarity": 100,
+     "informationDensity": 65.71428571428572,
+     "outcomeCommunication": 35,
+     "readability": 95,
+     "roleEmphasis": 95,
+     "language": 100
+    },
+    "flags": [],
+    "band": "inspect"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: no measured outcome recorded"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c50-9162573740"
+   ],
+   "provenance": {
+    "provider": "codex",
+    "model": "gpt-6.2-sol",
+    "effort": "medium",
+    "promptVersion": "m15-writer-v1",
+    "bankKey": "7199f1c0f4cdd1a9fd5dd204",
+    "origin": "ai"
+   },
+   "domainRelevance": 1
+  },
+  {
+   "id": "c12-090190e3ac",
+   "experienceId": "22222222-0000-0000-0000-000000000008",
+   "accomplishmentGroupId": "m12-kv-2",
+   "sourceEvidenceIds": [
+    "m12-kv-2"
+   ],
+   "archetype": "architecture",
+   "variant": "standard",
+   "text": "Added snapshotting to a replicated key-value store for a distributed systems course project, bounding log growth during a 50k-operation soak test",
+   "preservedFactIds": [
+    "m12-kv-2#core",
+    "m12-kv-2#metric:50k"
+   ],
+   "omittedFactIds": [],
+   "requirementMatches": [],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 3,
+     "impact": 3,
+     "ownership": 2,
+     "specificity": 4,
+     "professionalContext": 2
+    },
+    "justifications": {
+     "technicalDepth": "Implemented snapshotting to control log growth in a replicated store.",
+     "impact": "Bounded log growth during a 50k-operation soak test.",
+     "ownership": "Implemented the snapshotting component.",
+     "specificity": "Names the method, system, test size, and observed outcome.",
+     "professionalContext": "Coursework includes a soak test that validates log behavior under sustained activity."
+    },
+    "score": 0.713,
+    "basis": "ai_capped",
+    "unknowns": []
+   },
+   "writingQuality": {
+    "score": 78,
+    "dims": {
+     "technicalClarity": 60,
+     "informationDensity": 77.61904761904762,
+     "outcomeCommunication": 95,
+     "readability": 95,
+     "roleEmphasis": 50,
+     "language": 100
+    },
+    "flags": [],
+    "band": "inspect"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c13-f823ff452d",
+    "c61-5a672c9365"
+   ],
+   "provenance": {
+    "provider": "codex",
+    "model": "gpt-6.2-sol",
+    "effort": "medium",
+    "promptVersion": "m15-writer-v1",
+    "bankKey": "7199f1c0f4cdd1a9fd5dd204",
+    "origin": "ai"
+   },
+   "domainRelevance": 0.5
+  },
+  {
+   "id": "c13-f823ff452d",
+   "experienceId": "22222222-0000-0000-0000-000000000008",
+   "accomplishmentGroupId": "m12-kv-1+m12-kv-2",
+   "sourceEvidenceIds": [
+    "m12-kv-1",
+    "m12-kv-2"
+   ],
+   "archetype": "architecture",
+   "variant": "detailed",
+   "text": "Implemented Raft leader election and log replication in Go with gRPC for a course project, passing the partition and crash tests. Added snapshotting that bounded log growth during a 50k-operation soak test",
+   "preservedFactIds": [
+    "m12-kv-1#core",
+    "m12-kv-1#tech:go",
+    "m12-kv-1#tech:grpc",
+    "m12-kv-2#core",
+    "m12-kv-2#metric:50k"
+   ],
+   "omittedFactIds": [],
+   "requirementMatches": [
+    {
+     "requirementId": "R1",
+     "relationship": "direct",
+     "proficiency": "advanced",
+     "credit": 1,
+     "basis": "literal",
+     "explanation": "states \"Go\""
+    }
+   ],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 4,
+     "impact": 3,
+     "ownership": 2,
+     "specificity": 4,
+     "professionalContext": 2
+    },
+    "justifications": {
+     "technicalDepth": "Combines Raft consensus components with snapshotting to control replicated log growth.",
+     "impact": "Passed failure tests and bounded log growth under a 50k-operation test workload.",
+     "ownership": "Implemented election, replication, and snapshotting components.",
+     "specificity": "Names the language, framework, protocol mechanisms, and validation results.",
+     "professionalContext": "Course project includes failure tests and a sustained workload test."
+    },
+    "score": 0.788,
+    "basis": "ai_capped",
+    "unknowns": []
+   },
+   "writingQuality": {
+    "score": 98,
+    "dims": {
+     "technicalClarity": 100,
+     "informationDensity": 100,
+     "outcomeCommunication": 95,
+     "readability": 95,
+     "roleEmphasis": 95,
+     "language": 100
+    },
+    "flags": [],
+    "band": "strong"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: no measured outcome recorded"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c12-090190e3ac",
+    "c32-31ac8123ca",
+    "c33-7f6e6997bc",
+    "c61-5a672c9365",
+    "c7-b9bc4d10cd"
+   ],
+   "provenance": {
+    "provider": "codex",
+    "model": "gpt-6.2-sol",
+    "effort": "medium",
+    "promptVersion": "m15-writer-v1",
+    "bankKey": "7199f1c0f4cdd1a9fd5dd204",
+    "origin": "ai"
+   },
+   "domainRelevance": 0.5
+  },
+  {
+   "id": "c14-16796690ad",
+   "experienceId": "22222222-0000-0000-0000-000000000007",
+   "accomplishmentGroupId": "m12-k8-2",
+   "sourceEvidenceIds": [
+    "m12-k8-2"
+   ],
+   "archetype": "infrastructure",
+   "variant": "standard",
+   "text": "Automated image builds and rolling deployments for a home Kubernetes cluster using GitHub Actions and Bash, with a rollback step",
+   "preservedFactIds": [
+    "m12-k8-2#core",
+    "m12-k8-2#tech:bash",
+    "m12-k8-2#tech:github actions"
+   ],
+   "omittedFactIds": [],
+   "requirementMatches": [],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 3,
+     "impact": 2,
+     "ownership": 3,
+     "specificity": 3,
+     "professionalContext": 2
+    },
+    "justifications": {
+     "technicalDepth": "Automated image builds and rolling deployments with a recovery step.",
+     "impact": "Provided an automated build and deployment workflow with rollback.",
+     "ownership": "Implemented the build and deployment automation.",
+     "specificity": "Names the deployment target, tools, rollout method, and rollback step.",
+     "professionalContext": "Applies rollout and rollback practices in a home cluster."
+    },
+    "score": 0.663,
+    "basis": "ai_capped",
+    "unknowns": [
+     "no measured outcome recorded"
+    ]
+   },
+   "writingQuality": {
+    "score": 76,
+    "dims": {
+     "technicalClarity": 100,
+     "informationDensity": 80,
+     "outcomeCommunication": 35,
+     "readability": 95,
+     "roleEmphasis": 50,
+     "language": 100
+    },
+    "flags": [],
+    "band": "inspect"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: no measured outcome recorded"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c59-ad02865a10",
+    "c60-2a6874c5cc"
+   ],
+   "provenance": {
+    "provider": "codex",
+    "model": "gpt-6.2-sol",
+    "effort": "medium",
+    "promptVersion": "m15-writer-v1",
+    "bankKey": "7199f1c0f4cdd1a9fd5dd204",
+    "origin": "ai"
+   },
+   "domainRelevance": 0.4
+  },
+  {
+   "id": "c15-ec2d13fa0f",
+   "experienceId": "22222222-0000-0000-0000-000000000007",
+   "accomplishmentGroupId": "m12-k8-1",
+   "sourceEvidenceIds": [
+    "m12-k8-1"
+   ],
+   "archetype": "operations",
+   "variant": "standard",
+   "text": "Operate a 3-node k3s home cluster on Linux, using Helm to manage services and Prometheus and Grafana to collect and visualize metrics",
+   "preservedFactIds": [
+    "m12-k8-1#core",
+    "m12-k8-1#metric:3",
+    "m12-k8-1#metric:3s",
+    "m12-k8-1#tech:k3s",
+    "m12-k8-1#tech:helm",
+    "m12-k8-1#tech:prometheus",
+    "m12-k8-1#tech:grafana",
+    "m12-k8-1#tech:linux"
+   ],
+   "omittedFactIds": [],
+   "requirementMatches": [],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 2,
+     "impact": 2,
+     "ownership": 1,
+     "specificity": 4,
+     "professionalContext": 2
+    },
+    "justifications": {
+     "technicalDepth": "Combines multi-node cluster operation, service management, and metrics monitoring.",
+     "impact": "Operates a cluster with managed services and visible metrics.",
+     "ownership": "Operates the cluster and its service and monitoring stack.",
+     "specificity": "Names the cluster size, operating system, and tools used for each operational function.",
+     "professionalContext": "Shows hands-on operation and monitoring in a home environment."
+    },
+    "score": 0.525,
+    "basis": "ai_capped",
+    "unknowns": [
+     "personal ownership unclear"
+    ]
+   },
+   "writingQuality": {
+    "score": 92,
+    "dims": {
+     "technicalClarity": 100,
+     "informationDensity": 100,
+     "outcomeCommunication": 95,
+     "readability": 95,
+     "roleEmphasis": 50,
+     "language": 75
+    },
+    "flags": [
+     "does not open with an action"
+    ],
+    "band": "strong"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c57-15f2f286ca",
+    "c58-d727381390"
+   ],
+   "provenance": {
+    "provider": "codex",
+    "model": "gpt-6.2-sol",
+    "effort": "medium",
+    "promptVersion": "m15-writer-v1",
+    "bankKey": "7199f1c0f4cdd1a9fd5dd204",
+    "origin": "ai"
+   },
+   "domainRelevance": 0.4
+  },
+  {
+   "id": "c16-13a52de352",
+   "experienceId": "22222222-0000-0000-0000-000000000001",
+   "accomplishmentGroupId": "m12-fw-2",
+   "sourceEvidenceIds": [
+    "m12-fw-2"
+   ],
+   "archetype": "performance",
+   "variant": "standard",
+   "text": "Designed a CAN message scheduler using priority queues, eliminating dropped frames at 1 Mbit/s bus load in bench tests",
+   "preservedFactIds": [
+    "m12-fw-2#core",
+    "m12-fw-2#metric:1mbit/s",
+    "m12-fw-2#tech:can",
+    "m12-fw-2#tech:can message"
+   ],
+   "omittedFactIds": [],
+   "requirementMatches": [
+    {
+     "requirementId": "R5",
+     "relationship": "transferable",
+     "proficiency": "advanced",
+     "credit": 0.35,
+     "basis": "ai_validated",
+     "explanation": "model judged transferable; text retains the source substance"
+    }
+   ],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 3,
+     "impact": 3,
+     "ownership": 4,
+     "specificity": 3,
+     "professionalContext": 3
+    },
+    "justifications": {
+     "technicalDepth": "Designed priority-based message scheduling under a measured bus-load constraint.",
+     "impact": "Eliminated dropped frames at the tested bus load.",
+     "ownership": "Designed the message scheduler.",
+     "specificity": "Names the protocol, queue method, tested load, and bench result.",
+     "professionalContext": "Bench validation measures behavior under a specified CAN bus load."
+    },
+    "score": 0.8,
+    "basis": "ai_capped",
+    "unknowns": []
+   },
+   "writingQuality": {
+    "score": 92,
+    "dims": {
+     "technicalClarity": 100,
+     "informationDensity": 95.78947368421053,
+     "outcomeCommunication": 95,
+     "readability": 95,
+     "roleEmphasis": 50,
+     "language": 100
+    },
+    "flags": [],
+    "band": "strong"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: individual vs team share unspecified"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c51-79c52e14c4"
+   ],
+   "provenance": {
+    "provider": "codex",
+    "model": "gpt-6.2-sol",
+    "effort": "medium",
+    "promptVersion": "m15-writer-v1",
+    "bankKey": "7199f1c0f4cdd1a9fd5dd204",
+    "origin": "ai"
+   },
+   "domainRelevance": 1
+  },
+  {
+   "id": "c17-b1b89805f1",
+   "experienceId": "22222222-0000-0000-0000-000000000004",
+   "accomplishmentGroupId": "m12-rk-3",
+   "sourceEvidenceIds": [
+    "m12-rk-3"
+   ],
+   "archetype": "feature",
+   "variant": "standard",
+   "text": "Built a LoRa telemetry link and Python ground-station decoder for a student rocketry team, streaming altitude and state data at 10 Hz during launches",
+   "preservedFactIds": [
+    "m12-rk-3#core",
+    "m12-rk-3#metric:10hz",
+    "m12-rk-3#tech:python",
+    "m12-rk-3#tech:lora"
+   ],
+   "omittedFactIds": [],
+   "requirementMatches": [
+    {
+     "requirementId": "R1",
+     "relationship": "direct",
+     "proficiency": "substantial",
+     "credit": 1,
+     "basis": "literal",
+     "explanation": "states \"Python\""
+    }
+   ],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 3,
+     "impact": 2,
+     "ownership": 3,
+     "specificity": 4,
+     "professionalContext": 3
+    },
+    "justifications": {
+     "technicalDepth": "Implemented telemetry transport and a decoder for live streamed data.",
+     "impact": "Enabled live altitude and state telemetry at 10 Hz during launches.",
+     "ownership": "Built both the telemetry link and the ground-station decoder.",
+     "specificity": "Names the radio technology, language, payload, sample rate, and use context.",
+     "professionalContext": "The student team used the telemetry link during launches."
+    },
+    "score": 0.725,
+    "basis": "ai_capped",
+    "unknowns": []
+   },
+   "writingQuality": {
+    "score": 88,
+    "dims": {
+     "technicalClarity": 80,
+     "informationDensity": 82.08333333333334,
+     "outcomeCommunication": 95,
+     "readability": 95,
+     "roleEmphasis": 95,
+     "language": 100
+    },
+    "flags": [],
+    "band": "strong"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: individual vs team share unspecified"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c31-6b7bb7fa26"
+   ],
+   "provenance": {
+    "provider": "codex",
+    "model": "gpt-6.2-sol",
+    "effort": "medium",
+    "promptVersion": "m15-writer-v1",
+    "bankKey": "7199f1c0f4cdd1a9fd5dd204",
+    "origin": "ai"
+   },
+   "domainRelevance": 1
+  },
+  {
+   "id": "c18-d2ae976672",
+   "experienceId": "22222222-0000-0000-0000-000000000006",
+   "accomplishmentGroupId": "m12-ml-2",
+   "sourceEvidenceIds": [
+    "m12-ml-2"
+   ],
+   "archetype": "data",
+   "variant": "standard",
+   "text": "Wrote SQL extraction queries and built a pandas feature pipeline for a sensor anomaly detection course project, tracking experiments in reproducible notebooks",
+   "preservedFactIds": [
+    "m12-ml-2#core",
+    "m12-ml-2#tech:pandas",
+    "m12-ml-2#tech:sql"
+   ],
+   "omittedFactIds": [],
+   "requirementMatches": [
+    {
+     "requirementId": "R1",
+     "relationship": "contextual",
+     "proficiency": "substantial",
+     "credit": 0.8,
+     "basis": "taxonomy",
+     "explanation": "names a technology that satisfies the requirement (taxonomy)"
+    },
+    {
+     "requirementId": "R2",
+     "relationship": "contextual",
+     "proficiency": "substantial",
+     "credit": 0.8,
+     "basis": "taxonomy",
+     "explanation": "names a technology that satisfies the requirement (taxonomy)"
+    }
+   ],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 2,
+     "impact": 2,
+     "ownership": 3,
+     "specificity": 3,
+     "professionalContext": 2
+    },
+    "justifications": {
+     "technicalDepth": "Implemented data extraction and feature preparation for model experiments.",
+     "impact": "Provided feature inputs and reproducible experiment records.",
+     "ownership": "Built the feature pipeline and wrote the extraction queries.",
+     "specificity": "Names the data tools, modeling purpose, and method for tracking experiments.",
+     "professionalContext": "Established reproducible experiment tracking within a course project."
+    },
+    "score": 0.588,
+    "basis": "ai_capped",
+    "unknowns": [
+     "no measured outcome recorded"
+    ]
+   },
+   "writingQuality": {
+    "score": 75,
+    "dims": {
+     "technicalClarity": 100,
+     "informationDensity": 75.45454545454545,
+     "outcomeCommunication": 35,
+     "readability": 95,
+     "roleEmphasis": 50,
+     "language": 100
+    },
+    "flags": [],
+    "band": "inspect"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: no measured outcome recorded",
+     "unknown: individual vs team share unspecified"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c42-58fffd6089",
+    "c43-2bad3f1761"
+   ],
+   "provenance": {
+    "provider": "codex",
+    "model": "gpt-6.2-sol",
+    "effort": "medium",
+    "promptVersion": "m15-writer-v1",
+    "bankKey": "7199f1c0f4cdd1a9fd5dd204",
+    "origin": "ai"
+   },
+   "domainRelevance": 1
+  },
+  {
+   "id": "c19-22b89a9c76",
+   "experienceId": "22222222-0000-0000-0000-000000000001",
+   "accomplishmentGroupId": "m12-fw-5",
+   "sourceEvidenceIds": [
+    "m12-fw-5"
+   ],
+   "archetype": "feature",
+   "variant": "standard",
+   "text": "Implemented CRC checks in a dual-bank bootloader update path and documented the recovery procedure for the test team",
+   "preservedFactIds": [
+    "m12-fw-5#core"
+   ],
+   "omittedFactIds": [],
+   "requirementMatches": [],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 3,
+     "impact": 2,
+     "ownership": 2,
+     "specificity": 3,
+     "professionalContext": 3
+    },
+    "justifications": {
+     "technicalDepth": "Implemented integrity checks for a dual-bank firmware update path.",
+     "impact": "Provided update integrity checks and a documented recovery procedure.",
+     "ownership": "Implemented the checks and authored the recovery procedure.",
+     "specificity": "Names the integrity check, bootloader layout, and intended audience for recovery documentation.",
+     "professionalContext": "Addresses firmware update recovery and documents it for the test team."
+    },
+    "score": 0.638,
+    "basis": "ai_capped",
+    "unknowns": [
+     "no measured outcome recorded"
+    ]
+   },
+   "writingQuality": {
+    "score": 69,
+    "dims": {
+     "technicalClarity": 80,
+     "informationDensity": 71.66666666666666,
+     "outcomeCommunication": 35,
+     "readability": 95,
+     "roleEmphasis": 50,
+     "language": 100
+    },
+    "flags": [],
+    "band": "repair"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: no measured outcome recorded",
+     "unknown: individual vs team share unspecified"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c56-3f90d9e3c2"
+   ],
+   "provenance": {
+    "provider": "codex",
+    "model": "gpt-6.2-sol",
+    "effort": "medium",
+    "promptVersion": "m15-writer-v1",
+    "bankKey": "7199f1c0f4cdd1a9fd5dd204",
+    "origin": "ai"
+   },
+   "domainRelevance": 0.5
+  },
+  {
+   "id": "c20-b439c392c5",
+   "experienceId": "22222222-0000-0000-0000-000000000001",
+   "accomplishmentGroupId": "m12-fw-1",
+   "sourceEvidenceIds": [
+    "m12-fw-1"
+   ],
+   "archetype": "performance",
+   "variant": "standard",
+   "text": "Wrote DMA-driven SPI and I2C drivers in C for STM32F4 sensor boards running FreeRTOS, freeing about 18% of CPU time previously spent polling",
+   "preservedFactIds": [
+    "m12-fw-1#core",
+    "m12-fw-1#metric:2",
+    "m12-fw-1#metric:18%",
+    "m12-fw-1#tech:c",
+    "m12-fw-1#tech:freertos",
+    "m12-fw-1#tech:spi",
+    "m12-fw-1#tech:i2c",
+    "m12-fw-1#tech:i2c drivers"
+   ],
+   "omittedFactIds": [
+    "m12-fw-1#metric:32",
+    "m12-fw-1#metric:4"
+   ],
+   "requirementMatches": [],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 4,
+     "impact": 3,
+     "ownership": 2,
+     "specificity": 4,
+     "professionalContext": 3
+    },
+    "justifications": {
+     "technicalDepth": "Used DMA in two embedded bus drivers to reduce processor time spent polling.",
+     "impact": "Freed about 18% of CPU time previously spent polling.",
+     "ownership": "Implemented the SPI and I2C drivers.",
+     "specificity": "Names the method, buses, language, target, RTOS, and CPU time recovered.",
+     "professionalContext": "Addresses a measured processor utilization constraint on sensor-board firmware."
+    },
+    "score": 0.813,
+    "basis": "ai_capped",
+    "unknowns": []
+   },
+   "writingQuality": {
+    "score": 93,
+    "dims": {
+     "technicalClarity": 100,
+     "informationDensity": 100,
+     "outcomeCommunication": 95,
+     "readability": 95,
+     "roleEmphasis": 50,
+     "language": 100
+    },
+    "flags": [],
+    "band": "strong"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: individual vs team share unspecified"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c52-9d84cbf571",
+    "c53-61a313aff1"
+   ],
+   "provenance": {
+    "provider": "codex",
+    "model": "gpt-6.2-sol",
+    "effort": "medium",
+    "promptVersion": "m15-writer-v1",
+    "bankKey": "7199f1c0f4cdd1a9fd5dd204",
+    "origin": "ai"
+   },
+   "domainRelevance": 0.5
+  },
+  {
+   "id": "c21-db253ed8b2",
+   "experienceId": "22222222-0000-0000-0000-000000000001",
+   "accomplishmentGroupId": "m12-fw-4",
+   "sourceEvidenceIds": [
+    "m12-fw-4"
+   ],
+   "archetype": "performance",
+   "variant": "standard",
+   "text": "Profiled power draw with a bench supply and logic analyzer, then moved idle tasks to tickless sleep to extend logger runtime from 9 to 13 hours on the test battery",
+   "preservedFactIds": [
+    "m12-fw-4#core",
+    "m12-fw-4#metric:9",
+    "m12-fw-4#metric:13hours",
+    "m12-fw-4#tech:logic analyzer"
+   ],
+   "omittedFactIds": [],
+   "requirementMatches": [],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 3,
+     "impact": 3,
+     "ownership": 3,
+     "specificity": 4,
+     "professionalContext": 3
+    },
+    "justifications": {
+     "technicalDepth": "Used bench measurements to guide a change to idle-task power behavior.",
+     "impact": "Extended logger runtime from 9 to 13 hours on the test battery.",
+     "ownership": "Profiled the power draw and implemented the idle-task change.",
+     "specificity": "Names the instruments, sleep method, test condition, and runtime change.",
+     "professionalContext": "Shows instrumentation and before-and-after testing on a logger battery."
+    },
+    "score": 0.788,
+    "basis": "ai_capped",
+    "unknowns": []
+   },
+   "writingQuality": {
+    "score": 81,
+    "dims": {
+     "technicalClarity": 80,
+     "informationDensity": 71.66666666666667,
+     "outcomeCommunication": 95,
+     "readability": 95,
+     "roleEmphasis": 50,
+     "language": 100
+    },
+    "flags": [],
+    "band": "inspect"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: individual vs team share unspecified"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c54-6510b1a5cc",
+    "c55-e23ef7b878"
+   ],
+   "provenance": {
+    "provider": "codex",
+    "model": "gpt-6.2-sol",
+    "effort": "medium",
+    "promptVersion": "m15-writer-v1",
+    "bankKey": "7199f1c0f4cdd1a9fd5dd204",
+    "origin": "ai"
+   },
+   "domainRelevance": 0.5
+  },
+  {
+   "id": "c23-950bfd0549",
+   "experienceId": "22222222-0000-0000-0000-000000000003",
+   "accomplishmentGroupId": "m12-ta-1",
+   "sourceEvidenceIds": [
+    "m12-ta-1"
+   ],
+   "archetype": "testing",
+   "variant": "compact",
+   "text": "Wrote autograder tests for 4 assignments as a teaching assistant",
+   "preservedFactIds": [
+    "m12-ta-1#core",
+    "m12-ta-1#metric:4"
+   ],
+   "omittedFactIds": [
+    "m12-ta-1#metric:35"
+   ],
+   "requirementMatches": [],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 2,
+     "impact": 2,
+     "ownership": 2,
+     "specificity": 3,
+     "professionalContext": 2
+    },
+    "justifications": {
+     "technicalDepth": "Developed tests for an autograder.",
+     "impact": "Provided autograder coverage for 4 assignments.",
+     "ownership": "Authored the tests.",
+     "specificity": "Identifies the test type, assignment count, and role.",
+     "professionalContext": "Shows automated assessment work in a teaching assistant role."
+    },
+    "score": 0.538,
+    "basis": "ai_capped",
+    "unknowns": [
+     "no measured outcome recorded"
+    ]
+   },
+   "writingQuality": {
+    "score": 60,
+    "dims": {
+     "technicalClarity": 40,
+     "informationDensity": 55,
+     "outcomeCommunication": 60,
+     "readability": 95,
+     "roleEmphasis": 50,
+     "language": 100
+    },
+    "flags": [],
+    "band": "repair"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c48-41d20a4b53",
+    "c49-6f0fe583d7"
+   ],
+   "provenance": {
+    "provider": "codex",
+    "model": "gpt-6.2-sol",
+    "effort": "medium",
+    "promptVersion": "m15-writer-v1",
+    "bankKey": "7199f1c0f4cdd1a9fd5dd204",
+    "origin": "ai"
+   },
+   "domainRelevance": 0.5
+  },
+  {
+   "id": "c24-530340b930",
+   "experienceId": "22222222-0000-0000-0000-000000000006",
+   "accomplishmentGroupId": "m12-ml-1",
+   "sourceEvidenceIds": [
+    "m12-ml-1"
+   ],
+   "archetype": "research",
+   "variant": "standard",
+   "text": "Trained a PyTorch LSTM autoencoder on 400k sensor windows to flag faults for a machine learning course project, outperforming an isolation-forest baseline on F1 (0.81 vs 0.67)",
+   "preservedFactIds": [
+    "m12-ml-1#core",
+    "m12-ml-1#metric:400k",
+    "m12-ml-1#metric:0.81",
+    "m12-ml-1#metric:0.67",
+    "m12-ml-1#tech:pytorch",
+    "m12-ml-1#tech:windows"
+   ],
+   "omittedFactIds": [
+    "m12-ml-1#metric:1"
+   ],
+   "requirementMatches": [],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 3,
+     "impact": 3,
+     "ownership": 2,
+     "specificity": 4,
+     "professionalContext": 2
+    },
+    "justifications": {
+     "technicalDepth": "Trained a sequence model and evaluated fault detection against a baseline.",
+     "impact": "Improved F1 against the isolation-forest baseline in the course evaluation.",
+     "ownership": "Trained the named fault detection model.",
+     "specificity": "Names the model, framework, data volume, baseline, and F1 scores.",
+     "professionalContext": "Coursework includes evaluation against an explicit baseline."
+    },
+    "score": 0.713,
+    "basis": "ai_capped",
+    "unknowns": []
+   },
+   "writingQuality": {
+    "score": 90,
+    "dims": {
+     "technicalClarity": 100,
+     "informationDensity": 85.55555555555554,
+     "outcomeCommunication": 95,
+     "readability": 95,
+     "roleEmphasis": 50,
+     "language": 100
+    },
+    "flags": [],
+    "band": "strong"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: individual vs team share unspecified"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c62-cf9f15c9b3",
+    "c63-8165a5e29a"
+   ],
+   "provenance": {
+    "provider": "codex",
+    "model": "gpt-6.2-sol",
+    "effort": "medium",
+    "promptVersion": "m15-writer-v1",
+    "bankKey": "7199f1c0f4cdd1a9fd5dd204",
+    "origin": "ai"
+   },
+   "domainRelevance": 0.5
+  },
+  {
+   "id": "c25-b298581924",
+   "experienceId": "22222222-0000-0000-0000-000000000004",
+   "accomplishmentGroupId": "m12-rk-1",
+   "sourceEvidenceIds": [
+    "m12-rk-1"
+   ],
+   "archetype": "leadership",
+   "variant": "standard",
+   "text": "Led a 5-person student avionics subteam through two competition seasons and owned the flight computer firmware and integration schedule",
+   "preservedFactIds": [
+    "m12-rk-1#core",
+    "m12-rk-1#metric:5"
+   ],
+   "omittedFactIds": [],
+   "requirementMatches": [],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 1,
+     "impact": 1,
+     "ownership": 4,
+     "specificity": 2,
+     "professionalContext": 3
+    },
+    "justifications": {
+     "technicalDepth": "Identifies firmware and integration responsibilities.",
+     "impact": "Shows sustained coordination across two competition seasons.",
+     "ownership": "Led the subteam and owned the firmware and integration schedule.",
+     "specificity": "Gives the team size, timeframe, and engineering responsibilities.",
+     "professionalContext": "Shows team coordination and schedule ownership in a student competition setting."
+    },
+    "score": 0.488,
+    "basis": "ai_capped",
+    "unknowns": [
+     "no measured outcome recorded"
+    ]
+   },
+   "writingQuality": {
+    "score": 49,
+    "dims": {
+     "technicalClarity": 40,
+     "informationDensity": 30,
+     "outcomeCommunication": 35,
+     "readability": 95,
+     "roleEmphasis": 50,
+     "language": 100
+    },
+    "flags": [],
+    "band": "repair"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c65-45a49185b0",
+    "c66-3904efb3b5"
+   ],
+   "provenance": {
+    "provider": "codex",
+    "model": "gpt-6.2-sol",
+    "effort": "medium",
+    "promptVersion": "m15-writer-v1",
+    "bankKey": "7199f1c0f4cdd1a9fd5dd204",
+    "origin": "ai"
+   },
+   "domainRelevance": 0.5
+  },
+  {
+   "id": "c26-3f2c72e1f1",
+   "experienceId": "22222222-0000-0000-0000-000000000004",
+   "accomplishmentGroupId": "m12-rk-2",
+   "sourceEvidenceIds": [
+    "m12-rk-2"
+   ],
+   "archetype": "algorithm",
+   "variant": "standard",
+   "text": "Implemented an extended Kalman filter for apogee detection by fusing barometer and IMU data, then validated it in simulation against 12 recorded flights",
+   "preservedFactIds": [
+    "m12-rk-2#core",
+    "m12-rk-2#metric:12",
+    "m12-rk-2#tech:extended kalman filter",
+    "m12-rk-2#tech:kalman filter"
+   ],
+   "omittedFactIds": [],
+   "requirementMatches": [],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 4,
+     "impact": 2,
+     "ownership": 2,
+     "specificity": 4,
+     "professionalContext": 2
+    },
+    "justifications": {
+     "technicalDepth": "Implemented an extended Kalman filter to fuse complementary sensor data for event detection.",
+     "impact": "Validated the apogee detection approach in simulation against recorded flights.",
+     "ownership": "Implemented and validated the filter component.",
+     "specificity": "Names the algorithm, inputs, detection goal, and simulation validation data.",
+     "professionalContext": "Shows simulation validation against recorded flight data."
+    },
+    "score": 0.725,
+    "basis": "ai_capped",
+    "unknowns": [
+     "no measured outcome recorded"
+    ]
+   },
+   "writingQuality": {
+    "score": 67,
+    "dims": {
+     "technicalClarity": 80,
+     "informationDensity": 62.608695652173914,
+     "outcomeCommunication": 35,
+     "readability": 95,
+     "roleEmphasis": 50,
+     "language": 100
+    },
+    "flags": [],
+    "band": "repair"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: individual vs team share unspecified"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c67-3554f95768"
+   ],
+   "provenance": {
+    "provider": "codex",
+    "model": "gpt-6.2-sol",
+    "effort": "medium",
+    "promptVersion": "m15-writer-v1",
+    "bankKey": "7199f1c0f4cdd1a9fd5dd204",
+    "origin": "ai"
+   },
+   "domainRelevance": 0.5
+  },
+  {
+   "id": "c27-7da15be9f8",
+   "experienceId": "22222222-0000-0000-0000-000000000006",
+   "accomplishmentGroupId": "m12-ml-3",
+   "sourceEvidenceIds": [
+    "m12-ml-3"
+   ],
+   "archetype": "research",
+   "variant": "standard",
+   "text": "Presented error analysis for a sensor anomaly detection course project, showing that most false positives came from sensor recalibration events",
+   "preservedFactIds": [
+    "m12-ml-3#core"
+   ],
+   "omittedFactIds": [],
+   "requirementMatches": [],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 1,
+     "impact": 1,
+     "ownership": 1,
+     "specificity": 2,
+     "professionalContext": 2
+    },
+    "justifications": {
+     "technicalDepth": "Analyzed model errors and identified the dominant source of false positives.",
+     "impact": "Identified and communicated where most false positives occurred.",
+     "ownership": "Presented the error analysis and its finding.",
+     "specificity": "Identifies the error type and the sensor events responsible for most cases.",
+     "professionalContext": "Shows evaluation and communication of model behavior within coursework."
+    },
+    "score": 0.313,
+    "basis": "ai_capped",
+    "unknowns": [
+     "no measured outcome recorded",
+     "personal ownership unclear"
+    ]
+   },
+   "writingQuality": {
+    "score": 52,
+    "dims": {
+     "technicalClarity": 40,
+     "informationDensity": 42.5,
+     "outcomeCommunication": 35,
+     "readability": 95,
+     "roleEmphasis": 50,
+     "language": 100
+    },
+    "flags": [],
+    "band": "repair"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: no measured outcome recorded",
+     "unknown: individual vs team share unspecified"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c64-0f4a6d8387"
+   ],
+   "provenance": {
+    "provider": "codex",
+    "model": "gpt-6.2-sol",
+    "effort": "medium",
+    "promptVersion": "m15-writer-v1",
+    "bankKey": "7199f1c0f4cdd1a9fd5dd204",
+    "origin": "ai"
+   },
+   "domainRelevance": 0.5
+  },
+  {
+   "id": "c28-ca67742b0c",
+   "experienceId": "22222222-0000-0000-0000-000000000002",
+   "accomplishmentGroupId": "m12-be-6",
+   "sourceEvidenceIds": [
+    "m12-be-6"
+   ],
+   "archetype": "testing",
+   "variant": "standard",
+   "text": "Wrote a Python ETL job that validated and loaded 2 million daily meter readings, flagging malformed rows for review",
+   "preservedFactIds": [
+    "m12-be-6#core",
+    "m12-be-6#metric:2million",
+    "m12-be-6#tech:python"
+   ],
+   "omittedFactIds": [],
+   "requirementMatches": [
+    {
+     "requirementId": "R1",
+     "relationship": "direct",
+     "proficiency": "substantial",
+     "credit": 1,
+     "basis": "literal",
+     "explanation": "states \"Python\""
+    }
+   ],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 3,
+     "impact": 3,
+     "ownership": 2,
+     "specificity": 4,
+     "professionalContext": 3
+    },
+    "justifications": {
+     "technicalDepth": "names Python; method: etl",
+     "impact": "states a measured result",
+     "ownership": "implemented personally (as written)"
+    },
+    "score": 0.738,
+    "basis": "heuristic",
+    "unknowns": []
+   },
+   "writingQuality": {
+    "score": 92,
+    "dims": {
+     "technicalClarity": 80,
+     "informationDensity": 95.78947368421053,
+     "outcomeCommunication": 95,
+     "readability": 95,
+     "roleEmphasis": 95,
+     "language": 100
+    },
+    "flags": [],
+    "band": "strong"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: individual vs team share unspecified"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c29-e4d6874fde",
+    "c4-842c6268d7"
+   ],
+   "provenance": {
+    "origin": "master",
+    "provider": null,
+    "model": null,
+    "effort": null,
+    "promptVersion": null,
+    "bankKey": "7199f1c0f4cdd1a9fd5dd204"
+   },
+   "domainRelevance": 1
+  },
+  {
+   "id": "c29-e4d6874fde",
+   "experienceId": "22222222-0000-0000-0000-000000000002",
+   "accomplishmentGroupId": "m12-be-6",
+   "sourceEvidenceIds": [
+    "m12-be-6"
+   ],
+   "archetype": "testing",
+   "variant": "compact",
+   "text": "Wrote a Python ETL job that validated and loaded 2 million daily meter readings",
+   "preservedFactIds": [
+    "m12-be-6#core",
+    "m12-be-6#metric:2million",
+    "m12-be-6#tech:python"
+   ],
+   "omittedFactIds": [],
+   "requirementMatches": [
+    {
+     "requirementId": "R1",
+     "relationship": "direct",
+     "proficiency": "substantial",
+     "credit": 1,
+     "basis": "literal",
+     "explanation": "states \"Python\""
+    }
+   ],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 3,
+     "impact": 3,
+     "ownership": 2,
+     "specificity": 4,
+     "professionalContext": 3
+    },
+    "justifications": {
+     "technicalDepth": "names Python; method: etl",
+     "impact": "states a measured result",
+     "ownership": "implemented personally (as written)"
+    },
+    "score": 0.738,
+    "basis": "heuristic",
+    "unknowns": []
+   },
+   "writingQuality": {
+    "score": 93,
+    "dims": {
+     "technicalClarity": 80,
+     "informationDensity": 100,
+     "outcomeCommunication": 95,
+     "readability": 95,
+     "roleEmphasis": 95,
+     "language": 100
+    },
+    "flags": [],
+    "band": "strong"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: individual vs team share unspecified"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c28-ca67742b0c",
+    "c4-842c6268d7"
+   ],
+   "provenance": {
+    "origin": "derived",
+    "provider": null,
+    "model": null,
+    "effort": null,
+    "promptVersion": null,
+    "bankKey": "7199f1c0f4cdd1a9fd5dd204"
+   },
+   "domainRelevance": 1
+  },
+  {
+   "id": "c30-6793fe8d24",
+   "experienceId": "22222222-0000-0000-0000-000000000002",
+   "accomplishmentGroupId": "m12-be-3",
+   "sourceEvidenceIds": [
+    "m12-be-3"
+   ],
+   "archetype": "testing",
+   "variant": "standard",
+   "text": "Containerized 4 services with Docker and added GitHub Actions pipelines running unit and integration tests on every pull request",
+   "preservedFactIds": [
+    "m12-be-3#core",
+    "m12-be-3#metric:4",
+    "m12-be-3#tech:docker",
+    "m12-be-3#tech:github actions"
+   ],
+   "omittedFactIds": [],
+   "requirementMatches": [
+    {
+     "requirementId": "R3",
+     "relationship": "direct",
+     "proficiency": "practical",
+     "credit": 1,
+     "basis": "literal",
+     "explanation": "states \"Docker\""
+    },
+    {
+     "requirementId": "R12",
+     "relationship": "contextual",
+     "proficiency": "practical",
+     "credit": 0.8,
+     "basis": "ai_validated",
+     "explanation": "model judged contextual; text retains the source substance"
+    },
+    {
+     "requirementId": "R13",
+     "relationship": "contextual",
+     "proficiency": "practical",
+     "credit": 0.8,
+     "basis": "ai_validated",
+     "explanation": "model judged contextual; text retains the source substance"
+    }
+   ],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 2,
+     "impact": 3,
+     "ownership": 2,
+     "specificity": 3,
+     "professionalContext": 3
+    },
+    "justifications": {
+     "technicalDepth": "names Docker, GitHub Actions",
+     "impact": "states a measured result",
+     "ownership": "implemented personally (as written)"
+    },
+    "score": 0.625,
+    "basis": "heuristic",
+    "unknowns": []
+   },
+   "writingQuality": {
+    "score": 88,
+    "dims": {
+     "technicalClarity": 80,
+     "informationDensity": 82.63157894736841,
+     "outcomeCommunication": 95,
+     "readability": 95,
+     "roleEmphasis": 95,
+     "language": 100
+    },
+    "flags": [],
+    "band": "strong"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: individual vs team share unspecified"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c1-a93aaa7fac",
+    "c2-9ec53cad3e"
+   ],
+   "provenance": {
+    "origin": "master",
+    "provider": null,
+    "model": null,
+    "effort": null,
+    "promptVersion": null,
+    "bankKey": "7199f1c0f4cdd1a9fd5dd204"
+   },
+   "domainRelevance": 1
+  },
+  {
+   "id": "c31-6b7bb7fa26",
+   "experienceId": "22222222-0000-0000-0000-000000000004",
+   "accomplishmentGroupId": "m12-rk-3",
+   "sourceEvidenceIds": [
+    "m12-rk-3"
+   ],
+   "archetype": "data",
+   "variant": "standard",
+   "text": "Built a LoRa telemetry link and Python ground-station decoder that streamed altitude and state data at 10 Hz during launches",
+   "preservedFactIds": [
+    "m12-rk-3#core",
+    "m12-rk-3#metric:10hz",
+    "m12-rk-3#tech:python",
+    "m12-rk-3#tech:lora"
+   ],
+   "omittedFactIds": [],
+   "requirementMatches": [
+    {
+     "requirementId": "R1",
+     "relationship": "direct",
+     "proficiency": "practical",
+     "credit": 1,
+     "basis": "literal",
+     "explanation": "states \"Python\""
+    }
+   ],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 2,
+     "impact": 3,
+     "ownership": 2,
+     "specificity": 4,
+     "professionalContext": 1
+    },
+    "justifications": {
+     "technicalDepth": "names Python, LoRa",
+     "impact": "states a measured result",
+     "ownership": "implemented personally (as written)"
+    },
+    "score": 0.613,
+    "basis": "heuristic",
+    "unknowns": []
+   },
+   "writingQuality": {
+    "score": 88,
+    "dims": {
+     "technicalClarity": 80,
+     "informationDensity": 80,
+     "outcomeCommunication": 95,
+     "readability": 95,
+     "roleEmphasis": 95,
+     "language": 100
+    },
+    "flags": [],
+    "band": "strong"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: individual vs team share unspecified"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c17-b1b89805f1"
+   ],
+   "provenance": {
+    "origin": "master",
+    "provider": null,
+    "model": null,
+    "effort": null,
+    "promptVersion": null,
+    "bankKey": "7199f1c0f4cdd1a9fd5dd204"
+   },
+   "domainRelevance": 1
+  },
+  {
+   "id": "c32-31ac8123ca",
+   "experienceId": "22222222-0000-0000-0000-000000000008",
+   "accomplishmentGroupId": "m12-kv-1",
+   "sourceEvidenceIds": [
+    "m12-kv-1"
+   ],
+   "archetype": "testing",
+   "variant": "standard",
+   "text": "Implemented Raft leader election and log replication in Go with gRPC, passing the course's partition and crash tests",
+   "preservedFactIds": [
+    "m12-kv-1#core",
+    "m12-kv-1#tech:go",
+    "m12-kv-1#tech:grpc"
+   ],
+   "omittedFactIds": [],
+   "requirementMatches": [
+    {
+     "requirementId": "R1",
+     "relationship": "direct",
+     "proficiency": "substantial",
+     "credit": 1,
+     "basis": "literal",
+     "explanation": "states \"Go\""
+    }
+   ],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 3,
+     "impact": 2,
+     "ownership": 2,
+     "specificity": 2,
+     "professionalContext": 2
+    },
+    "justifications": {
+     "technicalDepth": "names Go, gRPC; method: raft, replication",
+     "impact": "activity without a stated result",
+     "ownership": "implemented personally (as written)"
+    },
+    "score": 0.575,
+    "basis": "heuristic",
+    "unknowns": [
+     "no measured outcome recorded"
+    ]
+   },
+   "writingQuality": {
+    "score": 91,
+    "dims": {
+     "technicalClarity": 100,
+     "informationDensity": 99.44444444444444,
+     "outcomeCommunication": 60,
+     "readability": 95,
+     "roleEmphasis": 95,
+     "language": 100
+    },
+    "flags": [],
+    "band": "strong"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: no measured outcome recorded"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c13-f823ff452d",
+    "c33-7f6e6997bc",
+    "c7-b9bc4d10cd"
+   ],
+   "provenance": {
+    "origin": "master",
+    "provider": null,
+    "model": null,
+    "effort": null,
+    "promptVersion": null,
+    "bankKey": "7199f1c0f4cdd1a9fd5dd204"
+   },
+   "domainRelevance": 0.5
+  },
+  {
+   "id": "c33-7f6e6997bc",
+   "experienceId": "22222222-0000-0000-0000-000000000008",
+   "accomplishmentGroupId": "m12-kv-1",
+   "sourceEvidenceIds": [
+    "m12-kv-1"
+   ],
+   "archetype": "algorithm",
+   "variant": "compact",
+   "text": "Implemented Raft leader election and log replication in Go with gRPC",
+   "preservedFactIds": [
+    "m12-kv-1#core",
+    "m12-kv-1#tech:go",
+    "m12-kv-1#tech:grpc"
+   ],
+   "omittedFactIds": [],
+   "requirementMatches": [
+    {
+     "requirementId": "R1",
+     "relationship": "direct",
+     "proficiency": "substantial",
+     "credit": 1,
+     "basis": "literal",
+     "explanation": "states \"Go\""
+    }
+   ],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 3,
+     "impact": 1,
+     "ownership": 2,
+     "specificity": 2,
+     "professionalContext": 1
+    },
+    "justifications": {
+     "technicalDepth": "names Go, gRPC; method: raft, replication",
+     "impact": "activity without a stated result",
+     "ownership": "implemented personally (as written)"
+    },
+    "score": 0.488,
+    "basis": "heuristic",
+    "unknowns": [
+     "no measured outcome recorded"
+    ]
+   },
+   "writingQuality": {
+    "score": 86,
+    "dims": {
+     "technicalClarity": 100,
+     "informationDensity": 100,
+     "outcomeCommunication": 35,
+     "readability": 95,
+     "roleEmphasis": 95,
+     "language": 100
+    },
+    "flags": [],
+    "band": "strong"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: no measured outcome recorded"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c13-f823ff452d",
+    "c32-31ac8123ca",
+    "c7-b9bc4d10cd"
+   ],
+   "provenance": {
+    "origin": "derived",
+    "provider": null,
+    "model": null,
+    "effort": null,
+    "promptVersion": null,
+    "bankKey": "7199f1c0f4cdd1a9fd5dd204"
+   },
+   "domainRelevance": 0.5
+  },
+  {
+   "id": "c34-9fa667265f",
+   "experienceId": "22222222-0000-0000-0000-000000000002",
+   "accomplishmentGroupId": "m12-be-1",
+   "sourceEvidenceIds": [
+    "m12-be-1"
+   ],
+   "archetype": "data",
+   "variant": "standard",
+   "text": "Built FastAPI services exposing meter-reading data from PostgreSQL, with pagination and role-based access for 3 customer portals",
+   "preservedFactIds": [
+    "m12-be-1#core",
+    "m12-be-1#metric:3",
+    "m12-be-1#tech:fastapi",
+    "m12-be-1#tech:postgresql"
+   ],
+   "omittedFactIds": [],
+   "requirementMatches": [
+    {
+     "requirementId": "R1",
+     "relationship": "contextual",
+     "proficiency": "practical",
+     "credit": 0.8,
+     "basis": "taxonomy",
+     "explanation": "names a technology that satisfies the requirement (taxonomy)"
+    },
+    {
+     "requirementId": "R2",
+     "relationship": "direct",
+     "proficiency": "practical",
+     "credit": 1,
+     "basis": "literal",
+     "explanation": "states \"PostgreSQL\""
+    },
+    {
+     "requirementId": "R9",
+     "relationship": "contextual",
+     "proficiency": "practical",
+     "credit": 0.8,
+     "basis": "ai_validated",
+     "explanation": "model judged contextual; text retains the source substance"
+    }
+   ],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 2,
+     "impact": 2,
+     "ownership": 2,
+     "specificity": 3,
+     "professionalContext": 3
+    },
+    "justifications": {
+     "technicalDepth": "names FastAPI, PostgreSQL",
+     "impact": "activity without a stated result",
+     "ownership": "implemented personally (as written)"
+    },
+    "score": 0.563,
+    "basis": "heuristic",
+    "unknowns": [
+     "no measured outcome recorded"
+    ]
+   },
+   "writingQuality": {
+    "score": 77,
+    "dims": {
+     "technicalClarity": 80,
+     "informationDensity": 74.11764705882354,
+     "outcomeCommunication": 60,
+     "readability": 95,
+     "roleEmphasis": 75,
+     "language": 100
+    },
+    "flags": [],
+    "band": "inspect"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: individual vs team share unspecified"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c0-7a65d936d9",
+    "c35-730a63c9a5"
+   ],
+   "provenance": {
+    "origin": "master",
+    "provider": null,
+    "model": null,
+    "effort": null,
+    "promptVersion": null,
+    "bankKey": "7199f1c0f4cdd1a9fd5dd204"
+   },
+   "domainRelevance": 1
+  },
+  {
+   "id": "c35-730a63c9a5",
+   "experienceId": "22222222-0000-0000-0000-000000000002",
+   "accomplishmentGroupId": "m12-be-1",
+   "sourceEvidenceIds": [
+    "m12-be-1"
+   ],
+   "archetype": "data",
+   "variant": "compact",
+   "text": "Built FastAPI services exposing meter-reading data from PostgreSQL",
+   "preservedFactIds": [
+    "m12-be-1#core",
+    "m12-be-1#tech:fastapi",
+    "m12-be-1#tech:postgresql"
+   ],
+   "omittedFactIds": [
+    "m12-be-1#metric:3"
+   ],
+   "requirementMatches": [
+    {
+     "requirementId": "R1",
+     "relationship": "contextual",
+     "proficiency": "practical",
+     "credit": 0.8,
+     "basis": "taxonomy",
+     "explanation": "names a technology that satisfies the requirement (taxonomy)"
+    },
+    {
+     "requirementId": "R2",
+     "relationship": "direct",
+     "proficiency": "practical",
+     "credit": 1,
+     "basis": "literal",
+     "explanation": "states \"PostgreSQL\""
+    }
+   ],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 2,
+     "impact": 2,
+     "ownership": 2,
+     "specificity": 2,
+     "professionalContext": 2
+    },
+    "justifications": {
+     "technicalDepth": "names FastAPI, PostgreSQL",
+     "impact": "activity without a stated result",
+     "ownership": "implemented personally (as written)"
+    },
+    "score": 0.5,
+    "basis": "heuristic",
+    "unknowns": [
+     "no measured outcome recorded"
+    ]
+   },
+   "writingQuality": {
+    "score": 76,
+    "dims": {
+     "technicalClarity": 80,
+     "informationDensity": 80,
+     "outcomeCommunication": 60,
+     "readability": 75,
+     "roleEmphasis": 75,
+     "language": 100
+    },
+    "flags": [],
+    "band": "inspect"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: individual vs team share unspecified"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c0-7a65d936d9",
+    "c34-9fa667265f"
+   ],
+   "provenance": {
+    "origin": "derived",
+    "provider": null,
+    "model": null,
+    "effort": null,
+    "promptVersion": null,
+    "bankKey": "7199f1c0f4cdd1a9fd5dd204"
+   },
+   "domainRelevance": 1
+  },
+  {
+   "id": "c36-00da20862a",
+   "experienceId": "22222222-0000-0000-0000-000000000001",
+   "accomplishmentGroupId": "m12-fw-3",
+   "sourceEvidenceIds": [
+    "m12-fw-3"
+   ],
+   "archetype": "testing",
+   "variant": "standard",
+   "text": "Built a pytest-driven hardware-in-the-loop rig that flashed builds and replayed recorded CAN traffic, catching 6 regressions before release",
+   "preservedFactIds": [
+    "m12-fw-3#core",
+    "m12-fw-3#metric:6",
+    "m12-fw-3#tech:can",
+    "m12-fw-3#tech:pytest",
+    "m12-fw-3#tech:hardware-in-the-loop",
+    "m12-fw-3#tech:can traffic"
+   ],
+   "omittedFactIds": [],
+   "requirementMatches": [
+    {
+     "requirementId": "R1",
+     "relationship": "contextual",
+     "proficiency": "practical",
+     "credit": 0.8,
+     "basis": "taxonomy",
+     "explanation": "names a technology that satisfies the requirement (taxonomy)"
+    },
+    {
+     "requirementId": "R13",
+     "relationship": "contextual",
+     "proficiency": "practical",
+     "credit": 0.8,
+     "basis": "ai_validated",
+     "explanation": "model judged contextual; text retains the source substance"
+    }
+   ],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 2,
+     "impact": 3,
+     "ownership": 2,
+     "specificity": 4,
+     "professionalContext": 3
+    },
+    "justifications": {
+     "technicalDepth": "names C, CAN, pytest",
+     "impact": "states a measured result",
+     "ownership": "implemented personally (as written)"
+    },
+    "score": 0.663,
+    "basis": "heuristic",
+    "unknowns": []
+   },
+   "writingQuality": {
+    "score": 93,
+    "dims": {
+     "technicalClarity": 100,
+     "informationDensity": 99.44444444444444,
+     "outcomeCommunication": 95,
+     "readability": 95,
+     "roleEmphasis": 50,
+     "language": 100
+    },
+    "flags": [],
+    "band": "strong"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: individual vs team share unspecified"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c37-c84f459481",
+    "c9-7ea7143cb8"
+   ],
+   "provenance": {
+    "origin": "master",
+    "provider": null,
+    "model": null,
+    "effort": null,
+    "promptVersion": null,
+    "bankKey": "7199f1c0f4cdd1a9fd5dd204"
+   },
+   "domainRelevance": 0.5
+  },
+  {
+   "id": "c37-c84f459481",
+   "experienceId": "22222222-0000-0000-0000-000000000001",
+   "accomplishmentGroupId": "m12-fw-3",
+   "sourceEvidenceIds": [
+    "m12-fw-3"
+   ],
+   "archetype": "testing",
+   "variant": "compact",
+   "text": "Built a pytest-driven hardware-in-the-loop rig that flashed builds and replayed recorded CAN traffic",
+   "preservedFactIds": [
+    "m12-fw-3#core",
+    "m12-fw-3#tech:can",
+    "m12-fw-3#tech:pytest",
+    "m12-fw-3#tech:hardware-in-the-loop",
+    "m12-fw-3#tech:can traffic"
+   ],
+   "omittedFactIds": [
+    "m12-fw-3#metric:6"
+   ],
+   "requirementMatches": [
+    {
+     "requirementId": "R1",
+     "relationship": "contextual",
+     "proficiency": "practical",
+     "credit": 0.8,
+     "basis": "taxonomy",
+     "explanation": "names a technology that satisfies the requirement (taxonomy)"
+    },
+    {
+     "requirementId": "R13",
+     "relationship": "contextual",
+     "proficiency": "practical",
+     "credit": 0.8,
+     "basis": "ai_validated",
+     "explanation": "model judged contextual; text retains the source substance"
+    }
+   ],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 2,
+     "impact": 1,
+     "ownership": 2,
+     "specificity": 3,
+     "professionalContext": 3
+    },
+    "justifications": {
+     "technicalDepth": "names C, CAN, pytest",
+     "impact": "activity without a stated result",
+     "ownership": "implemented personally (as written)"
+    },
+    "score": 0.5,
+    "basis": "heuristic",
+    "unknowns": [
+     "no measured outcome recorded"
+    ]
+   },
+   "writingQuality": {
+    "score": 78,
+    "dims": {
+     "technicalClarity": 100,
+     "informationDensity": 87.69230769230768,
+     "outcomeCommunication": 35,
+     "readability": 95,
+     "roleEmphasis": 50,
+     "language": 100
+    },
+    "flags": [],
+    "band": "inspect"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: individual vs team share unspecified"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c36-00da20862a",
+    "c9-7ea7143cb8"
+   ],
+   "provenance": {
+    "origin": "derived",
+    "provider": null,
+    "model": null,
+    "effort": null,
+    "promptVersion": null,
+    "bankKey": "7199f1c0f4cdd1a9fd5dd204"
+   },
+   "domainRelevance": 0.5
+  },
+  {
+   "id": "c38-89938d3b80",
+   "experienceId": "22222222-0000-0000-0000-000000000005",
+   "accomplishmentGroupId": "m12-wd-2",
+   "sourceEvidenceIds": [
+    "m12-wd-2"
+   ],
+   "archetype": "testing",
+   "variant": "standard",
+   "text": "Wrote a Node.js ingestion API storing parsed logs in PostgreSQL, with integration tests in Jest",
+   "preservedFactIds": [
+    "m12-wd-2#core",
+    "m12-wd-2#tech:node.js",
+    "m12-wd-2#tech:postgresql"
+   ],
+   "omittedFactIds": [],
+   "requirementMatches": [
+    {
+     "requirementId": "R2",
+     "relationship": "direct",
+     "proficiency": "substantial",
+     "credit": 1,
+     "basis": "literal",
+     "explanation": "states \"PostgreSQL\""
+    },
+    {
+     "requirementId": "R10",
+     "relationship": "transferable",
+     "proficiency": "substantial",
+     "credit": 0.35,
+     "basis": "ai_validated",
+     "explanation": "model judged transferable; text retains the source substance"
+    },
+    {
+     "requirementId": "R13",
+     "relationship": "contextual",
+     "proficiency": "substantial",
+     "credit": 0.8,
+     "basis": "ai_validated",
+     "explanation": "model judged contextual; text retains the source substance"
+    }
+   ],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 3,
+     "impact": 1,
+     "ownership": 2,
+     "specificity": 2,
+     "professionalContext": 2
+    },
+    "justifications": {
+     "technicalDepth": "names Node.js, PostgreSQL; method: api",
+     "impact": "activity without a stated result",
+     "ownership": "implemented personally (as written)"
+    },
+    "score": 0.513,
+    "basis": "heuristic",
+    "unknowns": [
+     "no measured outcome recorded"
+    ]
+   },
+   "writingQuality": {
+    "score": 79,
+    "dims": {
+     "technicalClarity": 100,
+     "informationDensity": 80,
+     "outcomeCommunication": 35,
+     "readability": 95,
+     "roleEmphasis": 75,
+     "language": 100
+    },
+    "flags": [],
+    "band": "inspect"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: no measured outcome recorded"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c39-898ccbc4bb",
+    "c8-d53aa8a94f"
+   ],
+   "provenance": {
+    "origin": "master",
+    "provider": null,
+    "model": null,
+    "effort": null,
+    "promptVersion": null,
+    "bankKey": "7199f1c0f4cdd1a9fd5dd204"
+   },
+   "domainRelevance": 1
+  },
+  {
+   "id": "c39-898ccbc4bb",
+   "experienceId": "22222222-0000-0000-0000-000000000005",
+   "accomplishmentGroupId": "m12-wd-2",
+   "sourceEvidenceIds": [
+    "m12-wd-2"
+   ],
+   "archetype": "feature",
+   "variant": "compact",
+   "text": "Wrote a Node.js ingestion API storing parsed logs in PostgreSQL",
+   "preservedFactIds": [
+    "m12-wd-2#core",
+    "m12-wd-2#tech:node.js",
+    "m12-wd-2#tech:postgresql"
+   ],
+   "omittedFactIds": [],
+   "requirementMatches": [
+    {
+     "requirementId": "R2",
+     "relationship": "direct",
+     "proficiency": "substantial",
+     "credit": 1,
+     "basis": "literal",
+     "explanation": "states \"PostgreSQL\""
+    },
+    {
+     "requirementId": "R10",
+     "relationship": "transferable",
+     "proficiency": "substantial",
+     "credit": 0.35,
+     "basis": "ai_validated",
+     "explanation": "model judged transferable; text retains the source substance"
+    },
+    {
+     "requirementId": "R13",
+     "relationship": "contextual",
+     "proficiency": "substantial",
+     "credit": 0.8,
+     "basis": "ai_validated",
+     "explanation": "model judged contextual; text retains the source substance"
+    }
+   ],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 3,
+     "impact": 1,
+     "ownership": 2,
+     "specificity": 2,
+     "professionalContext": 1
+    },
+    "justifications": {
+     "technicalDepth": "names Node.js, PostgreSQL; method: api",
+     "impact": "activity without a stated result",
+     "ownership": "implemented personally (as written)"
+    },
+    "score": 0.488,
+    "basis": "heuristic",
+    "unknowns": [
+     "no measured outcome recorded"
+    ]
+   },
+   "writingQuality": {
+    "score": 84,
+    "dims": {
+     "technicalClarity": 100,
+     "informationDensity": 100,
+     "outcomeCommunication": 35,
+     "readability": 95,
+     "roleEmphasis": 75,
+     "language": 100
+    },
+    "flags": [],
+    "band": "inspect"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: no measured outcome recorded"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c38-89938d3b80",
+    "c8-d53aa8a94f"
+   ],
+   "provenance": {
+    "origin": "derived",
+    "provider": null,
+    "model": null,
+    "effort": null,
+    "promptVersion": null,
+    "bankKey": "7199f1c0f4cdd1a9fd5dd204"
+   },
+   "domainRelevance": 1
+  },
+  {
+   "id": "c40-24e2e4add5",
+   "experienceId": "22222222-0000-0000-0000-000000000001",
+   "accomplishmentGroupId": "m12-fw-6",
+   "sourceEvidenceIds": [
+    "m12-fw-6"
+   ],
+   "archetype": "leadership",
+   "variant": "standard",
+   "text": "Reviewed 40+ merge requests and added static analysis (cppcheck) to the team's GitLab CI pipeline",
+   "preservedFactIds": [
+    "m12-fw-6#core",
+    "m12-fw-6#metric:40"
+   ],
+   "omittedFactIds": [],
+   "requirementMatches": [
+    {
+     "requirementId": "R4",
+     "relationship": "contextual",
+     "proficiency": "substantial",
+     "credit": 0.8,
+     "basis": "ai_validated",
+     "explanation": "model judged contextual; text retains the source substance"
+    },
+    {
+     "requirementId": "R14",
+     "relationship": "contextual",
+     "proficiency": "substantial",
+     "credit": 0.8,
+     "basis": "ai_validated",
+     "explanation": "model judged contextual; text retains the source substance"
+    }
+   ],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 3,
+     "impact": 1,
+     "ownership": 2,
+     "specificity": 3,
+     "professionalContext": 4
+    },
+    "justifications": {
+     "technicalDepth": "names C, Git; method: pipeline",
+     "impact": "activity without a stated result",
+     "ownership": "implemented personally (as written)"
+    },
+    "score": 0.6,
+    "basis": "heuristic",
+    "unknowns": [
+     "no measured outcome recorded"
+    ]
+   },
+   "writingQuality": {
+    "score": 83,
+    "dims": {
+     "technicalClarity": 100,
+     "informationDensity": 96.66666666666666,
+     "outcomeCommunication": 35,
+     "readability": 95,
+     "roleEmphasis": 75,
+     "language": 100
+    },
+    "flags": [],
+    "band": "inspect"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: individual vs team share unspecified"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c10-7f73c27a4e"
+   ],
+   "provenance": {
+    "origin": "master",
+    "provider": null,
+    "model": null,
+    "effort": null,
+    "promptVersion": null,
+    "bankKey": "7199f1c0f4cdd1a9fd5dd204"
+   },
+   "domainRelevance": 0.5
+  },
+  {
+   "id": "c41-8bfdb6602e",
+   "experienceId": "22222222-0000-0000-0000-000000000002",
+   "accomplishmentGroupId": "m12-be-5",
+   "sourceEvidenceIds": [
+    "m12-be-5"
+   ],
+   "archetype": "performance",
+   "variant": "standard",
+   "text": "Added Redis caching for repeated tariff lookups, reducing database reads on that endpoint by roughly 70%",
+   "preservedFactIds": [
+    "m12-be-5#core",
+    "m12-be-5#metric:70%",
+    "m12-be-5#tech:redis"
+   ],
+   "omittedFactIds": [],
+   "requirementMatches": [
+    {
+     "requirementId": "R7",
+     "relationship": "direct",
+     "proficiency": "substantial",
+     "credit": 1,
+     "basis": "literal",
+     "explanation": "states \"Redis\""
+    },
+    {
+     "requirementId": "R11",
+     "relationship": "contextual",
+     "proficiency": "substantial",
+     "credit": 0.8,
+     "basis": "ai_validated",
+     "explanation": "model judged contextual; text retains the source substance"
+    }
+   ],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 3,
+     "impact": 4,
+     "ownership": 2,
+     "specificity": 4,
+     "professionalContext": 2
+    },
+    "justifications": {
+     "technicalDepth": "names Redis; method: caching",
+     "impact": "states a measured result",
+     "ownership": "implemented personally (as written)"
+    },
+    "score": 0.775,
+    "basis": "heuristic",
+    "unknowns": []
+   },
+   "writingQuality": {
+    "score": 93,
+    "dims": {
+     "technicalClarity": 80,
+     "informationDensity": 100,
+     "outcomeCommunication": 95,
+     "readability": 95,
+     "roleEmphasis": 95,
+     "language": 100
+    },
+    "flags": [],
+    "band": "strong"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: individual vs team share unspecified"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c3-6fa291ba3e"
+   ],
+   "provenance": {
+    "origin": "master",
+    "provider": null,
+    "model": null,
+    "effort": null,
+    "promptVersion": null,
+    "bankKey": "7199f1c0f4cdd1a9fd5dd204"
+   },
+   "domainRelevance": 1
+  },
+  {
+   "id": "c42-58fffd6089",
+   "experienceId": "22222222-0000-0000-0000-000000000006",
+   "accomplishmentGroupId": "m12-ml-2",
+   "sourceEvidenceIds": [
+    "m12-ml-2"
+   ],
+   "archetype": "data",
+   "variant": "standard",
+   "text": "Built the pandas feature pipeline and SQL extraction queries, and tracked experiments in reproducible notebooks",
+   "preservedFactIds": [
+    "m12-ml-2#core",
+    "m12-ml-2#tech:pandas",
+    "m12-ml-2#tech:sql"
+   ],
+   "omittedFactIds": [],
+   "requirementMatches": [
+    {
+     "requirementId": "R1",
+     "relationship": "contextual",
+     "proficiency": "substantial",
+     "credit": 0.8,
+     "basis": "taxonomy",
+     "explanation": "names a technology that satisfies the requirement (taxonomy)"
+    },
+    {
+     "requirementId": "R2",
+     "relationship": "contextual",
+     "proficiency": "substantial",
+     "credit": 0.8,
+     "basis": "taxonomy",
+     "explanation": "names a technology that satisfies the requirement (taxonomy)"
+    }
+   ],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 3,
+     "impact": 1,
+     "ownership": 2,
+     "specificity": 2,
+     "professionalContext": 2
+    },
+    "justifications": {
+     "technicalDepth": "names pandas, SQL; method: feature pipeline",
+     "impact": "activity without a stated result",
+     "ownership": "implemented personally (as written)"
+    },
+    "score": 0.513,
+    "basis": "heuristic",
+    "unknowns": [
+     "no measured outcome recorded"
+    ]
+   },
+   "writingQuality": {
+    "score": 76,
+    "dims": {
+     "technicalClarity": 100,
+     "informationDensity": 80,
+     "outcomeCommunication": 35,
+     "readability": 95,
+     "roleEmphasis": 50,
+     "language": 100
+    },
+    "flags": [],
+    "band": "inspect"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: no measured outcome recorded",
+     "unknown: individual vs team share unspecified"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c18-d2ae976672",
+    "c43-2bad3f1761"
+   ],
+   "provenance": {
+    "origin": "master",
+    "provider": null,
+    "model": null,
+    "effort": null,
+    "promptVersion": null,
+    "bankKey": "7199f1c0f4cdd1a9fd5dd204"
+   },
+   "domainRelevance": 1
+  },
+  {
+   "id": "c43-2bad3f1761",
+   "experienceId": "22222222-0000-0000-0000-000000000006",
+   "accomplishmentGroupId": "m12-ml-2",
+   "sourceEvidenceIds": [
+    "m12-ml-2"
+   ],
+   "archetype": "data",
+   "variant": "compact",
+   "text": "Built the pandas feature pipeline and SQL extraction queries",
+   "preservedFactIds": [
+    "m12-ml-2#core",
+    "m12-ml-2#tech:pandas",
+    "m12-ml-2#tech:sql"
+   ],
+   "omittedFactIds": [],
+   "requirementMatches": [
+    {
+     "requirementId": "R1",
+     "relationship": "contextual",
+     "proficiency": "substantial",
+     "credit": 0.8,
+     "basis": "taxonomy",
+     "explanation": "names a technology that satisfies the requirement (taxonomy)"
+    },
+    {
+     "requirementId": "R2",
+     "relationship": "contextual",
+     "proficiency": "substantial",
+     "credit": 0.8,
+     "basis": "taxonomy",
+     "explanation": "names a technology that satisfies the requirement (taxonomy)"
+    }
+   ],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 3,
+     "impact": 1,
+     "ownership": 2,
+     "specificity": 2,
+     "professionalContext": 2
+    },
+    "justifications": {
+     "technicalDepth": "names pandas, SQL; method: feature pipeline",
+     "impact": "activity without a stated result",
+     "ownership": "implemented personally (as written)"
+    },
+    "score": 0.513,
+    "basis": "heuristic",
+    "unknowns": [
+     "no measured outcome recorded"
+    ]
+   },
+   "writingQuality": {
+    "score": 78,
+    "dims": {
+     "technicalClarity": 100,
+     "informationDensity": 100,
+     "outcomeCommunication": 35,
+     "readability": 75,
+     "roleEmphasis": 50,
+     "language": 100
+    },
+    "flags": [],
+    "band": "inspect"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: no measured outcome recorded",
+     "unknown: individual vs team share unspecified"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c18-d2ae976672",
+    "c42-58fffd6089"
+   ],
+   "provenance": {
+    "origin": "derived",
+    "provider": null,
+    "model": null,
+    "effort": null,
+    "promptVersion": null,
+    "bankKey": "7199f1c0f4cdd1a9fd5dd204"
+   },
+   "domainRelevance": 1
+  },
+  {
+   "id": "c44-327ec360dc",
+   "experienceId": "22222222-0000-0000-0000-000000000002",
+   "accomplishmentGroupId": "m12-be-2",
+   "sourceEvidenceIds": [
+    "m12-be-2"
+   ],
+   "archetype": "performance",
+   "variant": "standard",
+   "text": "Rewrote slow reporting queries with composite indexes and materialized views, cutting the p95 dashboard load time from 4.2 s to 0.9 s",
+   "preservedFactIds": [
+    "m12-be-2#core",
+    "m12-be-2#metric:4.2s",
+    "m12-be-2#metric:0.9s"
+   ],
+   "omittedFactIds": [
+    "m12-be-2#metric:95"
+   ],
+   "requirementMatches": [
+    {
+     "requirementId": "R10",
+     "relationship": "transferable",
+     "proficiency": "substantial",
+     "credit": 0.35,
+     "basis": "ai_validated",
+     "explanation": "model judged transferable; text retains the source substance"
+    },
+    {
+     "requirementId": "R11",
+     "relationship": "contextual",
+     "proficiency": "substantial",
+     "credit": 0.8,
+     "basis": "ai_validated",
+     "explanation": "model judged contextual; text retains the source substance"
+    }
+   ],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 3,
+     "impact": 4,
+     "ownership": 2,
+     "specificity": 4,
+     "professionalContext": 2
+    },
+    "justifications": {
+     "technicalDepth": "method: indexes, materialized",
+     "impact": "states a measured result",
+     "ownership": "implemented personally (as written)"
+    },
+    "score": 0.775,
+    "basis": "heuristic",
+    "unknowns": []
+   },
+   "writingQuality": {
+    "score": 85,
+    "dims": {
+     "technicalClarity": 80,
+     "informationDensity": 86.81818181818181,
+     "outcomeCommunication": 95,
+     "readability": 95,
+     "roleEmphasis": 50,
+     "language": 100
+    },
+    "flags": [],
+    "band": "strong"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: individual vs team share unspecified",
+     "unknown: implementation status not recorded"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c45-b865e002e4",
+    "c6-2c4a1b17bf"
+   ],
+   "provenance": {
+    "origin": "master",
+    "provider": null,
+    "model": null,
+    "effort": null,
+    "promptVersion": null,
+    "bankKey": "7199f1c0f4cdd1a9fd5dd204"
+   },
+   "domainRelevance": 0.5
+  },
+  {
+   "id": "c45-b865e002e4",
+   "experienceId": "22222222-0000-0000-0000-000000000002",
+   "accomplishmentGroupId": "m12-be-2",
+   "sourceEvidenceIds": [
+    "m12-be-2"
+   ],
+   "archetype": "other",
+   "variant": "compact",
+   "text": "Rewrote slow reporting queries with composite indexes and materialized views",
+   "preservedFactIds": [
+    "m12-be-2#core"
+   ],
+   "omittedFactIds": [
+    "m12-be-2#metric:95",
+    "m12-be-2#metric:4.2s",
+    "m12-be-2#metric:0.9s"
+   ],
+   "requirementMatches": [
+    {
+     "requirementId": "R10",
+     "relationship": "transferable",
+     "proficiency": "substantial",
+     "credit": 0.35,
+     "basis": "ai_validated",
+     "explanation": "model judged transferable; text retains the source substance"
+    },
+    {
+     "requirementId": "R11",
+     "relationship": "contextual",
+     "proficiency": "substantial",
+     "credit": 0.8,
+     "basis": "ai_validated",
+     "explanation": "model judged contextual; text retains the source substance"
+    }
+   ],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 3,
+     "impact": 1,
+     "ownership": 2,
+     "specificity": 2,
+     "professionalContext": 2
+    },
+    "justifications": {
+     "technicalDepth": "method: indexes, materialized",
+     "impact": "activity without a stated result",
+     "ownership": "implemented personally (as written)"
+    },
+    "score": 0.513,
+    "basis": "heuristic",
+    "unknowns": [
+     "no measured outcome recorded"
+    ]
+   },
+   "writingQuality": {
+    "score": 71,
+    "dims": {
+     "technicalClarity": 80,
+     "informationDensity": 80,
+     "outcomeCommunication": 35,
+     "readability": 95,
+     "roleEmphasis": 50,
+     "language": 100
+    },
+    "flags": [],
+    "band": "inspect"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: individual vs team share unspecified",
+     "unknown: implementation status not recorded"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c44-327ec360dc",
+    "c6-2c4a1b17bf"
+   ],
+   "provenance": {
+    "origin": "derived",
+    "provider": null,
+    "model": null,
+    "effort": null,
+    "promptVersion": null,
+    "bankKey": "7199f1c0f4cdd1a9fd5dd204"
+   },
+   "domainRelevance": 0.5
+  },
+  {
+   "id": "c46-acbe1e8dc7",
+   "experienceId": "22222222-0000-0000-0000-000000000002",
+   "accomplishmentGroupId": "m12-be-4",
+   "sourceEvidenceIds": [
+    "m12-be-4"
+   ],
+   "archetype": "infrastructure",
+   "variant": "standard",
+   "text": "Deployed the services to AWS ECS with S3-backed exports and CloudWatch alarms; wrote the on-call runbook used by the team",
+   "preservedFactIds": [
+    "m12-be-4#core",
+    "m12-be-4#tech:aws"
+   ],
+   "omittedFactIds": [
+    "m12-be-4#metric:3"
+   ],
+   "requirementMatches": [
+    {
+     "requirementId": "R6",
+     "relationship": "direct",
+     "proficiency": "practical",
+     "credit": 1,
+     "basis": "literal",
+     "explanation": "states \"AWS\""
+    },
+    {
+     "requirementId": "R12",
+     "relationship": "contextual",
+     "proficiency": "practical",
+     "credit": 0.8,
+     "basis": "ai_validated",
+     "explanation": "model judged contextual; text retains the source substance"
+    }
+   ],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 2,
+     "impact": 2,
+     "ownership": 2,
+     "specificity": 3,
+     "professionalContext": 4
+    },
+    "justifications": {
+     "technicalDepth": "names AWS",
+     "impact": "activity without a stated result",
+     "ownership": "implemented personally (as written)"
+    },
+    "score": 0.588,
+    "basis": "heuristic",
+    "unknowns": [
+     "no measured outcome recorded"
+    ]
+   },
+   "writingQuality": {
+    "score": 70,
+    "dims": {
+     "technicalClarity": 60,
+     "informationDensity": 55,
+     "outcomeCommunication": 60,
+     "readability": 95,
+     "roleEmphasis": 95,
+     "language": 100
+    },
+    "flags": [],
+    "band": "inspect"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: individual vs team share unspecified"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c47-d001492127",
+    "c5-e44c01547a"
+   ],
+   "provenance": {
+    "origin": "master",
+    "provider": null,
+    "model": null,
+    "effort": null,
+    "promptVersion": null,
+    "bankKey": "7199f1c0f4cdd1a9fd5dd204"
+   },
+   "domainRelevance": 1
+  },
+  {
+   "id": "c47-d001492127",
+   "experienceId": "22222222-0000-0000-0000-000000000002",
+   "accomplishmentGroupId": "m12-be-4",
+   "sourceEvidenceIds": [
+    "m12-be-4"
+   ],
+   "archetype": "infrastructure",
+   "variant": "compact",
+   "text": "Deployed the services to AWS ECS with S3-backed exports and CloudWatch alarms",
+   "preservedFactIds": [
+    "m12-be-4#core",
+    "m12-be-4#tech:aws"
+   ],
+   "omittedFactIds": [
+    "m12-be-4#metric:3"
+   ],
+   "requirementMatches": [
+    {
+     "requirementId": "R6",
+     "relationship": "direct",
+     "proficiency": "practical",
+     "credit": 1,
+     "basis": "literal",
+     "explanation": "states \"AWS\""
+    }
+   ],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 2,
+     "impact": 1,
+     "ownership": 2,
+     "specificity": 3,
+     "professionalContext": 3
+    },
+    "justifications": {
+     "technicalDepth": "names AWS",
+     "impact": "activity without a stated result",
+     "ownership": "implemented personally (as written)"
+    },
+    "score": 0.5,
+    "basis": "heuristic",
+    "unknowns": [
+     "no measured outcome recorded"
+    ]
+   },
+   "writingQuality": {
+    "score": 69,
+    "dims": {
+     "technicalClarity": 60,
+     "informationDensity": 71.66666666666667,
+     "outcomeCommunication": 35,
+     "readability": 95,
+     "roleEmphasis": 95,
+     "language": 100
+    },
+    "flags": [],
+    "band": "repair"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: individual vs team share unspecified"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c46-acbe1e8dc7",
+    "c5-e44c01547a"
+   ],
+   "provenance": {
+    "origin": "derived",
+    "provider": null,
+    "model": null,
+    "effort": null,
+    "promptVersion": null,
+    "bankKey": "7199f1c0f4cdd1a9fd5dd204"
+   },
+   "domainRelevance": 1
+  },
+  {
+   "id": "c48-41d20a4b53",
+   "experienceId": "22222222-0000-0000-0000-000000000003",
+   "accomplishmentGroupId": "m12-ta-1",
+   "sourceEvidenceIds": [
+    "m12-ta-1"
+   ],
+   "archetype": "leadership",
+   "variant": "standard",
+   "text": "Led weekly labs for 35 students on trees, graphs and hashing, and wrote autograder tests for 4 assignments",
+   "preservedFactIds": [
+    "m12-ta-1#core",
+    "m12-ta-1#metric:35",
+    "m12-ta-1#metric:4"
+   ],
+   "omittedFactIds": [],
+   "requirementMatches": [
+    {
+     "requirementId": "R13",
+     "relationship": "contextual",
+     "proficiency": "advanced",
+     "credit": 0.8,
+     "basis": "ai_validated",
+     "explanation": "model judged contextual; text retains the source substance"
+    }
+   ],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 1,
+     "impact": 3,
+     "ownership": 4,
+     "specificity": 2,
+     "professionalContext": 4
+    },
+    "justifications": {
+     "technicalDepth": "no named technology or method",
+     "impact": "states a measured result",
+     "ownership": "led or owned"
+    },
+    "score": 0.638,
+    "basis": "heuristic",
+    "unknowns": []
+   },
+   "writingQuality": {
+    "score": 71,
+    "dims": {
+     "technicalClarity": 40,
+     "informationDensity": 71.66666666666666,
+     "outcomeCommunication": 95,
+     "readability": 95,
+     "roleEmphasis": 50,
+     "language": 100
+    },
+    "flags": [],
+    "band": "inspect"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c23-950bfd0549",
+    "c49-6f0fe583d7"
+   ],
+   "provenance": {
+    "origin": "master",
+    "provider": null,
+    "model": null,
+    "effort": null,
+    "promptVersion": null,
+    "bankKey": "7199f1c0f4cdd1a9fd5dd204"
+   },
+   "domainRelevance": 0.5
+  },
+  {
+   "id": "c49-6f0fe583d7",
+   "experienceId": "22222222-0000-0000-0000-000000000003",
+   "accomplishmentGroupId": "m12-ta-1",
+   "sourceEvidenceIds": [
+    "m12-ta-1"
+   ],
+   "archetype": "leadership",
+   "variant": "compact",
+   "text": "Led weekly labs for 35 students on trees, graphs and hashing",
+   "preservedFactIds": [
+    "m12-ta-1#core",
+    "m12-ta-1#metric:35"
+   ],
+   "omittedFactIds": [
+    "m12-ta-1#metric:4"
+   ],
+   "requirementMatches": [
+    {
+     "requirementId": "R13",
+     "relationship": "contextual",
+     "proficiency": "advanced",
+     "credit": 0.8,
+     "basis": "ai_validated",
+     "explanation": "model judged contextual; text retains the source substance"
+    }
+   ],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 0,
+     "impact": 3,
+     "ownership": 4,
+     "specificity": 2,
+     "professionalContext": 3
+    },
+    "justifications": {
+     "technicalDepth": "no named technology or method",
+     "impact": "states a measured result",
+     "ownership": "led or owned"
+    },
+    "score": 0.538,
+    "basis": "heuristic",
+    "unknowns": []
+   },
+   "writingQuality": {
+    "score": 78,
+    "dims": {
+     "technicalClarity": 40,
+     "informationDensity": 98.18181818181817,
+     "outcomeCommunication": 95,
+     "readability": 95,
+     "roleEmphasis": 50,
+     "language": 100
+    },
+    "flags": [],
+    "band": "inspect"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c23-950bfd0549",
+    "c48-41d20a4b53"
+   ],
+   "provenance": {
+    "origin": "derived",
+    "provider": null,
+    "model": null,
+    "effort": null,
+    "promptVersion": null,
+    "bankKey": "7199f1c0f4cdd1a9fd5dd204"
+   },
+   "domainRelevance": 0.5
+  },
+  {
+   "id": "c50-9162573740",
+   "experienceId": "22222222-0000-0000-0000-000000000005",
+   "accomplishmentGroupId": "m12-wd-1",
+   "sourceEvidenceIds": [
+    "m12-wd-1"
+   ],
+   "archetype": "feature",
+   "variant": "standard",
+   "text": "Built a React and TypeScript dashboard that replays flight logs over WebSockets with synchronized charts and event markers",
+   "preservedFactIds": [
+    "m12-wd-1#core",
+    "m12-wd-1#tech:typescript",
+    "m12-wd-1#tech:react",
+    "m12-wd-1#tech:websockets"
+   ],
+   "omittedFactIds": [],
+   "requirementMatches": [
+    {
+     "requirementId": "R8",
+     "relationship": "direct",
+     "proficiency": "practical",
+     "credit": 1,
+     "basis": "literal",
+     "explanation": "states \"React\""
+    }
+   ],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 2,
+     "impact": 1,
+     "ownership": 2,
+     "specificity": 3,
+     "professionalContext": 1
+    },
+    "justifications": {
+     "technicalDepth": "names TypeScript, React, WebSockets",
+     "impact": "activity without a stated result",
+     "ownership": "implemented personally (as written)"
+    },
+    "score": 0.45,
+    "basis": "heuristic",
+    "unknowns": [
+     "no measured outcome recorded"
+    ]
+   },
+   "writingQuality": {
+    "score": 79,
+    "dims": {
+     "technicalClarity": 100,
+     "informationDensity": 71.66666666666666,
+     "outcomeCommunication": 35,
+     "readability": 95,
+     "roleEmphasis": 95,
+     "language": 100
+    },
+    "flags": [],
+    "band": "inspect"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: no measured outcome recorded"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c11-8ef444d6cc"
+   ],
+   "provenance": {
+    "origin": "master",
+    "provider": null,
+    "model": null,
+    "effort": null,
+    "promptVersion": null,
+    "bankKey": "7199f1c0f4cdd1a9fd5dd204"
+   },
+   "domainRelevance": 1
+  },
+  {
+   "id": "c51-79c52e14c4",
+   "experienceId": "22222222-0000-0000-0000-000000000001",
+   "accomplishmentGroupId": "m12-fw-2",
+   "sourceEvidenceIds": [
+    "m12-fw-2"
+   ],
+   "archetype": "testing",
+   "variant": "standard",
+   "text": "Designed a CAN message scheduler with priority queues that removed dropped frames at 1 Mbit/s bus load in bench tests",
+   "preservedFactIds": [
+    "m12-fw-2#core",
+    "m12-fw-2#metric:1mbit/s",
+    "m12-fw-2#tech:can",
+    "m12-fw-2#tech:can message"
+   ],
+   "omittedFactIds": [],
+   "requirementMatches": [
+    {
+     "requirementId": "R5",
+     "relationship": "transferable",
+     "proficiency": "substantial",
+     "credit": 0.35,
+     "basis": "ai_validated",
+     "explanation": "model judged transferable; text retains the source substance"
+    }
+   ],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 2,
+     "impact": 3,
+     "ownership": 3,
+     "specificity": 3,
+     "professionalContext": 3
+    },
+    "justifications": {
+     "technicalDepth": "names C, CAN; method: scheduler",
+     "impact": "states a measured result",
+     "ownership": "unclear"
+    },
+    "score": 0.675,
+    "basis": "heuristic",
+    "unknowns": []
+   },
+   "writingQuality": {
+    "score": 91,
+    "dims": {
+     "technicalClarity": 100,
+     "informationDensity": 92.5,
+     "outcomeCommunication": 95,
+     "readability": 95,
+     "roleEmphasis": 50,
+     "language": 100
+    },
+    "flags": [],
+    "band": "strong"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: individual vs team share unspecified"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c16-13a52de352"
+   ],
+   "provenance": {
+    "origin": "master",
+    "provider": null,
+    "model": null,
+    "effort": null,
+    "promptVersion": null,
+    "bankKey": "7199f1c0f4cdd1a9fd5dd204"
+   },
+   "domainRelevance": 1
+  },
+  {
+   "id": "c52-9d84cbf571",
+   "experienceId": "22222222-0000-0000-0000-000000000001",
+   "accomplishmentGroupId": "m12-fw-1",
+   "sourceEvidenceIds": [
+    "m12-fw-1"
+   ],
+   "archetype": "performance",
+   "variant": "standard",
+   "text": "Wrote DMA-driven SPI and I2C drivers in C for STM32F4 sensor boards under FreeRTOS, freeing about 18% of CPU time previously spent polling",
+   "preservedFactIds": [
+    "m12-fw-1#core",
+    "m12-fw-1#metric:2",
+    "m12-fw-1#metric:18%",
+    "m12-fw-1#tech:c",
+    "m12-fw-1#tech:freertos",
+    "m12-fw-1#tech:spi",
+    "m12-fw-1#tech:i2c",
+    "m12-fw-1#tech:i2c drivers"
+   ],
+   "omittedFactIds": [
+    "m12-fw-1#metric:32",
+    "m12-fw-1#metric:4"
+   ],
+   "requirementMatches": [],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 3,
+     "impact": 4,
+     "ownership": 2,
+     "specificity": 4,
+     "professionalContext": 2
+    },
+    "justifications": {
+     "technicalDepth": "names C, STM32, FreeRTOS; method: dma",
+     "impact": "states a measured result",
+     "ownership": "implemented personally (as written)"
+    },
+    "score": 0.775,
+    "basis": "heuristic",
+    "unknowns": []
+   },
+   "writingQuality": {
+    "score": 93,
+    "dims": {
+     "technicalClarity": 100,
+     "informationDensity": 100,
+     "outcomeCommunication": 95,
+     "readability": 95,
+     "roleEmphasis": 50,
+     "language": 100
+    },
+    "flags": [],
+    "band": "strong"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: individual vs team share unspecified"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c20-b439c392c5",
+    "c53-61a313aff1"
+   ],
+   "provenance": {
+    "origin": "master",
+    "provider": null,
+    "model": null,
+    "effort": null,
+    "promptVersion": null,
+    "bankKey": "7199f1c0f4cdd1a9fd5dd204"
+   },
+   "domainRelevance": 0.5
+  },
+  {
+   "id": "c53-61a313aff1",
+   "experienceId": "22222222-0000-0000-0000-000000000001",
+   "accomplishmentGroupId": "m12-fw-1",
+   "sourceEvidenceIds": [
+    "m12-fw-1"
+   ],
+   "archetype": "feature",
+   "variant": "compact",
+   "text": "Wrote DMA-driven SPI and I2C drivers in C for STM32F4 sensor boards under FreeRTOS",
+   "preservedFactIds": [
+    "m12-fw-1#core",
+    "m12-fw-1#metric:2",
+    "m12-fw-1#tech:c",
+    "m12-fw-1#tech:freertos",
+    "m12-fw-1#tech:spi",
+    "m12-fw-1#tech:i2c",
+    "m12-fw-1#tech:i2c drivers"
+   ],
+   "omittedFactIds": [
+    "m12-fw-1#metric:32",
+    "m12-fw-1#metric:4",
+    "m12-fw-1#metric:18%"
+   ],
+   "requirementMatches": [],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 3,
+     "impact": 1,
+     "ownership": 2,
+     "specificity": 3,
+     "professionalContext": 2
+    },
+    "justifications": {
+     "technicalDepth": "names C, STM32, FreeRTOS; method: dma",
+     "impact": "activity without a stated result",
+     "ownership": "implemented personally (as written)"
+    },
+    "score": 0.55,
+    "basis": "heuristic",
+    "unknowns": [
+     "no measured outcome recorded"
+    ]
+   },
+   "writingQuality": {
+    "score": 81,
+    "dims": {
+     "technicalClarity": 100,
+     "informationDensity": 100,
+     "outcomeCommunication": 35,
+     "readability": 95,
+     "roleEmphasis": 50,
+     "language": 100
+    },
+    "flags": [],
+    "band": "inspect"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: individual vs team share unspecified"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c20-b439c392c5",
+    "c52-9d84cbf571"
+   ],
+   "provenance": {
+    "origin": "derived",
+    "provider": null,
+    "model": null,
+    "effort": null,
+    "promptVersion": null,
+    "bankKey": "7199f1c0f4cdd1a9fd5dd204"
+   },
+   "domainRelevance": 0.5
+  },
+  {
+   "id": "c54-6510b1a5cc",
+   "experienceId": "22222222-0000-0000-0000-000000000001",
+   "accomplishmentGroupId": "m12-fw-4",
+   "sourceEvidenceIds": [
+    "m12-fw-4"
+   ],
+   "archetype": "performance",
+   "variant": "standard",
+   "text": "Profiled power draw with a bench supply and logic analyzer, then moved idle tasks to tickless sleep, extending logger runtime from 9 to 13 hours on the test battery",
+   "preservedFactIds": [
+    "m12-fw-4#core",
+    "m12-fw-4#metric:9",
+    "m12-fw-4#metric:13hours",
+    "m12-fw-4#tech:logic analyzer"
+   ],
+   "omittedFactIds": [],
+   "requirementMatches": [],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 3,
+     "impact": 4,
+     "ownership": 2,
+     "specificity": 4,
+     "professionalContext": 3
+    },
+    "justifications": {
+     "technicalDepth": "names C; method: profiled",
+     "impact": "states a measured result",
+     "ownership": "implemented personally (as written)"
+    },
+    "score": 0.8,
+    "basis": "heuristic",
+    "unknowns": []
+   },
+   "writingQuality": {
+    "score": 82,
+    "dims": {
+     "technicalClarity": 80,
+     "informationDensity": 73.10344827586206,
+     "outcomeCommunication": 95,
+     "readability": 95,
+     "roleEmphasis": 50,
+     "language": 100
+    },
+    "flags": [],
+    "band": "inspect"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: individual vs team share unspecified"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c21-db253ed8b2",
+    "c55-e23ef7b878"
+   ],
+   "provenance": {
+    "origin": "master",
+    "provider": null,
+    "model": null,
+    "effort": null,
+    "promptVersion": null,
+    "bankKey": "7199f1c0f4cdd1a9fd5dd204"
+   },
+   "domainRelevance": 0.5
+  },
+  {
+   "id": "c55-e23ef7b878",
+   "experienceId": "22222222-0000-0000-0000-000000000001",
+   "accomplishmentGroupId": "m12-fw-4",
+   "sourceEvidenceIds": [
+    "m12-fw-4"
+   ],
+   "archetype": "other",
+   "variant": "compact",
+   "text": "Profiled power draw with a bench supply and logic analyzer, then moved idle tasks to tickless sleep",
+   "preservedFactIds": [
+    "m12-fw-4#core",
+    "m12-fw-4#tech:logic analyzer"
+   ],
+   "omittedFactIds": [
+    "m12-fw-4#metric:9",
+    "m12-fw-4#metric:13hours"
+   ],
+   "requirementMatches": [],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 3,
+     "impact": 1,
+     "ownership": 2,
+     "specificity": 3,
+     "professionalContext": 2
+    },
+    "justifications": {
+     "technicalDepth": "names C; method: profiled",
+     "impact": "activity without a stated result",
+     "ownership": "implemented personally (as written)"
+    },
+    "score": 0.55,
+    "basis": "heuristic",
+    "unknowns": [
+     "no measured outcome recorded"
+    ]
+   },
+   "writingQuality": {
+    "score": 70,
+    "dims": {
+     "technicalClarity": 80,
+     "informationDensity": 74.11764705882354,
+     "outcomeCommunication": 35,
+     "readability": 95,
+     "roleEmphasis": 50,
+     "language": 100
+    },
+    "flags": [],
+    "band": "inspect"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: individual vs team share unspecified"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c21-db253ed8b2",
+    "c54-6510b1a5cc"
+   ],
+   "provenance": {
+    "origin": "derived",
+    "provider": null,
+    "model": null,
+    "effort": null,
+    "promptVersion": null,
+    "bankKey": "7199f1c0f4cdd1a9fd5dd204"
+   },
+   "domainRelevance": 0.5
+  },
+  {
+   "id": "c56-3f90d9e3c2",
+   "experienceId": "22222222-0000-0000-0000-000000000001",
+   "accomplishmentGroupId": "m12-fw-5",
+   "sourceEvidenceIds": [
+    "m12-fw-5"
+   ],
+   "archetype": "testing",
+   "variant": "standard",
+   "text": "Implemented a CRC-checked dual-bank bootloader update path and documented the recovery procedure for the test team",
+   "preservedFactIds": [
+    "m12-fw-5#core"
+   ],
+   "omittedFactIds": [],
+   "requirementMatches": [],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 3,
+     "impact": 1,
+     "ownership": 2,
+     "specificity": 3,
+     "professionalContext": 4
+    },
+    "justifications": {
+     "technicalDepth": "names C; method: bootloader",
+     "impact": "activity without a stated result",
+     "ownership": "implemented personally (as written)"
+    },
+    "score": 0.6,
+    "basis": "heuristic",
+    "unknowns": [
+     "no measured outcome recorded"
+    ]
+   },
+   "writingQuality": {
+    "score": 70,
+    "dims": {
+     "technicalClarity": 80,
+     "informationDensity": 76.875,
+     "outcomeCommunication": 35,
+     "readability": 95,
+     "roleEmphasis": 50,
+     "language": 100
+    },
+    "flags": [],
+    "band": "inspect"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: no measured outcome recorded",
+     "unknown: individual vs team share unspecified"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c19-22b89a9c76"
+   ],
+   "provenance": {
+    "origin": "master",
+    "provider": null,
+    "model": null,
+    "effort": null,
+    "promptVersion": null,
+    "bankKey": "7199f1c0f4cdd1a9fd5dd204"
+   },
+   "domainRelevance": 0.5
+  },
+  {
+   "id": "c57-15f2f286ca",
+   "experienceId": "22222222-0000-0000-0000-000000000007",
+   "accomplishmentGroupId": "m12-k8-1",
+   "sourceEvidenceIds": [
+    "m12-k8-1"
+   ],
+   "archetype": "leadership",
+   "variant": "standard",
+   "text": "Run a 3-node k3s cluster on Linux with Helm-managed services, Prometheus metrics and Grafana dashboards",
+   "preservedFactIds": [
+    "m12-k8-1#core",
+    "m12-k8-1#metric:3",
+    "m12-k8-1#metric:3s",
+    "m12-k8-1#tech:k3s",
+    "m12-k8-1#tech:helm",
+    "m12-k8-1#tech:prometheus",
+    "m12-k8-1#tech:grafana",
+    "m12-k8-1#tech:linux"
+   ],
+   "omittedFactIds": [],
+   "requirementMatches": [],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 1,
+     "impact": 3,
+     "ownership": 3,
+     "specificity": 3,
+     "professionalContext": 1
+    },
+    "justifications": {
+     "technicalDepth": "names k3s, Helm, Prometheus",
+     "impact": "states a measured result",
+     "ownership": "led or owned"
+    },
+    "score": 0.55,
+    "basis": "heuristic",
+    "unknowns": []
+   },
+   "writingQuality": {
+    "score": 92,
+    "dims": {
+     "technicalClarity": 100,
+     "informationDensity": 100,
+     "outcomeCommunication": 95,
+     "readability": 95,
+     "roleEmphasis": 50,
+     "language": 75
+    },
+    "flags": [
+     "does not open with an action"
+    ],
+    "band": "strong"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c15-ec2d13fa0f",
+    "c58-d727381390"
+   ],
+   "provenance": {
+    "origin": "master",
+    "provider": null,
+    "model": null,
+    "effort": null,
+    "promptVersion": null,
+    "bankKey": "7199f1c0f4cdd1a9fd5dd204"
+   },
+   "domainRelevance": 0.4
+  },
+  {
+   "id": "c58-d727381390",
+   "experienceId": "22222222-0000-0000-0000-000000000007",
+   "accomplishmentGroupId": "m12-k8-1",
+   "sourceEvidenceIds": [
+    "m12-k8-1"
+   ],
+   "archetype": "leadership",
+   "variant": "compact",
+   "text": "Run a 3-node k3s cluster on Linux with Helm-managed services, Prometheus metrics",
+   "preservedFactIds": [
+    "m12-k8-1#core",
+    "m12-k8-1#metric:3",
+    "m12-k8-1#metric:3s",
+    "m12-k8-1#tech:k3s",
+    "m12-k8-1#tech:helm",
+    "m12-k8-1#tech:prometheus",
+    "m12-k8-1#tech:linux"
+   ],
+   "omittedFactIds": [
+    "m12-k8-1#tech:grafana"
+   ],
+   "requirementMatches": [],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 1,
+     "impact": 3,
+     "ownership": 3,
+     "specificity": 3,
+     "professionalContext": 1
+    },
+    "justifications": {
+     "technicalDepth": "names k3s, Helm, Prometheus",
+     "impact": "states a measured result",
+     "ownership": "led or owned"
+    },
+    "score": 0.55,
+    "basis": "heuristic",
+    "unknowns": []
+   },
+   "writingQuality": {
+    "score": 92,
+    "dims": {
+     "technicalClarity": 100,
+     "informationDensity": 100,
+     "outcomeCommunication": 95,
+     "readability": 95,
+     "roleEmphasis": 50,
+     "language": 75
+    },
+    "flags": [
+     "does not open with an action"
+    ],
+    "band": "strong"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c15-ec2d13fa0f",
+    "c57-15f2f286ca"
+   ],
+   "provenance": {
+    "origin": "derived",
+    "provider": null,
+    "model": null,
+    "effort": null,
+    "promptVersion": null,
+    "bankKey": "7199f1c0f4cdd1a9fd5dd204"
+   },
+   "domainRelevance": 0.4
+  },
+  {
+   "id": "c59-ad02865a10",
+   "experienceId": "22222222-0000-0000-0000-000000000007",
+   "accomplishmentGroupId": "m12-k8-2",
+   "sourceEvidenceIds": [
+    "m12-k8-2"
+   ],
+   "archetype": "infrastructure",
+   "variant": "standard",
+   "text": "Automated image builds and rolling deploys with GitHub Actions and Bash scripts, including a rollback step",
+   "preservedFactIds": [
+    "m12-k8-2#core",
+    "m12-k8-2#tech:bash",
+    "m12-k8-2#tech:github actions"
+   ],
+   "omittedFactIds": [],
+   "requirementMatches": [],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 2,
+     "impact": 1,
+     "ownership": 2,
+     "specificity": 2,
+     "professionalContext": 1
+    },
+    "justifications": {
+     "technicalDepth": "names Bash, GitHub Actions",
+     "impact": "activity without a stated result",
+     "ownership": "implemented personally (as written)"
+    },
+    "score": 0.413,
+    "basis": "heuristic",
+    "unknowns": [
+     "no measured outcome recorded"
+    ]
+   },
+   "writingQuality": {
+    "score": 67,
+    "dims": {
+     "technicalClarity": 80,
+     "informationDensity": 61.25,
+     "outcomeCommunication": 35,
+     "readability": 95,
+     "roleEmphasis": 50,
+     "language": 100
+    },
+    "flags": [],
+    "band": "repair"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: no measured outcome recorded"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c14-16796690ad",
+    "c60-2a6874c5cc"
+   ],
+   "provenance": {
+    "origin": "master",
+    "provider": null,
+    "model": null,
+    "effort": null,
+    "promptVersion": null,
+    "bankKey": "7199f1c0f4cdd1a9fd5dd204"
+   },
+   "domainRelevance": 0.4
+  },
+  {
+   "id": "c60-2a6874c5cc",
+   "experienceId": "22222222-0000-0000-0000-000000000007",
+   "accomplishmentGroupId": "m12-k8-2",
+   "sourceEvidenceIds": [
+    "m12-k8-2"
+   ],
+   "archetype": "infrastructure",
+   "variant": "compact",
+   "text": "Automated image builds and rolling deploys with GitHub Actions and Bash scripts",
+   "preservedFactIds": [
+    "m12-k8-2#core",
+    "m12-k8-2#tech:bash",
+    "m12-k8-2#tech:github actions"
+   ],
+   "omittedFactIds": [],
+   "requirementMatches": [],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 2,
+     "impact": 1,
+     "ownership": 2,
+     "specificity": 2,
+     "professionalContext": 1
+    },
+    "justifications": {
+     "technicalDepth": "names Bash, GitHub Actions",
+     "impact": "activity without a stated result",
+     "ownership": "implemented personally (as written)"
+    },
+    "score": 0.413,
+    "basis": "heuristic",
+    "unknowns": [
+     "no measured outcome recorded"
+    ]
+   },
+   "writingQuality": {
+    "score": 69,
+    "dims": {
+     "technicalClarity": 80,
+     "informationDensity": 71.66666666666667,
+     "outcomeCommunication": 35,
+     "readability": 95,
+     "roleEmphasis": 50,
+     "language": 100
+    },
+    "flags": [],
+    "band": "repair"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: no measured outcome recorded"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c14-16796690ad",
+    "c59-ad02865a10"
+   ],
+   "provenance": {
+    "origin": "derived",
+    "provider": null,
+    "model": null,
+    "effort": null,
+    "promptVersion": null,
+    "bankKey": "7199f1c0f4cdd1a9fd5dd204"
+   },
+   "domainRelevance": 0.4
+  },
+  {
+   "id": "c61-5a672c9365",
+   "experienceId": "22222222-0000-0000-0000-000000000008",
+   "accomplishmentGroupId": "m12-kv-2",
+   "sourceEvidenceIds": [
+    "m12-kv-2"
+   ],
+   "archetype": "testing",
+   "variant": "standard",
+   "text": "Added snapshotting that bounded log growth during a 50k-operation soak test",
+   "preservedFactIds": [
+    "m12-kv-2#core",
+    "m12-kv-2#metric:50k"
+   ],
+   "omittedFactIds": [],
+   "requirementMatches": [],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 3,
+     "impact": 3,
+     "ownership": 2,
+     "specificity": 4,
+     "professionalContext": 2
+    },
+    "justifications": {
+     "technicalDepth": "method: snapshotting",
+     "impact": "states a measured result",
+     "ownership": "implemented personally (as written)"
+    },
+    "score": 0.713,
+    "basis": "heuristic",
+    "unknowns": []
+   },
+   "writingQuality": {
+    "score": 83,
+    "dims": {
+     "technicalClarity": 60,
+     "informationDensity": 98.18181818181817,
+     "outcomeCommunication": 95,
+     "readability": 95,
+     "roleEmphasis": 50,
+     "language": 100
+    },
+    "flags": [],
+    "band": "inspect"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c12-090190e3ac",
+    "c13-f823ff452d"
+   ],
+   "provenance": {
+    "origin": "master",
+    "provider": null,
+    "model": null,
+    "effort": null,
+    "promptVersion": null,
+    "bankKey": "7199f1c0f4cdd1a9fd5dd204"
+   },
+   "domainRelevance": 0.5
+  },
+  {
+   "id": "c62-cf9f15c9b3",
+   "experienceId": "22222222-0000-0000-0000-000000000006",
+   "accomplishmentGroupId": "m12-ml-1",
+   "sourceEvidenceIds": [
+    "m12-ml-1"
+   ],
+   "archetype": "algorithm",
+   "variant": "standard",
+   "text": "Trained an LSTM autoencoder in PyTorch on 400k sensor windows to flag faults, beating an isolation-forest baseline on F1 (0.81 vs 0.67)",
+   "preservedFactIds": [
+    "m12-ml-1#core",
+    "m12-ml-1#metric:400k",
+    "m12-ml-1#metric:0.81",
+    "m12-ml-1#metric:0.67",
+    "m12-ml-1#tech:pytorch",
+    "m12-ml-1#tech:windows"
+   ],
+   "omittedFactIds": [
+    "m12-ml-1#metric:1"
+   ],
+   "requirementMatches": [],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 3,
+     "impact": 4,
+     "ownership": 2,
+     "specificity": 4,
+     "professionalContext": 1
+    },
+    "justifications": {
+     "technicalDepth": "names PyTorch; method: lstm, autoencoder",
+     "impact": "states a measured result",
+     "ownership": "implemented personally (as written)"
+    },
+    "score": 0.75,
+    "basis": "heuristic",
+    "unknowns": []
+   },
+   "writingQuality": {
+    "score": 93,
+    "dims": {
+     "technicalClarity": 100,
+     "informationDensity": 98.18181818181817,
+     "outcomeCommunication": 95,
+     "readability": 95,
+     "roleEmphasis": 50,
+     "language": 100
+    },
+    "flags": [],
+    "band": "strong"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: individual vs team share unspecified"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c24-530340b930",
+    "c63-8165a5e29a"
+   ],
+   "provenance": {
+    "origin": "master",
+    "provider": null,
+    "model": null,
+    "effort": null,
+    "promptVersion": null,
+    "bankKey": "7199f1c0f4cdd1a9fd5dd204"
+   },
+   "domainRelevance": 0.5
+  },
+  {
+   "id": "c63-8165a5e29a",
+   "experienceId": "22222222-0000-0000-0000-000000000006",
+   "accomplishmentGroupId": "m12-ml-1",
+   "sourceEvidenceIds": [
+    "m12-ml-1"
+   ],
+   "archetype": "algorithm",
+   "variant": "compact",
+   "text": "Trained an LSTM autoencoder in PyTorch on 400k sensor windows to flag faults",
+   "preservedFactIds": [
+    "m12-ml-1#core",
+    "m12-ml-1#metric:400k",
+    "m12-ml-1#tech:pytorch",
+    "m12-ml-1#tech:windows"
+   ],
+   "omittedFactIds": [
+    "m12-ml-1#metric:1",
+    "m12-ml-1#metric:0.81",
+    "m12-ml-1#metric:0.67"
+   ],
+   "requirementMatches": [],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 3,
+     "impact": 3,
+     "ownership": 2,
+     "specificity": 4,
+     "professionalContext": 1
+    },
+    "justifications": {
+     "technicalDepth": "names PyTorch; method: lstm, autoencoder",
+     "impact": "states a measured result",
+     "ownership": "implemented personally (as written)"
+    },
+    "score": 0.688,
+    "basis": "heuristic",
+    "unknowns": []
+   },
+   "writingQuality": {
+    "score": 93,
+    "dims": {
+     "technicalClarity": 100,
+     "informationDensity": 100,
+     "outcomeCommunication": 95,
+     "readability": 95,
+     "roleEmphasis": 50,
+     "language": 100
+    },
+    "flags": [],
+    "band": "strong"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: individual vs team share unspecified"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c24-530340b930",
+    "c62-cf9f15c9b3"
+   ],
+   "provenance": {
+    "origin": "derived",
+    "provider": null,
+    "model": null,
+    "effort": null,
+    "promptVersion": null,
+    "bankKey": "7199f1c0f4cdd1a9fd5dd204"
+   },
+   "domainRelevance": 0.5
+  },
+  {
+   "id": "c64-0f4a6d8387",
+   "experienceId": "22222222-0000-0000-0000-000000000006",
+   "accomplishmentGroupId": "m12-ml-3",
+   "sourceEvidenceIds": [
+    "m12-ml-3"
+   ],
+   "archetype": "other",
+   "variant": "standard",
+   "text": "Presented error analysis showing most false positives came from sensor recalibration events",
+   "preservedFactIds": [
+    "m12-ml-3#core"
+   ],
+   "omittedFactIds": [],
+   "requirementMatches": [],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 0,
+     "impact": 0,
+     "ownership": 0,
+     "specificity": 0,
+     "professionalContext": 1
+    },
+    "justifications": {
+     "technicalDepth": "no named technology or method",
+     "impact": "activity without a stated result",
+     "ownership": "unclear"
+    },
+    "score": 0.025,
+    "basis": "heuristic",
+    "unknowns": [
+     "no measured outcome recorded",
+     "personal ownership unclear"
+    ]
+   },
+   "writingQuality": {
+    "score": 49,
+    "dims": {
+     "technicalClarity": 40,
+     "informationDensity": 30,
+     "outcomeCommunication": 35,
+     "readability": 95,
+     "roleEmphasis": 50,
+     "language": 100
+    },
+    "flags": [],
+    "band": "repair"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: no measured outcome recorded",
+     "unknown: individual vs team share unspecified"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c27-7da15be9f8"
+   ],
+   "provenance": {
+    "origin": "master",
+    "provider": null,
+    "model": null,
+    "effort": null,
+    "promptVersion": null,
+    "bankKey": "7199f1c0f4cdd1a9fd5dd204"
+   },
+   "domainRelevance": 0.5
+  },
+  {
+   "id": "c65-45a49185b0",
+   "experienceId": "22222222-0000-0000-0000-000000000004",
+   "accomplishmentGroupId": "m12-rk-1",
+   "sourceEvidenceIds": [
+    "m12-rk-1"
+   ],
+   "archetype": "leadership",
+   "variant": "standard",
+   "text": "Led a 5-person avionics subteam through two competition seasons, owning the flight computer firmware and integration schedule",
+   "preservedFactIds": [
+    "m12-rk-1#core",
+    "m12-rk-1#metric:5"
+   ],
+   "omittedFactIds": [],
+   "requirementMatches": [],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 0,
+     "impact": 0,
+     "ownership": 4,
+     "specificity": 1,
+     "professionalContext": 2
+    },
+    "justifications": {
+     "technicalDepth": "no named technology or method",
+     "impact": "activity without a stated result",
+     "ownership": "led or owned"
+    },
+    "score": 0.288,
+    "basis": "heuristic",
+    "unknowns": [
+     "no measured outcome recorded"
+    ]
+   },
+   "writingQuality": {
+    "score": 49,
+    "dims": {
+     "technicalClarity": 40,
+     "informationDensity": 30,
+     "outcomeCommunication": 35,
+     "readability": 95,
+     "roleEmphasis": 50,
+     "language": 100
+    },
+    "flags": [],
+    "band": "repair"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c25-b298581924",
+    "c66-3904efb3b5"
+   ],
+   "provenance": {
+    "origin": "master",
+    "provider": null,
+    "model": null,
+    "effort": null,
+    "promptVersion": null,
+    "bankKey": "7199f1c0f4cdd1a9fd5dd204"
+   },
+   "domainRelevance": 0.5
+  },
+  {
+   "id": "c66-3904efb3b5",
+   "experienceId": "22222222-0000-0000-0000-000000000004",
+   "accomplishmentGroupId": "m12-rk-1",
+   "sourceEvidenceIds": [
+    "m12-rk-1"
+   ],
+   "archetype": "leadership",
+   "variant": "compact",
+   "text": "Led a 5-person avionics subteam through two competition seasons, owning the flight computer firmware",
+   "preservedFactIds": [
+    "m12-rk-1#core",
+    "m12-rk-1#metric:5"
+   ],
+   "omittedFactIds": [],
+   "requirementMatches": [],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 0,
+     "impact": 0,
+     "ownership": 4,
+     "specificity": 1,
+     "professionalContext": 2
+    },
+    "justifications": {
+     "technicalDepth": "no named technology or method",
+     "impact": "activity without a stated result",
+     "ownership": "led or owned"
+    },
+    "score": 0.288,
+    "basis": "heuristic",
+    "unknowns": [
+     "no measured outcome recorded"
+    ]
+   },
+   "writingQuality": {
+    "score": 49,
+    "dims": {
+     "technicalClarity": 40,
+     "informationDensity": 30,
+     "outcomeCommunication": 35,
+     "readability": 95,
+     "roleEmphasis": 50,
+     "language": 100
+    },
+    "flags": [],
+    "band": "repair"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c25-b298581924",
+    "c65-45a49185b0"
+   ],
+   "provenance": {
+    "origin": "derived",
+    "provider": null,
+    "model": null,
+    "effort": null,
+    "promptVersion": null,
+    "bankKey": "7199f1c0f4cdd1a9fd5dd204"
+   },
+   "domainRelevance": 0.5
+  },
+  {
+   "id": "c67-3554f95768",
+   "experienceId": "22222222-0000-0000-0000-000000000004",
+   "accomplishmentGroupId": "m12-rk-2",
+   "sourceEvidenceIds": [
+    "m12-rk-2"
+   ],
+   "archetype": "testing",
+   "variant": "standard",
+   "text": "Implemented an extended Kalman filter fusing barometer and IMU data for apogee detection, validated in simulation against 12 recorded flights",
+   "preservedFactIds": [
+    "m12-rk-2#core",
+    "m12-rk-2#metric:12",
+    "m12-rk-2#tech:extended kalman filter",
+    "m12-rk-2#tech:kalman filter"
+   ],
+   "omittedFactIds": [],
+   "requirementMatches": [],
+   "intrinsicQuality": {
+    "ratings": {
+     "technicalDepth": 3,
+     "impact": 1,
+     "ownership": 2,
+     "specificity": 3,
+     "professionalContext": 2
+    },
+    "justifications": {
+     "technicalDepth": "method: kalman, filter",
+     "impact": "activity without a stated result",
+     "ownership": "implemented personally (as written)"
+    },
+    "score": 0.55,
+    "basis": "heuristic",
+    "unknowns": [
+     "no measured outcome recorded"
+    ]
+   },
+   "writingQuality": {
+    "score": 68,
+    "dims": {
+     "technicalClarity": 80,
+     "informationDensity": 67.5,
+     "outcomeCommunication": 35,
+     "readability": 95,
+     "roleEmphasis": 50,
+     "language": 100
+    },
+    "flags": [],
+    "band": "repair"
+   },
+   "validation": {
+    "eligibility": "pass",
+    "factualIntegrity": "pass",
+    "attribution": "pass",
+    "issues": [
+     "unknown: methods, constraints and trade-offs are not structured (legacy text-only record)",
+     "unknown: individual vs team share unspecified"
+    ]
+   },
+   "conflictsWithCandidateIds": [
+    "c26-3f2c72e1f1"
+   ],
+   "provenance": {
+    "origin": "master",
+    "provider": null,
+    "model": null,
+    "effort": null,
+    "promptVersion": null,
+    "bankKey": "7199f1c0f4cdd1a9fd5dd204"
+   },
+   "domainRelevance": 0.5
+  }
+ ],
+ "rejected": [],
+ "questions": [
+  {
+   "evidenceId": "m12-be-6",
+   "question": "\"Wrote a Python ETL job that validated and loaded 2 million daily meter readings,…\": which part did you personally design or implement?"
+  },
+  {
+   "evidenceId": "m12-be-3",
+   "question": "\"Containerized 4 services with Docker and added GitHub Actions pipelines running …\": which part did you personally design or implement?"
+  },
+  {
+   "evidenceId": "m12-rk-3",
+   "question": "\"Built a LoRa telemetry link and Python ground-station decoder that streamed alti…\": which part did you personally design or implement?"
+  },
+  {
+   "evidenceId": "m12-kv-1",
+   "question": "\"Implemented Raft leader election and log replication in Go with gRPC, passing th…\": was there a measurable result (scale, speed, accuracy, time saved) with a baseline?"
+  },
+  {
+   "evidenceId": "m12-be-1",
+   "question": "\"Built FastAPI services exposing meter-reading data from PostgreSQL, with paginat…\": which part did you personally design or implement?"
+  },
+  {
+   "evidenceId": "m12-fw-3",
+   "question": "\"Built a pytest-driven hardware-in-the-loop rig that flashed builds and replayed …\": which part did you personally design or implement?"
+  },
+  {
+   "evidenceId": "m12-wd-2",
+   "question": "\"Wrote a Node.js ingestion API storing parsed logs in PostgreSQL, with integratio…\": was there a measurable result (scale, speed, accuracy, time saved) with a baseline?"
+  },
+  {
+   "evidenceId": "m12-fw-6",
+   "question": "\"Reviewed 40+ merge requests and added static analysis (cppcheck) to the team's G…\": which part did you personally design or implement?"
+  }
+ ],
+ "usage": {
+  "calls": 1,
+  "inputTokens": 13852,
+  "outputTokens": 6158,
+  "ms": 121823
+ }
+}

@@ -21,6 +21,7 @@ import { createLetterVersion, createResumeVersion, letterScaffold, ownedLetter, 
 import { cacheKey, providerTag } from "./cache";
 import { INTEL_SCHEMA_VERSION, intelConfigFromEnv, isQualityMode, modelFor, type ModelChoice, type QualityMode } from "./config";
 import { runFreshGeneration, type FreshGenerationResult, type GenerationInputsMeta } from "./fresh-generation";
+import { composerFromEnv, dbBankStore, runComposedFresh, type ComposedFresh } from "../composition/studio";
 import { defaultMakeProvider, runGeneration, runLetterGeneration, runLetterReview, runResumeReview, type CorrectionReport, type LayoutSummary, type RetentionSummary, type MakeProvider, type ResumeIntelResult } from "./pipeline";
 
 type Outcome = { ok: true; result: Record<string, unknown>; summary: string } | { ok: false; error: string; cancelled?: boolean };
@@ -115,8 +116,15 @@ export async function runIntelTask(task: string, ctx: IntelTaskContext): Promise
     const instruction = typeof ctx.payload.instruction === "string" ? ctx.payload.instruction.slice(0, 1500) : "";
     const atsx = await ensureAtsContext(ctx, mode, makeProvider);
     if (ctx.signal.aborted) return { ok: false, error: "Cancelled.", cancelled: true };
-    const r = await runFreshGeneration({ ...common, template: fmt, pageLimit, instruction, renderer, atsContext: atsx.context });
+    // M15G: composed generation behind PROREZ_INTEL_COMPOSER (m14 default). An owner instruction keeps the M14B writer,
+    // which accepts free-text instructions; composition does not interpret them yet.
+    const composer = composerFromEnv();
+    const useComposer = composer !== "m14" && !instruction.trim();
+    const r = useComposer
+      ? await runComposedFresh({ ...common, composer, template: fmt, pageLimit, atsContext: atsx.context, renderer, bankStore: dbBankStore(ctx.db, { userId: ctx.userId, applicationId: ctx.applicationId, jobId: ctx.job.id, jobHash: ctx.job.hash }) })
+      : await runFreshGeneration({ ...common, template: fmt, pageLimit, instruction, renderer, atsContext: atsx.context });
     if (!r.ok) return { ok: false, error: r.error, cancelled: r.cancelled };
+    const composition = useComposer ? (r as ComposedFresh).composition : null;
     const plan = await planFollowUpReview(ctx.db, ctx.userId, { kind: "resume", mode, trigger: "fresh_generation" });
     const persisted = await ctx.db.$transaction(async (tx) => {
       const created = await createResumeVersion(tx, {
@@ -125,7 +133,7 @@ export async function runIntelTask(task: string, ctx: IntelTaskContext): Promise
         jobId: ctx.job.id,
         content: r.content,
         source: "ai_proposal",
-        baseTemplate: "intel-fresh-v1",
+        baseTemplate: composition ? "intel-compose-m15" : "intel-fresh-v1",
         parentId: null,
         jobDescriptionHash: ctx.job.hash,
       });
@@ -141,6 +149,8 @@ export async function runIntelTask(task: string, ctx: IntelTaskContext): Promise
           schemaVersion: INTEL_SCHEMA_VERSION,
           result: {
             operation: "fresh_generate",
+            composer: composition ? composer : "m14",
+            composition,
             strategy: r.strategy,
             gaps: r.gaps,
             dropped: r.dropped,
@@ -170,7 +180,7 @@ export async function runIntelTask(task: string, ctx: IntelTaskContext): Promise
     const flagged = r.blockingIssues.length;
     return {
       ok: true,
-      summary: `Generated résumé ${vLabel} independently${flagged ? ` (${flagged} fact-guard flag(s))` : ""}; ${r.pages.final} page(s) ${r.pages.basis}, ${Math.round(r.pages.fill * 100)}% used (${r.pages.fillBasis}). Written by ${recordedLabel}.${persisted.review.scheduled ? " Automatic review queued." : ""}`,
+      summary: `Generated résumé ${vLabel} independently${composition ? ` (composed, ${composition.status.primary.replace(/_/g, " ")})` : ""}${flagged ? ` (${flagged} fact-guard flag(s))` : ""}; ${r.pages.final} page(s) ${r.pages.basis}, ${Math.round(r.pages.fill * 100)}% used (${r.pages.fillBasis}). ${composition && composer === "m15-master" ? "Composed from verified master sentences (no writer call)." : `Written by ${recordedLabel}.`}${persisted.review.scheduled ? " Automatic review queued." : ""}`,
       result: {
         operation: "fresh_generate",
         versionId: persisted.created.id,
@@ -205,7 +215,9 @@ export async function runIntelTask(task: string, ctx: IntelTaskContext): Promise
           interpretation: r.interpretation,
           evidence: r.evidence,
           repairs: r.repairs,
-        } satisfies GenerationIntelMeta & { inputs: GenerationInputsMeta; promptVersion: string; interpretation: FreshGenerationResult["interpretation"]; evidence: FreshGenerationResult["evidence"]; repairs: number },
+          composer: composition ? composer : "m14",
+          composition: composition ? { status: composition.status, objective: { F: composition.objective.F, C: composition.objective.C, A: composition.objective.A, B: composition.objective.B, P: composition.objective.P }, bank: { candidates: composition.bank.candidates, rejected: composition.bank.rejected, cached: composition.bank.cached, source: composition.bank.source }, selected: composition.selected.entries, utilization: composition.layout.outcome?.utilization ?? null, attempts: composition.layout.outcome?.attempts.length ?? 0, timings: composition.timings } : null,
+        } satisfies GenerationIntelMeta & { inputs: GenerationInputsMeta; promptVersion: string; interpretation: FreshGenerationResult["interpretation"]; evidence: FreshGenerationResult["evidence"]; repairs: number; composer: string; composition: object | null },
       },
     };
   }

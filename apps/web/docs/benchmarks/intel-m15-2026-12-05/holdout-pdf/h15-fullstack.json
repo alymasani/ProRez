@@ -1,0 +1,257 @@
+{
+ "kind": "resume",
+ "header": {
+  "name": "Riley Chen",
+  "headline": "Computer Engineering Student",
+  "email": "riley.chen@example.com",
+  "phone": "+1 587 555 0199",
+  "location": "Calgary, AB",
+  "links": [
+   {
+    "label": "GitHub",
+    "url": "https://github.com/rileychen-example"
+   }
+  ]
+ },
+ "summary": {
+  "text": "",
+  "sourceIds": [],
+  "origin": "ai"
+ },
+ "skills": [
+  {
+   "group": "Technologies",
+   "items": [
+    "Node.js",
+    "CAN"
+   ]
+  },
+  {
+   "group": "Frameworks",
+   "items": [
+    "React"
+   ]
+  },
+  {
+   "group": "Languages",
+   "items": [
+    "SQL",
+    "TypeScript",
+    "Bash",
+    "C"
+   ]
+  },
+  {
+   "group": "DevOps & Cloud",
+   "items": [
+    "AWS"
+   ]
+  }
+ ],
+ "entries": [
+  {
+   "experienceId": "22222222-0000-0000-0000-000000000010",
+   "section": "education",
+   "title": "BSc Computer Engineering",
+   "organization": "Example Polytechnic University",
+   "location": "Calgary, AB",
+   "dates": "Sep. 2022 – Apr. 2027 (expected)",
+   "technologies": "",
+   "bullets": []
+  },
+  {
+   "experienceId": "22222222-0000-0000-0000-000000000001",
+   "section": "experience",
+   "title": "Firmware Engineering Intern",
+   "organization": "Northern Avionics Inc.",
+   "location": "Calgary, AB",
+   "dates": "May 2025 – Dec. 2025",
+   "technologies": "C, C++, STM32, FreeRTOS, CAN, SPI",
+   "bullets": [
+    {
+     "id": "b-m12-fw-4",
+     "text": "Profiled power draw with a bench supply and logic analyzer, then moved idle tasks to tickless sleep, extending logger runtime from 9 to 13 hours on the test battery",
+     "sourceIds": [
+      "m12-fw-4"
+     ],
+     "origin": "master"
+    },
+    {
+     "id": "b-m12-fw-1",
+     "text": "Wrote DMA-driven SPI and I2C drivers in C for STM32F4 sensor boards under FreeRTOS, freeing about 18% of CPU time previously spent polling",
+     "sourceIds": [
+      "m12-fw-1"
+     ],
+     "origin": "master"
+    },
+    {
+     "id": "b-m12-fw-2",
+     "text": "Designed a CAN message scheduler with priority queues that removed dropped frames at 1 Mbit/s bus load in bench tests",
+     "sourceIds": [
+      "m12-fw-2"
+     ],
+     "origin": "master"
+    },
+    {
+     "id": "b-m12-fw-3",
+     "text": "Built a pytest-driven hardware-in-the-loop rig that flashed builds and replayed recorded CAN traffic, catching 6 regressions before release",
+     "sourceIds": [
+      "m12-fw-3"
+     ],
+     "origin": "master"
+    }
+   ]
+  },
+  {
+   "experienceId": "22222222-0000-0000-0000-000000000002",
+   "section": "experience",
+   "title": "Software Developer Co-op",
+   "organization": "Prairie Grid Analytics",
+   "location": "Calgary, AB",
+   "dates": "Jan. 2024 – Aug. 2024",
+   "technologies": "Python, FastAPI, PostgreSQL, Docker, GitHub Actions, AWS",
+   "bullets": [
+    {
+     "id": "b-m12-be-1",
+     "text": "Built FastAPI services exposing meter-reading data from PostgreSQL, with pagination and role-based access for 3 customer portals",
+     "sourceIds": [
+      "m12-be-1"
+     ],
+     "origin": "master"
+    },
+    {
+     "id": "b-m12-be-5",
+     "text": "Added Redis caching for repeated tariff lookups, reducing database reads on that endpoint by roughly 70%",
+     "sourceIds": [
+      "m12-be-5"
+     ],
+     "origin": "master"
+    },
+    {
+     "id": "b-m12-be-2",
+     "text": "Rewrote slow reporting queries with composite indexes and materialized views, cutting the p95 dashboard load time from 4.2 s to 0.9 s",
+     "sourceIds": [
+      "m12-be-2"
+     ],
+     "origin": "master"
+    },
+    {
+     "id": "b-m12-be-6",
+     "text": "Wrote a Python ETL job that validated and loaded 2 million daily meter readings, flagging malformed rows for review",
+     "sourceIds": [
+      "m12-be-6"
+     ],
+     "origin": "master"
+    },
+    {
+     "id": "b-m12-be-3",
+     "text": "Containerized 4 services with Docker and added GitHub Actions pipelines running unit and integration tests on every pull request",
+     "sourceIds": [
+      "m12-be-3"
+     ],
+     "origin": "master"
+    },
+    {
+     "id": "b-m12-be-4",
+     "text": "Deployed the services to AWS ECS with S3-backed exports and CloudWatch alarms; wrote the on-call runbook used by the team",
+     "sourceIds": [
+      "m12-be-4"
+     ],
+     "origin": "master"
+    }
+   ]
+  },
+  {
+   "experienceId": "22222222-0000-0000-0000-000000000005",
+   "section": "projects",
+   "title": "Telemetry Dashboard",
+   "organization": "Personal project",
+   "location": "Calgary, AB",
+   "dates": "Sep. 2024 – Jan. 2025",
+   "technologies": "TypeScript, React, Node.js, PostgreSQL, WebSockets",
+   "bullets": [
+    {
+     "id": "b-m12-wd-2",
+     "text": "Wrote a Node.js ingestion API storing parsed logs in PostgreSQL, with integration tests in Jest",
+     "sourceIds": [
+      "m12-wd-2"
+     ],
+     "origin": "master"
+    },
+    {
+     "id": "b-m12-wd-1",
+     "text": "Built a React and TypeScript dashboard that replays flight logs over WebSockets with synchronized charts and event markers",
+     "sourceIds": [
+      "m12-wd-1"
+     ],
+     "origin": "master"
+    }
+   ]
+  },
+  {
+   "experienceId": "22222222-0000-0000-0000-000000000006",
+   "section": "projects",
+   "title": "Sensor Anomaly Detection",
+   "organization": "Machine Learning course project",
+   "location": "Calgary, AB",
+   "dates": "Jan. 2025 – Apr. 2025",
+   "technologies": "SQL, Python, PyTorch, scikit-learn, pandas, NumPy",
+   "bullets": [
+    {
+     "id": "b-m12-ml-2",
+     "text": "Built the pandas feature pipeline and SQL extraction queries",
+     "sourceIds": [
+      "m12-ml-2"
+     ],
+     "origin": "master"
+    },
+    {
+     "id": "b-m12-ml-1",
+     "text": "Trained an LSTM autoencoder in PyTorch on 400k sensor windows to flag faults, beating an isolation-forest baseline on F1 (0.81 vs 0.67)",
+     "sourceIds": [
+      "m12-ml-1"
+     ],
+     "origin": "master"
+    }
+   ]
+  },
+  {
+   "experienceId": "22222222-0000-0000-0000-000000000007",
+   "section": "projects",
+   "title": "Homelab Kubernetes Cluster",
+   "organization": "Personal project",
+   "location": "Calgary, AB",
+   "dates": "Oct. 2024 – Present",
+   "technologies": "Kubernetes, k3s, Helm, Prometheus, Grafana, Linux",
+   "bullets": [
+    {
+     "id": "b-m12-k8-1",
+     "text": "Run a 3-node k3s cluster on Linux with Helm-managed services, Prometheus metrics",
+     "sourceIds": [
+      "m12-k8-1"
+     ],
+     "origin": "master"
+    },
+    {
+     "id": "b-m12-k8-2",
+     "text": "Automated image builds and rolling deploys with GitHub Actions and Bash scripts, including a rollback step",
+     "sourceIds": [
+      "m12-k8-2"
+     ],
+     "origin": "master"
+    }
+   ]
+  }
+ ],
+ "awards": [
+  "Dean's Honour List, Example Polytechnic University (2023, 2024)"
+ ],
+ "sectionOrder": [
+  "education",
+  "experience",
+  "projects",
+  "skills",
+  "awards"
+ ],
+ "pageLimit": 1
+}

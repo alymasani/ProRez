@@ -1,0 +1,1807 @@
+{
+ "generatedAt": "2026-12-05T08:37:51.154Z",
+ "config": "m15-config-2026-12-05-b",
+ "policy": {
+  "version": "score-m15-v2",
+  "weights": {
+   "coverage": 60,
+   "quality": 35,
+   "corroboration": 5
+  },
+  "credits": {
+   "direct": 1,
+   "accepted_alternative": 1,
+   "contextual": 0.8,
+   "transferable": 0.35,
+   "mention_only": 0.1
+  },
+  "proficiency": {
+   "perLevelShortfall": 0.15,
+   "floor": 0.5
+  },
+  "qualityWeights": {
+   "technicalDepth": 0.3,
+   "impact": 0.25,
+   "ownership": 0.2,
+   "specificity": 0.15,
+   "professionalContext": 0.1
+  },
+  "K": 12,
+  "aggregation": "smooth",
+  "utilityFloor": 0.05,
+  "corroborationMinImportance": 3,
+  "discoverability": 0.05,
+  "penalties": {
+   "semanticThreshold": 0.5,
+   "semantic": 3,
+   "techRepeatFree": 3,
+   "techRepeat": 0.4,
+   "fragment": 0.75,
+   "duplicateFact": 10
+  },
+  "preferredEntryBonus": 1.5,
+  "domainCredit": 0.2,
+  "fillShortfall": 20,
+  "underfillFloor": 0.01,
+  "generalCredit": 0.045
+ },
+ "modelCalls": 0,
+ "synthetic": true,
+ "holdout": true,
+ "arms": [
+  {
+   "posting": "h15-avionics",
+   "category": "embedded",
+   "profile": "rich",
+   "A": {
+    "arm": "A",
+    "pages": 1,
+    "utilization": 0.928,
+    "bottomWhitespacePt": 52,
+    "entries": 6,
+    "bullets": 11,
+    "skills": 14,
+    "blocking": 0,
+    "failedChecks": [],
+    "essentialRecall": null,
+    "strongRecall": null,
+    "forbidden": [],
+    "internal": {
+     "F": 38.253,
+     "C": 0.533,
+     "A": 0.18,
+     "matchedBullets": 11
+    },
+    "ids": [
+     "m12-fw-1",
+     "m12-fw-2",
+     "m12-be-6",
+     "m12-be-1",
+     "m12-ta-1",
+     "m12-rk-2",
+     "m12-rk-3",
+     "m12-ml-1",
+     "m12-ml-2",
+     "m12-wd-1",
+     "m12-wd-2"
+    ]
+   },
+   "C": {
+    "arm": "C'",
+    "pages": 1,
+    "utilization": 0.899,
+    "bottomWhitespacePt": 74,
+    "entries": 5,
+    "bullets": 17,
+    "skills": 3,
+    "blocking": 0,
+    "failedChecks": [],
+    "essentialRecall": null,
+    "strongRecall": null,
+    "forbidden": [],
+    "internal": {
+     "F": 46.085,
+     "C": 0.628,
+     "A": 0.242,
+     "matchedBullets": 17
+    },
+    "ids": [
+     "m12-fw-6",
+     "m12-fw-3",
+     "m12-fw-2",
+     "m12-fw-1",
+     "m12-fw-4",
+     "m12-fw-5",
+     "m12-be-5",
+     "m12-be-1",
+     "m12-be-6",
+     "m12-be-3",
+     "m12-be-2",
+     "m12-rk-2",
+     "m12-rk-3",
+     "m12-rk-1",
+     "m12-ml-1",
+     "m12-ml-2",
+     "m12-ta-1"
+    ]
+   },
+   "E": {
+    "arm": "E",
+    "pages": 1,
+    "utilization": 0.967,
+    "bottomWhitespacePt": 24,
+    "entries": 4,
+    "bullets": 17,
+    "skills": 8,
+    "blocking": 0,
+    "failedChecks": [],
+    "essentialRecall": null,
+    "strongRecall": null,
+    "forbidden": [],
+    "internal": {
+     "F": 46.823,
+     "C": 0.628,
+     "A": 0.242,
+     "matchedBullets": 17
+    },
+    "ids": [
+     "m12-fw-1",
+     "m12-fw-2",
+     "m12-fw-3",
+     "m12-fw-4",
+     "m12-fw-5",
+     "m12-fw-6",
+     "m12-be-6",
+     "m12-be-1",
+     "m12-be-2",
+     "m12-be-5",
+     "m12-be-3",
+     "m12-be-4",
+     "m12-rk-3",
+     "m12-rk-2",
+     "m12-rk-1",
+     "m12-ml-2",
+     "m12-ml-1"
+    ],
+    "ms": 2115,
+    "status": {
+     "primary": "optimized_within_budget",
+     "flags": [],
+     "explanation": "Best document found within the search budget (97% of the usable page; approximate search, not a proven optimum)."
+    },
+    "timings": {
+     "intelligence": 3,
+     "bank": 46,
+     "measureComponents": 105,
+     "search": 971,
+     "layout": 766,
+     "finalRender": 219
+    },
+    "bank": {
+     "candidates": 40,
+     "rejected": 0
+    },
+    "layout": {
+     "attempts": 0,
+     "measurements": 1,
+     "offsetPx": 48,
+     "font": "verified",
+     "cache": {
+      "hits": 0,
+      "misses": 40
+     }
+    },
+    "search": "beam-32"
+   }
+  },
+  {
+   "posting": "h15-platform",
+   "category": "backend",
+   "profile": "rich",
+   "A": {
+    "arm": "A",
+    "pages": 1,
+    "utilization": 0.945,
+    "bottomWhitespacePt": 40,
+    "entries": 6,
+    "bullets": 11,
+    "skills": 14,
+    "blocking": 0,
+    "failedChecks": [],
+    "essentialRecall": null,
+    "strongRecall": null,
+    "forbidden": [],
+    "internal": {
+     "F": 52.462,
+     "C": 0.714,
+     "A": 0.222,
+     "matchedBullets": 11
+    },
+    "ids": [
+     "m12-fw-1",
+     "m12-fw-2",
+     "m12-be-1",
+     "m12-be-3",
+     "m12-ta-1",
+     "m12-rk-3",
+     "m12-rk-1",
+     "m12-wd-2",
+     "m12-wd-1",
+     "m12-ml-1",
+     "m12-ml-2"
+    ]
+   },
+   "C": {
+    "arm": "C'",
+    "pages": 1,
+    "utilization": 0.882,
+    "bottomWhitespacePt": 86,
+    "entries": 5,
+    "bullets": 17,
+    "skills": 7,
+    "blocking": 0,
+    "failedChecks": [],
+    "essentialRecall": null,
+    "strongRecall": null,
+    "forbidden": [],
+    "internal": {
+     "F": 63.402,
+     "C": 0.857,
+     "A": 0.317,
+     "matchedBullets": 17
+    },
+    "ids": [
+     "m12-be-5",
+     "m12-be-1",
+     "m12-be-6",
+     "m12-be-3",
+     "m12-be-2",
+     "m12-be-4",
+     "m12-fw-6",
+     "m12-fw-3",
+     "m12-fw-2",
+     "m12-fw-1",
+     "m12-fw-4",
+     "m12-rk-3",
+     "m12-rk-2",
+     "m12-rk-1",
+     "m12-ml-1",
+     "m12-ml-2",
+     "m12-k8-1"
+    ]
+   },
+   "E": {
+    "arm": "E",
+    "pages": 1,
+    "utilization": 0.982,
+    "bottomWhitespacePt": 13,
+    "entries": 6,
+    "bullets": 19,
+    "skills": 8,
+    "blocking": 0,
+    "failedChecks": [],
+    "essentialRecall": null,
+    "strongRecall": null,
+    "forbidden": [],
+    "internal": {
+     "F": 66.526,
+     "C": 0.857,
+     "A": 0.373,
+     "matchedBullets": 19
+    },
+    "ids": [
+     "m12-fw-3",
+     "m12-fw-1",
+     "m12-fw-2",
+     "m12-fw-5",
+     "m12-fw-6",
+     "m12-fw-4",
+     "m12-be-6",
+     "m12-be-3",
+     "m12-be-1",
+     "m12-be-5",
+     "m12-be-2",
+     "m12-be-4",
+     "m12-rk-3",
+     "m12-rk-2",
+     "m12-kv-1",
+     "m12-kv-2",
+     "m12-wd-2",
+     "m12-ml-2",
+     "m12-ml-1"
+    ],
+    "ms": 2193,
+    "status": {
+     "primary": "optimized_within_budget",
+     "flags": [
+      "layout_limited"
+     ],
+     "explanation": "Best document found within the search budget (98% of the usable page; approximate search, not a proven optimum)."
+    },
+    "timings": {
+     "intelligence": 2,
+     "bank": 45,
+     "measureComponents": 98,
+     "search": 1284,
+     "layout": 541,
+     "finalRender": 219
+    },
+    "bank": {
+     "candidates": 40,
+     "rejected": 0
+    },
+    "layout": {
+     "attempts": 0,
+     "measurements": 1,
+     "offsetPx": 28,
+     "font": "verified",
+     "cache": {
+      "hits": 0,
+      "misses": 40
+     }
+    },
+    "search": "greedy"
+   }
+  },
+  {
+   "posting": "h15-mleng",
+   "category": "ml",
+   "profile": "rich",
+   "A": {
+    "arm": "A",
+    "pages": 1,
+    "utilization": 0.928,
+    "bottomWhitespacePt": 52,
+    "entries": 6,
+    "bullets": 11,
+    "skills": 14,
+    "blocking": 0,
+    "failedChecks": [],
+    "essentialRecall": null,
+    "strongRecall": null,
+    "forbidden": [],
+    "internal": {
+     "F": 58.89,
+     "C": 0.818,
+     "A": 0.253,
+     "matchedBullets": 11
+    },
+    "ids": [
+     "m12-fw-1",
+     "m12-fw-2",
+     "m12-be-6",
+     "m12-be-1",
+     "m12-ta-1",
+     "m12-ml-2",
+     "m12-ml-1",
+     "m12-rk-3",
+     "m12-rk-1",
+     "m12-wd-1",
+     "m12-wd-2"
+    ]
+   },
+   "C": {
+    "arm": "C'",
+    "pages": 1,
+    "utilization": 0.895,
+    "bottomWhitespacePt": 77,
+    "entries": 4,
+    "bullets": 18,
+    "skills": 4,
+    "blocking": 0,
+    "failedChecks": [],
+    "essentialRecall": null,
+    "strongRecall": null,
+    "forbidden": [],
+    "internal": {
+     "F": 61.318,
+     "C": 0.818,
+     "A": 0.301,
+     "matchedBullets": 18
+    },
+    "ids": [
+     "m12-be-5",
+     "m12-be-1",
+     "m12-be-6",
+     "m12-be-3",
+     "m12-be-2",
+     "m12-be-4",
+     "m12-fw-6",
+     "m12-fw-3",
+     "m12-fw-2",
+     "m12-fw-1",
+     "m12-fw-4",
+     "m12-fw-5",
+     "m12-ml-1",
+     "m12-ml-2",
+     "m12-ml-3",
+     "m12-rk-3",
+     "m12-rk-2",
+     "m12-rk-1"
+    ]
+   },
+   "E": {
+    "arm": "E",
+    "pages": 1,
+    "utilization": 0.952,
+    "bottomWhitespacePt": 35,
+    "entries": 4,
+    "bullets": 16,
+    "skills": 8,
+    "blocking": 0,
+    "failedChecks": [],
+    "essentialRecall": null,
+    "strongRecall": null,
+    "forbidden": [],
+    "internal": {
+     "F": 61.254,
+     "C": 0.818,
+     "A": 0.299,
+     "matchedBullets": 16
+    },
+    "ids": [
+     "m12-fw-3",
+     "m12-fw-4",
+     "m12-fw-1",
+     "m12-fw-2",
+     "m12-fw-5",
+     "m12-fw-6",
+     "m12-be-6",
+     "m12-be-1",
+     "m12-be-2",
+     "m12-be-5",
+     "m12-be-3",
+     "m12-be-4",
+     "m12-ml-1",
+     "m12-ml-2",
+     "m12-rk-3",
+     "m12-rk-2"
+    ],
+    "ms": 2388,
+    "status": {
+     "primary": "optimized_within_budget",
+     "flags": [],
+     "explanation": "Best document found within the search budget (95% of the usable page; approximate search, not a proven optimum)."
+    },
+    "timings": {
+     "intelligence": 3,
+     "bank": 44,
+     "measureComponents": 100,
+     "search": 907,
+     "layout": 1093,
+     "finalRender": 237
+    },
+    "bank": {
+     "candidates": 40,
+     "rejected": 0
+    },
+    "layout": {
+     "attempts": 0,
+     "measurements": 1,
+     "offsetPx": 79,
+     "font": "verified",
+     "cache": {
+      "hits": 0,
+      "misses": 40
+     }
+    },
+    "search": "beam-32"
+   }
+  },
+  {
+   "posting": "h15-sre",
+   "category": "automation",
+   "profile": "rich",
+   "A": {
+    "arm": "A",
+    "pages": 1,
+    "utilization": 0.962,
+    "bottomWhitespacePt": 28,
+    "entries": 6,
+    "bullets": 12,
+    "skills": 14,
+    "blocking": 0,
+    "failedChecks": [],
+    "essentialRecall": null,
+    "strongRecall": null,
+    "forbidden": [],
+    "internal": {
+     "F": 55.288,
+     "C": 0.823,
+     "A": 0.158,
+     "matchedBullets": 12
+    },
+    "ids": [
+     "m12-fw-1",
+     "m12-fw-2",
+     "m12-fw-3",
+     "m12-be-3",
+     "m12-be-4",
+     "m12-ta-1",
+     "m12-k8-1",
+     "m12-k8-2",
+     "m12-rk-1",
+     "m12-rk-2",
+     "m12-wd-1",
+     "m12-wd-2"
+    ]
+   },
+   "C": {
+    "arm": "C'",
+    "pages": 1,
+    "utilization": 0.886,
+    "bottomWhitespacePt": 83,
+    "entries": 6,
+    "bullets": 16,
+    "skills": 4,
+    "blocking": 0,
+    "failedChecks": [],
+    "essentialRecall": null,
+    "strongRecall": null,
+    "forbidden": [],
+    "internal": {
+     "F": 55.273,
+     "C": 0.823,
+     "A": 0.179,
+     "matchedBullets": 16
+    },
+    "ids": [
+     "m12-be-5",
+     "m12-be-1",
+     "m12-be-3",
+     "m12-be-6",
+     "m12-be-2",
+     "m12-be-4",
+     "m12-k8-1",
+     "m12-k8-2",
+     "m12-fw-3",
+     "m12-fw-2",
+     "m12-fw-1",
+     "m12-rk-3",
+     "m12-rk-1",
+     "m12-rk-2",
+     "m12-ml-1",
+     "m12-ta-1"
+    ]
+   },
+   "E": {
+    "arm": "E",
+    "pages": 1,
+    "utilization": 0.917,
+    "bottomWhitespacePt": 61,
+    "entries": 4,
+    "bullets": 16,
+    "skills": 8,
+    "blocking": 0,
+    "failedChecks": [],
+    "essentialRecall": null,
+    "strongRecall": null,
+    "forbidden": [],
+    "internal": {
+     "F": 60.723,
+     "C": 0.862,
+     "A": 0.226,
+     "matchedBullets": 16
+    },
+    "ids": [
+     "m12-fw-6",
+     "m12-fw-4",
+     "m12-fw-1",
+     "m12-fw-2",
+     "m12-fw-3",
+     "m12-fw-5",
+     "m12-be-3",
+     "m12-be-4",
+     "m12-be-2",
+     "m12-be-5",
+     "m12-be-6",
+     "m12-be-1",
+     "m12-k8-1",
+     "m12-k8-2",
+     "m12-rk-3",
+     "m12-rk-2"
+    ],
+    "ms": 3250,
+    "status": {
+     "primary": "optimized_within_budget",
+     "flags": [
+      "evidence_limited"
+     ],
+     "explanation": "Best document found within the search budget (92% of the usable page; approximate search, not a proven optimum)."
+    },
+    "timings": {
+     "intelligence": 2,
+     "bank": 45,
+     "measureComponents": 99,
+     "search": 428,
+     "layout": 2451,
+     "finalRender": 222
+    },
+    "bank": {
+     "candidates": 40,
+     "rejected": 0
+    },
+    "layout": {
+     "attempts": 2,
+     "measurements": 3,
+     "offsetPx": 1,
+     "font": "verified",
+     "cache": {
+      "hits": 0,
+      "misses": 40
+     }
+    },
+    "search": "beam-32"
+   }
+  },
+  {
+   "posting": "h15-fullstack",
+   "category": "fullstack",
+   "profile": "rich",
+   "A": {
+    "arm": "A",
+    "pages": 1,
+    "utilization": 0.945,
+    "bottomWhitespacePt": 40,
+    "entries": 6,
+    "bullets": 11,
+    "skills": 14,
+    "blocking": 0,
+    "failedChecks": [],
+    "essentialRecall": null,
+    "strongRecall": null,
+    "forbidden": [],
+    "internal": {
+     "F": 59.658,
+     "C": 0.892,
+     "A": 0.164,
+     "matchedBullets": 11
+    },
+    "ids": [
+     "m12-fw-1",
+     "m12-fw-2",
+     "m12-be-1",
+     "m12-be-2",
+     "m12-ta-1",
+     "m12-wd-1",
+     "m12-wd-2",
+     "m12-ml-2",
+     "m12-ml-1",
+     "m12-rk-1",
+     "m12-rk-2"
+    ]
+   },
+   "C": {
+    "arm": "C'",
+    "pages": 1,
+    "utilization": 0.869,
+    "bottomWhitespacePt": 96,
+    "entries": 6,
+    "bullets": 16,
+    "skills": 4,
+    "blocking": 0,
+    "failedChecks": [],
+    "essentialRecall": null,
+    "strongRecall": null,
+    "forbidden": [],
+    "internal": {
+     "F": 59.519,
+     "C": 0.892,
+     "A": 0.182,
+     "matchedBullets": 16
+    },
+    "ids": [
+     "m12-be-5",
+     "m12-be-1",
+     "m12-be-6",
+     "m12-be-3",
+     "m12-be-2",
+     "m12-be-4",
+     "m12-wd-2",
+     "m12-wd-1",
+     "m12-fw-3",
+     "m12-fw-2",
+     "m12-fw-1",
+     "m12-ml-1",
+     "m12-ml-2",
+     "m12-ml-3",
+     "m12-rk-3",
+     "m12-ta-1"
+    ]
+   },
+   "E": {
+    "arm": "E",
+    "pages": 1,
+    "utilization": 0.941,
+    "bottomWhitespacePt": 43,
+    "entries": 5,
+    "bullets": 16,
+    "skills": 8,
+    "blocking": 0,
+    "failedChecks": [],
+    "essentialRecall": null,
+    "strongRecall": null,
+    "forbidden": [],
+    "internal": {
+     "F": 61.136,
+     "C": 0.892,
+     "A": 0.185,
+     "matchedBullets": 16
+    },
+    "ids": [
+     "m12-fw-4",
+     "m12-fw-1",
+     "m12-fw-2",
+     "m12-fw-3",
+     "m12-be-1",
+     "m12-be-5",
+     "m12-be-2",
+     "m12-be-6",
+     "m12-be-3",
+     "m12-be-4",
+     "m12-wd-2",
+     "m12-wd-1",
+     "m12-ml-2",
+     "m12-ml-1",
+     "m12-k8-1",
+     "m12-k8-2"
+    ],
+    "ms": 4978,
+    "status": {
+     "primary": "optimized_within_budget",
+     "flags": [
+      "evidence_limited"
+     ],
+     "explanation": "Best document found within the search budget (94% of the usable page; approximate search, not a proven optimum)."
+    },
+    "timings": {
+     "intelligence": 3,
+     "bank": 45,
+     "measureComponents": 113,
+     "search": 172,
+     "layout": 4426,
+     "finalRender": 216
+    },
+    "bank": {
+     "candidates": 40,
+     "rejected": 0
+    },
+    "layout": {
+     "attempts": 8,
+     "measurements": 9,
+     "offsetPx": 0,
+     "font": "verified",
+     "cache": {
+      "hits": 0,
+      "misses": 40
+     }
+    },
+    "search": "beam-32"
+   }
+  },
+  {
+   "posting": "h15-dataeng",
+   "category": "data",
+   "profile": "rich",
+   "A": {
+    "arm": "A",
+    "pages": 1,
+    "utilization": 0.928,
+    "bottomWhitespacePt": 52,
+    "entries": 6,
+    "bullets": 11,
+    "skills": 14,
+    "blocking": 0,
+    "failedChecks": [],
+    "essentialRecall": null,
+    "strongRecall": null,
+    "forbidden": [],
+    "internal": {
+     "F": 55.942,
+     "C": 0.775,
+     "A": 0.211,
+     "matchedBullets": 11
+    },
+    "ids": [
+     "m12-fw-1",
+     "m12-fw-2",
+     "m12-be-4",
+     "m12-be-6",
+     "m12-ta-1",
+     "m12-ml-2",
+     "m12-ml-1",
+     "m12-rk-3",
+     "m12-rk-1",
+     "m12-wd-1",
+     "m12-wd-2"
+    ]
+   },
+   "C": {
+    "arm": "C'",
+    "pages": 1,
+    "utilization": 0.895,
+    "bottomWhitespacePt": 77,
+    "entries": 4,
+    "bullets": 18,
+    "skills": 4,
+    "blocking": 0,
+    "failedChecks": [],
+    "essentialRecall": null,
+    "strongRecall": null,
+    "forbidden": [],
+    "internal": {
+     "F": 58.92,
+     "C": 0.775,
+     "A": 0.275,
+     "matchedBullets": 18
+    },
+    "ids": [
+     "m12-be-5",
+     "m12-be-1",
+     "m12-be-6",
+     "m12-be-3",
+     "m12-be-2",
+     "m12-be-4",
+     "m12-fw-6",
+     "m12-fw-3",
+     "m12-fw-2",
+     "m12-fw-1",
+     "m12-fw-4",
+     "m12-fw-5",
+     "m12-ml-1",
+     "m12-ml-2",
+     "m12-ml-3",
+     "m12-rk-3",
+     "m12-rk-2",
+     "m12-rk-1"
+    ]
+   },
+   "E": {
+    "arm": "E",
+    "pages": 1,
+    "utilization": 0.973,
+    "bottomWhitespacePt": 20,
+    "entries": 5,
+    "bullets": 17,
+    "skills": 8,
+    "blocking": 0,
+    "failedChecks": [],
+    "essentialRecall": null,
+    "strongRecall": null,
+    "forbidden": [],
+    "internal": {
+     "F": 58.96,
+     "C": 0.775,
+     "A": 0.297,
+     "matchedBullets": 17
+    },
+    "ids": [
+     "m12-fw-3",
+     "m12-fw-4",
+     "m12-fw-1",
+     "m12-fw-2",
+     "m12-fw-5",
+     "m12-fw-6",
+     "m12-be-6",
+     "m12-be-1",
+     "m12-be-4",
+     "m12-be-2",
+     "m12-be-5",
+     "m12-be-3",
+     "m12-rk-3",
+     "m12-rk-2",
+     "m12-ml-2",
+     "m12-ml-1",
+     "m12-wd-2"
+    ],
+    "ms": 1688,
+    "status": {
+     "primary": "optimized_within_budget",
+     "flags": [
+      "evidence_limited"
+     ],
+     "explanation": "Best document found within the search budget (97% of the usable page; approximate search, not a proven optimum)."
+    },
+    "timings": {
+     "intelligence": 2,
+     "bank": 47,
+     "measureComponents": 99,
+     "search": 809,
+     "layout": 512,
+     "finalRender": 215
+    },
+    "bank": {
+     "candidates": 40,
+     "rejected": 0
+    },
+    "layout": {
+     "attempts": 0,
+     "measurements": 1,
+     "offsetPx": 63,
+     "font": "verified",
+     "cache": {
+      "hits": 0,
+      "misses": 40
+     }
+    },
+    "search": "beam-32"
+   }
+  },
+  {
+   "posting": "h15-systems",
+   "category": "systems",
+   "profile": "rich",
+   "A": {
+    "arm": "A",
+    "pages": 1,
+    "utilization": 0.928,
+    "bottomWhitespacePt": 52,
+    "entries": 6,
+    "bullets": 11,
+    "skills": 14,
+    "blocking": 0,
+    "failedChecks": [],
+    "essentialRecall": null,
+    "strongRecall": null,
+    "forbidden": [],
+    "internal": {
+     "F": 62.069,
+     "C": 1,
+     "A": 0.081,
+     "matchedBullets": 11
+    },
+    "ids": [
+     "m12-fw-1",
+     "m12-fw-2",
+     "m12-be-1",
+     "m12-be-2",
+     "m12-ta-1",
+     "m12-rk-1",
+     "m12-rk-2",
+     "m12-kv-1",
+     "m12-kv-2",
+     "m12-wd-1",
+     "m12-wd-2"
+    ]
+   },
+   "C": {
+    "arm": "C'",
+    "pages": 1,
+    "utilization": 0.887,
+    "bottomWhitespacePt": 82,
+    "entries": 6,
+    "bullets": 17,
+    "skills": 3,
+    "blocking": 0,
+    "failedChecks": [],
+    "essentialRecall": null,
+    "strongRecall": null,
+    "forbidden": [],
+    "internal": {
+     "F": 3.911,
+     "C": 0,
+     "A": 0.069,
+     "matchedBullets": 17
+    },
+    "ids": [
+     "m12-fw-6",
+     "m12-fw-3",
+     "m12-fw-2",
+     "m12-fw-1",
+     "m12-fw-4",
+     "m12-fw-5",
+     "m12-rk-3",
+     "m12-rk-2",
+     "m12-rk-1",
+     "m12-be-1",
+     "m12-be-5",
+     "m12-be-6",
+     "m12-be-3",
+     "m12-k8-1",
+     "m12-k8-2",
+     "m12-ta-1",
+     "m12-kv-2"
+    ]
+   },
+   "E": {
+    "arm": "E",
+    "pages": 1,
+    "utilization": 0.938,
+    "bottomWhitespacePt": 46,
+    "entries": 5,
+    "bullets": 16,
+    "skills": 8,
+    "blocking": 0,
+    "failedChecks": [],
+    "essentialRecall": null,
+    "strongRecall": null,
+    "forbidden": [],
+    "internal": {
+     "F": 63.073,
+     "C": 1,
+     "A": 0.109,
+     "matchedBullets": 16
+    },
+    "ids": [
+     "m12-fw-4",
+     "m12-fw-1",
+     "m12-fw-2",
+     "m12-fw-3",
+     "m12-fw-5",
+     "m12-fw-6",
+     "m12-be-5",
+     "m12-be-6",
+     "m12-be-3",
+     "m12-be-1",
+     "m12-ta-1",
+     "m12-kv-1",
+     "m12-kv-2",
+     "m12-rk-3",
+     "m12-rk-2",
+     "m12-rk-1"
+    ],
+    "ms": 4255,
+    "status": {
+     "primary": "optimized_within_budget",
+     "flags": [
+      "evidence_limited"
+     ],
+     "explanation": "Best document found within the search budget (94% of the usable page; approximate search, not a proven optimum)."
+    },
+    "timings": {
+     "intelligence": 2,
+     "bank": 44,
+     "measureComponents": 98,
+     "search": 180,
+     "layout": 3705,
+     "finalRender": 222
+    },
+    "bank": {
+     "candidates": 40,
+     "rejected": 0
+    },
+    "layout": {
+     "attempts": 8,
+     "measurements": 9,
+     "offsetPx": 34,
+     "font": "verified",
+     "cache": {
+      "hits": 0,
+      "misses": 40
+     }
+    },
+    "search": "beam-32"
+   }
+  },
+  {
+   "posting": "h15-qa",
+   "category": "automation",
+   "profile": "rich",
+   "A": {
+    "arm": "A",
+    "pages": 1,
+    "utilization": 0.946,
+    "bottomWhitespacePt": 40,
+    "entries": 6,
+    "bullets": 12,
+    "skills": 14,
+    "blocking": 0,
+    "failedChecks": [],
+    "essentialRecall": null,
+    "strongRecall": null,
+    "forbidden": [],
+    "internal": {
+     "F": 68.066,
+     "C": 0.967,
+     "A": 0.269,
+     "matchedBullets": 12
+    },
+    "ids": [
+     "m12-fw-1",
+     "m12-fw-2",
+     "m12-fw-3",
+     "m12-be-6",
+     "m12-be-1",
+     "m12-ta-1",
+     "m12-rk-3",
+     "m12-rk-1",
+     "m12-ml-1",
+     "m12-ml-2",
+     "m12-k8-1",
+     "m12-k8-2"
+    ]
+   },
+   "C": {
+    "arm": "C'",
+    "pages": 1,
+    "utilization": 0.883,
+    "bottomWhitespacePt": 85,
+    "entries": 5,
+    "bullets": 18,
+    "skills": 2,
+    "blocking": 0,
+    "failedChecks": [],
+    "essentialRecall": null,
+    "strongRecall": null,
+    "forbidden": [],
+    "internal": {
+     "F": 69.773,
+     "C": 0.967,
+     "A": 0.297,
+     "matchedBullets": 18
+    },
+    "ids": [
+     "m12-fw-3",
+     "m12-fw-6",
+     "m12-fw-2",
+     "m12-fw-1",
+     "m12-fw-4",
+     "m12-fw-5",
+     "m12-be-5",
+     "m12-be-1",
+     "m12-be-6",
+     "m12-be-3",
+     "m12-be-2",
+     "m12-ml-1",
+     "m12-ml-2",
+     "m12-ml-3",
+     "m12-rk-3",
+     "m12-rk-2",
+     "m12-k8-1",
+     "m12-k8-2"
+    ]
+   },
+   "E": {
+    "arm": "E",
+    "pages": 1,
+    "utilization": 0.973,
+    "bottomWhitespacePt": 20,
+    "entries": 5,
+    "bullets": 17,
+    "skills": 8,
+    "blocking": 0,
+    "failedChecks": [],
+    "essentialRecall": null,
+    "strongRecall": null,
+    "forbidden": [],
+    "internal": {
+     "F": 69.054,
+     "C": 0.967,
+     "A": 0.298,
+     "matchedBullets": 17
+    },
+    "ids": [
+     "m12-fw-3",
+     "m12-fw-4",
+     "m12-fw-1",
+     "m12-fw-2",
+     "m12-fw-5",
+     "m12-fw-6",
+     "m12-be-6",
+     "m12-be-1",
+     "m12-be-3",
+     "m12-be-2",
+     "m12-be-5",
+     "m12-be-4",
+     "m12-rk-3",
+     "m12-rk-2",
+     "m12-k8-1",
+     "m12-ml-2",
+     "m12-ml-1"
+    ],
+    "ms": 1907,
+    "status": {
+     "primary": "optimized_within_budget",
+     "flags": [],
+     "explanation": "Best document found within the search budget (97% of the usable page; approximate search, not a proven optimum)."
+    },
+    "timings": {
+     "intelligence": 3,
+     "bank": 47,
+     "measureComponents": 99,
+     "search": 893,
+     "layout": 638,
+     "finalRender": 224
+    },
+    "bank": {
+     "candidates": 40,
+     "rejected": 0
+    },
+    "layout": {
+     "attempts": 0,
+     "measurements": 1,
+     "offsetPx": 31,
+     "font": "verified",
+     "cache": {
+      "hits": 0,
+      "misses": 40
+     }
+    },
+    "search": "beam-32"
+   }
+  },
+  {
+   "posting": "h15-firmware",
+   "category": "embedded",
+   "profile": "rich",
+   "A": {
+    "arm": "A",
+    "pages": 1,
+    "utilization": 0.945,
+    "bottomWhitespacePt": 40,
+    "entries": 6,
+    "bullets": 11,
+    "skills": 14,
+    "blocking": 0,
+    "failedChecks": [],
+    "essentialRecall": null,
+    "strongRecall": null,
+    "forbidden": [],
+    "internal": {
+     "F": 45.96,
+     "C": 0.723,
+     "A": 0.084,
+     "matchedBullets": 11
+    },
+    "ids": [
+     "m12-fw-1",
+     "m12-fw-2",
+     "m12-be-1",
+     "m12-be-2",
+     "m12-ta-1",
+     "m12-rk-1",
+     "m12-rk-2",
+     "m12-wd-1",
+     "m12-wd-2",
+     "m12-ml-1",
+     "m12-ml-2"
+    ]
+   },
+   "C": {
+    "arm": "C'",
+    "pages": 1,
+    "utilization": 0.834,
+    "bottomWhitespacePt": 121,
+    "entries": 6,
+    "bullets": 14,
+    "skills": 3,
+    "blocking": 0,
+    "failedChecks": [],
+    "essentialRecall": null,
+    "strongRecall": null,
+    "forbidden": [],
+    "internal": {
+     "F": 45.231,
+     "C": 0.723,
+     "A": 0.106,
+     "matchedBullets": 14
+    },
+    "ids": [
+     "m12-fw-6",
+     "m12-fw-1",
+     "m12-fw-3",
+     "m12-fw-2",
+     "m12-fw-4",
+     "m12-fw-5",
+     "m12-be-1",
+     "m12-be-6",
+     "m12-be-3",
+     "m12-rk-1",
+     "m12-rk-3",
+     "m12-ml-1",
+     "m12-k8-1",
+     "m12-ta-1"
+    ]
+   },
+   "E": {
+    "arm": "E",
+    "pages": 1,
+    "utilization": 0.9,
+    "bottomWhitespacePt": 73,
+    "entries": 4,
+    "bullets": 14,
+    "skills": 8,
+    "blocking": 0,
+    "failedChecks": [],
+    "essentialRecall": null,
+    "strongRecall": null,
+    "forbidden": [],
+    "internal": {
+     "F": 47.618,
+     "C": 0.723,
+     "A": 0.11,
+     "matchedBullets": 14
+    },
+    "ids": [
+     "m12-fw-1",
+     "m12-fw-4",
+     "m12-fw-2",
+     "m12-fw-3",
+     "m12-fw-5",
+     "m12-fw-6",
+     "m12-be-5",
+     "m12-be-3",
+     "m12-be-4",
+     "m12-be-1",
+     "m12-rk-3",
+     "m12-rk-2",
+     "m12-ml-1",
+     "m12-ml-2"
+    ],
+    "ms": 4824,
+    "status": {
+     "primary": "optimized_within_budget",
+     "flags": [
+      "evidence_limited"
+     ],
+     "explanation": "Best document found within the search budget (90% of the usable page; approximate search, not a proven optimum)."
+    },
+    "timings": {
+     "intelligence": 3,
+     "bank": 44,
+     "measureComponents": 100,
+     "search": 71,
+     "layout": 4390,
+     "finalRender": 213
+    },
+    "bank": {
+     "candidates": 40,
+     "rejected": 0
+    },
+    "layout": {
+     "attempts": 6,
+     "measurements": 7,
+     "offsetPx": 18,
+     "font": "verified",
+     "cache": {
+      "hits": 0,
+      "misses": 40
+     }
+    },
+    "search": "beam-32"
+   }
+  },
+  {
+   "posting": "h15-bi",
+   "category": "data",
+   "profile": "rich",
+   "A": {
+    "arm": "A",
+    "pages": 1,
+    "utilization": 0.928,
+    "bottomWhitespacePt": 52,
+    "entries": 6,
+    "bullets": 11,
+    "skills": 14,
+    "blocking": 0,
+    "failedChecks": [],
+    "essentialRecall": null,
+    "strongRecall": null,
+    "forbidden": [],
+    "internal": {
+     "F": 37.947,
+     "C": 0.5,
+     "A": 0.186,
+     "matchedBullets": 11
+    },
+    "ids": [
+     "m12-fw-1",
+     "m12-fw-2",
+     "m12-be-6",
+     "m12-be-1",
+     "m12-ta-1",
+     "m12-ml-2",
+     "m12-ml-1",
+     "m12-rk-3",
+     "m12-rk-1",
+     "m12-wd-1",
+     "m12-wd-2"
+    ]
+   },
+   "C": {
+    "arm": "C'",
+    "pages": 1,
+    "utilization": 0.866,
+    "bottomWhitespacePt": 98,
+    "entries": 5,
+    "bullets": 17,
+    "skills": 3,
+    "blocking": 0,
+    "failedChecks": [],
+    "essentialRecall": null,
+    "strongRecall": null,
+    "forbidden": [],
+    "internal": {
+     "F": 39.622,
+     "C": 0.5,
+     "A": 0.234,
+     "matchedBullets": 17
+    },
+    "ids": [
+     "m12-be-5",
+     "m12-be-1",
+     "m12-be-6",
+     "m12-be-3",
+     "m12-be-2",
+     "m12-be-4",
+     "m12-fw-6",
+     "m12-fw-3",
+     "m12-fw-2",
+     "m12-fw-1",
+     "m12-fw-4",
+     "m12-ml-1",
+     "m12-ml-2",
+     "m12-ml-3",
+     "m12-rk-3",
+     "m12-rk-2",
+     "m12-wd-2"
+    ]
+   },
+   "E": {
+    "arm": "E",
+    "pages": 1,
+    "utilization": 0.973,
+    "bottomWhitespacePt": 20,
+    "entries": 5,
+    "bullets": 17,
+    "skills": 8,
+    "blocking": 0,
+    "failedChecks": [],
+    "essentialRecall": null,
+    "strongRecall": null,
+    "forbidden": [],
+    "internal": {
+     "F": 39.75,
+     "C": 0.5,
+     "A": 0.238,
+     "matchedBullets": 17
+    },
+    "ids": [
+     "m12-fw-3",
+     "m12-fw-4",
+     "m12-fw-1",
+     "m12-fw-2",
+     "m12-fw-5",
+     "m12-fw-6",
+     "m12-be-1",
+     "m12-be-6",
+     "m12-be-2",
+     "m12-be-5",
+     "m12-be-3",
+     "m12-be-4",
+     "m12-ml-2",
+     "m12-ml-1",
+     "m12-rk-3",
+     "m12-rk-2",
+     "m12-wd-2"
+    ],
+    "ms": 1707,
+    "status": {
+     "primary": "optimized_within_budget",
+     "flags": [
+      "evidence_limited"
+     ],
+     "explanation": "Best document found within the search budget (97% of the usable page; approximate search, not a proven optimum)."
+    },
+    "timings": {
+     "intelligence": 3,
+     "bank": 46,
+     "measureComponents": 100,
+     "search": 829,
+     "layout": 510,
+     "finalRender": 216
+    },
+    "bank": {
+     "candidates": 40,
+     "rejected": 0
+    },
+    "layout": {
+     "attempts": 0,
+     "measurements": 1,
+     "offsetPx": 95,
+     "font": "verified",
+     "cache": {
+      "hits": 0,
+      "misses": 40
+     }
+    },
+    "search": "beam-32"
+   }
+  },
+  {
+   "posting": "h15-cloud",
+   "category": "automation",
+   "profile": "rich",
+   "A": {
+    "arm": "A",
+    "pages": 1,
+    "utilization": 0.945,
+    "bottomWhitespacePt": 40,
+    "entries": 6,
+    "bullets": 11,
+    "skills": 14,
+    "blocking": 0,
+    "failedChecks": [],
+    "essentialRecall": null,
+    "strongRecall": null,
+    "forbidden": [],
+    "internal": {
+     "F": 55.144,
+     "C": 0.81,
+     "A": 0.182,
+     "matchedBullets": 11
+    },
+    "ids": [
+     "m12-fw-1",
+     "m12-fw-2",
+     "m12-be-3",
+     "m12-be-4",
+     "m12-ta-1",
+     "m12-rk-3",
+     "m12-rk-1",
+     "m12-ml-1",
+     "m12-ml-2",
+     "m12-wd-1",
+     "m12-wd-2"
+    ]
+   },
+   "C": {
+    "arm": "C'",
+    "pages": 1,
+    "utilization": 0.882,
+    "bottomWhitespacePt": 86,
+    "entries": 5,
+    "bullets": 17,
+    "skills": 4,
+    "blocking": 0,
+    "failedChecks": [],
+    "essentialRecall": null,
+    "strongRecall": null,
+    "forbidden": [],
+    "internal": {
+     "F": 59.94,
+     "C": 0.81,
+     "A": 0.312,
+     "matchedBullets": 17
+    },
+    "ids": [
+     "m12-be-5",
+     "m12-be-1",
+     "m12-be-3",
+     "m12-be-6",
+     "m12-be-2",
+     "m12-be-4",
+     "m12-fw-6",
+     "m12-fw-3",
+     "m12-fw-2",
+     "m12-fw-1",
+     "m12-fw-4",
+     "m12-rk-3",
+     "m12-rk-2",
+     "m12-rk-1",
+     "m12-ml-1",
+     "m12-ml-2",
+     "m12-k8-1"
+    ]
+   },
+   "E": {
+    "arm": "E",
+    "pages": 1,
+    "utilization": 0.991,
+    "bottomWhitespacePt": 7,
+    "entries": 5,
+    "bullets": 18,
+    "skills": 8,
+    "blocking": 0,
+    "failedChecks": [],
+    "essentialRecall": null,
+    "strongRecall": null,
+    "forbidden": [],
+    "internal": {
+     "F": 61.906,
+     "C": 0.81,
+     "A": 0.327,
+     "matchedBullets": 18
+    },
+    "ids": [
+     "m12-fw-3",
+     "m12-fw-4",
+     "m12-fw-1",
+     "m12-fw-2",
+     "m12-fw-5",
+     "m12-fw-6",
+     "m12-be-6",
+     "m12-be-3",
+     "m12-be-4",
+     "m12-be-1",
+     "m12-be-5",
+     "m12-be-2",
+     "m12-rk-3",
+     "m12-rk-2",
+     "m12-ml-2",
+     "m12-ml-1",
+     "m12-k8-2",
+     "m12-k8-1"
+    ],
+    "ms": 2414,
+    "status": {
+     "primary": "optimized_within_budget",
+     "flags": [
+      "evidence_limited"
+     ],
+     "explanation": "Best document found within the search budget (99% of the usable page; approximate search, not a proven optimum)."
+    },
+    "timings": {
+     "intelligence": 2,
+     "bank": 45,
+     "measureComponents": 99,
+     "search": 1098,
+     "layout": 951,
+     "finalRender": 215
+    },
+    "bank": {
+     "candidates": 40,
+     "rejected": 0
+    },
+    "layout": {
+     "attempts": 1,
+     "measurements": 2,
+     "offsetPx": 80,
+     "font": "verified",
+     "cache": {
+      "hits": 0,
+      "misses": 40
+     }
+    },
+    "search": "beam-32"
+   }
+  },
+  {
+   "posting": "h15-robotics",
+   "category": "embedded",
+   "profile": "rich",
+   "A": {
+    "arm": "A",
+    "pages": 1,
+    "utilization": 0.946,
+    "bottomWhitespacePt": 40,
+    "entries": 6,
+    "bullets": 12,
+    "skills": 14,
+    "blocking": 0,
+    "failedChecks": [],
+    "essentialRecall": null,
+    "strongRecall": null,
+    "forbidden": [],
+    "internal": {
+     "F": 32.705,
+     "C": 0.381,
+     "A": 0.248,
+     "matchedBullets": 12
+    },
+    "ids": [
+     "m12-fw-1",
+     "m12-fw-2",
+     "m12-fw-3",
+     "m12-be-6",
+     "m12-be-1",
+     "m12-ta-1",
+     "m12-rk-3",
+     "m12-rk-1",
+     "m12-ml-1",
+     "m12-ml-2",
+     "m12-k8-1",
+     "m12-k8-2"
+    ]
+   },
+   "C": {
+    "arm": "C'",
+    "pages": 1,
+    "utilization": 0.886,
+    "bottomWhitespacePt": 83,
+    "entries": 6,
+    "bullets": 16,
+    "skills": 3,
+    "blocking": 0,
+    "failedChecks": [],
+    "essentialRecall": null,
+    "strongRecall": null,
+    "forbidden": [],
+    "internal": {
+     "F": 43.381,
+     "C": 0.571,
+     "A": 0.27,
+     "matchedBullets": 16
+    },
+    "ids": [
+     "m12-fw-6",
+     "m12-fw-3",
+     "m12-fw-2",
+     "m12-fw-1",
+     "m12-fw-4",
+     "m12-be-5",
+     "m12-be-1",
+     "m12-be-6",
+     "m12-be-3",
+     "m12-be-2",
+     "m12-rk-2",
+     "m12-rk-3",
+     "m12-rk-1",
+     "m12-ml-1",
+     "m12-ta-1",
+     "m12-k8-1"
+    ]
+   },
+   "E": {
+    "arm": "E",
+    "pages": 1,
+    "utilization": 0.973,
+    "bottomWhitespacePt": 20,
+    "entries": 5,
+    "bullets": 17,
+    "skills": 8,
+    "blocking": 0,
+    "failedChecks": [],
+    "essentialRecall": null,
+    "strongRecall": null,
+    "forbidden": [],
+    "internal": {
+     "F": 45.794,
+     "C": 0.571,
+     "A": 0.296,
+     "matchedBullets": 17
+    },
+    "ids": [
+     "m12-fw-3",
+     "m12-fw-4",
+     "m12-fw-1",
+     "m12-fw-2",
+     "m12-fw-5",
+     "m12-fw-6",
+     "m12-be-6",
+     "m12-be-1",
+     "m12-be-2",
+     "m12-be-5",
+     "m12-be-3",
+     "m12-be-4",
+     "m12-rk-3",
+     "m12-rk-2",
+     "m12-ml-2",
+     "m12-ml-1",
+     "m12-k8-1"
+    ],
+    "ms": 2115,
+    "status": {
+     "primary": "optimized_within_budget",
+     "flags": [],
+     "explanation": "Best document found within the search budget (97% of the usable page; approximate search, not a proven optimum)."
+    },
+    "timings": {
+     "intelligence": 3,
+     "bank": 44,
+     "measureComponents": 99,
+     "search": 1014,
+     "layout": 737,
+     "finalRender": 215
+    },
+    "bank": {
+     "candidates": 40,
+     "rejected": 0
+    },
+    "layout": {
+     "attempts": 0,
+     "measurements": 1,
+     "offsetPx": 63,
+     "font": "verified",
+     "cache": {
+      "hits": 0,
+      "misses": 40
+     }
+    },
+    "search": "beam-32"
+   }
+  }
+ ],
+ "stages": [],
+ "wallMs": 43956
+}

@@ -477,3 +477,54 @@ describe("M14B independent job-specific resume generation (PostgreSQL)", () => {
     expect(wsData.resume.content.sectionOrder).not.toEqual(wsEmb.resume.content.sectionOrder);
   }, 60_000);
 });
+
+describe("M15G composed fresh generation behind PROREZ_INTEL_COMPOSER (PostgreSQL)", () => {
+  async function enqueueFresh(userId: string, applicationId: string, jobId: string, instruction?: string) {
+    const fmt = defaultFormat("jakes");
+    const ev = await loadEvidence(db, userId);
+    const jobCtx = await loadJobContext(db, jobId);
+    return enqueueTask(db, userId, {
+      applicationId, task: "tailor_resume", provider: "codex",
+      payload: { operation: "fresh_generate", engine: "intel", mode: "professional", pageLimit: 1, format: fmt, formatKey: formatKey(fmt), expectedJobHash: jobCtx!.hash, expectedEvidenceHash: ev.hash, ...(instruction ? { instruction } : {}) },
+      dedupeKey: `intel_fresh:${applicationId}:professional:${instruction ?? ""}:${randomUUID()}`,
+    });
+  }
+  async function withComposer<T>(mode: string, f: () => Promise<T>) {
+    const prev = process.env.PROREZ_INTEL_COMPOSER;
+    process.env.PROREZ_INTEL_COMPOSER = mode;
+    try { return await f(); } finally { if (prev === undefined) delete process.env.PROREZ_INTEL_COMPOSER; else process.env.PROREZ_INTEL_COMPOSER = prev; }
+  }
+
+  it("m15-master composes V1 with no writer call, persists composer + diagnostics, and keeps the fact guard clean", async () => {
+    const { user, dataJob } = await seed();
+    const started = await startWorkspace(db, user.id, dataJob.id);
+    if (!started.ok) throw new Error("start failed");
+    expect((await enqueueFresh(user.id, started.value.applicationId, dataJob.id)).ok).toBe(true);
+    const state = { calls: [] as string[], prompts: [] as string[] };
+    await withComposer("m15-master", () => drain(state));
+    expect(state.calls).not.toContain("fresh_generate");
+    const ws = await loadWorkspace(db, user.id, dataJob.id);
+    if (!ws || !ws.app || !ws.resume) throw new Error("no resume");
+    expect(ws.resume.row.baseTemplate).toBe("intel-compose-m15");
+    expect(ws.resume.row.parentId).toBeNull();
+    expect(ws.resume.generationMeta?.composer).toBe("m15-master");
+    expect(ws.resume.generationMeta?.composition?.status.primary).toBeTruthy();
+    const text = ws.resume.content.entries.flatMap((e) => e.bullets.map((b) => b.text)).join("\n");
+    expect(text).toContain("dbt");
+    expect(text).not.toContain("Generic master summary");
+    expect(ws.resume.content.entries.some((e) => e.section !== "education" && e.bullets.length > 0)).toBe(true);
+  }, 120_000);
+
+  it("an owner instruction keeps the M14B writer path even when the composer flag is on", async () => {
+    const { user, dataJob } = await seed();
+    const started = await startWorkspace(db, user.id, dataJob.id);
+    if (!started.ok) throw new Error("start failed");
+    expect((await enqueueFresh(user.id, started.value.applicationId, dataJob.id, "Emphasize Spark")).ok).toBe(true);
+    const state = { calls: [] as string[], prompts: [] as string[] };
+    await withComposer("m15-master", () => drain(state));
+    expect(state.calls).toContain("fresh_generate");
+    const ws = await loadWorkspace(db, user.id, dataJob.id);
+    if (!ws || !ws.app || !ws.resume) throw new Error("no resume");
+    expect(ws.resume.row.baseTemplate).toBe("intel-fresh-v1");
+  }, 120_000);
+});

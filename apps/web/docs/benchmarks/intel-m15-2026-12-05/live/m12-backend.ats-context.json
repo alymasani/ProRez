@@ -1,0 +1,573 @@
+{
+ "version": "ats-context-v1",
+ "interpretationKey": "13837bc2d8534ec894e972cc0ab672c2",
+ "key": "dd6a2add30afc99716901017a739e859",
+ "model": {
+  "provider": "codex",
+  "model": "gpt-6.2-sol",
+  "effort": "medium",
+  "label": "gpt-6.2-sol (medium)"
+ },
+ "roleSummary": "Backend Software Developer Co-op building APIs for a merchant platform. The work includes REST services, data models, production performance and reliability, automated tests, and code review.",
+ "requirements": [
+  {
+   "id": "R1",
+   "text": "Python, Java, or Go",
+   "importance": "mandatory",
+   "kind": "technology",
+   "terms": [
+    "Python",
+    "Java",
+    "Go"
+   ],
+   "alternatives": [
+    [
+     "Python",
+     "Java",
+     "Go"
+    ]
+   ],
+   "years": null,
+   "known": true,
+   "grounded": true,
+   "matches": [
+    {
+     "ref": {
+      "type": "accomplishment",
+      "id": "m12-be-6",
+      "label": "Wrote a Python ETL job that validated and loaded 2 million daily meter readings, flagging  (Software Developer Co-op)",
+      "text": "Wrote a Python ETL job that validated and loaded 2 million daily meter readings, flagging malformed rows for review Python, FastAPI, PostgreSQL, Docker, GitHub Actions, AWS, Redis, Linux"
+     },
+     "level": "direct",
+     "explanation": "Wrote a Python ETL job that validated and loaded 2 million daily meter readings.",
+     "confidence": 1
+    },
+    {
+     "ref": {
+      "type": "accomplishment",
+      "id": "m12-kv-1",
+      "label": "Implemented Raft leader election and log replication in Go with gRPC, passing the course's (Replicated Key-Value Store)",
+      "text": "Implemented Raft leader election and log replication in Go with gRPC, passing the course's partition and crash tests Go, gRPC"
+     },
+     "level": "direct",
+     "explanation": "Implemented Raft leader election and log replication in Go for a course project.",
+     "confidence": 1
+    },
+    {
+     "ref": {
+      "type": "experience",
+      "id": "22222222-0000-0000-0000-000000000003",
+      "label": "Teaching Assistant",
+      "text": "Teaching Assistant Teaching Assistant, Data Structures and Algorithms Example Polytechnic University Part-time teaching assistant for a second-year course. Java, C++ Led weekly labs for 35 students on trees, graphs and hashing, and wrote autograder tests for 4 assignments"
+     },
+     "level": "mention_only",
+     "explanation": "Java appears in the teaching assistant technology list.",
+     "confidence": 1
+    }
+   ],
+   "gap": null,
+   "uncertainty": null,
+   "action": "Lead with A12 under Prairie Grid Analytics to demonstrate Python in a co-op role."
+  },
+  {
+   "id": "R2",
+   "text": "SQL databases such as PostgreSQL or MySQL",
+   "importance": "mandatory",
+   "kind": "technology",
+   "terms": [
+    "SQL databases",
+    "PostgreSQL",
+    "MySQL"
+   ],
+   "alternatives": [
+    [
+     "PostgreSQL",
+     "MySQL"
+    ]
+   ],
+   "years": null,
+   "known": true,
+   "grounded": true,
+   "matches": [
+    {
+     "ref": {
+      "type": "accomplishment",
+      "id": "m12-be-1",
+      "label": "Built FastAPI services exposing meter-reading data from PostgreSQL, with pagination and ro (Software Developer Co-op)",
+      "text": "Built FastAPI services exposing meter-reading data from PostgreSQL, with pagination and role-based access for 3 customer portals Python, FastAPI, PostgreSQL, Docker, GitHub Actions, AWS, Redis, Linux"
+     },
+     "level": "direct",
+     "explanation": "Built FastAPI services that exposed meter-reading data from PostgreSQL.",
+     "confidence": 1
+    },
+    {
+     "ref": {
+      "type": "accomplishment",
+      "id": "m12-wd-2",
+      "label": "Wrote a Node.js ingestion API storing parsed logs in PostgreSQL, with integration tests in (Telemetry Dashboard)",
+      "text": "Wrote a Node.js ingestion API storing parsed logs in PostgreSQL, with integration tests in Jest TypeScript, React, Node.js, PostgreSQL, WebSockets"
+     },
+     "level": "direct",
+     "explanation": "Built a Node.js ingestion API that stored parsed logs in PostgreSQL for a personal project.",
+     "confidence": 1
+    }
+   ],
+   "gap": null,
+   "uncertainty": null,
+   "action": "Show A7 under Prairie Grid Analytics to connect PostgreSQL to customer-facing APIs."
+  },
+  {
+   "id": "R3",
+   "text": "Docker",
+   "importance": "mandatory",
+   "kind": "technology",
+   "terms": [
+    "Docker"
+   ],
+   "alternatives": [],
+   "years": null,
+   "known": true,
+   "grounded": true,
+   "matches": [
+    {
+     "ref": {
+      "type": "accomplishment",
+      "id": "m12-be-3",
+      "label": "Containerized 4 services with Docker and added GitHub Actions pipelines running unit and i (Software Developer Co-op)",
+      "text": "Containerized 4 services with Docker and added GitHub Actions pipelines running unit and integration tests on every pull request Python, FastAPI, PostgreSQL, Docker, GitHub Actions, AWS, Redis, Linux"
+     },
+     "level": "direct",
+     "explanation": "Containerized 4 services with Docker.",
+     "confidence": 1
+    }
+   ],
+   "gap": null,
+   "uncertainty": null,
+   "action": "Show A9 under Prairie Grid Analytics to demonstrate Docker use on backend services."
+  },
+  {
+   "id": "R4",
+   "text": "Git",
+   "importance": "mandatory",
+   "kind": "technology",
+   "terms": [
+    "Git"
+   ],
+   "alternatives": [],
+   "years": null,
+   "known": true,
+   "grounded": true,
+   "matches": [
+    {
+     "ref": {
+      "type": "experience",
+      "id": "22222222-0000-0000-0000-000000000001",
+      "label": "Firmware Engineering Intern",
+      "text": "Firmware Engineering Intern Firmware Engineering Intern Northern Avionics Inc. Eight-month internship on the flight-data recorder team, writing and testing STM32 firmware. C, C++, STM32, FreeRTOS, CAN, SPI, I2C, Python, pytest, Git, Jira Wrote DMA-driven SPI and I2C drivers in C for STM32F4 sensor boards under FreeRTOS, freeing about 18% of CPU time previously spent polling Designed a CAN message scheduler with priority queues that removed dropped frames at 1 Mbit/s bus load in bench tests Built a pytest-driven hardware-in-the-loop rig that flashed builds and replayed recorded CAN traffic, catching 6 regressions before release Profiled power draw with a bench supply and logic analyzer, then moved idle tasks to tickless sleep, extending logger runtime from 9 to 13 hours on the test battery Implemented a CRC-checked dual-bank bootloader update path and documented the recovery procedure for the test team Reviewed 40+ merge requests and added static analysis (cppcheck) to the team's GitLab CI pipeline"
+     },
+     "level": "mention_only",
+     "explanation": "Git appears in the internship technology list.",
+     "confidence": 1
+    },
+    {
+     "ref": {
+      "type": "accomplishment",
+      "id": "m12-fw-6",
+      "label": "Reviewed 40+ merge requests and added static analysis (cppcheck) to the team's GitLab CI p (Firmware Engineering Intern)",
+      "text": "Reviewed 40+ merge requests and added static analysis (cppcheck) to the team's GitLab CI pipeline C, C++, STM32, FreeRTOS, CAN, SPI, I2C, Python, pytest, Git, Jira"
+     },
+     "level": "contextual",
+     "explanation": "Reviewed 40+ merge requests and added static analysis to a GitLab CI pipeline, demonstrating participation in a Git-based workflow.",
+     "confidence": 0.95
+    }
+   ],
+   "gap": null,
+   "uncertainty": "A6 leaves specific Git operations undocumented.",
+   "action": "Show A6 under Northern Avionics to demonstrate the merge-request and GitLab CI workflow."
+  },
+  {
+   "id": "R5",
+   "text": "Experience with message queues such as Kafka or RabbitMQ",
+   "importance": "mandatory",
+   "kind": "technology",
+   "terms": [
+    "message queues",
+    "Kafka",
+    "RabbitMQ"
+   ],
+   "alternatives": [
+    [
+     "Kafka",
+     "RabbitMQ"
+    ]
+   ],
+   "years": null,
+   "known": true,
+   "grounded": true,
+   "matches": [
+    {
+     "ref": {
+      "type": "accomplishment",
+      "id": "m12-fw-2",
+      "label": "Designed a CAN message scheduler with priority queues that removed dropped frames at 1 Mbi (Firmware Engineering Intern)",
+      "text": "Designed a CAN message scheduler with priority queues that removed dropped frames at 1 Mbit/s bus load in bench tests C, C++, STM32, FreeRTOS, CAN, SPI, I2C, Python, pytest, Git, Jira"
+     },
+     "level": "transferable",
+     "explanation": "Designed a CAN message scheduler with priority queues and evaluated it in bench tests. The queueing experience is in embedded bus scheduling.",
+     "confidence": 0.94
+    }
+   ],
+   "gap": null,
+   "uncertainty": "Backend message broker experience, including Kafka and RabbitMQ, remains unverified.",
+   "action": "Use A2 under Northern Avionics to show transferable queueing experience. Describe it as CAN scheduling validated in bench tests."
+  },
+  {
+   "id": "R6",
+   "text": "AWS",
+   "importance": "preferred",
+   "kind": "technology",
+   "terms": [
+    "AWS"
+   ],
+   "alternatives": [],
+   "years": null,
+   "known": true,
+   "grounded": true,
+   "matches": [
+    {
+     "ref": {
+      "type": "accomplishment",
+      "id": "m12-be-4",
+      "label": "Deployed the services to AWS ECS with S3-backed exports and CloudWatch alarms; wrote the o (Software Developer Co-op)",
+      "text": "Deployed the services to AWS ECS with S3-backed exports and CloudWatch alarms; wrote the on-call runbook used by the team Python, FastAPI, PostgreSQL, Docker, GitHub Actions, AWS, Redis, Linux"
+     },
+     "level": "direct",
+     "explanation": "Deployed services to AWS ECS with S3-backed exports and CloudWatch alarms.",
+     "confidence": 1
+    }
+   ],
+   "gap": null,
+   "uncertainty": null,
+   "action": "Show A10 under Prairie Grid Analytics to demonstrate AWS deployment and monitoring."
+  },
+  {
+   "id": "R7",
+   "text": "Redis",
+   "importance": "preferred",
+   "kind": "technology",
+   "terms": [
+    "Redis"
+   ],
+   "alternatives": [],
+   "years": null,
+   "known": true,
+   "grounded": true,
+   "matches": [
+    {
+     "ref": {
+      "type": "accomplishment",
+      "id": "m12-be-5",
+      "label": "Added Redis caching for repeated tariff lookups, reducing database reads on that endpoint  (Software Developer Co-op)",
+      "text": "Added Redis caching for repeated tariff lookups, reducing database reads on that endpoint by roughly 70% Python, FastAPI, PostgreSQL, Docker, GitHub Actions, AWS, Redis, Linux"
+     },
+     "level": "direct",
+     "explanation": "Added Redis caching for repeated tariff lookups, reducing database reads on that endpoint by roughly 70%.",
+     "confidence": 1
+    }
+   ],
+   "gap": null,
+   "uncertainty": null,
+   "action": "Show A11 under Prairie Grid Analytics with the reduction in endpoint database reads."
+  },
+  {
+   "id": "R8",
+   "text": "React or TypeScript for internal tools",
+   "importance": "preferred",
+   "kind": "technology",
+   "terms": [
+    "React",
+    "TypeScript",
+    "internal tools"
+   ],
+   "alternatives": [
+    [
+     "React",
+     "TypeScript"
+    ]
+   ],
+   "years": null,
+   "known": true,
+   "grounded": true,
+   "matches": [
+    {
+     "ref": {
+      "type": "accomplishment",
+      "id": "m12-wd-1",
+      "label": "Built a React and TypeScript dashboard that replays flight logs over WebSockets with synch (Telemetry Dashboard)",
+      "text": "Built a React and TypeScript dashboard that replays flight logs over WebSockets with synchronized charts and event markers TypeScript, React, Node.js, PostgreSQL, WebSockets"
+     },
+     "level": "direct",
+     "explanation": "Built a flight-log replay dashboard with both React and TypeScript as a personal project.",
+     "confidence": 1
+    }
+   ],
+   "gap": null,
+   "uncertainty": "A18 demonstrates both technologies. Internal organizational use remains unverified.",
+   "action": "Show A18 under Telemetry Dashboard to demonstrate both technologies in a working personal project."
+  },
+  {
+   "id": "R9",
+   "text": "Design and build REST services",
+   "importance": "preferred",
+   "kind": "responsibility",
+   "terms": [
+    "REST services"
+   ],
+   "alternatives": [],
+   "years": null,
+   "known": true,
+   "grounded": true,
+   "matches": [
+    {
+     "ref": {
+      "type": "accomplishment",
+      "id": "m12-be-1",
+      "label": "Built FastAPI services exposing meter-reading data from PostgreSQL, with pagination and ro (Software Developer Co-op)",
+      "text": "Built FastAPI services exposing meter-reading data from PostgreSQL, with pagination and role-based access for 3 customer portals Python, FastAPI, PostgreSQL, Docker, GitHub Actions, AWS, Redis, Linux"
+     },
+     "level": "contextual",
+     "explanation": "Built customer-facing FastAPI services with pagination and role-based access, demonstrating API development with features relevant to REST services.",
+     "confidence": 0.93
+    }
+   ],
+   "gap": null,
+   "uncertainty": "The posting repeats this duty under Nice to have, so it is classified as preferred. A7 leaves REST conventions and design ownership unspecified.",
+   "action": "Show A7 under Prairie Grid Analytics using the documented FastAPI, pagination, and role-based access details."
+  },
+  {
+   "id": "R10",
+   "text": "Design and build data models",
+   "importance": "preferred",
+   "kind": "responsibility",
+   "terms": [
+    "data models"
+   ],
+   "alternatives": [],
+   "years": null,
+   "known": true,
+   "grounded": true,
+   "matches": [
+    {
+     "ref": {
+      "type": "accomplishment",
+      "id": "m12-wd-2",
+      "label": "Wrote a Node.js ingestion API storing parsed logs in PostgreSQL, with integration tests in (Telemetry Dashboard)",
+      "text": "Wrote a Node.js ingestion API storing parsed logs in PostgreSQL, with integration tests in Jest TypeScript, React, Node.js, PostgreSQL, WebSockets"
+     },
+     "level": "transferable",
+     "explanation": "Built an ingestion API that persisted parsed logs to PostgreSQL for a personal project, demonstrating database-backed application development.",
+     "confidence": 0.88
+    },
+    {
+     "ref": {
+      "type": "accomplishment",
+      "id": "m12-be-2",
+      "label": "Rewrote slow reporting queries with composite indexes and materialized views, cutting the  (Software Developer Co-op)",
+      "text": "Rewrote slow reporting queries with composite indexes and materialized views, cutting the p95 dashboard load time from 4.2 s to 0.9 s Python, FastAPI, PostgreSQL, Docker, GitHub Actions, AWS, Redis, Linux"
+     },
+     "level": "transferable",
+     "explanation": "Used composite indexes and materialized views to improve reporting queries, demonstrating related database design work.",
+     "confidence": 0.88
+    }
+   ],
+   "gap": null,
+   "uncertainty": "The posting repeats this duty under Nice to have, so it is classified as preferred. Ownership of data model design remains unverified.",
+   "action": "Show A19 under Telemetry Dashboard as evidence of implementing PostgreSQL-backed persistence."
+  },
+  {
+   "id": "R11",
+   "text": "Improve performance of production services",
+   "importance": "preferred",
+   "kind": "responsibility",
+   "terms": [
+    "performance",
+    "production services"
+   ],
+   "alternatives": [],
+   "years": null,
+   "known": true,
+   "grounded": true,
+   "matches": [
+    {
+     "ref": {
+      "type": "accomplishment",
+      "id": "m12-be-2",
+      "label": "Rewrote slow reporting queries with composite indexes and materialized views, cutting the  (Software Developer Co-op)",
+      "text": "Rewrote slow reporting queries with composite indexes and materialized views, cutting the p95 dashboard load time from 4.2 s to 0.9 s Python, FastAPI, PostgreSQL, Docker, GitHub Actions, AWS, Redis, Linux"
+     },
+     "level": "contextual",
+     "explanation": "Rewrote reporting queries with composite indexes and materialized views, cutting p95 dashboard load time from 4.2 s to 0.9 s.",
+     "confidence": 0.98
+    },
+    {
+     "ref": {
+      "type": "accomplishment",
+      "id": "m12-be-5",
+      "label": "Added Redis caching for repeated tariff lookups, reducing database reads on that endpoint  (Software Developer Co-op)",
+      "text": "Added Redis caching for repeated tariff lookups, reducing database reads on that endpoint by roughly 70% Python, FastAPI, PostgreSQL, Docker, GitHub Actions, AWS, Redis, Linux"
+     },
+     "level": "contextual",
+     "explanation": "Used Redis caching to reduce database reads on the tariff lookup endpoint by roughly 70%.",
+     "confidence": 0.96
+    }
+   ],
+   "gap": null,
+   "uncertainty": "The posting repeats this duty under Nice to have, so it is classified as preferred. The measurement environment is unspecified.",
+   "action": "Show A8 under Prairie Grid Analytics with the recorded p95 dashboard load times."
+  },
+  {
+   "id": "R12",
+   "text": "Improve reliability of production services",
+   "importance": "preferred",
+   "kind": "responsibility",
+   "terms": [
+    "reliability",
+    "production services"
+   ],
+   "alternatives": [],
+   "years": null,
+   "known": true,
+   "grounded": true,
+   "matches": [
+    {
+     "ref": {
+      "type": "accomplishment",
+      "id": "m12-be-4",
+      "label": "Deployed the services to AWS ECS with S3-backed exports and CloudWatch alarms; wrote the o (Software Developer Co-op)",
+      "text": "Deployed the services to AWS ECS with S3-backed exports and CloudWatch alarms; wrote the on-call runbook used by the team Python, FastAPI, PostgreSQL, Docker, GitHub Actions, AWS, Redis, Linux"
+     },
+     "level": "contextual",
+     "explanation": "Added CloudWatch alarms to an AWS ECS deployment and wrote the on-call runbook used by the team.",
+     "confidence": 0.96
+    },
+    {
+     "ref": {
+      "type": "accomplishment",
+      "id": "m12-be-3",
+      "label": "Containerized 4 services with Docker and added GitHub Actions pipelines running unit and i (Software Developer Co-op)",
+      "text": "Containerized 4 services with Docker and added GitHub Actions pipelines running unit and integration tests on every pull request Python, FastAPI, PostgreSQL, Docker, GitHub Actions, AWS, Redis, Linux"
+     },
+     "level": "contextual",
+     "explanation": "Added automated unit and integration checks on every pull request to the service workflow.",
+     "confidence": 0.9
+    }
+   ],
+   "gap": null,
+   "uncertainty": "The posting repeats this duty under Nice to have, so it is classified as preferred. The deployment tier and measured reliability impact are unspecified.",
+   "action": "Show A10 under Prairie Grid Analytics to illustrate service monitoring and on-call documentation."
+  },
+  {
+   "id": "R13",
+   "text": "Write automated tests",
+   "importance": "preferred",
+   "kind": "responsibility",
+   "terms": [
+    "automated tests"
+   ],
+   "alternatives": [],
+   "years": null,
+   "known": true,
+   "grounded": true,
+   "matches": [
+    {
+     "ref": {
+      "type": "accomplishment",
+      "id": "m12-wd-2",
+      "label": "Wrote a Node.js ingestion API storing parsed logs in PostgreSQL, with integration tests in (Telemetry Dashboard)",
+      "text": "Wrote a Node.js ingestion API storing parsed logs in PostgreSQL, with integration tests in Jest TypeScript, React, Node.js, PostgreSQL, WebSockets"
+     },
+     "level": "contextual",
+     "explanation": "Wrote a Node.js ingestion API with Jest integration tests for a personal project.",
+     "confidence": 0.98,
+     "downgraded": "the evidence does not contain the posting's term literally"
+    },
+    {
+     "ref": {
+      "type": "accomplishment",
+      "id": "m12-fw-3",
+      "label": "Built a pytest-driven hardware-in-the-loop rig that flashed builds and replayed recorded C (Firmware Engineering Intern)",
+      "text": "Built a pytest-driven hardware-in-the-loop rig that flashed builds and replayed recorded CAN traffic, catching 6 regressions before release C, C++, STM32, FreeRTOS, CAN, SPI, I2C, Python, pytest, Git, Jira"
+     },
+     "level": "contextual",
+     "explanation": "Built a pytest-driven hardware-in-the-loop test rig that caught 6 regressions before release.",
+     "confidence": 1,
+     "downgraded": "the evidence does not contain the posting's term literally"
+    },
+    {
+     "ref": {
+      "type": "accomplishment",
+      "id": "m12-ta-1",
+      "label": "Led weekly labs for 35 students on trees, graphs and hashing, and wrote autograder tests f (Teaching Assistant)",
+      "text": "Led weekly labs for 35 students on trees, graphs and hashing, and wrote autograder tests for 4 assignments Java, C++"
+     },
+     "level": "contextual",
+     "explanation": "Wrote autograder tests for 4 assignments as a teaching assistant.",
+     "confidence": 1,
+     "downgraded": "the evidence does not contain the posting's term literally"
+    },
+    {
+     "ref": {
+      "type": "accomplishment",
+      "id": "m12-be-3",
+      "label": "Containerized 4 services with Docker and added GitHub Actions pipelines running unit and i (Software Developer Co-op)",
+      "text": "Containerized 4 services with Docker and added GitHub Actions pipelines running unit and integration tests on every pull request Python, FastAPI, PostgreSQL, Docker, GitHub Actions, AWS, Redis, Linux"
+     },
+     "level": "contextual",
+     "explanation": "Configured GitHub Actions to run unit and integration tests on every pull request.",
+     "confidence": 0.95
+    }
+   ],
+   "gap": null,
+   "uncertainty": "The posting repeats this duty under Nice to have, so it is classified as preferred.",
+   "action": "Show A19 under Telemetry Dashboard to highlight automated integration tests for a backend API."
+  },
+  {
+   "id": "R14",
+   "text": "Participate in code review",
+   "importance": "preferred",
+   "kind": "responsibility",
+   "terms": [
+    "code review"
+   ],
+   "alternatives": [],
+   "years": null,
+   "known": true,
+   "grounded": true,
+   "matches": [
+    {
+     "ref": {
+      "type": "accomplishment",
+      "id": "m12-fw-6",
+      "label": "Reviewed 40+ merge requests and added static analysis (cppcheck) to the team's GitLab CI p (Firmware Engineering Intern)",
+      "text": "Reviewed 40+ merge requests and added static analysis (cppcheck) to the team's GitLab CI pipeline C, C++, STM32, FreeRTOS, CAN, SPI, I2C, Python, pytest, Git, Jira"
+     },
+     "level": "contextual",
+     "explanation": "Reviewed 40+ merge requests during the firmware internship.",
+     "confidence": 1,
+     "downgraded": "the evidence does not contain the posting's term literally"
+    }
+   ],
+   "gap": null,
+   "uncertainty": "The posting repeats this duty under Nice to have, so it is classified as preferred.",
+   "action": "Show A6 under Northern Avionics to demonstrate participation in merge-request review."
+  }
+ ],
+ "validation": {
+  "droppedMatches": 0,
+  "downgraded": 4,
+  "ungrounded": 0,
+  "droppedTerms": 0
+ },
+ "reusedInterpretation": false,
+ "createdAt": "2026-12-05T08:44:27.922Z"
+}
