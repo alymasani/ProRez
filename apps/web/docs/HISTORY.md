@@ -162,7 +162,7 @@ Done and verified (2026-11-24):
 
 Live check 2026-11-24: DB URLs filled; verified-TLS connect to Supabase OK (PostgreSQL 17.12, `public` empty, role `postgres`). CA saved at `~/.prorez/supabase-ca.crt`. The DB password was pasted in chat, so rotate it after cutover.
 
-Keys + owner email filled and verified live (publishable 200; secret key admin API ok). Private bucket `prorez-documents` created. Owner Auth user alymohammed.masani@ucalgary.ca exists and is confirmed. Telegram token stored in .env.worker.local (getMe not yet verified; Telegram returned 429).
+Keys + owner email filled and verified live (publishable 200; secret key admin API ok). Private bucket `prorez-documents` created. Owner Auth user (owner email) exists and is confirmed. Telegram token stored in .env.worker.local (getMe not yet verified; Telegram returned 429).
 
 Still blocked on the owner: `.env.supabase.local` still has `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `PROREZ_OWNER_EMAILS` empty, and `.env.worker.local` has `TELEGRAM_BOT_TOKEN` empty. Also needed: a confirmed Supabase Auth user, a private `prorez-documents` bucket, the Supabase CA cert, rotated (not previously disclosed) secrets.
 
