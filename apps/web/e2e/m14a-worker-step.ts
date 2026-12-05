@@ -6,6 +6,7 @@
  */
 import "dotenv/config";
 import { PrismaPg } from "@prisma/adapter-pg";
+import { createLocalStore } from "../lib/documents/store";
 import { PrismaClient } from "../lib/generated/prisma/client";
 import type { GenerateRequest, GenerateResult, StudioProvider } from "../lib/studio/providers";
 import { processNextStudioTask } from "../lib/studio/worker";
@@ -17,17 +18,56 @@ if (!url) throw new Error("E2E_DATABASE_URL is required");
 const level = Number(process.env.M14A_FAKE_LEVEL ?? "3");
 const letterLevel = Number(process.env.M14A_FAKE_LETTER_LEVEL ?? "4");
 const failReview = process.env.M14A_FAKE_FAIL === "1";
+const storeDir = process.env.M14B_STORE_DIR;
 
 const calls: string[] = [];
+
+const findAlias = (prompt: string, prefix: "A" | "E", needle: string): string => {
+  const re = new RegExp(`\\b(${prefix}\\d+)\\b`);
+  const line = prompt.split("\n").find((l) => re.test(l) && l.includes(needle));
+  return line?.match(re)?.[1] ?? `${prefix}0`;
+};
 
 const provider: StudioProvider = {
   name: "codex",
   model: "gpt-6.2-sol",
   async generate<T>(req: GenerateRequest<T>): Promise<GenerateResult<T>> {
-    const usage = { provider: "codex", model: "gpt-6.2-sol", inputTokens: 120, outputTokens: 60, costUsd: 0, costNote: "e2e-fake" };
-    const a = (start: string) => new RegExp(`(A\\d+): ${start}`).exec(req.prompt)?.[1] ?? "A0";
+    const usage = { provider: "codex", model: "gpt-6.2-sol", requestedModel: "gpt-6.2-sol", modelVerified: false, effort: "medium", inputTokens: 120, outputTokens: 60, costUsd: 0, costNote: "e2e-fake" };
+    const a = (start: string) => new RegExp(`(A\\d+): ${start}`).exec(req.prompt)?.[1] ?? findAlias(req.prompt, "A", start);
     let out: unknown;
-    if (req.system.startsWith("You are reviewing a résumé")) {
+    const isFresh =
+      req.system.includes("construct ONE complete, job-specific résumé from scratch") ||
+      (req.prompt.includes('"sectionOrder"') && (req.system.includes("You are a technical résumé editor") || req.prompt.includes("Return the complete updated résumé")));
+    if (isFresh) {
+      calls.push("fresh_generate");
+      if (failReview) return { ok: false, error: "simulated e2e generation outage", usage };
+      const eNorth = findAlias(req.prompt, "E", "Northwind Energy");
+      const a1 = findAlias(req.prompt, "A", "Cut report generation time");
+      const a2 = findAlias(req.prompt, "A", "Built dashboards on PostgreSQL");
+      out = {
+        strategy: {
+          roleFocus: "Python and PostgreSQL Data Engineering Pipelines",
+          lead: [a1, a2],
+          excluded: [],
+          spacePlan: "Lead with Northwind Energy ETL optimization and PostgreSQL dashboards.",
+          risks: [],
+        },
+        summary: { include: false, text: null, sources: [], reason: "Omitted so verified engineering impact leads." },
+        sectionOrder: ["education", "experience", "skills"],
+        entries: [{
+          entry: eNorth,
+          reason: "Directly proves Python ETL and PostgreSQL dashboard delivery.",
+          technologies: ["Python", "PostgreSQL"],
+          bullets: [
+            { text: "Cut report generation time from 2 minutes to 15 seconds by rewriting Python ETL jobs", sources: [a1] },
+            { text: "Built dashboards on PostgreSQL data used by 3 teams", sources: [a2] },
+          ],
+        }],
+        skills: [{ group: "Data & Languages", items: ["Python", "PostgreSQL"] }],
+        awards: [],
+        gaps: [{ requirement: "Kubernetes", importance: "preferred", note: "No verified Kubernetes evidence in master record." }],
+      };
+    } else if (req.system.startsWith("You are reviewing a résumé")) {
       calls.push("review");
       if (failReview) return { ok: false, error: "simulated e2e provider outage", usage };
       const loc = (start: string) => new RegExp(`\\[(X\\d+\\.\\d+)\\] ${start}`).exec(req.prompt)?.[1] ?? "X0.0";
@@ -81,7 +121,8 @@ async function main() {
   try {
     const ran = await processNextStudioTask(db, "e2e-worker-m14a", () => undefined, {
       provider: () => provider,
-      buildId: "e2e-m14a",
+      ...(storeDir ? { store: createLocalStore(storeDir) } : {}),
+      buildId: "e2e-m14b",
     });
     process.stdout.write(JSON.stringify({ ran, calls }) + "\n");
   } finally {

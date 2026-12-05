@@ -384,11 +384,26 @@ export function IntelligencePanel({ intel, content, applicationId, versionId, ve
         )}
       </Section>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border/70 bg-card/70 p-2 text-[11px]">
-        <span className="text-muted-foreground">Generate a new tailored draft with the professional pipeline (strategy, selection, writing, page fit). You review every change before it is applied.</span>
-        <ActionForm action={studioAction} submit="Generate professional draft" successText="Queued. The proposal appears above for review (usually 1–4 minutes)." disabled={codexBlocked ? codexUnavailable! : runningGenerate ? "A generation is already running." : false} onSuccess={trackFromActionResult} clearNoticeKey={noticeKey}>
-          <Hidden values={{ intent: "intel_generate", applicationId, baseVersionId: versionId, mode }} />
-        </ActionForm>
+      <div className="space-y-2 rounded-md border border-border/70 bg-card/70 p-2.5 text-[11px]">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="min-w-0 flex-1">
+            <p className="font-medium text-foreground">Generate fresh résumé (independent of v{version})</p>
+            <p className="text-muted-foreground">Builds a brand-new version directly from your verified master evidence and this job posting—without inheriting v{version}&apos;s structure, summary, or selections. Previous versions remain in history.</p>
+          </div>
+          <ActionForm action={studioAction} submit="Generate fresh résumé" successText="Queued. A new independent résumé version will appear automatically when ready (usually 1–4 minutes), followed by an automatic review." disabled={codexBlocked ? codexUnavailable! : runningGenerate ? "A generation is already running." : formatStatus.saving ? "Saving format change…" : false} onSuccess={trackFromActionResult} clearNoticeKey={noticeKey}>
+            <Hidden values={{ intent: "intel_fresh_generate", applicationId, mode, pageLimit: String(content.pageLimit) }} />
+            <ReviewFormatInput />
+          </ActionForm>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2">
+          <div className="min-w-0 flex-1">
+            <p className="font-medium text-foreground">Refine current résumé (v{version})</p>
+            <p className="text-muted-foreground">Proposes surgical edits to v{version} while respecting your locks. You review every change before it is applied.</p>
+          </div>
+          <ActionForm action={studioAction} submit="Refine current résumé" successText="Queued. The proposal appears above for review (usually 1–4 minutes)." disabled={codexBlocked ? codexUnavailable! : runningGenerate ? "A generation is already running." : false} onSuccess={trackFromActionResult} clearNoticeKey={noticeKey}>
+            <Hidden values={{ intent: "intel_generate", applicationId, baseVersionId: versionId, mode }} />
+          </ActionForm>
+        </div>
       </div>
     </section>
   );

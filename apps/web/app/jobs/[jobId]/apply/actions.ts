@@ -5,7 +5,7 @@
  * only (requireMutationAccess); every intent is validated; AI work is only
  * queued here (the worker runs it). Nothing here submits an application.
  */
-import { defaultFormat, formatKey, versionFormat, type FormatPreferences, type TemplateId } from "@/lib/studio/format";
+import { applicationFormat, defaultFormat, formatKey, versionFormat, type FormatPreferences, type TemplateId } from "@/lib/studio/format";
 import { refresh } from "next/cache";
 import { z } from "zod";
 import { requireMutationAccess } from "@/lib/auth/server-actor";
@@ -13,7 +13,7 @@ import { getPrisma } from "@/lib/db/client";
 import { changeSubmissionStatus } from "@/lib/applications/service";
 import { fail, type MutationResult } from "@/lib/mutations/result";
 import { SUBMISSION_STATUSES } from "@/lib/types";
-import { letterTones, letterLengths } from "@/lib/studio/content";
+import { contentHash, letterTones, letterLengths } from "@/lib/studio/content";
 import { decisionsFromForm, letterFromForm, resumeFromForm } from "@/lib/studio/forms";
 import { fitResumeToPages } from "@/lib/studio/fit";
 import { loadEvidence } from "@/lib/studio/master";
@@ -23,7 +23,7 @@ import { DEFAULT_TEMPLATE, isTemplate } from "@/lib/studio/render";
 import { intelConfigFromEnv, isQualityMode, modeLabel, modelFor, type QualityMode } from "@/lib/intelligence/config";
 import { applyLetterRecommendationsAction, applyResumeRecommendationsAction, revertResumeRecommendationAction } from "@/lib/intelligence/service";
 import {
-  applyProposal, applySafeMasterSkillFix, approveVersion, cancelTask, dismissProposal, enqueueTask, followUpDedupeKey, markSubmitted, ownedApplication, ownedLetter, ownedResume, restoreVersion,
+  applyProposal, applySafeMasterSkillFix, approveVersion, cancelTask, createStarterDraft, dismissProposal, enqueueTask, followUpDedupeKey, loadJobContext, markSubmitted, ownedApplication, ownedLetter, ownedResume, restoreVersion,
   saveApplicationFormat, saveGeminiConsent, saveLetterEdit, saveResumeEdit, saveTemplatePreference, startWorkspace, supplementDescription, updateApplicationLinks,
 } from "@/lib/studio/service";
 
@@ -127,7 +127,51 @@ async function dispatch(intent: string, form: FormData, userId: string, db: Retu
       // An "alignment"-task variant (the task list is a DB constraint): GPT-6 Luna reviews this version.
       return enqueueTask(db, userId, { applicationId, task: "alignment", provider: "codex", payload: { kind: "recommendations", artifactId, findings }, dedupeKey: `recommend:${artifactId}`, label: "GPT-6 Luna's recommended fixes" });
     }
+    case "create_starter_draft": {
+      const applicationId = id.parse(form.get("applicationId"));
+      const pageLimit = s(form, "pageLimit") === "2" ? 2 : 1;
+      return createStarterDraft(db, userId, applicationId, pageLimit);
+    }
     // --- Resume Intelligence 2.0 -------------------------------------------------------------
+    case "intel_fresh_generate": {
+      const applicationId = id.parse(form.get("applicationId"));
+      const app = await ownedApplication(db, userId, applicationId);
+      if (!app) return fail("not_found", "This application workspace no longer exists.");
+      const [job, evidence] = await Promise.all([loadJobContext(db, app.jobId), loadEvidence(db, userId)]);
+      if (!job) return fail("not_found", "This job no longer exists.");
+      if (!evidence.experiences.length) return fail("validation", "Add your experience to the master résumé first.");
+      const mode = modeOf(form);
+      const cfg = intelConfigFromEnv();
+      const choice = intelChoice(mode, "generate");
+      const pageLimit: 1 | 2 = s(form, "pageLimit") === "2" ? 2 : 1;
+      const instruction = s(form, "instruction").trim().slice(0, 1500);
+      const committedFormat = applicationFormat(evidence.letterPreferences as FormatPreferences, applicationId);
+      const committedFormatKey = formatKey(committedFormat);
+      const expectedFormatKey = s(form, "expectedFormatKey").trim();
+      if (expectedFormatKey && expectedFormatKey !== committedFormatKey) {
+        return fail("version_conflict", "The template or density changed before generation was queued. Wait a moment for the format to finish saving and try again.");
+      }
+      const instrTag = instruction ? contentHash({ instruction }).slice(0, 8) : "default";
+      return enqueueTask(db, userId, {
+        applicationId,
+        task: "tailor_resume",
+        provider: choice.provider,
+        payload: {
+          engine: "intel",
+          operation: "fresh_generate",
+          mode,
+          pageLimit,
+          format: committedFormat,
+          formatKey: committedFormatKey,
+          expectedJobHash: job.hash,
+          expectedEvidenceHash: evidence.hash,
+          requestedModel: choice,
+          ...(instruction ? { instruction } : {}),
+        },
+        dedupeKey: `intel_fresh_generate:${applicationId}:${mode}:${pageLimit}:${committedFormatKey}:${instrTag}`,
+        label: `Independent résumé generation (${modeLabel(mode, cfg, "generate")})`,
+      });
+    }
     case "intel_generate": {
       const applicationId = id.parse(form.get("applicationId")), baseVersionId = id.parse(form.get("baseVersionId"));
       const mode = modeOf(form);

@@ -17,9 +17,10 @@ import type { PdfRenderer } from "../studio/pdf";
 import { toParagraphs, type JobContext, type LetterOptions } from "../studio/proposals";
 import type { StudioProvider, Usage } from "../studio/providers";
 import { DEFAULT_TEMPLATE, isTemplate, type TemplateId } from "../studio/render";
-import { createLetterVersion, letterScaffold, ownedLetter, ownedResume, planFollowUpReview, saveLetterPreferences, scheduleFollowUpReview } from "../studio/service";
+import { createLetterVersion, createResumeVersion, letterScaffold, ownedLetter, ownedResume, planFollowUpReview, saveLetterPreferences, scheduleFollowUpReview, setPreparation } from "../studio/service";
 import { cacheKey, providerTag } from "./cache";
 import { INTEL_SCHEMA_VERSION, intelConfigFromEnv, isQualityMode, modelFor, type ModelChoice, type QualityMode } from "./config";
+import { runFreshGeneration, type FreshGenerationResult, type GenerationInputsMeta } from "./fresh-generation";
 import { defaultMakeProvider, runGeneration, runLetterGeneration, runLetterReview, runResumeReview, type CorrectionReport, type LayoutSummary, type RetentionSummary, type MakeProvider, type ResumeIntelResult } from "./pipeline";
 
 type Outcome = { ok: true; result: Record<string, unknown>; summary: string } | { ok: false; error: string; cancelled?: boolean };
@@ -46,7 +47,7 @@ export interface GenerationIntelMeta {
 }
 
 export const isIntelPayload = (task: string | null, payload: Record<string, unknown>) =>
-  ((task === "tailor_resume" || task === "cover_letter") && payload.engine === "intel") || (task === "alignment" && (payload.kind === "intel_review" || payload.kind === "intel_letter_review"));
+  ((task === "tailor_resume" || task === "cover_letter") && (payload.engine === "intel" || payload.operation === "fresh_generate")) || (task === "alignment" && (payload.kind === "intel_review" || payload.kind === "intel_letter_review"));
 
 export const modeOf = (payload: Record<string, unknown>): QualityMode => (isQualityMode(payload.mode) ? payload.mode : intelConfigFromEnv().defaultMode);
 export const templateOf = (evidence: Evidence): TemplateId => (isTemplate(evidence.letterPreferences.template) ? evidence.letterPreferences.template : DEFAULT_TEMPLATE);
@@ -97,6 +98,117 @@ export async function runIntelTask(task: string, ctx: IntelTaskContext): Promise
   const renderer = ctx.renderer ?? (async () => (await import("../studio/pdf")).createChromiumRenderer());
   const template = formatOf(ctx.evidence, ctx.applicationId);
   const common = { evidence: ctx.evidence, job: ctx.job, mode, choice, makeProvider, signal: ctx.signal, pseudonyms: ctx.pseudonyms, record: ctx.record };
+
+  if (task === "tailor_resume" && ctx.payload.operation === "fresh_generate") {
+    // M14B Operation 1: Independent job-specific résumé generation (no baseVersionId, no baseResume seed).
+    const expectedJobHash = typeof ctx.payload.expectedJobHash === "string" ? ctx.payload.expectedJobHash : null;
+    const expectedEvidenceHash = typeof ctx.payload.expectedEvidenceHash === "string" ? ctx.payload.expectedEvidenceHash : null;
+    if (expectedJobHash && expectedJobHash !== ctx.job.hash) {
+      return { ok: false, error: "The job description changed while generation was queued. Start generation again to use the updated posting." };
+    }
+    if (expectedEvidenceHash && expectedEvidenceHash !== ctx.evidence.hash) {
+      return { ok: false, error: "Your master résumé changed while generation was queued. Start generation again to use the updated evidence." };
+    }
+    const fmt = taskFormat(ctx.evidence, ctx.applicationId, null, ctx.payload);
+    const fmtKey = formatKey(fmt);
+    const pageLimit: 1 | 2 = ctx.payload.pageLimit === 2 ? 2 : 1;
+    const instruction = typeof ctx.payload.instruction === "string" ? ctx.payload.instruction.slice(0, 1500) : "";
+    const atsx = await ensureAtsContext(ctx, mode, makeProvider);
+    if (ctx.signal.aborted) return { ok: false, error: "Cancelled.", cancelled: true };
+    const r = await runFreshGeneration({ ...common, template: fmt, pageLimit, instruction, renderer, atsContext: atsx.context });
+    if (!r.ok) return { ok: false, error: r.error, cancelled: r.cancelled };
+    const plan = await planFollowUpReview(ctx.db, ctx.userId, { kind: "resume", mode, trigger: "fresh_generation" });
+    const persisted = await ctx.db.$transaction(async (tx) => {
+      const created = await createResumeVersion(tx, {
+        userId: ctx.userId,
+        applicationId: ctx.applicationId,
+        jobId: ctx.job.id,
+        content: r.content,
+        source: "ai_proposal",
+        baseTemplate: "intel-fresh-v1",
+        parentId: null,
+        jobDescriptionHash: ctx.job.hash,
+      });
+      await tx.documentCheck.create({
+        data: {
+          userId: ctx.userId,
+          applicationId: ctx.applicationId,
+          artifactKind: "resume",
+          artifactId: created.id,
+          kind: "alignment",
+          provider: providerTag("generation", created.id),
+          jobDescriptionHash: ctx.job.hash,
+          schemaVersion: INTEL_SCHEMA_VERSION,
+          result: {
+            operation: "fresh_generate",
+            strategy: r.strategy,
+            gaps: r.gaps,
+            dropped: r.dropped,
+            warnings: r.warnings,
+            blockingCount: r.blockingIssues.length,
+            pages: r.pages,
+            correction: r.correction,
+            layout: r.layout,
+            retention: r.retention,
+            inputs: r.inputs,
+            atsNote: atsx.note,
+            model: r.model,
+            mode,
+            usage: r.usage,
+            workerProtocol: ctx.workerProtocol ?? STUDIO_TASK_PROTOCOL,
+            workerBuild: ctx.workerBuild ?? currentBuildId(),
+          } as object,
+        },
+      });
+      const app = await tx.application.findUnique({ where: { id: ctx.applicationId }, select: { preparationStatus: true } });
+      if (app) await setPreparation(tx, ctx.applicationId, app.preparationStatus, "ready_for_review");
+      const review = await scheduleFollowUpReview(tx, { userId: ctx.userId, applicationId: ctx.applicationId, artifactId: created.id, plan, format: fmt });
+      return { created, review };
+    });
+    const recordedLabel = r.usage.model ? `${r.usage.model}${r.usage.effort ? ` (${r.usage.effort})` : ""}` : choice.label;
+    const vLabel = persisted.created.version ? `v${persisted.created.version}` : "new version";
+    const flagged = r.blockingIssues.length;
+    return {
+      ok: true,
+      summary: `Generated résumé ${vLabel} independently${flagged ? ` (${flagged} fact-guard flag(s))` : ""}; ${r.pages.final} page(s) ${r.pages.basis}, ${Math.round(r.pages.fill * 100)}% used (${r.pages.fillBasis}). Written by ${recordedLabel}.${persisted.review.scheduled ? " Automatic review queued." : ""}`,
+      result: {
+        operation: "fresh_generate",
+        versionId: persisted.created.id,
+        version: persisted.created.version ?? null,
+        formatKey: fmtKey,
+        review: persisted.review,
+        gaps: r.gaps,
+        dropped: r.dropped,
+        blockingCount: flagged,
+        usage: r.usage,
+        execution: {
+          provider: r.usage.provider,
+          model: r.usage.model,
+          effort: r.usage.effort,
+          requestedModel: r.usage.requestedModel ?? choice.model,
+          modelVerified: r.usage.modelVerified ?? false,
+          fallback: r.usage.fallback ?? null,
+          cached: false,
+          atsModel: atsx.context?.model ?? null,
+        },
+        intel: {
+          strategy: r.strategy,
+          pages: r.pages,
+          correction: r.correction,
+          layout: r.layout,
+          retention: r.retention,
+          inputs: r.inputs as GenerationInputsMeta,
+          atsNote: atsx.note,
+          model: r.model,
+          mode,
+          promptVersion: r.promptVersion,
+          interpretation: r.interpretation,
+          evidence: r.evidence,
+          repairs: r.repairs,
+        } satisfies GenerationIntelMeta & { inputs: GenerationInputsMeta; promptVersion: string; interpretation: FreshGenerationResult["interpretation"]; evidence: FreshGenerationResult["evidence"]; repairs: number },
+      },
+    };
+  }
 
   if (task === "tailor_resume") {
     const base = await ownedResume(ctx.db, ctx.userId, String(ctx.payload.baseVersionId ?? ""));

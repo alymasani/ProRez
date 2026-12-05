@@ -7,9 +7,11 @@ import { ChevronDown, Eye, Lock, SlidersHorizontal, Sparkles } from "lucide-reac
 import { ActionForm } from "@/components/action-form";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/input";
 import { studioAction } from "@/app/jobs/[jobId]/apply/actions";
 import { formatDateTime } from "@/lib/format";
+import { QUALITY_MODES, type QualityMode } from "@/lib/intelligence/config";
 import type { ResumeEntry } from "@/lib/studio/content";
 import type { EditorSectionId } from "@/lib/studio/diff";
 import type { Workspace } from "@/lib/studio/load";
@@ -17,7 +19,8 @@ import { AtsAssistantPanel } from "./ats-assistant-panel";
 import { AutoTextarea } from "./auto-textarea";
 import { Field, Hidden, IssueList } from "./bits";
 import { ExportSection } from "./export-section";
-import { TemplateInput, TemplatePicker, TemplatedPreview } from "./template-context";
+import { useStudioLiveSync } from "./studio-live-sync";
+import { ReviewFormatInput, TemplateInput, TemplatePicker, TemplatedPreview, useFormatStatus } from "./template-context";
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const SOURCE_LABEL: Record<string, string> = {
@@ -75,6 +78,132 @@ function Accordion({
   );
 }
 
+function UngeneratedResumeWorkspace({ ws, onVersionCreated }: { ws: Workspace; onVersionCreated: () => void }) {
+  const [mode, setMode] = useState<QualityMode>(ws.ai.defaultMode);
+  const [pageLimit, setPageLimit] = useState<"1" | "2">("1");
+  const { trackFromActionResult, liveStatuses } = useStudioLiveSync();
+  const formatStatus = useFormatStatus();
+  const run = ws.freshGenerateRun;
+  const liveStatus = run ? (liveStatuses[run.id] ?? run.status) : null;
+  const isRunning = liveStatus === "queued" || liveStatus === "running";
+  const codexUnavailable = ws.providers.codex;
+  const codexBlocked = mode !== "quick" && !!codexUnavailable;
+  const generateDisabled = codexBlocked
+    ? codexUnavailable!
+    : isRunning
+      ? (liveStatus === "queued" ? "A résumé generation is already queued." : "A résumé generation is already running.")
+      : formatStatus.saving
+        ? "Saving format change…"
+        : false;
+  const noticeKey = `ungenerated:${ws.app?.id ?? ""}:${run?.id ?? ""}:${liveStatus ?? ""}`;
+  const eligibleAccomplishments = ws.evidence.experiences.reduce(
+    (sum, ex) => sum + ex.accomplishments.filter((a) => !a.archived && a.verification !== "unverified").length,
+    0,
+  );
+  return (
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]" aria-label="Generate job-specific résumé">
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex flex-wrap items-center gap-2">
+            Generate a job-specific résumé
+            {isRunning ? <Badge variant="info">{liveStatus === "queued" ? "Queued" : "Generating…"}</Badge> : <Badge variant="muted">No résumé yet</Badge>}
+          </CardTitle>
+          <CardDescription>
+            Builds v1 independently from your verified master evidence ({ws.evidence.experiences.length} experience/project record(s), {eligibleAccomplishments} verified accomplishment(s)) and the {ws.job.company} job posting—without starting from a pre-seeded starter draft.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {isRunning ? (
+            <div role="status" className="rounded-md border border-primary/40 bg-accent/40 p-3 text-xs text-foreground">
+              <p className="font-medium">
+                {liveStatus === "queued" ? "Résumé generation queued for the background worker." : "Generating your job-specific résumé…"}
+              </p>
+              <p className="mt-1 text-muted-foreground">
+                When it finishes, v1 will appear here automatically and an automatic ATS + Hiring Manager review will begin.
+              </p>
+            </div>
+          ) : null}
+          {run && liveStatus === "failed" && run.errorMessage ? (
+            <div role="alert" className="rounded-md border border-rose-500/40 bg-rose-500/10 p-3 text-xs text-rose-800 dark:text-rose-200">
+              <p className="font-medium">Previous generation failed</p>
+              <p className="mt-1">{run.errorMessage}</p>
+            </div>
+          ) : null}
+          {run && liveStatus === "cancelled" ? (
+            <p role="status" className="rounded-md border border-border bg-surface-subtle/60 p-2.5 text-xs text-muted-foreground">
+              The previous generation was cancelled before it finished. You can start a new one below.
+            </p>
+          ) : null}
+          <ActionForm
+            action={studioAction}
+            submit="Generate résumé"
+            successText="Queued. Generating your job-specific résumé from master evidence; v1 will load automatically when complete."
+            disabled={generateDisabled}
+            onSuccess={trackFromActionResult}
+            clearNoticeKey={noticeKey}
+          >
+            <Hidden values={{ intent: "intel_fresh_generate", applicationId: ws.app!.id }} />
+            <ReviewFormatInput />
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Quality mode" hint="Controls which model generates v1 and runs its automatic follow-up review.">
+                <select
+                  name="mode"
+                  value={mode}
+                  onChange={(e) => setMode(e.target.value as QualityMode)}
+                  className="h-9 w-full rounded-md border border-input bg-card px-2.5 text-xs text-foreground"
+                >
+                  {QUALITY_MODES.map((m) => (
+                    <option key={m} value={m}>{ws.ai.intelModeLabels[m]}</option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="Target page limit" hint="Measured against the rendered PDF before saving.">
+                <select
+                  name="pageLimit"
+                  value={pageLimit}
+                  onChange={(e) => setPageLimit(e.target.value as "1" | "2")}
+                  className="h-9 w-full rounded-md border border-input bg-card px-2.5 text-xs text-foreground"
+                >
+                  <option value="1">1 page (recommended)</option>
+                  <option value="2">2 pages</option>
+                </select>
+              </Field>
+            </div>
+            <Field label="Optional tailoring guidance" hint="Focus areas, specific projects to prioritize, or tone constraints (verified evidence only).">
+              <Textarea name="instruction" rows={3} maxLength={1500} placeholder="e.g., Highlight data pipelines and distributed systems; omit summary unless it adds value." className="text-xs" />
+            </Field>
+            <p className="text-[11px] text-muted-foreground">
+              Format: {ws.format.describe.application}. Protected fields (employers, titles, dates, education) are locked from your verified master record.
+            </p>
+          </ActionForm>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Manual drafting (no AI)</CardTitle>
+          <CardDescription>
+            Prefer to assemble or edit a résumé manually without running an AI model? Start from a deterministic starter draft built from your master résumé.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3 text-xs text-muted-foreground">
+          <p>
+            Manual starter drafts are clearly separated from independent AI generation: they are never pre-created automatically and are never used as a hidden input to independent generation.
+          </p>
+          <ActionForm
+            action={studioAction}
+            submit="Start manual draft from master résumé"
+            successText="Starter draft v1 created from your master résumé."
+            onSuccess={onVersionCreated}
+          >
+            <Hidden values={{ intent: "create_starter_draft", applicationId: ws.app!.id, pageLimit }} />
+          </ActionForm>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
 /**
  * Three-panel Résumé Studio:
  *   LEFT:   Complete résumé editor (contact, summary, experience, projects, education, skills, awards, styles, history, export)
@@ -105,7 +234,14 @@ export function ResumeStudio({ ws, base }: { ws: Workspace; base: string }) {
     export: !!(r && r.row.approvedAt),
   });
 
-  if (!r || !ws.app) return <p className="text-sm text-muted-foreground">No résumé version yet.</p>;
+  const onVersionCreated = () => {
+    if (typeof window !== "undefined" && window.location.search.includes("resume=")) {
+      router.replace(base);
+    }
+  };
+
+  if (!ws.app) return <p className="text-sm text-muted-foreground">No application workspace yet.</p>;
+  if (!r) return <UngeneratedResumeWorkspace ws={ws} onVersionCreated={onVersionCreated} />;
 
   const versionKey = `${r.row.id}:${!!r.row.approvedAt}:${r.review.blockingIssues.length}`;
   if (trackedVersion !== versionKey) {
@@ -116,12 +252,6 @@ export function ResumeStudio({ ws, base }: { ws: Workspace; base: string }) {
     else if (r.row.approvedAt && !open.export) nextOpen.export = true;
     if (Object.keys(nextOpen).length) setOpen((prev) => ({ ...prev, ...nextOpen }));
   }
-
-  const onVersionCreated = () => {
-    if (typeof window !== "undefined" && window.location.search.includes("resume=")) {
-      router.replace(base);
-    }
-  };
 
   const unsaved = dirtyVersionId === r.row.id;
   const approved = !!r.row.approvedAt;
@@ -286,9 +416,36 @@ export function ResumeStudio({ ws, base }: { ws: Workspace; base: string }) {
           ) : null}
         </div>
         <p className="text-xs text-muted-foreground">
-          {SOURCE_LABEL[r.row.source ?? ""] ?? r.row.source}, {formatDateTime(r.row.createdAt.toISOString())}.{" "}
+          {r.row.baseTemplate === "intel-fresh-v1"
+            ? "Generated independently from your master evidence"
+            : (SOURCE_LABEL[r.row.source ?? ""] ?? r.row.source)}, {formatDateTime(r.row.createdAt.toISOString())}.{" "}
           {current ? `${count(current.entries, "entry", "entries")}, ${count(current.bullets, "bullet", "bullets")}.` : ""}
         </p>
+        {r.generationMeta ? (
+          <details className="rounded-md border border-border/70 bg-surface-subtle/40 px-2.5 py-1.5 text-[11px] text-muted-foreground">
+            <summary className="cursor-pointer font-medium text-foreground">
+              Independent generation provenance · {r.generationMeta.pages.final}/{r.generationMeta.pages.target} page(s)
+              {typeof r.generationMeta.pages.fill === "number" ? `, ${Math.round(r.generationMeta.pages.fill * 100)}% used (${r.generationMeta.pages.fillBasis ?? r.generationMeta.pages.basis})` : ""}
+            </summary>
+            <div className="mt-1.5 space-y-1">
+              <p><span className="font-medium text-foreground">Role focus:</span> {r.generationMeta.strategy.roleFocus}</p>
+              {r.generationMeta.retention ? (
+                <p>
+                  <span className="font-medium text-foreground">Evidence retained:</span> {r.generationMeta.retention.counts.included + r.generationMeta.retention.counts.not_planned_included} of {r.generationMeta.retention.counts.inventory} eligible verified accomplishment(s)
+                  {r.generationMeta.retention.strongDropped.length ? ` · ${r.generationMeta.retention.strongDropped.length} strong item(s) omitted for space` : ""}.
+                </p>
+              ) : null}
+              {r.generationMeta.inputs ? (
+                <p>
+                  <span className="font-medium text-foreground">Inputs:</span> {r.generationMeta.model.label} · format {r.generationMeta.inputs.formatKey} · prompt {r.generationMeta.inputs.promptVersion} · no starter draft used.
+                </p>
+              ) : null}
+              {r.generationMeta.gaps.length ? (
+                <p><span className="font-medium text-foreground">Genuine gaps noted:</span> {r.generationMeta.gaps.map((g) => g.requirement).join(", ")}</p>
+              ) : null}
+            </div>
+          </details>
+        ) : null}
         {fuller ? (
           <p className="text-xs">
             v{fuller.version} has {count(fuller.bullets, "bullet", "bullets")}.{" "}

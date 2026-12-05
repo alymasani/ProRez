@@ -39,10 +39,12 @@ test.describe("Application Studio", () => {
     // Every tab is rendered once and switched in the browser; assertions look at the visible one.
     const panel = page.locator("[data-panel]:visible");
     await expect(panel.getByText("Evidence gaps")).toBeVisible();
-    await expect(panel.getByText("Kubernetes", { exact: true })).toBeVisible(); // a gap, never added to the résumé
+    await expect(panel.getByText("not generated yet")).toBeVisible();
 
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.getByRole("link", { name: "Résumé", exact: true }).click();
+    await expect(panel.getByRole("button", { name: "Generate résumé" })).toBeVisible();
+    await panel.getByRole("button", { name: "Start manual draft from master résumé" }).click();
     await expect(panel.getByText(/Résumé v1/)).toBeVisible();
     // All 3 panels visible simultaneously on desktop with zero horizontal overflow.
     await expect(panel.getByLabel("Résumé editor")).toBeVisible();

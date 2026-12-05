@@ -128,7 +128,7 @@ async function seed() {
       description: "Requirements:\nExperience with Python and PostgreSQL is required.\nPreferred: Kubernetes.",
     },
   });
-  const ws = await startWorkspace(db, user.id, job.id);
+  const ws = await startWorkspace(db, user.id, job.id, 1, { seedStarterDraft: true });
   if (!ws.ok) throw new Error(ws.message);
   const v1 = await db.resumeArtifact.findFirstOrThrow({ where: { applicationId: ws.value.applicationId } });
   return { user, job, applicationId: ws.value.applicationId, v1 };

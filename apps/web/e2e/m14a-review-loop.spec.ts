@@ -92,6 +92,7 @@ test.describe("M14A live review loop E2E", () => {
 
     await page.getByRole("link", { name: "Résumé", exact: true }).click();
     const panel = page.locator("[data-panel]:visible");
+    await panel.getByRole("button", { name: "Start manual draft from master résumé" }).click();
     const intel = panel.getByRole("region", { name: "Resume intelligence" });
     await expect(intel.getByRole("heading", { name: /Résumé analysis · v1/ })).toBeVisible();
     await expect(intel.getByRole("img", { name: "Overall Resume Score: not available" })).toBeVisible();
@@ -116,8 +117,8 @@ test.describe("M14A live review loop E2E", () => {
     await expect(intel.getByText("Current", { exact: true })).toBeVisible({ timeout: 15_000 });
     await expect(intel.getByRole("img", { name: /Overall Resume Score: \d+ percent/ })).toBeVisible();
     await expect(intel.getByText("60%").first()).toBeVisible(); // Hiring Manager Review (level 3 = 60%)
-    await expect(intel.getByText(/gpt-6\.2-sol \(medium\)/)).toBeVisible();
-    await expect(intel.getByText(/codex/)).toBeVisible();
+    await expect(intel.getByText(/gpt-6\.2-sol \(medium\)/).first()).toBeVisible();
+    await expect(intel.getByText(/codex/).first()).toBeVisible();
     await expect(intel.getByText(/measured on the rendered PDF/).first()).toBeVisible();
     await expect(intel.getByText("Lead with the ETL speed-up")).toBeVisible();
     // Stale "Queued. The review usually takes..." notice cleared automatically on completion.
@@ -152,6 +153,7 @@ test.describe("M14A live review loop E2E", () => {
 
     await page.getByRole("link", { name: "Résumé", exact: true }).click();
     const panel = page.locator("[data-panel]:visible");
+    await panel.getByRole("button", { name: "Start manual draft from master résumé" }).click();
     const intel = panel.getByRole("region", { name: "Resume intelligence" });
 
     // Rapid format switching settles cleanly on Jake's Résumé.

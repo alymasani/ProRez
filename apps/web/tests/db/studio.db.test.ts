@@ -90,10 +90,10 @@ describe("master résumé import", () => {
 describe("workspace, tailoring and approval", () => {
   it("runs the full flow: workspace → AI proposal → per-change decisions → guarded approval → export → submission", async () => {
     const { user, job } = await seed();
-    const ws = await startWorkspace(db, user.id, job.id);
+    const ws = await startWorkspace(db, user.id, job.id, 1, { seedStarterDraft: true });
     expect(ws.ok).toBe(true);
     if (!ws.ok) return;
-    const again = await startWorkspace(db, user.id, job.id);
+    const again = await startWorkspace(db, user.id, job.id, 1, { seedStarterDraft: true });
     expect(again.ok && again.value.applicationId).toBe(ws.value.applicationId);
     const app = await db.application.findUniqueOrThrow({ where: { id: ws.value.applicationId } });
     expect(app).toMatchObject({ userId: user.id, applicationUrl: "https://jobs.example.com/acme/123" });
@@ -203,7 +203,7 @@ describe("workspace, tailoring and approval", () => {
 
   it("generates, regenerates a paragraph in, approves and exports a cover letter", async () => {
     const { user, job } = await seed();
-    const ws = await startWorkspace(db, user.id, job.id);
+    const ws = await startWorkspace(db, user.id, job.id, 1, { seedStarterDraft: true });
     if (!ws.ok) throw new Error(ws.message);
     const letterProvider = fake((prompt) => prompt.includes("Rewrite only paragraph")
       ? { text: "At Northwind Energy I rewrote Python ETL jobs and cut report generation from 2 minutes to 15 seconds, which is the kind of pipeline work this role describes.", sources: [aliasOf(prompt, "Cut report")] }
@@ -251,7 +251,7 @@ describe("workspace, tailoring and approval", () => {
 describe("failures, cancellation, isolation and incomplete descriptions", () => {
   it("a failing provider leaves existing versions untouched; cancellation stops a running task", async () => {
     const { user, job } = await seed();
-    const ws = await startWorkspace(db, user.id, job.id);
+    const ws = await startWorkspace(db, user.id, job.id, 1, { seedStarterDraft: true });
     if (!ws.ok) throw new Error(ws.message);
     const v1 = await db.resumeArtifact.findFirstOrThrow({ where: { applicationId: ws.value.applicationId } });
     await enqueueTask(db, user.id, { applicationId: ws.value.applicationId, task: "tailor_resume", payload: { baseVersionId: v1.id }, dedupeKey: "a" });
@@ -281,7 +281,7 @@ describe("failures, cancellation, isolation and incomplete descriptions", () => 
 
   it("rejects cross-account access to workspaces, versions and tasks", async () => {
     const { user, job } = await seed();
-    const ws = await startWorkspace(db, user.id, job.id);
+    const ws = await startWorkspace(db, user.id, job.id, 1, { seedStarterDraft: true });
     if (!ws.ok) throw new Error(ws.message);
     const v1 = await db.resumeArtifact.findFirstOrThrow({ where: { applicationId: ws.value.applicationId } });
     const other = await db.appUser.create({ data: { authSubject: randomUUID(), role: "owner" } });
@@ -299,7 +299,7 @@ describe("failures, cancellation, isolation and incomplete descriptions", () => 
   it("refuses to export an unapproved version, and supplements an incomplete description as a snapshot", async () => {
     const { user, job } = await seed();
     await db.jobPosting.update({ where: { id: job.id }, data: { description: "Short." } });
-    const ws = await startWorkspace(db, user.id, job.id);
+    const ws = await startWorkspace(db, user.id, job.id, 1, { seedStarterDraft: true });
     if (!ws.ok) throw new Error(ws.message);
     const v1 = await db.resumeArtifact.findFirstOrThrow({ where: { applicationId: ws.value.applicationId } });
     await enqueueTask(db, user.id, { applicationId: ws.value.applicationId, task: "export", payload: { artifactKind: "resume", artifactId: v1.id }, dedupeKey: "e" });
@@ -317,7 +317,7 @@ describe("failures, cancellation, isolation and incomplete descriptions", () => 
 describe("Gemini consent and routed usage", () => {
   it("refuses Gemini until the owner consents, re-checks consent in the worker, and records every routed attempt", async () => {
     const { user, job } = await seed();
-    const started = await startWorkspace(db, user.id, job.id);
+    const started = await startWorkspace(db, user.id, job.id, 1, { seedStarterDraft: true });
     if (!started.ok) throw new Error(started.message);
     const app = await db.application.findFirstOrThrow({ where: { id: started.value.applicationId } });
     const v1 = await db.resumeArtifact.findFirstOrThrow({ where: { applicationId: app.id } });
@@ -348,7 +348,7 @@ describe("Gemini consent and routed usage", () => {
     await drain({ provider: () => routed });
     const run = await db.workflowRun.findFirstOrThrow({ where: { applicationId: app.id, dedupeKey: "t2" } });
     expect(run.status).toBe("succeeded");
-    expect(run.summary).toMatch(/via GPT-6 Luna gpt-6-luna; fallback because Gemini gemini-3\.8-flash: daily quota used up/);
+    expect(run.summary).toMatch(/via Codex CLI gpt-6-luna; fallback because Gemini gemini-3\.8-flash: daily quota used up/);
     const ledger = await db.projectAiUsage.findMany({ where: { userId: user.id }, orderBy: { createdAt: "asc" } });
     expect(ledger.map((l) => `${l.provider}:${l.model}`)).toEqual(["gemini:gemini-3.8-flash", "codex:gpt-6-luna"]);
 
@@ -368,7 +368,7 @@ describe("Luna plans, Gemini writes", () => {
   it("sends the planner no final-writing task, gives the writer the plan with the same aliases, and keeps the plan for review", async () => {
     const { user, job } = await seed();
     await saveGeminiConsent(db, user.id, true);
-    const started = await startWorkspace(db, user.id, job.id);
+    const started = await startWorkspace(db, user.id, job.id, 1, { seedStarterDraft: true });
     if (!started.ok) throw new Error(started.message);
     const app = await db.application.findFirstOrThrow({ where: { id: started.value.applicationId } });
     const v1 = await db.resumeArtifact.findFirstOrThrow({ where: { applicationId: app.id } });
@@ -402,7 +402,7 @@ describe("Luna plans, Gemini writes", () => {
   it("reports a planning failure without calling the writer", async () => {
     const { user, job } = await seed();
     await saveGeminiConsent(db, user.id, true);
-    const started = await startWorkspace(db, user.id, job.id);
+    const started = await startWorkspace(db, user.id, job.id, 1, { seedStarterDraft: true });
     if (!started.ok) throw new Error(started.message);
     const v1 = await db.resumeArtifact.findFirstOrThrow({ where: { applicationId: started.value.applicationId } });
     let wrote = 0;
@@ -420,7 +420,7 @@ describe("GPT-6 Luna recommended fixes", () => {
   it("reviews a version with Luna once (cached), and Improve with AI hands the fix to the writer without re-planning", async () => {
     const { user, job } = await seed();
     await saveGeminiConsent(db, user.id, true);
-    const started = await startWorkspace(db, user.id, job.id);
+    const started = await startWorkspace(db, user.id, job.id, 1, { seedStarterDraft: true });
     if (!started.ok) throw new Error(started.message);
     const appId = started.value.applicationId;
     const v1 = await db.resumeArtifact.findFirstOrThrow({ where: { applicationId: appId } });

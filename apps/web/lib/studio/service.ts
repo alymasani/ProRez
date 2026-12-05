@@ -85,11 +85,19 @@ export async function ownedApplication(db: Db, userId: string, applicationId: st
 }
 
 /**
- * Opens (or creates) the preparation workspace for a job: the job's application
- * record plus a first résumé version built from the master record. Legacy
- * applications without an owner are adopted by the signed-in owner.
+ * Opens (or creates) the preparation workspace for a job (M14B B3).
+ * By default (`seedStarterDraft: false`), creates the application workspace cleanly
+ * without seeding a generic base résumé so the first independently generated
+ * job-specific résumé becomes V1. Pass `seedStarterDraft: true` only when an
+ * explicit deterministic starting draft is requested.
  */
-export async function startWorkspace(db: PrismaClient, userId: string, jobId: string, pageLimit: 1 | 2 = 1): Promise<MutationResult<{ applicationId: string; created: boolean }>> {
+export async function startWorkspace(
+  db: PrismaClient,
+  userId: string,
+  jobId: string,
+  pageLimit: 1 | 2 = 1,
+  opts: { seedStarterDraft?: boolean } = {},
+): Promise<MutationResult<{ applicationId: string; created: boolean }>> {
   const job = await loadJobContext(db, jobId);
   if (!job) return fail("not_found", "This job no longer exists.");
   const evidence = await loadEvidence(db, userId);
@@ -112,17 +120,45 @@ export async function startWorkspace(db: PrismaClient, userId: string, jobId: st
       } else if (!app.userId) {
         app = await tx.application.update({ where: { id: app.id }, data: { userId, applicationUrl: app.applicationUrl ?? job.postingUrl, requisitionId: app.requisitionId ?? observation?.externalId ?? null } });
       }
-      const hasResume = await tx.resumeArtifact.findFirst({ where: { applicationId: app.id, userId }, select: { id: true } });
-      if (!hasResume) {
-        const skills = analyzeRequirements({ title: job.title, summary: "", description: job.description, responsibilities: job.responsibilities, qualifications: job.qualifications, experienceRequirement: null, jobType: "", locations: [] }).skills.map((s) => s.skillId);
-        await createResumeVersion(tx, { userId, applicationId: app.id, jobId, content: baseResume(evidence, skills, pageLimit), source: "master", parentId: null, jobDescriptionHash: job.hash });
+      if (opts.seedStarterDraft) {
+        const hasResume = await tx.resumeArtifact.findFirst({ where: { applicationId: app.id, userId }, select: { id: true } });
+        if (!hasResume) {
+          const skills = analyzeRequirements({ title: job.title, summary: "", description: job.description, responsibilities: job.responsibilities, qualifications: job.qualifications, experienceRequirement: null, jobType: "", locations: [] }).skills.map((s) => s.skillId);
+          await createResumeVersion(tx, { userId, applicationId: app.id, jobId, content: baseResume(evidence, skills, pageLimit), source: "master", parentId: null, jobDescriptionHash: job.hash });
+        }
       }
       return { ok: true as const, value: { applicationId: app.id, created } };
     }, { timeout: 20_000 });
   } catch (error) {
-    if (prismaErrorCode(error) === "P2002") return startWorkspace(db, userId, jobId, pageLimit);
+    if (prismaErrorCode(error) === "P2002") return startWorkspace(db, userId, jobId, pageLimit, opts);
     throw error;
   }
+}
+
+/** Explicit manual drafting option: creates a deterministic starting draft from the master résumé (never called silently by independent AI generation, M14B B3). */
+export async function createStarterDraft(
+  db: PrismaClient,
+  userId: string,
+  applicationId: string,
+  pageLimit: 1 | 2 = 1,
+): Promise<MutationResult<{ id: string }>> {
+  const app = await ownedApplication(db, userId, applicationId);
+  if (!app) return fail("not_found", "This application workspace no longer exists.");
+  const job = await loadJobContext(db, app.jobId);
+  if (!job) return fail("not_found", "This job no longer exists.");
+  const evidence = await loadEvidence(db, userId);
+  if (!evidence.experiences.length) return fail("validation", "Add your experience to the master résumé first.");
+  const skills = analyzeRequirements({ title: job.title, summary: "", description: job.description, responsibilities: job.responsibilities, qualifications: job.qualifications, experienceRequirement: null, jobType: "", locations: [] }).skills.map((s) => s.skillId);
+  const v = await createResumeVersion(db, {
+    userId,
+    applicationId: app.id,
+    jobId: app.jobId,
+    content: baseResume(evidence, skills, pageLimit),
+    source: "master",
+    parentId: null,
+    jobDescriptionHash: job.hash,
+  });
+  return { ok: true, value: { id: v.id } };
 }
 
 // ---------------------------------------------------------------------------
@@ -136,7 +172,7 @@ async function nextVersion(tx: Db, model: "resume" | "letter", applicationId: st
   return rows.reduce((m, r) => Math.max(m, Number.parseInt(r.version, 10) || 0), 0) + 1;
 }
 
-export async function createResumeVersion(tx: Db, input: { userId: string; applicationId: string; jobId: string; content: ResumeContent; source: "master" | "ai_proposal" | "manual" | "restore"; parentId: string | null; jobDescriptionHash: string }) {
+export async function createResumeVersion(tx: Db, input: { userId: string; applicationId: string; jobId: string; content: ResumeContent; source: "master" | "ai_proposal" | "manual" | "restore"; parentId: string | null; jobDescriptionHash: string; baseTemplate?: string }) {
   const content = resumeContentSchema.parse(input.content);
   const hash = contentHash(content);
   if (input.parentId) {
@@ -147,10 +183,10 @@ export async function createResumeVersion(tx: Db, input: { userId: string; appli
   const id = `res-${randomUUID()}`;
   await tx.resumeArtifact.create({ data: {
     id, applicationId: input.applicationId, jobId: input.jobId, userId: input.userId, version: String(version), title: `Résumé v${version}`,
-    generationStatus: "ready", baseTemplate: "studio-v1", highlightedSkills: content.skills.flatMap((g) => g.items).slice(0, 12),
+    generationStatus: "ready", baseTemplate: input.baseTemplate ?? "studio-v1", highlightedSkills: content.skills.flatMap((g) => g.items).slice(0, 12),
     content: content as object, contentHash: hash, source: input.source, parentId: input.parentId, jobDescriptionHash: input.jobDescriptionHash,
   } });
-  return { id, unchanged: false };
+  return { id, unchanged: false, version: String(version) };
 }
 
 export async function createLetterVersion(tx: Db, input: { userId: string; applicationId: string; jobId: string; content: LetterContent; source: "ai" | "ai_paragraph" | "manual" | "restore"; parentId: string | null; jobDescriptionHash: string }) {

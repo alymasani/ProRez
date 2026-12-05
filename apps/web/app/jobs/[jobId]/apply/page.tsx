@@ -74,7 +74,7 @@ async function Content({ params, searchParams }: Props) {
       />
       {!ws.app ? (
         <Card>
-          <CardHeader><CardTitle>Prepare this application</CardTitle><CardDescription>Creates the workspace and a first résumé version from your master résumé (no AI). You can then tailor it, write a cover letter, check and export both.</CardDescription></CardHeader>
+          <CardHeader><CardTitle>Prepare this application</CardTitle><CardDescription>Creates an application workspace for this job. From there, you can generate an independent job-specific résumé directly from your verified evidence, start a manual draft, write a cover letter, check and export both.</CardDescription></CardHeader>
           <CardContent><PrepareApplicationButton jobId={ws.job.id} existing={false} disabledReason={mutation.enabled ? null : mutation.reason} /></CardContent>
         </Card>
       ) : (
@@ -135,7 +135,7 @@ function Overview({ ws }: { ws: Workspace }) {
       <Card>
         <CardHeader><CardTitle>Status</CardTitle></CardHeader>
         <CardContent className="space-y-2 text-sm">
-          <p>Résumé: {approvedResume ? <Badge variant="success">v{approvedResume.version} approved</Badge> : <Badge variant="warning">{ws.resumes.length} draft version(s), none approved</Badge>}</p>
+          <p>Résumé: {approvedResume ? <Badge variant="success">v{approvedResume.version} approved</Badge> : ws.resumes.length ? <Badge variant="warning">{ws.resumes.length} draft version(s), none approved</Badge> : <Badge variant="muted">not generated yet</Badge>}</p>
           {ws.resume ? (
             <p className="text-xs text-muted-foreground">
               ProRez internal checks: ATS alignment {ws.resume.atsAnalysis.index !== null ? `${ws.resume.atsAnalysis.index}%` : "—"} · Readability {ws.resume.atsAnalysis.metrics.parsing.score !== null ? `${ws.resume.atsAnalysis.metrics.parsing.score}%` : "—"} · Writing quality {ws.resume.writingQuality.score}% · Candidate fit {ws.candidateFit.score !== null ? `${ws.candidateFit.score}%` : "—"}
@@ -157,7 +157,16 @@ function Overview({ ws }: { ws: Workspace }) {
               {ws.gaps.map((g) => <li key={g.requirement}>{g.requirement}{g.note ? <span className="text-muted-foreground"> — {g.note}</span> : null}</li>)}
               {ws.resume.alignment.gates.map((g) => <li key={g.label}><span className="font-medium">{g.label}</span>: <span className="text-muted-foreground">{g.excerpt}</span> (check yourself)</li>)}
             </ul>
-          ) : null}
+          ) : (() => {
+            const fitGaps = ws.candidateFit.items.filter((it) => it.category === "missing" || it.category === "unverified");
+            return fitGaps.length ? (
+              <ul className="list-disc space-y-1 pl-5">
+                {fitGaps.slice(0, 10).map((it) => (
+                  <li key={it.id}><span className="font-medium">{it.text}</span> <span className="text-muted-foreground">({it.category})</span></li>
+                ))}
+              </ul>
+            ) : <p className="text-muted-foreground">Generate a résumé on the Résumé tab to run document-level requirement checks.</p>;
+          })()}
           {ws.resume && !ws.resume.alignment.requirements.some((r) => r.status === "gap") && !ws.gaps.length && !ws.resume.alignment.gates.length ? <p className="text-muted-foreground">No gaps detected by the keyword check.</p> : null}
         </CardContent>
       </Card>
@@ -185,10 +194,35 @@ function Overview({ ws }: { ws: Workspace }) {
 
 function Checks({ ws }: { ws: Workspace }) {
   const r = ws.resume;
-  if (!r) return null;
+  const fit = ws.candidateFit;
+  if (!r) {
+    return (
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle>No résumé generated yet</CardTitle>
+            <CardDescription>Generate a job-specific résumé or start a manual draft on the Résumé tab to run evidence integrity, ATS readability, and job alignment checks.</CardDescription>
+          </CardHeader>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex flex-wrap items-center gap-2">
+              Candidate fit (independent of wording)
+              {fit.score !== null ? <Badge variant="outline">{fit.score}% master fit</Badge> : null}
+            </CardTitle>
+            <CardDescription>{fit.note}</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-2 text-sm">
+            <p className="text-xs text-muted-foreground">
+              Verified matches: {fit.counts.verified_match} · Transferable: {fit.counts.transferable} · Partial: {fit.counts.partial} · Missing: {fit.counts.missing} · Unverified: {fit.counts.unverified}
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
   const ats = r.atsAnalysis;
   const q = r.writingQuality;
-  const fit = ws.candidateFit;
   const integrity = r.review.integrity;
   return (
     <div className="grid gap-6 lg:grid-cols-2">

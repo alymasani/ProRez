@@ -18,6 +18,7 @@
 export const INTEL_SCHEMA_VERSION = 1;
 export const PROMPT_VERSIONS = {
   generate: "resume-generate-v3",
+  freshGenerate: "resume-fresh-v1",
   hiringReview: "hiring-review-v2",
   condense: "resume-condense-v3",
   expand: "resume-expand-v3",

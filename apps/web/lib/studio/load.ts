@@ -25,9 +25,29 @@ import { TEMPLATE_IDS, TEMPLATES, blocksToHtml, documentTitle, letterBlocks, res
 import { letterReview, loadJobContext, ownedLetter, ownedResume, resumeReview } from "./service";
 import { letterIntelView, resumeIntelView } from "../intelligence/service";
 import type { GenerationIntelMeta } from "../intelligence/tasks";
+import { isIntelTag } from "../intelligence/cache";
+import { intelConfigFromEnv, modeLabel, QUALITY_MODES, type QualityMode } from "../intelligence/config";
+import type { GenerationInputsMeta } from "../intelligence/fresh-generation";
 import { contentHash } from "./content";
 
-const VERSION_FIELDS = { id: true, version: true, source: true, parentId: true, approvedAt: true, createdAt: true, contentHash: true, jobDescriptionHash: true } as const;
+export interface ResumeGenerationViewMeta {
+  operation: "fresh_generate";
+  promptVersion?: string;
+  strategy: GenerationIntelMeta["strategy"];
+  pages: GenerationIntelMeta["pages"];
+  correction: GenerationIntelMeta["correction"];
+  retention: GenerationIntelMeta["retention"];
+  gaps: { requirement: string; note: string }[];
+  dropped: number;
+  blockingCount: number;
+  inputs?: GenerationInputsMeta;
+  model: GenerationIntelMeta["model"];
+  mode: QualityMode;
+  atsNote?: string | null;
+  createdAt: Date;
+}
+
+const VERSION_FIELDS = { id: true, version: true, source: true, baseTemplate: true, parentId: true, approvedAt: true, createdAt: true, contentHash: true, jobDescriptionHash: true } as const;
 
 export async function loadWorkspace(db: PrismaClient, userId: string, jobId: string, select: { resume?: string | null; letter?: string | null } = {}) {
   // Supabase is ~70 ms away, so independent reads run together: everything keyed by the job first, then the
@@ -155,6 +175,14 @@ export async function loadWorkspace(db: PrismaClient, userId: string, jobId: str
       }
     }
 
+    const generationCheck = checks.find((x) => x.kind === "alignment" && x.artifactId === resume.id && isIntelTag(x.provider, "generation"));
+    const generationMeta: ResumeGenerationViewMeta | null = generationCheck
+      ? {
+          ...(generationCheck.result as unknown as Omit<ResumeGenerationViewMeta, "createdAt">),
+          createdAt: generationCheck.createdAt,
+        }
+      : null;
+
     return {
       row: resume,
       content: resume.parsed as ResumeContent,
@@ -169,6 +197,7 @@ export async function loadWorkspace(db: PrismaClient, userId: string, jobId: str
       atsDelta,
       resolvedFixes,
       appliedFixKeys,
+      generationMeta,
       intel: resumeIntelView({
         format: resumeFormat, atsContext, resume: { id: resume.id, parentId: resume.parentId, parsed: resume.parsed, version: resume.version }, parentVersion: parentMeta?.version ?? null, evidence, job, userId, checks, runs, ancestors: resumeAncestors,
         exportFile: resumeExport ? { checks: resumeExport.checks, pdfText: resumeExport.pdfText, pages: resumeExport.pages } : null,
@@ -191,16 +220,26 @@ export async function loadWorkspace(db: PrismaClient, userId: string, jobId: str
     previews: previewsFor(letterBlocks(letter.parsed), documentTitle(letter.parsed.header.name, "cover_letter", job.company), "cover_letter", letterFormat),
   } : null;
 
-  const aiAlignment = checks.filter((c) => c.kind === "alignment" && c.provider !== REVIEW_PROVIDER && c.artifactId === resumeId && c.jobDescriptionHash === job.hash && c.schemaVersion === ALIGNMENT_SCHEMA_VERSION)
+  const aiAlignment = checks.filter((c) => c.kind === "alignment" && c.provider !== REVIEW_PROVIDER && !isIntelTag(c.provider, "generation") && c.artifactId === resumeId && c.jobDescriptionHash === job.hash && c.schemaVersion === ALIGNMENT_SCHEMA_VERSION)
     .map((c) => ({ provider: c.provider, createdAt: c.createdAt, result: (c.result as unknown as { ai: AlignmentOutput }).ai }));
   const proposalRun = runs.find((r) => (r.task === "tailor_resume" || r.task === "regenerate_section") && r.status === "succeeded"
+    && Boolean((r.result as { proposal?: unknown } | null)?.proposal)
     && !(r.result as { appliedVersionId?: string; dismissed?: boolean } | null)?.appliedVersionId && !(r.result as { dismissed?: boolean } | null)?.dismissed);
   const proposalData = proposalRun ? (proposalRun.result as unknown as { proposal: Proposal; baseVersionId: string; scope: string; plan?: PlanOutput; intel?: GenerationIntelMeta }) : null;
   // A proposal applies only to the version it was generated from; once a newer version exists it is stale.
   const proposal = proposalRun && proposalData ? { run: proposalRun, ...proposalData, stale: !!resumes[0] && resumes[0].id !== proposalData.baseVersionId } : null;
+  const freshRunRow = runs.find((r) => r.task === "tailor_resume" && (r.payload as { operation?: string } | null)?.operation === "fresh_generate");
+  const freshGenerateRun = freshRunRow
+    ? { id: freshRunRow.id, status: freshRunRow.status, summary: freshRunRow.summary, errorMessage: freshRunRow.errorMessage, createdAt: freshRunRow.createdAt }
+    : null;
   const exportFiles = exports.map((e) => ({ ...e, meta: (e.structuredContent ?? {}) as { artifactId?: string; format?: string; pages?: number; artifactVersion?: string; template?: string; formatKey?: string; formatOverride?: boolean } }));
-  const lastGaps = runs.map((r) => (r.result as { proposal?: Proposal } | null)?.proposal?.gaps).find((g) => g && g.length) ?? [];
+  const lastGaps = runs.map((r) => {
+    const res = r.result as { proposal?: Proposal; gaps?: { requirement: string; note: string }[] } | null;
+    return res?.proposal?.gaps ?? res?.gaps;
+  }).find((g) => g && g.length) ?? [];
   const project = projectConfigFromEnv();
+  const intelCfg = intelConfigFromEnv();
+  const intelModeLabels = Object.fromEntries(QUALITY_MODES.map((m) => [m, modeLabel(m, intelCfg, "generate")])) as Record<QualityMode, string>;
 
   const latestCheckId = checks.reduce<{ id: string; createdAt: Date } | null>((best, c) => (!best || c.createdAt > best.createdAt ? c : best), null)?.id ?? null;
 
@@ -208,9 +247,9 @@ export async function loadWorkspace(db: PrismaClient, userId: string, jobId: str
     job, posting, app, providers, template,
     format: { application: appFormat, resume: resumeFormat, letter: letterFormat, describe: { application: describeFormat(appFormat), resume: describeFormat(resumeFormat), letter: describeFormat(letterFormat) } },
     templates: TEMPLATE_IDS.map((t) => ({ id: t, label: TEMPLATES[t].label, description: TEMPLATES[t].description })), resumes, letters, runs, events, exports: exportFiles, spend, budget: { daily: project.dailyBudgetUsd, monthly: project.monthlyBudgetUsd },
-    resume: resumeView, letter: letterView, candidateFit, aiAlignment, resumeExport, letterExport, proposal, gaps: lastGaps,
+    resume: resumeView, letter: letterView, candidateFit, aiAlignment, resumeExport, letterExport, proposal, freshGenerateRun, gaps: lastGaps,
     evidence, activeRuns: runs.filter((r) => r.status === "queued" || r.status === "running"), latestCheckId,
-    ai: { gemini: geminiSettings(config), consent, usageToday: await aiUsageToday(db, userId) },
+    ai: { gemini: geminiSettings(config), consent, usageToday: await aiUsageToday(db, userId), intelModeLabels, defaultMode: intelCfg.defaultMode },
   } as const;
 }
 

@@ -15,9 +15,17 @@ import type { Evidence, EvidenceAccomplishment, EvidenceExperience } from "../st
 import type { Aliases } from "../studio/proposals";
 import type { ResumeContent } from "../studio/content";
 import { mentions, satisfiers } from "../ats/taxonomy";
+import type { AtsContext } from "./ats-context";
 import type { JobInterpretation } from "./job";
 
-export interface RankedExperience { experience: EvidenceExperience; score: number; reasons: string[]; matched: string[] }
+export interface RankedExperience {
+  experience: EvidenceExperience;
+  score: number;
+  reasons: string[];
+  matched: string[];
+  /** Strongest individual accomplishment score within this record (M14B B5). */
+  topAccomplishmentScore?: number;
+}
 export interface EvidencePack { text: string; aliases: Aliases; selected: Evidence; ranked: RankedExperience[]; omitted: { id: string; title: string; score: number }[] }
 
 const STOP = new Set("the a an and or of to in for with on at by from as is are be was were this that these those our your you we will can using use used into about across within experience work working team teams role skills ability strong knowledge understanding".split(" "));
@@ -30,8 +38,51 @@ function accomplishmentValue(a: EvidenceAccomplishment): number {
   return (OWNERSHIP.test(a.text) ? 1 : 0) + (OUTCOME.test(a.text) ? 1 : 0) + (a.text.length > 60 ? 0.5 : 0) + (a.verification === "verified" ? 0.5 : 0);
 }
 
+/**
+ * Individual accomplishment relevance to the target job (M14B B5): evaluates each
+ * accomplishment independently before experience-level narrowing so a standout
+ * achievement inside a lower-aggregate project/role is never dropped prematurely.
+ */
+export function scoreAccomplishmentForJob(
+  a: EvidenceAccomplishment,
+  x: EvidenceExperience,
+  job: JobInterpretation,
+  jobWords: Set<string>,
+  atsContext?: AtsContext | null,
+): number {
+  const weight = new Map<string, number>();
+  for (const r of job.requirements) {
+    if (r.negated) continue;
+    const w = r.importance === "required" ? 3 : r.importance === "preferred" ? 1.5 : 1;
+    for (const id of r.groupIds.flat()) weight.set(id, Math.max(weight.get(id) ?? 0, w));
+  }
+  const found = new Set(mentions(`${a.text}\n${x.technologies.join(", ")}`).map((m) => m.id));
+  let concept = 0;
+  for (const [id, w] of weight) {
+    if (found.has(id) || satisfiers(id).some((s) => found.has(s.id))) concept += w;
+  }
+  const words = tokens(a.text);
+  let overlap = 0;
+  for (const w of words) if (jobWords.has(w)) overlap++;
+  const wordScore = Math.min(3, overlap * 0.5);
+  let ctxBoost = 0;
+  if (atsContext) {
+    for (const req of atsContext.requirements) {
+      if (!req.grounded) continue;
+      for (const m of req.matches) {
+        if (m.ref.type === "accomplishment" && m.ref.id === a.id) {
+          const imp = req.importance === "mandatory" ? 3.5 : req.importance === "preferred" ? 2 : 1;
+          const lvl = m.level === "direct" ? 1 : m.level === "contextual" ? 0.75 : m.level === "transferable" ? 0.4 : 0.15;
+          ctxBoost += imp * lvl;
+        }
+      }
+    }
+  }
+  return Math.round((concept + wordScore + Math.min(8, ctxBoost) + accomplishmentValue(a)) * 100) / 100;
+}
+
 /** Relevance and substance of one record for this job (higher is better), with human-readable reasons. */
-export function rankExperience(x: EvidenceExperience, job: JobInterpretation, jobWords: Set<string>, now = new Date()): RankedExperience {
+export function rankExperience(x: EvidenceExperience, job: JobInterpretation, jobWords: Set<string>, now = new Date(), atsContext?: AtsContext | null): RankedExperience {
   const usable = x.accomplishments.filter((a) => !a.archived && a.verification !== "unverified");
   const text = [x.title, x.role ?? "", x.description, x.technologies.join(", "), ...usable.map((a) => a.text)].join("\n");
   const found = new Set(mentions(text).map((m) => m.id));
@@ -55,35 +106,66 @@ export function rankExperience(x: EvidenceExperience, job: JobInterpretation, jo
   const ageYears = end ? Math.max(0, (now.getTime() - end.getTime()) / (365 * 864e5)) : 3;
   const recency = Math.max(0, 1.5 - ageYears * 0.4);
   const verifiedShare = usable.length ? usable.filter((a) => a.verification === "verified").length / usable.length : 0;
-  const score = concept + wordScore + substance + recency + verifiedShare;
+  const accScores = usable.map((a) => scoreAccomplishmentForJob(a, x, job, jobWords, atsContext));
+  const topAccomplishmentScore = accScores.length ? Math.max(...accScores) : 0;
+  const aggScore = concept + wordScore + substance + recency + verifiedShare;
+  // M14B B5: a standout individual accomplishment protects its parent record from being ranked out.
+  const score = Math.max(aggScore, topAccomplishmentScore * 1.15 + recency * 0.5);
   const reasons = [
     matched.length ? `matches ${matched.length} posting skill(s)` : "",
     wordScore >= 1.5 ? "shares the posting's domain vocabulary" : "",
     substance >= 2 ? "substantial, outcome-bearing accomplishments" : "",
+    topAccomplishmentScore >= 5 ? "contains high-relevance individual accomplishment" : "",
     recency >= 1 ? "recent" : "",
     verifiedShare < 0.5 && usable.length ? "mostly unconfirmed details" : "",
   ].filter(Boolean);
-  return { experience: x, score: Math.round(score * 100) / 100, reasons, matched };
+  return { experience: x, score: Math.round(score * 100) / 100, reasons, matched, topAccomplishmentScore };
 }
 
 const yearMonth = (d: Date | null) => (d ? `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}` : "");
 
 /**
- * The evidence pack for one job: all employment and education, entries already
- * in the current résumé, and the best-ranked projects (enough to choose from,
- * not the whole database).
+ * The evidence pack for one job.
+ * - Refinement mode (`current` provided and `!independent`): includes entries already in `current` and labels `(shown)`.
+ * - Independent generation mode (`independent: true` or `!current`, M14B B5): searches eligible master evidence
+ *   completely independently of any existing résumé (no `(shown)` tags, no current-project anchoring, no master summary seed),
+ *   evaluating individual accomplishments across all records before narrowing the bounded pack.
  */
-export function evidencePack(evidence: Evidence, job: JobInterpretation, jobText: string, opts: { current?: ResumeContent | null; pageLimit?: number; maxProjects?: number; now?: Date } = {}): EvidencePack {
+export function evidencePack(
+  evidence: Evidence,
+  job: JobInterpretation,
+  jobText: string,
+  opts: { current?: ResumeContent | null; independent?: boolean; atsContext?: AtsContext | null; pageLimit?: number; maxProjects?: number; maxAccomplishments?: number; now?: Date } = {},
+): EvidencePack {
+  const independent = Boolean(opts.independent || !opts.current);
   const jobWords = tokens(jobText);
   const pool = evidence.experiences.filter((x) => x.source !== "project_builder");
-  const ranked = pool.map((x) => rankExperience(x, job, jobWords, opts.now)).sort((a, b) => b.score - a.score);
-  const active = new Set((opts.current?.entries ?? []).map((e) => e.experienceId));
-  const shown = new Set((opts.current?.entries ?? []).flatMap((e) => e.bullets.flatMap((b) => b.sourceIds)));
+  const ranked = pool.map((x) => rankExperience(x, job, jobWords, opts.now, opts.atsContext)).sort((a, b) => b.score - a.score);
+  const active = independent ? new Set<string>() : new Set((opts.current?.entries ?? []).map((e) => e.experienceId));
+  const shown = independent ? new Set<string>() : new Set((opts.current?.entries ?? []).flatMap((e) => e.bullets.flatMap((b) => b.sourceIds)));
   const always = (x: EvidenceExperience) => ["employment", "education", "certification", "training"].includes(x.kind) || active.has(x.id);
-  const maxProjects = opts.maxProjects ?? ((opts.pageLimit ?? 1) >= 2 ? 9 : 6);
+  const maxProjects = opts.maxProjects ?? ((opts.pageLimit ?? 1) >= 2 ? 10 : 7);
   const projects = ranked.filter((r) => !always(r.experience)).slice(0, maxProjects);
   const keep = new Set([...ranked.filter((r) => always(r.experience)), ...projects].map((r) => r.experience.id));
   const omitted = ranked.filter((r) => !keep.has(r.experience.id)).map((r) => ({ id: r.experience.id, title: r.experience.title, score: r.score }));
+
+  // In independent mode, bound total accomplishments sent to the model while prioritizing the strongest per-job achievements.
+  const maxAccs = opts.maxAccomplishments ?? ((opts.pageLimit ?? 1) >= 2 ? 75 : 55);
+  let allowedAccIds: Set<string> | null = null;
+  if (independent) {
+    const scoredAccs: { id: string; score: number }[] = [];
+    for (const x of pool) {
+      if (!keep.has(x.id)) continue;
+      for (const a of x.accomplishments) {
+        if (a.archived || a.verification === "unverified") continue;
+        scoredAccs.push({ id: a.id, score: scoreAccomplishmentForJob(a, x, job, jobWords, opts.atsContext) });
+      }
+    }
+    if (scoredAccs.length > maxAccs) {
+      scoredAccs.sort((a, b) => b.score - a.score);
+      allowedAccIds = new Set(scoredAccs.slice(0, maxAccs).map((s) => s.id));
+    }
+  }
 
   const toId = new Map<string, string>(), toAlias = new Map<string, string>();
   let ei = 0, ai = 0;
@@ -98,6 +180,7 @@ export function evidencePack(evidence: Evidence, job: JobInterpretation, jobText
     if (x.description.trim()) lines.push(`  context: ${x.description.trim().slice(0, 600)}`);
     for (const a of x.accomplishments) {
       if (a.archived || a.verification === "unverified") continue;
+      if (allowedAccIds && !allowedAccIds.has(a.id)) continue;
       const aa = `A${++ai}`;
       toId.set(aa, a.id); toAlias.set(a.id, aa);
       lines.push(`  ${aa}: ${a.text}${a.verification === "needs_verification" ? " [verify]" : ""}${shown.has(a.id) ? " (shown)" : ""}`);
@@ -107,7 +190,18 @@ export function evidencePack(evidence: Evidence, job: JobInterpretation, jobText
   lines.push(`CLAIMED SKILLS: ${claimed.join(", ") || "(none)"}`);
   const awards = evidence.awards.map((a) => `${a.text}${a.verification !== "verified" ? " [verify]" : ""}`);
   if (awards.length) lines.push(`AWARDS: ${awards.join("; ")}`);
-  if (evidence.summary) lines.push(`OWNER'S MASTER SUMMARY: ${evidence.summary}`);
+  // In independent mode, do not inject OWNER'S MASTER SUMMARY so generic wording never steers fresh generation.
+  if (!independent && evidence.summary) lines.push(`OWNER'S MASTER SUMMARY: ${evidence.summary}`);
   if (omitted.length) lines.push(`(${omitted.length} lower-ranked record(s) omitted for space.)`);
   return { text: lines.join("\n"), aliases: { toId, toAlias }, selected: { ...evidence, experiences: evidence.experiences.filter((x) => keep.has(x.id)) }, ranked, omitted };
+}
+
+/** Independent evidence retrieval for Operation 1 (fresh generation without any existing résumé seed, M14B B5). */
+export function independentEvidencePack(
+  evidence: Evidence,
+  job: JobInterpretation,
+  jobText: string,
+  opts: { atsContext?: AtsContext | null; pageLimit?: number; maxProjects?: number; maxAccomplishments?: number; now?: Date } = {},
+): EvidencePack {
+  return evidencePack(evidence, job, jobText, { ...opts, current: null, independent: true });
 }
