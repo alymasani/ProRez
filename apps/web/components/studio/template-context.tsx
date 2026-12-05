@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useState, useTransition, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Check } from "lucide-react";
 import { setTemplateAction } from "@/app/jobs/[jobId]/apply/actions";
@@ -11,7 +11,8 @@ export interface TemplateOption { id: TemplateId; label: string; description: st
 
 type Density = FormatSettings["density"];
 const Ctx = createContext<{
-  template: TemplateId; density: Density; options: readonly TemplateOption[]; choose: (t: TemplateId) => void; setDensity: (d: Density) => void;
+  template: TemplateId; density: Density; currentFormatKey: string; committedFormatKey: string;
+  options: readonly TemplateOption[]; choose: (t: TemplateId) => void; setDensity: (d: Density) => void;
   makeDefault: () => void; saving: boolean; error: string | null; writable: boolean;
 } | null>(null);
 
@@ -21,32 +22,86 @@ function useTemplate() {
   return c;
 }
 
+/** Exposes current/committed format state for forms that enqueue format-sensitive reviews (LIVE-04). */
+export function useFormatStatus() {
+  const c = useContext(Ctx);
+  if (!c) return { formatKey: "", committedFormatKey: "", saving: false };
+  return { formatKey: c.currentFormatKey, committedFormatKey: c.committedFormatKey, saving: c.saving };
+}
+
 /**
  * This application's format (template + density), shared by the résumé and cover-letter tabs.
- * Every template's preview is already on the page, so switching is instant; the choice is
- * saved for this application in the background (no content change, no AI call). Approved
- * versions keep the format they were approved with.
+ * Every template's preview is already on the page, so switching is instant; rapid clicks are
+ * serialized so the final choice always wins cleanly without overlapping DB writes, and the
+ * review panel refreshes once the final format commits (LIVE-04).
  */
 export function TemplateProvider({ initial, initialDensity = "standard", applicationId, options, writable, children }: { initial: TemplateId; initialDensity?: Density; applicationId?: string; options: readonly TemplateOption[]; writable: boolean; children: ReactNode }) {
   const router = useRouter();
-  const [template, setTemplate] = useState(initial);
-  const [density, setDensityState] = useState<Density>(initialDensity);
-  const [saving, start] = useTransition();
+  const initialKey = formatKey({ ...defaultFormat(initial), density: initialDensity });
+  const [override, setOverride] = useState<{ baseKey: string; template: TemplateId; density: Density } | null>(null);
+  const [committed, setCommitted] = useState<{ baseKey: string; key: string } | null>(null);
+  const [pendingSaves, setPendingSaves] = useState(0);
   const [error, setError] = useState<string | null>(null);
-  const save = (t: TemplateId, d: Density, opts: { makeDefault?: boolean; refresh?: boolean } = {}) => {
+  const latestSeqRef = useRef(0);
+  const saveQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
+
+  const saving = pendingSaves > 0;
+  const activeOverride = override && (saving || override.baseKey === initialKey) ? override : null;
+  const template = activeOverride ? activeOverride.template : initial;
+  const density = activeOverride ? activeOverride.density : initialDensity;
+  const committedFormatKey = committed && committed.baseKey === initialKey ? committed.key : initialKey;
+  const currentFormatKey = formatKey({ ...defaultFormat(template), density });
+
+  const enqueueSave = (t: TemplateId, d: Density, opts: { makeDefault?: boolean } = {}) => {
     setError(null);
     if (!writable) return;
-    start(async () => {
-      const r = await setTemplateAction(t, { applicationId, density: d, makeDefault: opts.makeDefault });
-      if (!r.ok) setError(r.message);
-      // Density changes the rendered previews (server-rendered); template previews are already on the page.
-      else if (opts.refresh) router.refresh();
-    });
+    const seq = ++latestSeqRef.current;
+    const capturedBase = initialKey;
+    setPendingSaves((n) => n + 1);
+    saveQueueRef.current = saveQueueRef.current
+      .then(async () => {
+        // Coalesce superseded rapid clicks unless the user explicitly requested makeDefault.
+        if (!opts.makeDefault && seq !== latestSeqRef.current) return;
+        const r = await setTemplateAction(t, { applicationId, density: d, makeDefault: opts.makeDefault });
+        if (!mountedRef.current) return;
+        if (!r.ok) {
+          setError(r.message);
+          return;
+        }
+        if (seq === latestSeqRef.current) {
+          setCommitted({ baseKey: capturedBase, key: r.value.formatKey });
+          router.refresh();
+        }
+      })
+      .catch(() => {
+        if (mountedRef.current) setError("Could not save the format change. Try again.");
+      })
+      .finally(() => {
+        if (mountedRef.current) setPendingSaves((n) => Math.max(0, n - 1));
+      });
   };
-  const choose = (t: TemplateId) => { setTemplate(t); save(t, density); };
-  const setDensity = (d: Density) => { setDensityState(d); save(template, d, { refresh: true }); };
-  const makeDefault = () => save(template, density, { makeDefault: true });
-  return <Ctx.Provider value={{ template, density, options, choose, setDensity, makeDefault, saving, error, writable }}>{children}</Ctx.Provider>;
+
+  const choose = (t: TemplateId) => {
+    setOverride({ baseKey: initialKey, template: t, density });
+    enqueueSave(t, density);
+  };
+  const setDensity = (d: Density) => {
+    setOverride({ baseKey: initialKey, template, density: d });
+    enqueueSave(template, d);
+  };
+  const makeDefault = () => enqueueSave(template, density, { makeDefault: true });
+
+  return (
+    <Ctx.Provider value={{ template, density, currentFormatKey, committedFormatKey, options, choose, setDensity, makeDefault, saving, error, writable }}>
+      {children}
+    </Ctx.Provider>
+  );
 }
 
 /** Template choice with a thumbnail of the owner's own résumé in each style. */
@@ -166,6 +221,13 @@ export function TemplatedPreview({
 export function TemplateInput() {
   const { template, density } = useTemplate();
   return <><input type="hidden" name="template" value={template} /><input type="hidden" name="density" value={density} /></>;
+}
+
+/** Sends the expected format key when enqueuing a format-sensitive review. */
+export function ReviewFormatInput({ approvedFormatKey }: { approvedFormatKey?: string | null }) {
+  const { formatKey: currentFormatKey } = useFormatStatus();
+  const value = approvedFormatKey ?? currentFormatKey;
+  return value ? <input type="hidden" name="expectedFormatKey" value={value} /> : null;
 }
 
 /**

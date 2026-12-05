@@ -65,7 +65,7 @@ export function AiProviderCard({ ws }: { ws: Workspace }) {
             {consent ? (
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-muted-foreground">You agreed on {new Date(consent.grantedAt).toLocaleDateString()}.</span>
-                <ActionForm action={studioAction} submit="Turn off Gemini" successText="Gemini turned off. AI runs on GPT-6 Luna.">
+                <ActionForm action={studioAction} submit="Turn off Gemini" successText="Gemini turned off. Codex CLI will be used for supported operations.">
                   <Hidden values={{ intent: "ai_consent", grant: "0" }} />
                 </ActionForm>
               </div>
@@ -77,7 +77,7 @@ export function AiProviderCard({ ws }: { ws: Workspace }) {
                   <li>ProRez sends your job titles, verified accomplishments, skills and the job posting. It never sends your name, email, phone, address or links, and replaces employer and project names with placeholders{g.pseudonymize ? "" : " (currently turned off: PROREZ_GEMINI_PSEUDONYMIZE=false)"}. Your work history can still be recognizable.</li>
                   <li>Requests are sent with <code>store: false</code>; nothing is kept for follow-up turns. Not available for users in the EEA, Switzerland or the UK on the free tier.</li>
                 </ul>
-                <ActionForm action={studioAction} submit="I understand — use Gemini" successText="Gemini is on. New AI runs default to Gemini with GPT-6 Luna as fallback.">
+                <ActionForm action={studioAction} submit="I understand — use Gemini" successText="Gemini is on. Quick mode and Gemini router runs can use Gemini (with configured fallback if needed).">
                   <Hidden values={{ intent: "ai_consent", grant: "1" }} />
                 </ActionForm>
               </div>

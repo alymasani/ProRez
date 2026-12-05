@@ -325,18 +325,70 @@ export function parseSkillsText(text: string): ResumeContent["skills"] {
 
 const newId = () => `b-${randomUUID().slice(0, 8)}`;
 
+const normBulletText = (s: string) => s.trim().replace(/\s+/g, " ").toLowerCase();
+const accSourcesOf = (sourceIds: readonly string[]) => sourceIds.filter((s) => !s.startsWith("exp:"));
+const bulletTokens = (s: string) => new Set(normBulletText(s).replace(/[^a-z0-9.%+-]+/g, " ").split(" ").filter((w) => w.length >= 3));
+const tokenJaccard = (a: Set<string>, b: Set<string>) => {
+  if (!a.size || !b.size) return 0;
+  let inter = 0;
+  for (const w of a) if (b.has(w)) inter++;
+  return inter / (a.size + b.size - inter);
+};
+
+/**
+ * Matches a proposed bullet to an existing bullet in the same entry so rewrites
+ * preserve stable bullet IDs instead of generating spurious fresh IDs (M14A A3).
+ */
+function pickStableBulletId(
+  item: { text: string; sourceIds: readonly string[] },
+  existing: readonly ResumeContent["entries"][number]["bullets"][number][],
+  usedIds: Set<string>,
+): string {
+  const candidates = existing.filter((b) => !usedIds.has(b.id));
+  if (!candidates.length) return newId();
+  const targetNorm = normBulletText(item.text);
+  const exactText = candidates.find((b) => normBulletText(b.text) === targetNorm);
+  if (exactText) { usedIds.add(exactText.id); return exactText.id; }
+
+  const itemAcc = new Set(accSourcesOf(item.sourceIds));
+  if (itemAcc.size) {
+    let best: { id: string; score: number } | null = null;
+    for (const b of candidates) {
+      const bAcc = new Set(accSourcesOf(b.sourceIds));
+      if (!bAcc.size) continue;
+      let shared = 0;
+      for (const s of itemAcc) if (bAcc.has(s)) shared++;
+      if (!shared) continue;
+      const score = shared / (itemAcc.size + bAcc.size - shared);
+      if (!best || score > best.score) best = { id: b.id, score };
+    }
+    if (best) { usedIds.add(best.id); return best.id; }
+  }
+
+  const itemTok = bulletTokens(item.text);
+  let bestLex: { id: string; score: number } | null = null;
+  for (const b of candidates) {
+    const score = tokenJaccard(itemTok, bulletTokens(b.text));
+    if (score >= 0.5 && (!bestLex || score > bestLex.score)) bestLex = { id: b.id, score };
+  }
+  if (bestLex) { usedIds.add(bestLex.id); return bestLex.id; }
+  return newId();
+}
+
 /** Applies accepted changes (with the owner's edits) to `base`; pure. */
 export function applyDecisions(base: ResumeContent, proposal: Proposal, decisions: Record<string, Decision>, evidence: Evidence): ResumeContent {
   const next: ResumeContent = structuredClone(base);
   const accepted = proposal.changes.filter((c) => decisions[c.id]?.accept);
-  const bulletsOf = (c: Change) => {
+  const bulletsOf = (c: Change, existing: readonly ResumeContent["entries"][number]["bullets"][number][] = []) => {
     const d = decisions[c.id];
+    const usedIds = new Set<string>();
     return (c.items ?? []).flatMap((item, i) => {
       const choice = d?.items?.[i];
       if (choice && !choice.accept) return [];
       const text = (choice?.text ?? item.text).trim();
       if (!text) return [];
-      return [{ id: newId(), text: text.slice(0, 600), sourceIds: item.sourceIds, origin: text === item.text ? "ai" as const : "manual" as const }];
+      const id = pickStableBulletId({ text, sourceIds: item.sourceIds }, existing, usedIds);
+      return [{ id, text: text.slice(0, 600), sourceIds: item.sourceIds, origin: text === item.text ? "ai" as const : "manual" as const }];
     });
   };
   for (const c of accepted.filter((x) => x.type === "exclude")) next.entries = next.entries.filter((e) => e.experienceId !== c.experienceId);
@@ -355,7 +407,8 @@ export function applyDecisions(base: ResumeContent, proposal: Proposal, decision
     next.entries = next.entries.map((e) => (e.section === c.section ? inSection[k++] : e));
   }
   for (const c of accepted.filter((x) => x.type === "bullets")) {
-    const bullets = bulletsOf(c);
+    const existingEntry = next.entries.find((e) => e.experienceId === c.experienceId);
+    const bullets = bulletsOf(c, existingEntry?.bullets ?? []);
     if (!bullets.length) continue;
     next.entries = next.entries.map((e) => (e.experienceId === c.experienceId ? { ...e, bullets } : e));
   }

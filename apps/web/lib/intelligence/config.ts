@@ -271,12 +271,30 @@ export function intelConfigFromEnv(env: Readonly<Record<string, string | undefin
   };
 }
 
+/** Builds an env-aware label for a quality mode and operation (honors PROREZ_INTEL_* overrides, LIVE-08). */
+export function modeLabel(mode: QualityMode, config: IntelConfig = intelConfigFromEnv(), operation: IntelOperation = "hiringReview"): string {
+  const choice = modelFor(mode, config, operation);
+  const tier = mode === "quick" ? "Quick" : mode === "deep" ? "Deep" : "Professional";
+  return `${tier} (${choice.label})`;
+}
+
+/** Configured model choices per Studio intelligence operation for a given mode (LIVE-08). */
+export function operationModels(mode: QualityMode, config: IntelConfig = intelConfigFromEnv()) {
+  return {
+    atsContext: modelFor(mode, config, "atsContext"),
+    generate: modelFor(mode, config, "generate"),
+    hiringReview: modelFor(mode, config, "hiringReview"),
+    letterGenerate: modelFor(mode, config, "letterGenerate"),
+    letterReview: modelFor(mode, config, "letterReview"),
+  };
+}
+
 /** The model a mode uses for an operation. Never escalates on its own: "deep" only when asked. */
 export function modelFor(mode: QualityMode, config: IntelConfig, operation: IntelOperation): ModelChoice {
   if (mode === "quick") {
     return config.quickProvider === "codex"
       ? { provider: "codex", model: config.quickCodexModel, effort: "low", label: `${config.quickCodexModel} (low)` }
-      : { provider: "auto", model: "gemini", effort: null, label: "Gemini (free tier router)" };
+      : { provider: "auto", model: "gemini", effort: null, label: "Gemini router (free tier)" };
   }
   const effort = mode === "deep" ? "high" : "medium";
   const model = operation === "atsContext" ? config.atsModel : isCritic(operation) ? config.criticModel : config.writerModel;

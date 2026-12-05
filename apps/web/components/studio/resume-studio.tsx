@@ -136,6 +136,9 @@ export function ResumeStudio({ ws, base }: { ws: Workspace; base: string }) {
   const addedEntrySet = new Set(r.recentChanges?.addedEntryIds ?? []);
   const addedBulletSet = new Set(r.recentChanges?.addedBulletIds ?? []);
   const updatedBulletSet = new Set(r.recentChanges?.updatedBulletIds ?? []);
+  const mergedBulletSet = new Set(r.recentChanges?.mergedBulletIds ?? []);
+  const splitBulletSet = new Set(r.recentChanges?.splitBulletIds ?? []);
+  const reorderedBulletSet = new Set(r.recentChanges?.reorderedBulletIds ?? []);
 
   const toggle = (id: EditorSectionId) => setOpen((prev) => ({ ...prev, [id]: !prev[id] }));
   const navigateToSection = (id: EditorSectionId) => {
@@ -190,8 +193,12 @@ export function ResumeStudio({ ws, base }: { ws: Workspace; base: string }) {
           </div>
           {e.bullets.map((b) => {
             const isAdded = addedBulletSet.has(b.id);
+            const isMerged = mergedBulletSet.has(b.id);
+            const isSplit = splitBulletSet.has(b.id);
             const isUpdated = updatedBulletSet.has(b.id);
-            const changed = isAdded || isUpdated;
+            const isReordered = reorderedBulletSet.has(b.id);
+            const changed = isAdded || isUpdated || isReordered;
+            const bulletBadge = isAdded ? "Added" : isMerged ? "Merged" : isSplit ? "Split" : isUpdated ? "Rewritten" : isReordered ? "Reordered" : null;
             return (
               <div
                 key={b.id}
@@ -224,7 +231,7 @@ export function ResumeStudio({ ws, base }: { ws: Workspace; base: string }) {
                     />{" "}
                     Lock bullet
                   </label>
-                  {changed ? <Badge variant="success">{isAdded ? "Added" : "Updated"}</Badge> : null}
+                  {bulletBadge ? <Badge variant={isAdded ? "success" : "info"}>{bulletBadge}</Badge> : null}
                 </div>
               </div>
             );
@@ -305,7 +312,7 @@ export function ResumeStudio({ ws, base }: { ws: Workspace; base: string }) {
         >
           <div className="flex flex-wrap items-center justify-between gap-1.5">
             <span className="font-semibold text-foreground">
-              {r.row.source === "ai_proposal" ? `AI changes added in v${r.row.version}` : `Changes added in v${r.row.version}`}
+              {r.row.source === "ai_proposal" ? `AI changes in v${r.row.version}` : `Changes in v${r.row.version}`}
             </span>
             {r.parentVersion ? (
               <Badge variant="success">v{r.parentVersion} → v{r.row.version}</Badge>
@@ -319,8 +326,20 @@ export function ResumeStudio({ ws, base }: { ws: Workspace; base: string }) {
                   onClick={() => navigateToSection(item.section)}
                   className="flex w-full items-start gap-2 rounded-md px-2 py-1 text-left transition-colors hover:bg-card/80 focus-visible:outline-2 focus-visible:outline-ring"
                 >
-                  <Badge variant={item.kind === "removed" ? "warning" : "success"} className="mt-0.5 shrink-0">
-                    {item.kind === "added" ? "Added" : item.kind === "removed" ? "Removed" : "Updated"}
+                  <Badge variant={item.kind === "removed" ? "warning" : item.kind === "added" ? "success" : "info"} className="mt-0.5 shrink-0">
+                    {item.kind === "added"
+                      ? "Added"
+                      : item.kind === "removed"
+                        ? "Removed"
+                        : item.kind === "rewritten"
+                          ? "Rewritten"
+                          : item.kind === "merged"
+                            ? "Merged"
+                            : item.kind === "split"
+                              ? "Split"
+                              : item.kind === "reordered"
+                                ? "Reordered"
+                                : "Updated"}
                   </Badge>
                   <span className="min-w-0">
                     <span className="block font-medium text-foreground">{item.label}</span>

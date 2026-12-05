@@ -8,7 +8,7 @@ import { ActionForm } from "@/components/action-form";
 import { PageHeader } from "@/components/page-header";
 import { TableSkeleton } from "@/components/page-skeletons";
 import { PreviewNotice } from "@/components/states";
-import { AutoRefresh } from "@/components/projects/auto-refresh";
+import { StudioLiveSyncProvider } from "@/components/studio/studio-live-sync";
 import { AtsList, Field, Hidden, ProviderSelect, RunRow } from "@/components/studio/bits";
 import { LetterPanel } from "@/components/studio/letter-panel";
 import { PrepareApplicationButton } from "@/components/studio/prepare-application-button";
@@ -90,8 +90,14 @@ function WorkspaceView({ ws, tab, keep, latest, writable }: { ws: Workspace; tab
   const older = (what: "resume" | "letter") => <PreviewNotice title="Viewing an earlier version">Edits and approvals apply to the version shown. <Link className="underline" href={`${latest}?tab=${what}`}>View the latest version</Link>.</PreviewNotice>;
   return (
     <TemplateProvider initial={ws.template} initialDensity={ws.format.application.density} applicationId={ws.app?.id} options={ws.templates} writable={writable}>
+      <StudioLiveSyncProvider
+        jobId={ws.job.id}
+        activeRuns={ws.activeRuns.map((r) => ({ id: r.id, status: r.status }))}
+        latestCheckId={ws.latestCheckId}
+        latestResumeId={ws.resumes[0]?.id ?? null}
+        latestLetterId={ws.letters[0]?.id ?? null}
+      >
       <div className="space-y-6">
-        <AutoRefresh active={ws.activeRuns.length > 0} ms={3000} />
         {!writable ? <PreviewNotice title="Read-only">Changes are disabled in this environment.</PreviewNotice> : null}
         {ws.job.completeness.message ? (
           <PreviewNotice title={ws.job.completeness.status === "missing" ? "No job description" : "The job description may be incomplete"}>
@@ -114,6 +120,7 @@ function WorkspaceView({ ws, tab, keep, latest, writable }: { ws: Workspace; tab
           }}
         />
       </div>
+      </StudioLiveSyncProvider>
     </TemplateProvider>
   );
 }
@@ -138,7 +145,7 @@ function Overview({ ws }: { ws: Workspace }) {
           <p>Downloads: {ws.exports.length ? `${ws.exports.length} file(s) ready` : "none yet"}</p>
           <p>Application: <Badge variant="info">{STATUS_LABEL[app.submissionStatus]}</Badge>{app.submittedAt ? ` on ${app.submittedAt.toISOString().slice(0, 10)}` : ""}</p>
           {app.applicationUrl ? <p>Apply at: <a className="underline" href={app.applicationUrl} target="_blank" rel="noopener noreferrer nofollow">{new URL(app.applicationUrl).host}</a> (opens the employer&apos;s site; ProRez never submits for you)</p> : null}
-          <p className="text-xs text-muted-foreground">AI spend: ${ws.spend.last24h.toFixed(2)} in 24 h (limit ${ws.budget.daily}), ${ws.spend.month.toFixed(2)} this month (limit ${ws.budget.monthly}). GPT-6 Luna runs on your ChatGPT plan ($0 here); Claude Code figures are API-equivalent estimates, not subscription quota.</p>
+          <p className="text-xs text-muted-foreground">AI spend: ${ws.spend.last24h.toFixed(2)} in 24 h (limit ${ws.budget.daily}), ${ws.spend.month.toFixed(2)} this month (limit ${ws.budget.monthly}). Codex CLI runs on your ChatGPT plan ($0 per-call here); Claude Code figures are API-equivalent estimates, not subscription quota.</p>
         </CardContent>
       </Card>
       <Card>

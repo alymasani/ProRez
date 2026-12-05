@@ -30,6 +30,7 @@ import { loadSkill, withSkill } from "./writing-skills";
 import { isIntelPayload, runIntelTask } from "../intelligence/tasks";
 import { createLetterVersion, hasGeminiConsent, letterScaffold, loadJobContext, ownedLetter, ownedResume, planFollowUpReview, saveLetterPreferences, scheduleFollowUpReview, setPreparation } from "./service";
 import { intelConfigFromEnv } from "../intelligence/config";
+import { currentBuildId, isTaskProtocolCompatible, STUDIO_TASK_PROTOCOL } from "./protocol";
 
 type Log = (event: string, fields: Record<string, unknown>) => void;
 const MAX_ATTEMPTS = 3;
@@ -40,13 +41,26 @@ export interface StudioDeps {
   store?: ObjectStore;
   leaseMs?: number;
   pollCancelMs?: number;
+  /** Worker task protocol version (defaults to STUDIO_TASK_PROTOCOL; overridable in mixed-version tests). */
+  protocol?: number;
+  /** Safe build stamp recorded on completed runs/checks (defaults to currentBuildId()). */
+  buildId?: string;
 }
 
-export async function claimStudioTask(db: PrismaClient, owner: string, leaseMs: number, now = new Date()): Promise<string | null> {
+export async function claimStudioTask(
+  db: PrismaClient,
+  owner: string,
+  leaseMs: number,
+  now = new Date(),
+  opts: { protocol?: number } = {},
+): Promise<string | null> {
+  const protocol = opts.protocol ?? STUDIO_TASK_PROTOCOL;
   const rows = await db.$queryRaw<{ id: string }[]>`
     UPDATE workflow_runs SET status = 'running', lease_owner = ${owner}, lease_expires_at = ${new Date(now.getTime() + leaseMs)}, attempts = attempts + 1, updated_at = ${now}
     WHERE id = (SELECT id FROM workflow_runs WHERE task IS NOT NULL AND attempts < ${MAX_ATTEMPTS} AND cancel_requested = false
       AND (status = 'queued' OR (status = 'running' AND lease_expires_at < ${now}))
+      AND COALESCE(CASE WHEN (payload->>'minProtocol') ~ '^[0-9]+$' THEN (payload->>'minProtocol')::int END, 1) <= ${protocol}
+      AND COALESCE(CASE WHEN (payload->>'maxProtocol') ~ '^[0-9]+$' THEN (payload->>'maxProtocol')::int END, 9999) >= ${protocol}
       ORDER BY created_at, id FOR UPDATE SKIP LOCKED LIMIT 1)
     RETURNING id`;
   return rows[0]?.id ?? null;
@@ -56,14 +70,16 @@ type Outcome = { ok: true; result: Record<string, unknown>; summary: string } | 
 
 export async function processNextStudioTask(db: PrismaClient, owner: string, log: Log, deps: StudioDeps = {}): Promise<boolean> {
   const now = new Date();
+  const protocol = deps.protocol ?? STUDIO_TASK_PROTOCOL;
+  const buildId = deps.buildId ?? currentBuildId();
   // Interrupted too many times, or cancelled while its worker was gone: finish them.
   await db.workflowRun.updateMany({ where: { task: { not: null }, status: "running", leaseExpiresAt: { lt: now }, OR: [{ attempts: { gte: MAX_ATTEMPTS } }, { cancelRequested: true }] },
     data: { status: "failed", finishedAt: now, errorMessage: "Stopped: interrupted repeatedly or cancelled while the worker was offline.", leaseOwner: null, leaseExpiresAt: null } });
   const leaseMs = deps.leaseMs ?? 15 * 60_000;
-  const id = await claimStudioTask(db, owner, leaseMs);
+  const id = await claimStudioTask(db, owner, leaseMs, now, { protocol });
   if (!id) return false;
   const run = await db.workflowRun.findUniqueOrThrow({ where: { id } });
-  log("studio_task_started", { runId: id, task: run.task, attempt: run.attempts });
+  log("studio_task_started", { runId: id, task: run.task, attempt: run.attempts, workerProtocol: protocol, workerBuild: buildId });
   const controller = new AbortController();
   const watch = setInterval(() => {
     void db.workflowRun.findUnique({ where: { id }, select: { cancelRequested: true } }).then((r) => { if (r?.cancelRequested) controller.abort(); }).catch(() => undefined);
@@ -71,7 +87,7 @@ export async function processNextStudioTask(db: PrismaClient, owner: string, log
   }, deps.pollCancelMs ?? 2000);
   let outcome: Outcome;
   try {
-    outcome = await runTask(db, run, controller.signal, deps);
+    outcome = await runTask(db, run, controller.signal, { ...deps, protocol, buildId }, owner);
   } catch (e) {
     outcome = { ok: false, error: e instanceof Error ? e.message.slice(0, 500) : String(e) };
   } finally {
@@ -79,23 +95,24 @@ export async function processNextStudioTask(db: PrismaClient, owner: string, log
   }
   const cancelled = !outcome.ok && (outcome.cancelled || controller.signal.aborted);
   const finished = new Date();
+  const workerMeta = { workerOwner: owner, workerProtocol: protocol, workerBuild: buildId, completedAt: finished.toISOString() };
   await db.$transaction(async (tx) => {
     await tx.workflowRun.updateMany({ where: { id, leaseOwner: owner }, data: outcome.ok
-      ? { status: "succeeded", finishedAt: finished, result: outcome.result as object, summary: outcome.summary.slice(0, 500), errorMessage: null, leaseOwner: null, leaseExpiresAt: null }
-      : { status: cancelled ? "cancelled" : "failed", finishedAt: finished, errorMessage: cancelled ? "Cancelled." : outcome.error.slice(0, 1000), leaseOwner: null, leaseExpiresAt: null } });
+      ? { status: "succeeded", finishedAt: finished, result: { ...outcome.result, ...workerMeta } as object, summary: outcome.summary.slice(0, 500), errorMessage: null, leaseOwner: null, leaseExpiresAt: null }
+      : { status: cancelled ? "cancelled" : "failed", finishedAt: finished, result: { ...workerMeta, cancelled } as object, errorMessage: cancelled ? "Cancelled." : outcome.error.slice(0, 1000), leaseOwner: null, leaseExpiresAt: null } });
     if (run.task === "tailor_resume" || run.task === "cover_letter") {
       const app = await tx.application.findUnique({ where: { id: run.applicationId }, select: { preparationStatus: true } });
       const open = await tx.workflowRun.count({ where: { applicationId: run.applicationId, task: { in: ["tailor_resume", "cover_letter"] }, status: { in: ["queued", "running"] } } });
       if (app && !open) await setPreparation(tx, run.applicationId, app.preparationStatus, outcome.ok ? "ready_for_review" : cancelled ? "ready_for_review" : "failed");
     }
   });
-  log("studio_task_finished", { runId: id, task: run.task, ok: outcome.ok, cancelled });
+  log("studio_task_finished", { runId: id, task: run.task, ok: outcome.ok, cancelled, workerProtocol: protocol, workerBuild: buildId });
   return true;
 }
 
 interface RunRow { id: string; applicationId: string; userId: string | null; task: string | null; provider: string | null; payload: unknown }
 
-async function runTask(db: PrismaClient, run: RunRow, signal: AbortSignal, deps: StudioDeps): Promise<Outcome> {
+async function runTask(db: PrismaClient, run: RunRow, signal: AbortSignal, deps: StudioDeps, owner: string): Promise<Outcome> {
   if (!run.userId) return { ok: false, error: "Task has no owner." };
   const userId = run.userId;
   const app = await db.application.findFirst({ where: { id: run.applicationId, userId } });
@@ -103,6 +120,10 @@ async function runTask(db: PrismaClient, run: RunRow, signal: AbortSignal, deps:
   const job = await loadJobContext(db, app.jobId);
   if (!job) return { ok: false, error: "The job no longer exists." };
   const payload = (run.payload ?? {}) as Record<string, unknown>;
+  const protocol = deps.protocol ?? STUDIO_TASK_PROTOCOL;
+  if (!isTaskProtocolCompatible(payload, protocol)) {
+    return { ok: false, error: `Worker protocol v${protocol} is incompatible with this task. Restart the background worker on the latest build.` };
+  }
   if (run.provider && run.provider !== "local" && !isProviderName(run.provider)) {
     return { ok: false, error: `Unsupported AI provider "${run.provider}". Restart the worker to load updated provider support.` };
   }
@@ -123,7 +144,7 @@ async function runTask(db: PrismaClient, run: RunRow, signal: AbortSignal, deps:
   // Resume Intelligence 2.0 (payload-tagged variants of the existing task types).
   if (run.task && isIntelPayload(run.task, payload)) {
     const evidence = await loadEvidence(db, userId);
-    return runIntelTask(run.task, { db, userId, applicationId: app.id, job, evidence, payload, signal, pseudonyms, record, legacyProvider: deps.provider ? (n) => deps.provider!(n) : undefined, renderer: deps.renderer });
+    return runIntelTask(run.task, { db, userId, applicationId: app.id, job, evidence, payload, signal, pseudonyms, record, legacyProvider: deps.provider ? (n) => deps.provider!(n) : undefined, renderer: deps.renderer, workerOwner: owner, workerProtocol: protocol, workerBuild: deps.buildId ?? currentBuildId() });
   }
 
   if (run.task === "tailor_resume" || run.task === "regenerate_section") {
@@ -416,6 +437,8 @@ export function startStudioWorker(db: PrismaClient, owner: string, log: Log, dep
     if (!stopped) timer = setTimeout(() => { current = tick(); }, intervalMs);
   };
   let timer: NodeJS.Timeout = setTimeout(() => { current = tick(); }, 500);
-  log("studio_worker_started", { owner, intervalSeconds: intervalMs / 1000 });
+  const protocol = deps.protocol ?? STUDIO_TASK_PROTOCOL;
+  const buildId = deps.buildId ?? currentBuildId();
+  log("studio_worker_started", { owner, intervalSeconds: intervalMs / 1000, protocol, buildId, pid: process.pid });
   return { stop: async () => { stopped = true; clearTimeout(timer); await current.catch(() => undefined); } };
 }

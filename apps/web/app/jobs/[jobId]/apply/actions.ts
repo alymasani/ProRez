@@ -5,7 +5,7 @@
  * only (requireMutationAccess); every intent is validated; AI work is only
  * queued here (the worker runs it). Nothing here submits an application.
  */
-import { defaultFormat, type TemplateId } from "@/lib/studio/format";
+import { defaultFormat, formatKey, versionFormat, type FormatPreferences, type TemplateId } from "@/lib/studio/format";
 import { refresh } from "next/cache";
 import { z } from "zod";
 import { requireMutationAccess } from "@/lib/auth/server-actor";
@@ -20,10 +20,10 @@ import { loadEvidence } from "@/lib/studio/master";
 import type { Proposal } from "@/lib/studio/proposals";
 import { isProviderName, type ProviderName } from "@/lib/studio/providers";
 import { DEFAULT_TEMPLATE, isTemplate } from "@/lib/studio/render";
-import { intelConfigFromEnv, isQualityMode, modelFor, QUALITY_MODE_LABEL, type QualityMode } from "@/lib/intelligence/config";
+import { intelConfigFromEnv, isQualityMode, modeLabel, modelFor, type QualityMode } from "@/lib/intelligence/config";
 import { applyLetterRecommendationsAction, applyResumeRecommendationsAction, revertResumeRecommendationAction } from "@/lib/intelligence/service";
 import {
-  applyProposal, applySafeMasterSkillFix, approveVersion, cancelTask, dismissProposal, enqueueTask, markSubmitted, ownedApplication, ownedLetter, ownedResume, restoreVersion,
+  applyProposal, applySafeMasterSkillFix, approveVersion, cancelTask, dismissProposal, enqueueTask, followUpDedupeKey, markSubmitted, ownedApplication, ownedLetter, ownedResume, restoreVersion,
   saveApplicationFormat, saveGeminiConsent, saveLetterEdit, saveResumeEdit, saveTemplatePreference, startWorkspace, supplementDescription, updateApplicationLinks,
 } from "@/lib/studio/service";
 
@@ -39,8 +39,8 @@ const provider = (v: FormDataEntryValue | null): ProviderName => (isProviderName
 
 const s = (form: FormData, name: string) => String(form.get(name) ?? "");
 const modeOf = (form: FormData): QualityMode => { const m = form.get("mode"); return isQualityMode(m) ? m : intelConfigFromEnv().defaultMode; };
-/** The provider a quality mode runs on ("codex" = GPT-6.2 Sol via Codex, "auto" = Gemini router). */
-const intelProvider = (mode: QualityMode, op: Parameters<typeof modelFor>[2]) => modelFor(mode, intelConfigFromEnv(), op).provider;
+/** The configured model choice for a quality mode and operation (honors PROREZ_INTEL_* env overrides, LIVE-08). */
+const intelChoice = (mode: QualityMode, op: Parameters<typeof modelFor>[2]) => modelFor(mode, intelConfigFromEnv(), op);
 const recIds = (form: FormData) => form.getAll("rec").map(String).filter((x) => /^l?rec-[0-9a-f]{14}$/.test(x)).slice(0, 12);
 
 export async function studioAction(form: FormData): Promise<MutationResult<{ id?: string } & Record<string, unknown>>> {
@@ -131,13 +131,38 @@ async function dispatch(intent: string, form: FormData, userId: string, db: Retu
     case "intel_generate": {
       const applicationId = id.parse(form.get("applicationId")), baseVersionId = id.parse(form.get("baseVersionId"));
       const mode = modeOf(form);
+      const cfg = intelConfigFromEnv();
+      const choice = intelChoice(mode, "generate");
       const instruction = s(form, "instruction").trim().slice(0, 1500);
-      return enqueueTask(db, userId, { applicationId, task: "tailor_resume", provider: intelProvider(mode, "generate"), payload: { engine: "intel", mode, baseVersionId, scope: "all", ...(instruction ? { instruction } : {}) }, dedupeKey: `intel_generate:${baseVersionId}:${mode}`, label: `Professional résumé generation (${QUALITY_MODE_LABEL[mode]})` });
+      return enqueueTask(db, userId, {
+        applicationId, task: "tailor_resume", provider: choice.provider,
+        payload: { engine: "intel", mode, baseVersionId, scope: "all", requestedModel: choice, ...(instruction ? { instruction } : {}) },
+        dedupeKey: `intel_generate:${baseVersionId}:${mode}`,
+        label: `Professional résumé generation (${modeLabel(mode, cfg, "generate")})`,
+      });
     }
     case "intel_review": {
       const applicationId = id.parse(form.get("applicationId")), artifactId = id.parse(form.get("artifactId"));
       const mode = modeOf(form);
-      return enqueueTask(db, userId, { applicationId, task: "alignment", provider: intelProvider(mode, "hiringReview"), payload: { kind: "intel_review", artifactId, mode }, dedupeKey: `intel_review:${artifactId}:${mode}`, label: `Résumé review (${QUALITY_MODE_LABEL[mode]})` });
+      const cfg = intelConfigFromEnv();
+      const choice = intelChoice(mode, "hiringReview");
+      const artifact = await ownedResume(db, userId, artifactId);
+      if (!artifact || artifact.applicationId !== applicationId) return fail("not_found", "This résumé version no longer exists.");
+      const master = await db.masterResume.findUnique({ where: { userId }, select: { letterPreferences: true } });
+      const committedFormat = versionFormat(master?.letterPreferences as FormatPreferences | null, applicationId, artifact);
+      const committedFormatKey = formatKey(committedFormat);
+      const expectedFormatKey = s(form, "expectedFormatKey").trim();
+      if (!artifact.approvedAt && expectedFormatKey && expectedFormatKey !== committedFormatKey) {
+        return fail("version_conflict", "The template or density changed before this review was queued. Wait a moment for the format to finish saving and try again.");
+      }
+      return enqueueTask(db, userId, {
+        applicationId,
+        task: "alignment",
+        provider: choice.provider,
+        payload: { kind: "intel_review", artifactId, mode, format: committedFormat, formatKey: committedFormatKey, requestedModel: choice },
+        dedupeKey: followUpDedupeKey("resume", artifactId, mode, null, committedFormatKey),
+        label: `Résumé review (${modeLabel(mode, cfg, "hiringReview")})`,
+      });
     }
     case "intel_apply": {
       const ids = recIds(form);
@@ -153,14 +178,38 @@ async function dispatch(intent: string, form: FormData, userId: string, db: Retu
       const p = z.object({ applicationId: id, tone: z.enum(letterTones), length: z.enum(letterLengths), instructions: z.string().max(1000), resumeVersionId: z.string().max(200) }).safeParse(Object.fromEntries(form));
       if (!p.success) return fail("validation", "Choose a tone and length.");
       const mode = modeOf(form);
-      return enqueueTask(db, userId, { applicationId: p.data.applicationId, task: "cover_letter", provider: intelProvider(mode, "letterGenerate"),
-        payload: { engine: "intel", mode, options: { tone: p.data.tone, length: p.data.length, instructions: p.data.instructions }, resumeVersionId: p.data.resumeVersionId || null }, dedupeKey: "cover_letter", label: `Cover letter (${QUALITY_MODE_LABEL[mode]})` });
+      const cfg = intelConfigFromEnv();
+      const choice = intelChoice(mode, "letterGenerate");
+      return enqueueTask(db, userId, {
+        applicationId: p.data.applicationId, task: "cover_letter", provider: choice.provider,
+        payload: { engine: "intel", mode, requestedModel: choice, options: { tone: p.data.tone, length: p.data.length, instructions: p.data.instructions }, resumeVersionId: p.data.resumeVersionId || null },
+        dedupeKey: "cover_letter",
+        label: `Cover letter (${modeLabel(mode, cfg, "letterGenerate")})`,
+      });
     }
     case "intel_letter_review": {
       const applicationId = id.parse(form.get("applicationId")), artifactId = id.parse(form.get("artifactId"));
       const resumeVersionId = s(form, "resumeVersionId").slice(0, 200) || null;
       const mode = modeOf(form);
-      return enqueueTask(db, userId, { applicationId, task: "alignment", provider: intelProvider(mode, "letterReview"), payload: { kind: "intel_letter_review", artifactId, resumeVersionId, mode }, dedupeKey: `intel_letter_review:${artifactId}:${resumeVersionId ?? "none"}:${mode}`, label: `Cover letter review (${QUALITY_MODE_LABEL[mode]})` });
+      const cfg = intelConfigFromEnv();
+      const choice = intelChoice(mode, "letterReview");
+      const artifact = await ownedLetter(db, userId, artifactId);
+      if (!artifact || artifact.applicationId !== applicationId) return fail("not_found", "This cover letter version no longer exists.");
+      const master = await db.masterResume.findUnique({ where: { userId }, select: { letterPreferences: true } });
+      const committedFormat = versionFormat(master?.letterPreferences as FormatPreferences | null, applicationId, artifact);
+      const committedFormatKey = formatKey(committedFormat);
+      const expectedFormatKey = s(form, "expectedFormatKey").trim();
+      if (!artifact.approvedAt && expectedFormatKey && expectedFormatKey !== committedFormatKey) {
+        return fail("version_conflict", "The template or density changed before this review was queued. Wait a moment for the format to finish saving and try again.");
+      }
+      return enqueueTask(db, userId, {
+        applicationId,
+        task: "alignment",
+        provider: choice.provider,
+        payload: { kind: "intel_letter_review", artifactId, resumeVersionId, mode, format: committedFormat, formatKey: committedFormatKey, requestedModel: choice },
+        dedupeKey: followUpDedupeKey("cover_letter", artifactId, mode, resumeVersionId, committedFormatKey),
+        label: `Cover letter review (${modeLabel(mode, cfg, "letterReview")})`,
+      });
     }
     case "intel_letter_apply": {
       const ids = recIds(form);
@@ -240,17 +289,18 @@ async function dispatch(intent: string, form: FormData, userId: string, db: Retu
  * Saves the document template choice. Called from the template picker without
  * a page refresh: the picker already shows every template's preview.
  */
-export async function setTemplateAction(template: string, opts: { applicationId?: string; density?: string; makeDefault?: boolean } = {}): Promise<MutationResult<{ template: string }>> {
+export async function setTemplateAction(template: string, opts: { applicationId?: string; density?: string; makeDefault?: boolean } = {}): Promise<MutationResult<{ template: string; density: "standard" | "compact"; formatKey: string }>> {
   const gate = await requireMutationAccess();
   if (!gate.ok) return fail(gate.code, gate.message);
   if (!gate.actor.userId) return fail("forbidden", "Sign in to change the template.");
   if (!isTemplate(template)) return fail("validation", "Unknown template.");
   const db = getPrisma();
+  const fmt = { ...defaultFormat(template), density: opts.density === "compact" ? "compact" : "standard" } as const;
   // Without an application (legacy callers) or with makeDefault: the global default for new applications.
   if (!opts.applicationId || opts.makeDefault) await saveTemplatePreference(db, gate.actor.userId, template);
   if (opts.applicationId) {
     if (!(await ownedApplication(db, gate.actor.userId, opts.applicationId))) return fail("not_found", "This application workspace no longer exists.");
-    await saveApplicationFormat(db, gate.actor.userId, opts.applicationId, { ...defaultFormat(template), density: opts.density === "compact" ? "compact" : "standard" });
+    await saveApplicationFormat(db, gate.actor.userId, opts.applicationId, fmt);
   }
-  return { ok: true, value: { template } };
+  return { ok: true, value: { template, density: fmt.density, formatKey: formatKey(fmt) } };
 }

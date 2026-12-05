@@ -18,7 +18,10 @@ import type { Recommendation } from "@/lib/intelligence/review";
 import { applyRecommendations, describeOp } from "@/lib/intelligence/operations";
 import { QUALITY_MODES, QUALITY_MODE_LABEL, type QualityMode } from "@/lib/intelligence/config";
 import { SCORE_NOTE } from "@/lib/intelligence/scoring";
+import { formatModelAttribution } from "@/lib/studio/provider-meta";
 import { Hidden } from "./bits";
+import { useStudioLiveSync } from "./studio-live-sync";
+import { ReviewFormatInput, useFormatStatus } from "./template-context";
 import { appliedMessage, VersionComparisonView } from "./version-comparison";
 
 export const tone = (score: number | null) =>
@@ -63,12 +66,12 @@ export function Section({ title, sub, children, open = false }: { title: string;
   );
 }
 
-export function ModeSelect({ value, onChange }: { value: QualityMode; onChange: (m: QualityMode) => void }) {
+export function ModeSelect({ value, onChange, labels }: { value: QualityMode; onChange: (m: QualityMode) => void; labels?: Partial<Record<QualityMode, string>> }) {
   return (
     <label className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
       Quality
       <select name="mode" value={value} onChange={(e) => onChange(e.target.value as QualityMode)} className="rounded-md border border-input bg-background px-1.5 py-1 text-[11px] text-foreground">
-        {QUALITY_MODES.map((m) => <option key={m} value={m}>{QUALITY_MODE_LABEL[m]}</option>)}
+        {QUALITY_MODES.map((m) => <option key={m} value={m}>{labels?.[m] ?? QUALITY_MODE_LABEL[m]}</option>)}
       </select>
     </label>
   );
@@ -79,6 +82,8 @@ export function IntelligencePanel({ intel, content, applicationId, versionId, ve
 }) {
   const [mode, setMode] = useState<QualityMode>(intel.defaultMode);
   const [selected, setSelected] = useState<string[]>([]);
+  const { trackFromActionResult, liveStatuses } = useStudioLiveSync();
+  const formatStatus = useFormatStatus();
   const review = intel.review;
   const shown = review ?? intel.stale?.result ?? null;
   const recs: Recommendation[] = useMemo(() => review?.recommendations ?? [], [review]);
@@ -90,6 +95,32 @@ export function IntelligencePanel({ intel, content, applicationId, versionId, ve
   }, [content, recs, selected]);
   const codexBlocked = mode !== "quick" && !!codexUnavailable;
   const ats = intel.ats;
+  const liveStatus = intel.run?.id ? (liveStatuses[intel.run.id] ?? intel.run.status) : (intel.run?.status ?? null);
+  const badge: { label: string; variant: "success" | "warning" | "outline" | "danger" } =
+    intel.state === "running"
+      ? liveStatus === "queued"
+        ? { label: "Queued", variant: "outline" }
+        : { label: "Running…", variant: "outline" }
+      : intel.state === "current"
+        ? { label: STATE_LABEL.current, variant: STATE_VARIANT.current }
+        : intel.state === "stale"
+          ? { label: STATE_LABEL.stale, variant: STATE_VARIANT.stale }
+          : intel.state === "failed"
+            ? { label: STATE_LABEL.failed, variant: STATE_VARIANT.failed }
+            : liveStatus === "cancelled"
+              ? { label: "Cancelled", variant: "outline" }
+              : liveStatus === "skipped"
+                ? { label: "Skipped", variant: "outline" }
+                : { label: STATE_LABEL.missing, variant: STATE_VARIANT.missing };
+  const noticeKey = `${versionId}:${intel.state}:${intel.checkId ?? ""}:${intel.run?.id ?? ""}:${liveStatus ?? ""}`;
+  const reviewDisabled = codexBlocked
+    ? codexUnavailable!
+    : intel.state === "running"
+      ? (liveStatus === "queued" ? "A review is already queued." : "A review is already running.")
+      : formatStatus.saving
+        ? "Saving format change…"
+        : false;
+  const reviewSubmit = intel.state === "current" || intel.state === "stale" || intel.state === "failed" || intel.runIssue ? "Re-run review" : "Run review";
 
   return (
     <section aria-label="Resume intelligence" className="min-w-0 space-y-3 rounded-lg border border-border/80 bg-surface-subtle/35 p-3">
@@ -97,17 +128,78 @@ export function IntelligencePanel({ intel, content, applicationId, versionId, ve
         <div className="min-w-0">
           <h3 className="text-[13.5px] font-semibold text-foreground">Résumé analysis · v{version}</h3>
           <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
-            <Badge variant={STATE_VARIANT[intel.state]}>{STATE_LABEL[intel.state]}</Badge>
-            {review ? <span><Clock className="mr-0.5 inline size-3" aria-hidden="true" />{new Date(review.createdAt).toLocaleString()} · {review.model.label}{review.usage.cache === "hit" ? " · cached" : ""}</span> : null}
+            <Badge variant={badge.variant}>{badge.label}</Badge>
+            {review ? (
+              <span>
+                <Clock className="mr-0.5 inline size-3" aria-hidden="true" />
+                {new Date(review.createdAt).toLocaleString()} ·{" "}
+                {formatModelAttribution({
+                  provider: review.usage.provider,
+                  model: review.usage.model ?? review.model.model,
+                  effort: review.usage.effort ?? review.model.effort,
+                  modelVerified: review.usage.modelVerified,
+                  cached: review.usage.cache === "hit",
+                  fallback: review.usage.fallback ?? null,
+                }, "recorded")}
+                {review.usage.provider === "codex" ? " (codex)" : ""}
+              </span>
+            ) : null}
+            {intel.state === "running" && intel.run?.requestedModel ? (
+              <span>
+                Configured:{" "}
+                {formatModelAttribution({
+                  provider: intel.run.requestedModel.provider,
+                  model: intel.run.requestedModel.model,
+                  effort: intel.run.requestedModel.effort,
+                }, "configured")}
+              </span>
+            ) : null}
             {intel.stale ? <span>Last review {intel.stale.fromVersion ? `of v${intel.stale.fromVersion} ` : ""}is stale: {intel.stale.reason}.</span> : null}
           </p>
-          {intel.autoReview ? <p role="status" className="mt-1 text-[11px] text-muted-foreground">Automatic review after {intel.autoReview.trigger.replace(/_/g, " ")} (queued {new Date(intel.autoReview.queuedAt).toLocaleTimeString()}). {intel.state === "running" ? "If it stays queued for several minutes, the background worker may be offline." : ""}</p> : null}
+          {intel.stale?.detail && intel.state === "stale" ? (
+            <p role="status" className="mt-1 rounded border border-amber-500/40 bg-amber-500/10 p-1.5 text-[11px] text-amber-900 dark:text-amber-200">
+              {intel.stale.detail}
+            </p>
+          ) : null}
+          {intel.runIssue && intel.state !== "running" && (!intel.stale?.detail || intel.state !== "stale") ? (
+            <p role="alert" className="mt-1 rounded border border-amber-500/40 bg-amber-500/10 p-1.5 text-[11px] text-amber-900 dark:text-amber-200">
+              {intel.runIssue.message}
+            </p>
+          ) : null}
+          {intel.autoReview ? (
+            <p role="status" className="mt-1 text-[11px] text-muted-foreground">
+              Automatic review after {intel.autoReview.trigger.replace(/_/g, " ")} ({liveStatus === "running" ? "running" : "queued"} {new Date(intel.autoReview.queuedAt).toLocaleTimeString()}). {intel.state === "running" ? "Results will appear here automatically when finished." : ""}
+            </p>
+          ) : null}
+          {!intel.autoReview && intel.state === "running" ? (
+            <p role="status" className="mt-1 text-[11px] text-muted-foreground">
+              {liveStatus === "queued" ? "Review queued for the background worker. Results will appear automatically when it completes." : "Review in progress. Results will appear automatically when it completes."}
+            </p>
+          ) : null}
+          {liveStatus === "cancelled" && intel.state !== "running" ? (
+            <p role="status" className="mt-1 text-[11px] text-muted-foreground">
+              The previous review was cancelled before it finished. Run the review again when ready.
+            </p>
+          ) : null}
+          {liveStatus === "skipped" && intel.state !== "running" ? (
+            <p role="status" className="mt-1 text-[11px] text-muted-foreground">
+              Automatic review was skipped{intel.run?.skippedReason ? ` (${intel.run.skippedReason})` : ""}. Run a manual review if you want to score this version.
+            </p>
+          ) : null}
           {!intel.autoReview ? <p className="mt-1 text-[10.5px] text-muted-foreground">Reviews run when you ask, and once automatically after each AI change you apply. Never on page load.</p> : null}
           {intel.state === "failed" && intel.error ? <p role="alert" className="mt-1 text-[11px] text-rose-700 dark:text-rose-300">The review failed: {intel.error} Your document was saved and is unchanged; run the review again when ready.</p> : null}
         </div>
-        <ActionForm action={studioAction} submit={intel.state === "current" ? "Re-run review" : "Run review"} successText="Queued. The review usually takes 1–3 minutes; it does not change your résumé." disabled={codexBlocked ? codexUnavailable! : intel.state === "running" ? "A review is already running." : false}>
+        <ActionForm
+          action={studioAction}
+          submit={reviewSubmit}
+          successText="Queued. The review usually takes 1–3 minutes; it does not change your résumé."
+          disabled={reviewDisabled}
+          onSuccess={trackFromActionResult}
+          clearNoticeKey={noticeKey}
+        >
           <Hidden values={{ intent: "intel_review", applicationId, artifactId: versionId }} />
-          <ModeSelect value={mode} onChange={setMode} />
+          <ReviewFormatInput />
+          <ModeSelect value={mode} onChange={setMode} labels={intel.modeLabels} />
         </ActionForm>
       </div>
 
@@ -116,11 +208,16 @@ export function IntelligencePanel({ intel, content, applicationId, versionId, ve
         <Donut score={intel.overall.score} label="Overall Resume Score" />
         <div className="min-w-0 flex-1 space-y-1.5 text-xs">
           <div className="flex items-baseline justify-between gap-2"><span className="font-medium">ATS Compatibility</span><span className={`font-mono font-semibold tabular-nums ${tone(ats.score)}`}>{ats.score === null ? "—" : `${ats.score}%`}</span></div>
-          <div className="flex items-baseline justify-between gap-2"><span className="font-medium">Hiring Manager Review</span><span className={`font-mono font-semibold tabular-nums ${tone(review?.hiring.score ?? null)}`}>{review ? `${review.hiring.score}%` : intel.state === "running" ? "running…" : "—"}</span></div>
+          <div className="flex items-baseline justify-between gap-2"><span className="font-medium">Hiring Manager Review</span><span className={`font-mono font-semibold tabular-nums ${tone(review?.hiring.score ?? null)}`}>{review ? `${review.hiring.score}%` : intel.state === "running" ? (liveStatus === "queued" ? "queued…" : "running…") : "—"}</span></div>
           <div className="flex items-baseline justify-between gap-2"><span className="font-medium">Pages</span><span className={`font-mono tabular-nums ${intel.pages.count > intel.pages.target ? "text-rose-700 dark:text-rose-300" : ""}`}>{intel.pages.count} / {intel.pages.target} <span className="text-muted-foreground">({intel.pages.basis})</span></span></div>
           <div className="flex items-baseline justify-between gap-2"><span className="font-medium">Page used</span><span className={`font-mono tabular-nums ${intel.pages.fillStatus === "underfilled" ? "text-amber-700 dark:text-amber-300" : ""}`}>{Math.round(intel.pages.fill * 100)}% <span className="text-muted-foreground">({intel.pages.fillBasis === "measured" ? "measured on the rendered PDF" : "estimate"}{intel.pages.fillStatus === "underfilled" ? "; underfilled" : ""})</span></span></div>
           {intel.overall.reason ? <p className="text-[11px] text-muted-foreground">Overall score withheld: {intel.overall.reason}</p> : null}
           <p className="text-[10.5px] text-muted-foreground">{SCORE_NOTE} Overall = {Math.round(intel.overall.weights.ats * 100)}% ATS + {Math.round(intel.overall.weights.hiring * 100)}% Hiring Manager Review.</p>
+          {intel.configuredModels?.[mode] ? (
+            <p className="text-[10.5px] text-muted-foreground">
+              Models ({mode}): Review {intel.configuredModels[mode].hiringReview.label} · Contextual ATS {intel.configuredModels[mode].atsContext.label} · Writer {intel.configuredModels[mode].generate.label}
+            </p>
+          ) : null}
         </div>
       </div>
 
@@ -256,7 +353,7 @@ export function IntelligencePanel({ intel, content, applicationId, versionId, ve
                         {impacts?.[rec.id]?.regressions.length ? <div><p className="font-medium">Predicted effect (structured content, before applying):</p><ul className="list-disc pl-4">{impacts[rec.id].regressions.map((r) => <li key={r.id} className={r.severity === "material" ? "text-rose-800 dark:text-rose-300" : "text-muted-foreground"}>{r.message}</li>)}</ul></div> : null}
                         <p className="text-[10.5px] text-muted-foreground">From: {rec.engines.map((e) => (e === "hiring" ? "Hiring Manager Review" : e === "ats" ? "ATS Compatibility" : "page length")).join(" + ")}{rec.improves.length ? ` · aims at ${rec.improves.join(", ")}` : ""}. Predicted changes come from structured content; the automatic review after applying measures the rendered file.</p>
                         {!rec.autoApplicable ? (
-                          <ActionForm action={studioAction} submit="Ask the writer to revise this" successText="Queued. A proposal will appear for your review; accepting it creates a new version and queues one review of it." disabled={codexBlocked ? codexUnavailable! : runningGenerate ? "A generation is already running." : false}>
+                          <ActionForm action={studioAction} submit="Ask the writer to revise this" successText="Queued. A proposal will appear for your review; accepting it creates a new version and queues one review of it." disabled={codexBlocked ? codexUnavailable! : runningGenerate ? "A generation is already running." : false} onSuccess={trackFromActionResult} clearNoticeKey={noticeKey}>
                             <Hidden values={{ intent: "intel_generate", applicationId, baseVersionId: versionId, mode, instruction: `Apply only this recommendation and change nothing else: ${rec.title}. ${rec.explanation} ${rec.action ?? ""}`.slice(0, 1500) }} />
                           </ActionForm>
                         ) : null}
@@ -273,7 +370,7 @@ export function IntelligencePanel({ intel, content, applicationId, versionId, ve
                   <ul className="space-y-1">{recs.filter((r) => selected.includes(r.id)).flatMap((r) => r.operations.map((o, i) => { const d = describeOp(o, content); return <li key={`${r.id}-${i}`}><span className="font-medium">{d.label}:</span> {d.after.length ? d.after.join(" / ").slice(0, 200) : "removed"}</li>; }))}</ul>
                 )}
                 <p className="text-[10.5px] text-muted-foreground">Applying creates a new version (this one stays available through Undo) and automatically queues one review of the new version{review ? ` with ${review.model.label}` : ""} so you can see what changed. Nothing else runs automatically.</p>
-                <ActionForm action={studioAction} submit={`Apply ${selected.length} change(s) as a new version`} successText={(v) => appliedMessage(v)} disabled={!preview.ok ? "Resolve the conflict first." : false} onSuccess={() => setSelected([])}>
+                <ActionForm action={studioAction} submit={`Apply ${selected.length} change(s) as a new version`} successText={(v) => appliedMessage(v)} disabled={!preview.ok ? "Resolve the conflict first." : false} onSuccess={(v) => { setSelected([]); trackFromActionResult(v); }}>
                   <Hidden values={{ intent: "intel_apply", checkId: intel.checkId }} />
                   {selected.map((id) => <input key={id} type="hidden" name="rec" value={id} />)}
                   {selected.some((id) => impacts?.[id]?.regressions.some((r) => r.severity === "material")) ? (
@@ -289,7 +386,7 @@ export function IntelligencePanel({ intel, content, applicationId, versionId, ve
 
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border/70 bg-card/70 p-2 text-[11px]">
         <span className="text-muted-foreground">Generate a new tailored draft with the professional pipeline (strategy, selection, writing, page fit). You review every change before it is applied.</span>
-        <ActionForm action={studioAction} submit="Generate professional draft" successText="Queued. The proposal appears above for review (usually 1–4 minutes)." disabled={codexBlocked ? codexUnavailable! : runningGenerate ? "A generation is already running." : false}>
+        <ActionForm action={studioAction} submit="Generate professional draft" successText="Queued. The proposal appears above for review (usually 1–4 minutes)." disabled={codexBlocked ? codexUnavailable! : runningGenerate ? "A generation is already running." : false} onSuccess={trackFromActionResult} clearNoticeKey={noticeKey}>
           <Hidden values={{ intent: "intel_generate", applicationId, baseVersionId: versionId, mode }} />
         </ActionForm>
       </div>

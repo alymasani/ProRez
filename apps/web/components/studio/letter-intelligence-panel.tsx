@@ -15,7 +15,10 @@ import type { LetterIntelView } from "@/lib/intelligence/service";
 import { applyLetterRecommendations } from "@/lib/intelligence/operations";
 import type { QualityMode } from "@/lib/intelligence/config";
 import { SCORE_NOTE } from "@/lib/intelligence/scoring";
+import { formatModelAttribution } from "@/lib/studio/provider-meta";
 import { Hidden } from "./bits";
+import { useStudioLiveSync } from "./studio-live-sync";
+import { ReviewFormatInput, useFormatStatus } from "./template-context";
 import { appliedMessage, VersionComparisonView } from "./version-comparison";
 import { Donut, ModeSelect, Section, STATE_LABEL, STATE_VARIANT, STATUS_ICON } from "./intelligence-panel";
 
@@ -24,11 +27,39 @@ export function LetterIntelligencePanel({ intel, content, applicationId, version
 }) {
   const [mode, setMode] = useState<QualityMode>(intel.defaultMode);
   const [selected, setSelected] = useState<string[]>([]);
+  const { trackFromActionResult, liveStatuses } = useStudioLiveSync();
+  const formatStatus = useFormatStatus();
   const result = intel.review;
   const shown = result ?? intel.stale?.result ?? null;
   const recs = useMemo(() => result?.recommendations ?? [], [result]);
   const preview = useMemo(() => (selected.length ? applyLetterRecommendations(content, recs, selected) : null), [content, recs, selected]);
   const codexBlocked = mode !== "quick" && !!codexUnavailable;
+  const liveStatus = intel.run?.id ? (liveStatuses[intel.run.id] ?? intel.run.status) : (intel.run?.status ?? null);
+  const badge: { label: string; variant: "success" | "warning" | "outline" | "danger" } =
+    intel.state === "running"
+      ? liveStatus === "queued"
+        ? { label: "Queued", variant: "outline" }
+        : { label: "Running…", variant: "outline" }
+      : intel.state === "current"
+        ? { label: STATE_LABEL.current, variant: STATE_VARIANT.current }
+        : intel.state === "stale"
+          ? { label: STATE_LABEL.stale, variant: STATE_VARIANT.stale }
+          : intel.state === "failed"
+            ? { label: STATE_LABEL.failed, variant: STATE_VARIANT.failed }
+            : liveStatus === "cancelled"
+              ? { label: "Cancelled", variant: "outline" }
+              : liveStatus === "skipped"
+                ? { label: "Skipped", variant: "outline" }
+                : { label: STATE_LABEL.missing, variant: STATE_VARIANT.missing };
+  const noticeKey = `${versionId}:${intel.state}:${intel.checkId ?? ""}:${intel.run?.id ?? ""}:${liveStatus ?? ""}`;
+  const reviewDisabled = codexBlocked
+    ? codexUnavailable!
+    : intel.state === "running"
+      ? (liveStatus === "queued" ? "A review is already queued." : "A review is already running.")
+      : formatStatus.saving
+        ? "Saving format change…"
+        : false;
+  const reviewSubmit = intel.state === "current" || intel.state === "stale" || intel.state === "failed" || intel.runIssue ? "Re-run letter review" : "Run letter review";
 
   return (
     <section aria-label="Cover letter intelligence" className="min-w-0 space-y-3 rounded-lg border border-border/80 bg-surface-subtle/35 p-3">
@@ -36,16 +67,71 @@ export function LetterIntelligencePanel({ intel, content, applicationId, version
         <div className="min-w-0">
           <h3 className="text-[13.5px] font-semibold text-foreground">Cover letter analysis · v{version}</h3>
           <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
-            <Badge variant={STATE_VARIANT[intel.state]}>{STATE_LABEL[intel.state]}</Badge>
-            {result ? <span>{new Date(result.createdAt).toLocaleString()} · {result.model.label}{result.usage.cache === "hit" ? " · cached" : ""}</span> : null}
+            <Badge variant={badge.variant}>{badge.label}</Badge>
+            {result ? (
+              <span>
+                {new Date(result.createdAt).toLocaleString()} ·{" "}
+                {formatModelAttribution({
+                  provider: result.usage.provider,
+                  model: result.usage.model ?? result.model.model,
+                  effort: result.usage.effort ?? result.model.effort,
+                  modelVerified: result.usage.modelVerified,
+                  cached: result.usage.cache === "hit",
+                  fallback: result.usage.fallback ?? null,
+                }, "recorded")}
+              </span>
+            ) : null}
+            {intel.state === "running" && intel.run?.requestedModel ? (
+              <span>
+                Configured:{" "}
+                {formatModelAttribution({
+                  provider: intel.run.requestedModel.provider,
+                  model: intel.run.requestedModel.model,
+                  effort: intel.run.requestedModel.effort,
+                }, "configured")}
+              </span>
+            ) : null}
             {intel.stale ? <span>Last review is stale: {intel.stale.reason}.</span> : null}
           </p>
-          {intel.autoReview ? <p role="status" className="mt-1 text-[11px] text-muted-foreground">Automatic review after {intel.autoReview.trigger.replace(/_/g, " ")} (queued {new Date(intel.autoReview.queuedAt).toLocaleTimeString()}).</p> : null}
+          {intel.stale?.detail && intel.state === "stale" ? (
+            <p role="status" className="mt-1 rounded border border-amber-500/40 bg-amber-500/10 p-1.5 text-[11px] text-amber-900 dark:text-amber-200">
+              {intel.stale.detail}
+            </p>
+          ) : null}
+          {intel.runIssue && intel.state !== "running" && (!intel.stale?.detail || intel.state !== "stale") ? (
+            <p role="alert" className="mt-1 rounded border border-amber-500/40 bg-amber-500/10 p-1.5 text-[11px] text-amber-900 dark:text-amber-200">
+              {intel.runIssue.message}
+            </p>
+          ) : null}
+          {intel.autoReview ? <p role="status" className="mt-1 text-[11px] text-muted-foreground">Automatic review after {intel.autoReview.trigger.replace(/_/g, " ")} ({liveStatus === "running" ? "running" : "queued"} {new Date(intel.autoReview.queuedAt).toLocaleTimeString()}).</p> : null}
+          {!intel.autoReview && intel.state === "running" ? (
+            <p role="status" className="mt-1 text-[11px] text-muted-foreground">
+              {liveStatus === "queued" ? "Letter review queued for the background worker. Results will appear automatically when it completes." : "Letter review in progress. Results will appear automatically when it completes."}
+            </p>
+          ) : null}
+          {liveStatus === "cancelled" && intel.state !== "running" ? (
+            <p role="status" className="mt-1 text-[11px] text-muted-foreground">
+              The previous letter review was cancelled before it finished. Run the review again when ready.
+            </p>
+          ) : null}
+          {liveStatus === "skipped" && intel.state !== "running" ? (
+            <p role="status" className="mt-1 text-[11px] text-muted-foreground">
+              Automatic letter review was skipped{intel.run?.skippedReason ? ` (${intel.run.skippedReason})` : ""}. Run a manual review if you want to score this version.
+            </p>
+          ) : null}
           {intel.state === "failed" && intel.error ? <p role="alert" className="mt-1 text-[11px] text-rose-700 dark:text-rose-300">The review failed: {intel.error} Your letter was saved and is unchanged.</p> : null}
         </div>
-        <ActionForm action={studioAction} submit={intel.state === "current" ? "Re-run letter review" : "Run letter review"} successText="Queued. The review usually takes 1–2 minutes; it does not change your letter." disabled={codexBlocked ? codexUnavailable! : intel.state === "running" ? "A review is already running." : false}>
+        <ActionForm
+          action={studioAction}
+          submit={reviewSubmit}
+          successText="Queued. The review usually takes 1–2 minutes; it does not change your letter."
+          disabled={reviewDisabled}
+          onSuccess={trackFromActionResult}
+          clearNoticeKey={noticeKey}
+        >
           <Hidden values={{ intent: "intel_letter_review", applicationId, artifactId: versionId, resumeVersionId: resumeVersionId ?? "" }} />
-          <ModeSelect value={mode} onChange={setMode} />
+          <ReviewFormatInput />
+          <ModeSelect value={mode} onChange={setMode} labels={intel.modeLabels} />
         </ActionForm>
       </div>
 
@@ -125,7 +211,7 @@ export function LetterIntelligencePanel({ intel, content, applicationId, version
             {preview ? (
               <div className="space-y-1.5 rounded-md border border-primary/40 bg-accent/30 p-2">
                 {!preview.ok ? <p role="alert" className="text-rose-700 dark:text-rose-300">{preview.errors.join(" ")}</p> : <p>{selected.length} change(s) selected.</p>}
-                <ActionForm action={studioAction} submit={`Apply ${selected.length} change(s) as a new version`} successText={(v) => appliedMessage(v, "Applied as a new letter version.")} disabled={!preview.ok ? "Resolve the conflict first." : false} onSuccess={() => setSelected([])}>
+                <ActionForm action={studioAction} submit={`Apply ${selected.length} change(s) as a new version`} successText={(v) => appliedMessage(v, "Applied as a new letter version.")} disabled={!preview.ok ? "Resolve the conflict first." : false} onSuccess={(v) => { setSelected([]); trackFromActionResult(v); }}>
                   <Hidden values={{ intent: "intel_letter_apply", checkId: intel.checkId ?? "" }} />
                   {selected.map((id) => <input key={id} type="hidden" name="rec" value={id} />)}
                 </ActionForm>

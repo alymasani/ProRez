@@ -96,7 +96,7 @@ export function AtsAssistantPanel({
       {ws.proposal.plan?.edits.length ? (
         <details className="rounded-md border border-border/80 bg-card/85 p-2.5 text-[11px]">
           <summary className="cursor-pointer font-medium text-foreground">
-            GPT-6 Luna&apos;s plan ({ws.proposal.plan.edits.length} edit{ws.proposal.plan.edits.length === 1 ? "" : "s"}) — the edits below were written from it
+            Two-stage edit plan ({ws.proposal.plan.edits.length} edit{ws.proposal.plan.edits.length === 1 ? "" : "s"}) — the edits below were written from it
           </summary>
           <ol className="mt-1.5 list-decimal space-y-1 pl-4 text-muted-foreground">
             {ws.proposal.plan.edits.map((e, i) => (

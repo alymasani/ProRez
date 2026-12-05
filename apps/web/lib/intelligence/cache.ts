@@ -48,6 +48,13 @@ export const isIntelTag = (provider: string, kind: IntelKind) => provider.starts
 /** Telemetry stored with every result: measured values only; absent values stay absent. */
 export interface IntelUsage {
   provider: string; model: string | null; effort: string | null; mode: string;
+  /** Provider & model originally requested for this operation (LIVE-08). */
+  requestedProvider?: string;
+  requestedModel?: string | null;
+  /** True only when the provider/CLI independently reported the served model id. */
+  modelVerified?: boolean;
+  /** Present ONLY when a runtime fallback actually occurred. */
+  fallback?: { from: string; to: string; reason: string } | null;
   inputTokens: number; cachedInputTokens: number | null; outputTokens: number; reasoningTokens: number | null;
   durationMs: number; calls: number; retries: number;
   /** Measured provider charge (0 for plan/free providers); not plan-allowance consumption, which is not exposed. */

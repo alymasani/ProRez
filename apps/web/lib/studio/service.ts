@@ -8,7 +8,8 @@
  * (generation/export tasks), application_events (history), career_documents
  * (exported files in private storage), job_description_snapshots.
  */
-import { applicationFormat, FORMAT_VERSION, formatSchema, type FormatPreferences, type FormatSettings } from "./format";
+import { applicationFormat, FORMAT_VERSION, formatKey, formatSchema, type FormatPreferences, type FormatSettings } from "./format";
+import { intelTaskContract } from "./protocol";
 import type { TemplateId } from "./render";
 import { createHash, randomUUID } from "node:crypto";
 import type { Prisma, PrismaClient } from "../generated/prisma/client";
@@ -25,7 +26,7 @@ import { baseResume, CLAIMED_SKILL_STATES, loadEvidence, type Evidence, type Res
 import { applyDecisions, type Decision, type JobContext, type LetterOptions, type Proposal } from "./proposals";
 import { providerUnavailable, studioAiConfigFromEnv, type ProviderName } from "./providers";
 import { GEMINI_CONSENT_VERSION } from "./provider-meta";
-import { INTEL_SCHEMA_VERSION, intelConfigFromEnv, isQualityMode, modelFor, QUALITY_MODE_LABEL, type QualityMode } from "../intelligence/config";
+import { INTEL_SCHEMA_VERSION, intelConfigFromEnv, isQualityMode, modeLabel, modelFor, type QualityMode } from "../intelligence/config";
 
 type Tx = Prisma.TransactionClient;
 type Db = PrismaClient | Tx;
@@ -379,13 +380,27 @@ export async function enqueueTask(db: PrismaClient, userId: string, input: { app
     const blocked = await aiPreflight(db, userId, input.provider ?? "codex");
     if (blocked) return fail("validation", blocked);
   }
+  const isIntelTask =
+    input.payload.kind === "intel_review" ||
+    input.payload.kind === "intel_letter_review" ||
+    input.payload.engine === "intel";
+  const payload = isIntelTask && input.payload.minProtocol === undefined
+    ? {
+        ...intelTaskContract(
+          input.payload.kind === "intel_letter_review" || input.task === "cover_letter"
+            ? "cover_letter"
+            : "resume",
+        ),
+        ...input.payload,
+      }
+    : input.payload;
   const open = await db.workflowRun.findFirst({ where: { applicationId: app.id, dedupeKey: input.dedupeKey, status: { in: ["queued", "running"] } }, select: { id: true } });
   if (open) return { ok: true, value: { id: open.id, existing: true } };
   const id = `run-${randomUUID()}`;
   try {
     await db.$transaction(async (tx) => {
       const now = new Date();
-      await tx.workflowRun.create({ data: { id, applicationId: app.id, userId, kind: input.task === "cover_letter" || input.task === "regenerate_paragraph" ? "cover_letter" : "resume", task: input.task, status: "queued", startedAt: now, provider: input.provider ?? (AI_TASKS.includes(input.task) ? "codex" : "local"), payload: input.payload as object, dedupeKey: input.dedupeKey, summary: input.label ?? TASK_LABELS[input.task] } });
+      await tx.workflowRun.create({ data: { id, applicationId: app.id, userId, kind: input.task === "cover_letter" || input.task === "regenerate_paragraph" ? "cover_letter" : "resume", task: input.task, status: "queued", startedAt: now, provider: input.provider ?? (AI_TASKS.includes(input.task) ? "codex" : "local"), payload: payload as object, dedupeKey: input.dedupeKey, summary: input.label ?? TASK_LABELS[input.task] } });
       if (["tailor_resume", "cover_letter"].includes(input.task) && app.preparationStatus !== "generating") await setPreparation(tx, app.id, app.preparationStatus, "generating");
     });
   } catch (error) {
@@ -432,22 +447,53 @@ export async function planFollowUpReview(db: Db, userId: string, req: FollowUpRe
   return blocked ? { ...req, provider: null, skipped: blocked } : { ...req, provider, skipped: null };
 }
 
-export const followUpDedupeKey = (kind: "resume" | "cover_letter", artifactId: string, mode: QualityMode, resumeVersionId?: string | null) =>
-  kind === "resume" ? `intel_review:${artifactId}:${mode}` : `intel_letter_review:${artifactId}:${resumeVersionId ?? "none"}:${mode}`;
+export const followUpDedupeKey = (
+  kind: "resume" | "cover_letter",
+  artifactId: string,
+  mode: QualityMode,
+  resumeVersionId?: string | null,
+  fmtKey?: string | null,
+) => {
+  const base = kind === "resume"
+    ? `intel_review:${artifactId}:${mode}`
+    : `intel_letter_review:${artifactId}:${resumeVersionId ?? "none"}:${mode}`;
+  return fmtKey ? `${base}:${fmtKey}` : base;
+};
 
 /** Inserts the follow-up review run for a just-created version, inside the caller's transaction. Idempotent. */
-export async function scheduleFollowUpReview(tx: Db, input: { userId: string; applicationId: string; artifactId: string; plan: FollowUpPlan }): Promise<FollowUpOutcome> {
+export async function scheduleFollowUpReview(tx: Db, input: { userId: string; applicationId: string; artifactId: string; plan: FollowUpPlan; format?: FormatSettings }): Promise<FollowUpOutcome> {
   const { plan } = input;
   if (plan.skipped !== null) return { scheduled: false, reason: plan.skipped };
-  const dedupeKey = followUpDedupeKey(plan.kind, input.artifactId, plan.mode, plan.resumeVersionId);
+  let committedFormat = input.format;
+  if (!committedFormat) {
+    const master = await tx.masterResume.findUnique({ where: { userId: input.userId }, select: { letterPreferences: true } });
+    committedFormat = applicationFormat(master?.letterPreferences as FormatPreferences | null, input.applicationId);
+  }
+  const fmtKey = formatKey(committedFormat);
+  const dedupeKey = followUpDedupeKey(plan.kind, input.artifactId, plan.mode, plan.resumeVersionId, fmtKey);
   const open = await tx.workflowRun.findFirst({ where: { applicationId: input.applicationId, dedupeKey, status: { in: ["queued", "running"] } }, select: { id: true } });
   if (open) return { scheduled: true, runId: open.id, existing: true, mode: plan.mode };
   const id = `run-${randomUUID()}`;
   const kind = plan.kind === "resume" ? "intel_review" : "intel_letter_review";
+  const cfg = intelConfigFromEnv();
+  const op = plan.kind === "resume" ? "hiringReview" : "letterReview";
+  const choice = modelFor(plan.mode, cfg, op);
   await tx.workflowRun.create({ data: {
     id, applicationId: input.applicationId, userId: input.userId, kind: plan.kind === "resume" ? "resume" : "cover_letter", task: "alignment", status: "queued", startedAt: new Date(),
-    provider: plan.provider, dedupeKey, summary: `Automatic ${plan.kind === "resume" ? "résumé" : "cover letter"} review after ${plan.trigger.replace(/_/g, " ")} (${QUALITY_MODE_LABEL[plan.mode]})`,
-    payload: { kind, artifactId: input.artifactId, mode: plan.mode, auto: true, trigger: plan.trigger, previousCheckId: plan.previousCheckId ?? null, ...(plan.kind === "cover_letter" ? { resumeVersionId: plan.resumeVersionId ?? null } : {}) },
+    provider: plan.provider, dedupeKey, summary: `Automatic ${plan.kind === "resume" ? "résumé" : "cover letter"} review after ${plan.trigger.replace(/_/g, " ")} (${modeLabel(plan.mode, cfg, op)})`,
+    payload: {
+      ...intelTaskContract(plan.kind),
+      kind,
+      artifactId: input.artifactId,
+      mode: plan.mode,
+      requestedModel: choice,
+      format: committedFormat,
+      formatKey: fmtKey,
+      auto: true,
+      trigger: plan.trigger,
+      previousCheckId: plan.previousCheckId ?? null,
+      ...(plan.kind === "cover_letter" ? { resumeVersionId: plan.resumeVersionId ?? null } : {}),
+    } as object,
   } });
   return { scheduled: true, runId: id, existing: false, mode: plan.mode };
 }
@@ -487,13 +533,28 @@ export function letterScaffold(evidence: Evidence, job: JobContext, options: Let
 
 /**
  * Writing and layout preferences live in master_resumes.letter_preferences
- * (JSON): the last letter options and the chosen document template. Each
- * write merges, so saving one never clears the other.
+ * (JSON): the last letter options and the chosen document template. Updates
+ * lock the owner's master_resumes row so rapid concurrent format or preference
+ * changes serialize cleanly and never clobber one another (LIVE-04).
  */
+async function updatePreferences(db: Db, userId: string, mutate: (current: Record<string, unknown>) => Record<string, unknown>) {
+  const run = async (tx: Db) => {
+    await tx.masterResume.createMany({ data: [{ userId, letterPreferences: {} }], skipDuplicates: true });
+    await tx.$queryRaw`SELECT user_id FROM master_resumes WHERE user_id = ${userId} FOR UPDATE`;
+    const current = await tx.masterResume.findUnique({ where: { userId }, select: { letterPreferences: true } });
+    const base = (current?.letterPreferences ?? {}) as Record<string, unknown>;
+    const next = mutate(base);
+    await tx.masterResume.update({ where: { userId }, data: { letterPreferences: next as object } });
+  };
+  if ("$transaction" in db && typeof db.$transaction === "function") {
+    await (db as PrismaClient).$transaction(async (tx) => run(tx));
+  } else {
+    await run(db);
+  }
+}
+
 async function mergePreferences(db: Db, userId: string, patch: Record<string, unknown>) {
-  const current = await db.masterResume.findUnique({ where: { userId }, select: { letterPreferences: true } });
-  const next = { ...((current?.letterPreferences ?? {}) as Record<string, unknown>), ...patch };
-  await db.masterResume.upsert({ where: { userId }, create: { userId, letterPreferences: next as object }, update: { letterPreferences: next as object } });
+  await updatePreferences(db, userId, (current) => ({ ...current, ...patch }));
 }
 
 export async function saveLetterPreferences(db: Db, userId: string, options: LetterOptions) {
@@ -508,11 +569,12 @@ export async function hasGeminiConsent(db: Db, userId: string): Promise<boolean>
 
 /** Records (or withdraws) the owner's consent to send professional evidence to Gemini's free tier. */
 export async function saveGeminiConsent(db: Db, userId: string, grant: boolean, now = new Date()) {
-  const row = await db.masterResume.findUnique({ where: { userId }, select: { letterPreferences: true } });
-  const current = ((row?.letterPreferences as { aiConsent?: Record<string, unknown> } | null)?.aiConsent ?? {}) as Record<string, unknown>;
-  const { gemini: _previous, ...rest } = current;
-  void _previous;
-  await mergePreferences(db, userId, { aiConsent: grant ? { ...rest, gemini: { grantedAt: now.toISOString(), version: GEMINI_CONSENT_VERSION } } : rest });
+  await updatePreferences(db, userId, (base) => {
+    const current = ((base as { aiConsent?: Record<string, unknown> }).aiConsent ?? {}) as Record<string, unknown>;
+    const { gemini: _previous, ...rest } = current;
+    void _previous;
+    return { ...base, aiConsent: grant ? { ...rest, gemini: { grantedAt: now.toISOString(), version: GEMINI_CONSENT_VERSION } } : rest };
+  });
 }
 
 export async function saveTemplatePreference(db: Db, userId: string, template: TemplateId) {
@@ -525,9 +587,11 @@ export async function saveTemplatePreference(db: Db, userId: string, template: T
  * their snapshot. Stored in letterPreferences.applicationFormats (no schema change).
  */
 export async function saveApplicationFormat(db: Db, userId: string, applicationId: string, format: FormatSettings) {
-  const row = await db.masterResume.findUnique({ where: { userId }, select: { letterPreferences: true } });
-  const current = ((row?.letterPreferences as FormatPreferences | null)?.applicationFormats ?? {}) as Record<string, unknown>;
-  await mergePreferences(db, userId, { applicationFormats: { ...current, [applicationId]: formatSchema.parse(format) } });
+  const parsed = formatSchema.parse(format);
+  await updatePreferences(db, userId, (base) => {
+    const current = ((base as FormatPreferences).applicationFormats ?? {}) as Record<string, unknown>;
+    return { ...base, applicationFormats: { ...current, [applicationId]: parsed } };
+  });
 }
 
 export async function saveResumePreferences(db: Db, userId: string, resumePreferences: ResumePreferences) {

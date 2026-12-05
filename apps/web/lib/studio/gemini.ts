@@ -139,6 +139,7 @@ export function geminiProvider(config: GeminiConfig, fetchImpl: typeof fetch = f
         };
       }
       const body = await res.json().catch(() => null) as {
+        model?: string;
         status?: string;
         steps?: { type?: string; content?: { type?: string; text?: string }[] }[];
         usage?: { total_input_tokens?: number; total_output_tokens?: number; total_thought_tokens?: number; total_cached_tokens?: number };
@@ -148,8 +149,9 @@ export function geminiProvider(config: GeminiConfig, fetchImpl: typeof fetch = f
       const inputTokens = body?.usage?.total_input_tokens ?? 0;
       // total_output_tokens excludes thought tokens; both are billed as output, so count them once each.
       const outputTokens = (body?.usage?.total_output_tokens ?? 0) + thought;
+      const servedModel = typeof body?.model === "string" && body.model.trim() ? body.model.trim() : null;
       const usage: Usage = {
-        provider: "gemini", model: config.model, inputTokens, outputTokens, reasoningTokens: thought,
+        provider: "gemini", model: servedModel ?? config.model, requestedModel: config.model, servedModel, modelVerified: Boolean(servedModel), inputTokens, outputTokens, reasoningTokens: thought,
         cachedInputTokens: body?.usage?.total_cached_tokens ?? 0, latencyMs: Date.now() - t0,
         costUsd: config.tier === "paid" ? (inputTokens * config.inputPerM + outputTokens * config.outputPerM) / 1_000_000 : 0, costNote: note,
       };

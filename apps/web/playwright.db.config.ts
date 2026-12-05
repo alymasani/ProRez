@@ -42,6 +42,9 @@ export default defineConfig({
       PROREZ_WRITE_FREEZE: "false",
       // Board syncs read recorded responses from e2e/fixtures/ats — never the network.
       PROREZ_ATS_TRANSPORT: "fixtures",
+      PROREZ_STUDIO_SKIP_PROVIDER_CHECK: "1",
+      PROREZ_INTEL_CONTEXTUAL_ATS: "0",
+      ...(process.env.PROREZ_NEXT_DIST_DIR ? { PROREZ_NEXT_DIST_DIR: process.env.PROREZ_NEXT_DIST_DIR } : {}),
       DATABASE_URL: process.env.E2E_DATABASE_URL ?? "",
     },
   },

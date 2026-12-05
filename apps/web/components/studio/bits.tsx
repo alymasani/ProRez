@@ -5,7 +5,7 @@ import { studioAction } from "@/app/jobs/[jobId]/apply/actions";
 import type { AtsCheck } from "@/lib/studio/ats";
 import type { GuardIssue } from "@/lib/studio/facts";
 import { formatDateTime } from "@/lib/format";
-import { PROVIDER_LABEL, PROVIDER_NAMES, type ProviderName } from "@/lib/studio/provider-meta";
+import { formatModelAttribution, PROVIDER_NAMES, type ProviderName } from "@/lib/studio/provider-meta";
 
 export const Hidden = ({ values }: { values: Record<string, string | null | undefined> }) => (
   <>{Object.entries(values).map(([k, v]) => <input key={k} type="hidden" name={k} value={v ?? ""} />)}</>
@@ -19,12 +19,12 @@ export const Field = ({ label, children, hint }: { label: string; children: Reac
 );
 
 const PROVIDER_OPTION: Record<ProviderName, string> = {
-  plan: "GPT-6 Luna plans, Gemini writes (recommended)",
-  auto: "Gemini, falls back to GPT-6 Luna",
+  plan: "Codex plans, Gemini writes (legacy two-stage)",
+  auto: "Gemini router (free tier, optional fallback)",
   gemini: "Gemini only (free tier)",
-  codex: "GPT-6 Luna (Codex, your ChatGPT plan)",
+  codex: "Codex CLI (your ChatGPT plan)",
   "claude-code": "Claude Code (desktop worker)",
-  openai: "GPT (OpenAI API, billed per call)",
+  openai: "OpenAI API (billed per call)",
 };
 
 /** AI worker choice. The first available option is the default ("Gemini → Luna" once Gemini is configured and consented); unavailable providers are listed but disabled. */
@@ -122,6 +122,47 @@ export function AtsList({ checks }: { checks: readonly AtsCheck[] }) {
 }
 
 const STATUS_VARIANT = { queued: "info", running: "progress", succeeded: "success", failed: "danger", cancelled: "muted" } as const;
+
+function runModelNote(run: { status: string; provider: string | null; payload?: unknown; result?: unknown }): string | null {
+  if (!run.provider || run.provider === "local") return null;
+  const active = run.status === "queued" || run.status === "running";
+  const payload = run.payload as { requestedModel?: { provider?: string; model?: string; effort?: string | null } } | null | undefined;
+  const result = run.result as {
+    cached?: boolean;
+    skipped?: string;
+    usage?: { provider?: string; model?: string | null; effort?: string | null; modelVerified?: boolean; fallback?: { from: string; to: string; reason?: string } | null; cache?: string };
+    execution?: { provider?: string | null; model?: string | null; effort?: string | null; modelVerified?: boolean; fallback?: { from: string; to: string; reason?: string } | null; cached?: boolean };
+  } | null | undefined;
+  if (result?.skipped) return "skipped · no model call";
+  if (active) {
+    const req = payload?.requestedModel;
+    return formatModelAttribution(
+      { provider: req?.provider ?? run.provider, model: req?.model ?? null, effort: req?.effort ?? null },
+      "configured",
+    );
+  }
+  const exec = result?.execution;
+  const usage = result?.usage;
+  if (exec || usage) {
+    return formatModelAttribution(
+      {
+        provider: exec?.provider ?? usage?.provider ?? run.provider,
+        model: exec?.model ?? usage?.model ?? payload?.requestedModel?.model ?? null,
+        effort: exec?.effort ?? usage?.effort ?? payload?.requestedModel?.effort ?? null,
+        modelVerified: exec?.modelVerified ?? usage?.modelVerified,
+        cached: Boolean(result?.cached || exec?.cached || usage?.cache === "hit"),
+        fallback: exec?.fallback ?? usage?.fallback ?? null,
+      },
+      "recorded",
+    );
+  }
+  if (result?.cached) return "cached · no model call";
+  return formatModelAttribution(
+    { provider: run.provider, model: payload?.requestedModel?.model ?? null, effort: payload?.requestedModel?.effort ?? null },
+    "configured",
+  );
+}
+
 export function RunRow({
   run,
 }: {
@@ -134,16 +175,19 @@ export function RunRow({
     createdAt: Date;
     finishedAt: Date | null;
     provider: string | null;
+    payload?: unknown;
+    result?: unknown;
   };
 }) {
   const active = run.status === "queued" || run.status === "running";
+  const modelNote = runModelNote(run);
   return (
     <li className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border/80 bg-surface-subtle/50 px-2.5 py-2 text-xs">
       <span className="flex flex-wrap items-center gap-2">
         <Badge variant={STATUS_VARIANT[run.status]}>{run.status}</Badge>
         <span className="font-medium text-foreground">{run.summary || run.task}</span>
-        {run.provider && run.provider !== "local" ? (
-          <span className="text-[11px] text-muted-foreground">via {PROVIDER_LABEL[run.provider] ?? run.provider}</span>
+        {modelNote ? (
+          <span className="text-[11px] text-muted-foreground">({modelNote})</span>
         ) : null}
         <span className="font-mono text-[11px] text-muted-foreground">{formatDateTime(run.createdAt.toISOString())}</span>
       </span>

@@ -34,6 +34,14 @@ export { isProviderName, PROVIDER_LABEL, PROVIDER_NAMES, type ProviderName };
 export interface Usage {
   provider: string;
   model: string | null;
+  /** Model id explicitly requested for the call (distinguished from servedModel when unverified, LIVE-08). */
+  requestedModel?: string | null;
+  /** Model id independently reported back by the provider/CLI, or null when not exposed. */
+  servedModel?: string | null;
+  /** True only when the provider/CLI independently reported the served model id. */
+  modelVerified?: boolean;
+  /** Reasoning effort requested when applicable (e.g. Codex low/medium/high). */
+  effort?: string | null;
   inputTokens: number;
   outputTokens: number;
   cachedInputTokens?: number;
@@ -152,7 +160,7 @@ export function claudeCodeProvider(config: StudioAiConfig, deps: { run?: typeof 
       const cwd = await mkdtemp(path.join(tmpdir(), "prorez-studio-"));
       try {
         const r = await (deps.run ?? runClaude)({ prompt: req.prompt, systemPrompt: req.system, cwd, tools: [], allow: [], jsonSchema: cliJsonSchema(req.schema), model: config.claudeModel, maxBudgetUsd: config.claudeBudgetUsd, timeoutMs: config.claudeTimeoutMs, signal: req.signal });
-        const usage: Usage = { provider: "claude-code", model: r.model, inputTokens: r.inputTokens, outputTokens: r.outputTokens, latencyMs: Date.now() - t0, costUsd: r.costUsd, costNote: "API-equivalent cost reported by Claude Code; subscription usage is not billed per call." };
+        const usage: Usage = { provider: "claude-code", model: r.model ?? config.claudeModel, requestedModel: config.claudeModel, servedModel: r.model ?? null, modelVerified: Boolean(r.model), inputTokens: r.inputTokens, outputTokens: r.outputTokens, latencyMs: Date.now() - t0, costUsd: r.costUsd, costNote: "API-equivalent cost reported by Claude Code; subscription usage is not billed per call." };
         if (r.aborted) return { ok: false, error: "Cancelled.", usage, cancelled: true };
         if (!r.ok) return { ok: false, error: r.error ?? "Claude Code failed.", usage };
         if (r.denials.length) return { ok: false, error: "Claude Code attempted a tool call; the output was discarded.", usage };
@@ -193,6 +201,7 @@ export function openAiProvider(config: StudioAiConfig, fetchImpl: typeof fetch =
         return { ok: false, error: cancelled ? "Cancelled." : timeout.aborted ? "GPT did not answer in time." : `GPT request failed: ${e instanceof Error ? e.message : String(e)}`, usage: { ...empty("openai", config.openaiModel), latencyMs: Date.now() - t0 }, cancelled };
       }
       const body = await res.json().catch(() => null) as {
+        model?: string;
         choices?: { message?: { content?: string; refusal?: string } }[];
         usage?: {
           prompt_tokens?: number;
@@ -206,8 +215,9 @@ export function openAiProvider(config: StudioAiConfig, fetchImpl: typeof fetch =
       const outputTokens = body?.usage?.completion_tokens ?? 0;
       const cachedInputTokens = body?.usage?.prompt_tokens_details?.cached_tokens ?? 0;
       const reasoningTokens = body?.usage?.completion_tokens_details?.reasoning_tokens ?? 0;
+      const servedModel = typeof body?.model === "string" && body.model.trim() ? body.model.trim() : null;
       const usage: Usage = {
-        provider: "openai", model: config.openaiModel, inputTokens, outputTokens,
+        provider: "openai", model: servedModel ?? config.openaiModel, requestedModel: config.openaiModel, servedModel, modelVerified: Boolean(servedModel), inputTokens, outputTokens,
         cachedInputTokens, reasoningTokens, latencyMs: Date.now() - t0,
         costUsd: (inputTokens * config.openaiInputPerM + outputTokens * config.openaiOutputPerM) / 1_000_000, costNote: "Estimated from token usage and PROREZ_OPENAI_*_USD_PER_M prices.",
       };
@@ -308,7 +318,7 @@ export function strictSchema(node: unknown): unknown {
   return out;
 }
 
-export interface CodexRun { ok: boolean; output: string | null; error: string | null; inputTokens: number; outputTokens: number; cachedInputTokens?: number; reasoningTokens?: number; aborted: boolean }
+export interface CodexRun { ok: boolean; output: string | null; error: string | null; inputTokens: number; outputTokens: number; cachedInputTokens?: number; reasoningTokens?: number; servedModel?: string | null; aborted: boolean }
 export type CodexRunner = (input: { bin: string; args: string[]; stdin: string; cwd: string; outFile: string; timeoutMs: number; signal?: AbortSignal }) => Promise<CodexRun>;
 
 export const runCodex: CodexRunner = ({ bin, args, stdin, cwd, outFile, timeoutMs, signal }) => new Promise((resolve) => {
@@ -323,15 +333,17 @@ export const runCodex: CodexRunner = ({ bin, args, stdin, cwd, outFile, timeoutM
   const timer = setTimeout(() => { timedOut = true; kill(); }, timeoutMs);
   child.stdout.on("data", (d: Buffer) => { if (stdout.length < 4_000_000) stdout += d.toString("utf8"); });
   child.stderr.on("data", (d: Buffer) => { if (stderr.length < 200_000) stderr += d.toString("utf8"); });
-  child.on("error", (e) => { clearTimeout(timer); resolve({ ok: false, output: null, error: `Codex could not start: ${e.message}`, inputTokens: 0, outputTokens: 0, aborted }); });
+  child.on("error", (e) => { clearTimeout(timer); resolve({ ok: false, output: null, error: `Codex could not start: ${e.message}`, inputTokens: 0, outputTokens: 0, servedModel: null, aborted }); });
   child.on("close", async (code) => {
     clearTimeout(timer);
     signal?.removeEventListener("abort", onAbort);
-    let inputTokens = 0, outputTokens = 0, cachedInputTokens = 0, reasoningTokens = 0, failure: string | null = null;
+    let inputTokens = 0, outputTokens = 0, cachedInputTokens = 0, reasoningTokens = 0, failure: string | null = null, servedModel: string | null = null;
     for (const line of stdout.split("\n")) {
       if (!line.trim()) continue;
       try {
-        const e = JSON.parse(line) as { type?: string; usage?: { input_tokens?: number; cached_input_tokens?: number; output_tokens?: number; reasoning_output_tokens?: number }; error?: { message?: string }; message?: string };
+        const e = JSON.parse(line) as { type?: string; model?: string; session?: { model?: string }; response?: { model?: string }; usage?: { input_tokens?: number; cached_input_tokens?: number; output_tokens?: number; reasoning_output_tokens?: number }; error?: { message?: string }; message?: string };
+        const reported = e.model ?? e.response?.model ?? e.session?.model;
+        if (typeof reported === "string" && reported.trim()) servedModel = reported.trim();
         if (e.type === "turn.completed" && e.usage) {
           inputTokens += e.usage.input_tokens ?? 0;
           cachedInputTokens += e.usage.cached_input_tokens ?? 0;
@@ -343,13 +355,13 @@ export const runCodex: CodexRunner = ({ bin, args, stdin, cwd, outFile, timeoutM
       } catch { /* non-JSON progress line */ }
     }
     const output = await readFile(outFile, "utf8").catch(() => null);
-    if (aborted) return resolve({ ok: false, output: null, error: "Cancelled.", inputTokens, outputTokens, cachedInputTokens, reasoningTokens, aborted: true });
-    if (timedOut) return resolve({ ok: false, output: null, error: "GPT-6 Luna did not answer in time.", inputTokens, outputTokens, cachedInputTokens, reasoningTokens, aborted: false });
+    if (aborted) return resolve({ ok: false, output: null, error: "Cancelled.", inputTokens, outputTokens, cachedInputTokens, reasoningTokens, servedModel, aborted: true });
+    if (timedOut) return resolve({ ok: false, output: null, error: "Codex CLI did not answer in time.", inputTokens, outputTokens, cachedInputTokens, reasoningTokens, servedModel, aborted: false });
     if (code !== 0 || !output?.trim()) {
       const hint = /log ?in|auth|401|unauthori/i.test(stderr + (failure ?? "")) ? " Sign in to Codex (ChatGPT) on this machine." : "";
-      return resolve({ ok: false, output, error: `${failure ?? (stderr.trim().split("\n").pop() || `Codex exited with code ${code}`)}`.slice(0, 400) + hint, inputTokens, outputTokens, cachedInputTokens, reasoningTokens, aborted: false });
+      return resolve({ ok: false, output, error: `${failure ?? (stderr.trim().split("\n").pop() || `Codex exited with code ${code}`)}`.slice(0, 400) + hint, inputTokens, outputTokens, cachedInputTokens, reasoningTokens, servedModel, aborted: false });
     }
-    resolve({ ok: true, output, error: null, inputTokens, outputTokens, cachedInputTokens, reasoningTokens, aborted: false });
+    resolve({ ok: true, output, error: null, inputTokens, outputTokens, cachedInputTokens, reasoningTokens, servedModel, aborted: false });
   });
   child.stdin.end(stdin);
 });
@@ -359,10 +371,10 @@ export function codexProvider(config: StudioAiConfig, deps: { run?: CodexRunner 
     name: "codex",
     model: config.codexModel,
     async generate<T>(req: GenerateRequest<T>): Promise<GenerateResult<T>> {
-      const note = "Runs on your ChatGPT plan through Codex; no per-call charge.";
-      if (!config.codexBin) return { ok: false, error: "Codex CLI not found (set PROREZ_CODEX_BIN).", usage: empty("codex", config.codexModel, note) };
+      const note = "Runs on your ChatGPT plan through Codex CLI; no per-call charge.";
+      if (!config.codexBin) return { ok: false, error: "Codex CLI not found (set PROREZ_CODEX_BIN).", usage: { ...empty("codex", config.codexModel, note), requestedModel: config.codexModel, servedModel: null, modelVerified: false, effort: config.codexEffort } };
       const t0 = Date.now();
-      const cwd = await mkdtemp(path.join(tmpdir(), "prorez-luna-"));
+      const cwd = await mkdtemp(path.join(tmpdir(), "prorez-codex-"));
       try {
         // A FIXED, empty working directory: Codex puts its cwd in the context it sends ahead of the prompt, so a
         // fresh random directory per call made every prefix unique and ruled out provider prompt caching (M12I).
@@ -373,11 +385,26 @@ export function codexProvider(config: StudioAiConfig, deps: { run?: CodexRunner 
         await writeFile(schemaFile, JSON.stringify(strictSchema(cliJsonSchema(req.schema))));
         const stdin = `<instructions>\n${req.system}\n- You have no tools. Do not try to run commands, read files, browse or delegate; everything you need is below.\n</instructions>\n\n${req.prompt}`;
         const r = await (deps.run ?? runCodex)({ bin: config.codexBin, args: codexArgs(config, work, schemaFile, outFile), stdin, cwd: work, outFile, timeoutMs: config.codexTimeoutMs, signal: req.signal });
-        const usage: Usage = { provider: "codex", model: config.codexModel, inputTokens: r.inputTokens, outputTokens: r.outputTokens, cachedInputTokens: r.cachedInputTokens ?? 0, reasoningTokens: r.reasoningTokens ?? 0, latencyMs: Date.now() - t0, costUsd: 0, costNote: note };
+        const servedModel = r.servedModel?.trim() || null;
+        const usage: Usage = {
+          provider: "codex",
+          model: servedModel ?? config.codexModel,
+          requestedModel: config.codexModel,
+          servedModel,
+          modelVerified: Boolean(servedModel),
+          effort: config.codexEffort,
+          inputTokens: r.inputTokens,
+          outputTokens: r.outputTokens,
+          cachedInputTokens: r.cachedInputTokens ?? 0,
+          reasoningTokens: r.reasoningTokens ?? 0,
+          latencyMs: Date.now() - t0,
+          costUsd: 0,
+          costNote: note,
+        };
         if (r.aborted) return { ok: false, error: "Cancelled.", usage, cancelled: true };
         if (!r.ok) return { ok: false, error: r.error ?? "Codex failed.", usage };
         const parsed = req.schema.safeParse(safeJson(r.output ?? ""));
-        if (!parsed.success) return { ok: false, error: `GPT-6 Luna's output did not match the expected structure (${parsed.error.issues[0]?.path.join(".") ?? "root"}: ${parsed.error.issues[0]?.message ?? ""}).`, usage };
+        if (!parsed.success) return { ok: false, error: `Codex (${config.codexModel}) output did not match the expected structure (${parsed.error.issues[0]?.path.join(".") ?? "root"}: ${parsed.error.issues[0]?.message ?? ""}).`, usage };
         return { ok: true, value: parsed.data, usage };
       } finally {
         await rm(cwd, { recursive: true, force: true });

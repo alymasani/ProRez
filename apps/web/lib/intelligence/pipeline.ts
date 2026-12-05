@@ -62,9 +62,31 @@ export function defaultMakeProvider(deps: ProviderDeps = {}): MakeProvider {
 export function toIntelUsage(usages: readonly Usage[], choice: ModelChoice, mode: QualityMode, startedAt: number, cache: "hit" | "miss" = "miss"): IntelUsage {
   const all = usages.flatMap((u) => (u.attempts?.length ? u.attempts : [u]));
   const final = usages.at(-1);
+  const lastAttempt = final?.attempts?.at(-1) ?? final;
   const has = (k: "cachedInputTokens" | "reasoningTokens") => all.some((u) => typeof u[k] === "number");
+  const provider = final?.routing?.selected ?? final?.provider ?? choice.provider;
+  const model = final?.routing?.model ?? final?.model ?? choice.model;
+  const firstAttempt = final?.attempts?.[0];
+  const fellBack = Boolean(
+    final?.routing?.fallbackReason ||
+    (firstAttempt && final?.routing && (firstAttempt.provider !== final.routing.selected || firstAttempt.model !== final.routing.model)),
+  );
+  const fallback = fellBack
+    ? {
+        from: firstAttempt?.model ? `${firstAttempt.provider} (${firstAttempt.model})` : (firstAttempt?.provider ?? choice.provider),
+        to: model ? `${provider} (${model})` : provider,
+        reason: final?.routing?.fallbackReason ?? final?.routing?.reason ?? "primary provider unavailable",
+      }
+    : null;
   return {
-    provider: final?.routing?.selected ?? final?.provider ?? choice.provider, model: final?.routing?.model ?? final?.model ?? choice.model, effort: choice.effort, mode,
+    provider,
+    model,
+    effort: lastAttempt?.effort ?? choice.effort,
+    mode,
+    requestedProvider: choice.provider,
+    requestedModel: final?.requestedModel ?? choice.model,
+    modelVerified: lastAttempt?.modelVerified ?? false,
+    ...(fallback ? { fallback } : {}),
     inputTokens: all.reduce((s, u) => s + u.inputTokens, 0), cachedInputTokens: has("cachedInputTokens") ? all.reduce((s, u) => s + (u.cachedInputTokens ?? 0), 0) : null,
     outputTokens: all.reduce((s, u) => s + u.outputTokens, 0), reasoningTokens: has("reasoningTokens") ? all.reduce((s, u) => s + (u.reasoningTokens ?? 0), 0) : null,
     durationMs: Date.now() - startedAt, calls: usages.length, retries: Math.max(0, all.length - usages.length),

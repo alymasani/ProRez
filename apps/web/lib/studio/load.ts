@@ -202,12 +202,14 @@ export async function loadWorkspace(db: PrismaClient, userId: string, jobId: str
   const lastGaps = runs.map((r) => (r.result as { proposal?: Proposal } | null)?.proposal?.gaps).find((g) => g && g.length) ?? [];
   const project = projectConfigFromEnv();
 
+  const latestCheckId = checks.reduce<{ id: string; createdAt: Date } | null>((best, c) => (!best || c.createdAt > best.createdAt ? c : best), null)?.id ?? null;
+
   return {
     job, posting, app, providers, template,
     format: { application: appFormat, resume: resumeFormat, letter: letterFormat, describe: { application: describeFormat(appFormat), resume: describeFormat(resumeFormat), letter: describeFormat(letterFormat) } },
     templates: TEMPLATE_IDS.map((t) => ({ id: t, label: TEMPLATES[t].label, description: TEMPLATES[t].description })), resumes, letters, runs, events, exports: exportFiles, spend, budget: { daily: project.dailyBudgetUsd, monthly: project.monthlyBudgetUsd },
     resume: resumeView, letter: letterView, candidateFit, aiAlignment, resumeExport, letterExport, proposal, gaps: lastGaps,
-    evidence, activeRuns: runs.filter((r) => r.status === "queued" || r.status === "running"),
+    evidence, activeRuns: runs.filter((r) => r.status === "queued" || r.status === "running"), latestCheckId,
     ai: { gemini: geminiSettings(config), consent, usageToday: await aiUsageToday(db, userId) },
   } as const;
 }

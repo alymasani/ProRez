@@ -61,7 +61,7 @@ export function LetterPanel({ ws, base }: { ws: Workspace; base: string }) {
         <Field label="Writing preferences (optional)" hint="For example: mention I'm based in Calgary; avoid the word “passionate”.">
           <Textarea name="instructions" rows={2} defaultValue={prefs.instructions ?? ""} maxLength={1000} className="min-h-0 text-xs" />
         </Field>
-        <Field label="Quality" hint="Standard uses the AI worker below. Professional and Deep use the Cover Letter Intelligence pipeline (GPT-6.2 Sol through Codex); Quick uses the free Gemini tier.">
+        <Field label="Quality" hint="Standard uses the legacy AI worker below. Professional and Deep use the configured Codex CLI intelligence model; Quick uses the configured lower-cost mode.">
           <select name="mode" defaultValue="standard" className="h-9 rounded-md border border-input bg-card px-2.5 text-xs shadow-xs dark:bg-surface-subtle/60">
             <option value="standard">Standard (existing writer)</option>
             {QUALITY_MODES.map((m) => <option key={m} value={m}>{QUALITY_MODE_LABEL[m]}</option>)}

@@ -26,7 +26,8 @@ import { createLetterVersion, createResumeVersion, loadJobContext, ownedLetter, 
 import { fail, type MutationResult } from "../mutations/result";
 import { atsCompatibility, type AtsCompatibilityReport, type FileMeasurement } from "./ats-engine";
 import { cacheKey, isIntelTag, providerTag } from "./cache";
-import { INTEL_SCHEMA_VERSION, intelConfigFromEnv, isQualityMode, modelFor, type QualityMode } from "./config";
+import { INTEL_SCHEMA_VERSION, HIRING_RUBRIC, LETTER_RUBRIC, PROMPT_VERSIONS, QUALITY_MODES, intelConfigFromEnv, isQualityMode, modeLabel, modelFor, operationModels, type ModelChoice, type QualityMode } from "./config";
+import { INTEL_LETTER_CONTRACT, INTEL_REVIEW_CONTRACT } from "../studio/protocol";
 import { applyLetterRecommendations, applyRecommendations } from "./operations";
 import type { LetterIntelResult, ResumeIntelResult } from "./pipeline";
 import { layoutMetrics } from "./review";
@@ -35,13 +36,67 @@ import { overallScore, readiness, type AnalysisState, type OverallScore, type Re
 import { templateOf } from "./tasks";
 
 interface CheckRow { id: string; artifactId: string; provider: string; schemaVersion: number; createdAt: Date; result: unknown }
-interface RunRow { task: string | null; status: string; payload: unknown; errorMessage: string | null; createdAt: Date }
+interface RunRow {
+  id?: string;
+  task: string | null;
+  status: string;
+  payload: unknown;
+  result?: unknown;
+  summary?: string | null;
+  errorMessage: string | null;
+  createdAt: Date;
+  finishedAt?: Date | null;
+}
+
+export type ReviewRunStatus = "queued" | "running" | "succeeded" | "failed" | "cancelled" | "skipped";
+
+export interface ReviewRunSummary {
+  id: string | null;
+  status: ReviewRunStatus;
+  createdAt: string;
+  finishedAt: string | null;
+  summary: string | null;
+  error: string | null;
+  auto: boolean;
+  trigger: string | null;
+  skippedReason: string | null;
+  supersededBy: string | null;
+  checkId: string | null;
+  cached: boolean;
+  formatKey: string | null;
+  workerBuild: string | null;
+  workerProtocol: number | null;
+  /** Configured model choice requested when this run was enqueued (LIVE-08). */
+  requestedModel: ModelChoice | null;
+  /** Recorded execution attribution upon completion (LIVE-08). */
+  execution: {
+    provider: string | null;
+    model: string | null;
+    effort: string | null;
+    modelVerified: boolean;
+    fallback: { from: string; to: string; reason: string } | null;
+    atsModel: string | null;
+  } | null;
+}
+
+export type StaleCode =
+  | "incompatible_engine"
+  | "document_changed"
+  | "job_changed"
+  | "evidence_changed"
+  | "format_changed"
+  | "page_target_changed"
+  | "context_changed"
+  | "resume_changed"
+  | "edited_since_review"
+  | "missing_result"
+  | "method_updated";
 
 export interface ResumeIntelView {
   checkId: string | null;
   state: AnalysisState;
   review: ResumeIntelResult | null;
-  stale: { result: ResumeIntelResult; fromVersion: string | null; reason: string } | null;
+  stale: { result: ResumeIntelResult; fromVersion: string | null; reason: string; code?: StaleCode; detail?: string } | null;
   ats: AtsCompatibilityReport;
   overall: OverallScore;
   readiness: Readiness;
@@ -53,23 +108,132 @@ export interface ResumeIntelView {
   comparison: VersionComparison | null;
   /** The queued/running review was scheduled automatically after an AI change (M12A). */
   autoReview: { trigger: string; queuedAt: string } | null;
+  /** Latest review task run for this exact version, with distinct queued/running/cancelled/skipped/failed/succeeded state (LIVE-06). */
+  run: ReviewRunSummary | null;
+  /** Present when the latest review run succeeded yet no compatible result exists for this version (LIVE-03/06). */
+  runIssue: { code: StaleCode; message: string } | null;
+  /** Per-mode configured labels and models for this view's operations (honors env overrides, LIVE-08). */
+  modeLabels: Record<QualityMode, string>;
+  configuredModels: Record<QualityMode, ReturnType<typeof operationModels>>;
 }
 
-const latest = <T extends { createdAt: Date }>(rows: T[]) => [...rows].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0] ?? null;
+const sortNewest = <T extends { createdAt: Date }>(rows: readonly T[]) => [...rows].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+const latest = <T extends { createdAt: Date }>(rows: readonly T[]) => sortNewest(rows)[0] ?? null;
 
-function runState(runs: RunRow[], kind: string, artifactId: string): { state: AnalysisState | null; error: string | null; auto: { trigger: string; queuedAt: string } | null } {
-  const run = runs.find((r) => r.task === "alignment" && (r.payload as { kind?: string; artifactId?: string } | null)?.kind === kind && (r.payload as { artifactId?: string }).artifactId === artifactId);
-  if (!run) return { state: null, error: null, auto: null };
-  const p = run.payload as { auto?: boolean; trigger?: string } | null;
+type StoredResumeIntel = ResumeIntelResult & { cacheKey?: string; atsContextKey?: string | null; contract?: string; formatKey?: string; previousCheckId?: string };
+type StoredLetterIntel = LetterIntelResult & { cacheKey?: string; contract?: string; formatKey?: string; previousCheckId?: string };
+
+function isValidResumeIntel(value: unknown): value is StoredResumeIntel {
+  if (!value || typeof value !== "object") return false;
+  const r = value as Partial<StoredResumeIntel>;
+  return !!(
+    r.versions &&
+    typeof r.versions.documentHash === "string" &&
+    typeof r.versions.job === "string" &&
+    typeof r.versions.evidence === "string" &&
+    r.model &&
+    typeof r.model.model === "string" &&
+    typeof r.model.provider === "string" &&
+    r.hiring &&
+    typeof r.hiring.score === "number" &&
+    r.hiring.rubric &&
+    typeof r.hiring.rubric.id === "string" &&
+    r.ats &&
+    typeof r.ats === "object" &&
+    Array.isArray(r.recommendations)
+  );
+}
+
+function isValidLetterIntel(value: unknown): value is StoredLetterIntel {
+  if (!value || typeof value !== "object") return false;
+  const r = value as Partial<StoredLetterIntel>;
+  return !!(
+    r.versions &&
+    typeof r.versions.documentHash === "string" &&
+    typeof r.versions.job === "string" &&
+    typeof r.versions.evidence === "string" &&
+    r.model &&
+    typeof r.model.model === "string" &&
+    typeof r.model.provider === "string" &&
+    r.review &&
+    typeof r.review.score === "number" &&
+    r.review.rubric &&
+    typeof r.review.rubric.id === "string" &&
+    Array.isArray(r.recommendations)
+  );
+}
+
+function runState(runs: RunRow[], kind: string, artifactId: string): {
+  state: AnalysisState | null;
+  error: string | null;
+  auto: { trigger: string; queuedAt: string } | null;
+  summary: ReviewRunSummary | null;
+} {
+  const matching = sortNewest(
+    runs.filter((r) => r.task === "alignment" && (r.payload as { kind?: string; artifactId?: string } | null)?.kind === kind && (r.payload as { artifactId?: string }).artifactId === artifactId),
+  );
+  const run = matching[0];
+  if (!run) return { state: null, error: null, auto: null, summary: null };
+  const p = run.payload as { auto?: boolean; trigger?: string; formatKey?: string; mode?: unknown; requestedModel?: ModelChoice } | null;
+  const res = run.result as {
+    skipped?: string;
+    supersededBy?: string;
+    checkId?: string;
+    cached?: boolean;
+    formatKey?: string;
+    workerBuild?: string;
+    workerProtocol?: number;
+    usage?: { provider?: string; model?: string | null; effort?: string | null; modelVerified?: boolean; fallback?: { from: string; to: string; reason: string } | null };
+    execution?: { provider?: string | null; model?: string | null; effort?: string | null; modelVerified?: boolean; fallback?: { from: string; to: string; reason: string } | null; atsModel?: string | null };
+  } | null;
+  const cfg = intelConfigFromEnv();
+  const mode = isQualityMode(p?.mode) ? p.mode : cfg.defaultMode;
+  const op = kind === "intel_letter_review" ? "letterReview" : "hiringReview";
+  const requestedModel = p?.requestedModel ?? modelFor(mode, cfg, op);
+  const execRaw = res?.execution ?? (res?.usage ? { provider: res.usage.provider ?? null, model: res.usage.model ?? null, effort: res.usage.effort ?? null, modelVerified: Boolean(res.usage.modelVerified), fallback: res.usage.fallback ?? null, atsModel: null } : null);
   const auto = p?.auto ? { trigger: String(p.trigger ?? "auto"), queuedAt: run.createdAt.toISOString() } : null;
-  if (run.status === "queued" || run.status === "running") return { state: "running", error: null, auto };
-  if (run.status === "failed") return { state: "failed", error: run.errorMessage, auto };
-  return { state: null, error: null, auto: null };
+  const status: ReviewRunStatus =
+    run.status === "queued" ? "queued"
+      : run.status === "running" ? "running"
+        : run.status === "failed" ? "failed"
+          : run.status === "cancelled" ? "cancelled"
+            : run.status === "succeeded" && res?.skipped ? "skipped"
+              : "succeeded";
+  const summary: ReviewRunSummary = {
+    id: run.id ?? null,
+    status,
+    createdAt: run.createdAt.toISOString(),
+    finishedAt: run.finishedAt ? run.finishedAt.toISOString() : null,
+    summary: run.summary ?? null,
+    error: run.errorMessage ?? null,
+    auto: Boolean(p?.auto),
+    trigger: p?.auto ? String(p.trigger ?? "auto") : null,
+    skippedReason: res?.skipped ?? null,
+    supersededBy: res?.supersededBy ?? null,
+    checkId: res?.checkId ?? null,
+    cached: Boolean(res?.cached),
+    formatKey: res?.formatKey ?? p?.formatKey ?? null,
+    workerBuild: res?.workerBuild ?? null,
+    workerProtocol: typeof res?.workerProtocol === "number" ? res.workerProtocol : null,
+    requestedModel,
+    execution: execRaw ? {
+      provider: execRaw.provider ?? null,
+      model: execRaw.model ?? null,
+      effort: execRaw.effort ?? null,
+      modelVerified: Boolean(execRaw.modelVerified),
+      fallback: execRaw.fallback ?? null,
+      atsModel: execRaw.atsModel ?? null,
+    } : null,
+  };
+  if (run.status === "queued" || run.status === "running") return { state: "running", error: null, auto, summary };
+  if (run.status === "failed") return { state: "failed", error: run.errorMessage, auto, summary };
+  return { state: null, error: null, auto: null, summary };
 }
 
 /** The review row to compare against: the review whose recommendations produced this version, else the nearest reviewed ancestor. */
 function baselineRow(checks: CheckRow[], tag: "review" | "letter-review", ancestors: readonly { id: string; version: string | null }[], preferredCheckId: string | null): { row: CheckRow; version: string | null } | null {
-  const reviews = checks.filter((c) => isIntelTag(c.provider, tag) && c.schemaVersion === INTEL_SCHEMA_VERSION);
+  const valid = tag === "review" ? isValidResumeIntel : isValidLetterIntel;
+  const reviews = checks.filter((c) => isIntelTag(c.provider, tag) && c.schemaVersion === INTEL_SCHEMA_VERSION && valid(c.result));
   if (preferredCheckId) {
     const row = reviews.find((c) => c.id === preferredCheckId);
     if (row) return { row, version: ancestors.find((a) => a.id === row.artifactId)?.version ?? null };
@@ -81,12 +245,109 @@ function baselineRow(checks: CheckRow[], tag: "review" | "letter-review", ancest
   return null;
 }
 
-/** Why a stored review no longer matches today's inputs. */
-function staleness(r: ResumeIntelResult | LetterIntelResult, now: { job: string; evidence: string; template?: string }): string | null {
-  if (r.versions.job !== now.job) return "the job description changed";
-  if (r.versions.evidence !== now.evidence) return "your master résumé changed";
-  if ("template" in r.versions && now.template && r.versions.template !== now.template) return "the template or format changed";
-  return "the analysis method was updated";
+/** Why a stored review no longer matches today's inputs (engine/rubric checked before format so legacy worker outputs are diagnosed accurately, LIVE-03). */
+export function diagnoseStaleness(
+  r: StoredResumeIntel | StoredLetterIntel,
+  now: {
+    kind: "resume" | "cover_letter";
+    documentHash: string;
+    job: string;
+    evidence: string;
+    template?: string;
+    pageTarget?: number;
+    resumeId?: string | null;
+    atsContextKey?: string | null;
+  },
+): { code: StaleCode; reason: string; detail: string } {
+  if (now.kind === "resume") {
+    const rr = r as StoredResumeIntel;
+    const expectedPrompt = PROMPT_VERSIONS.hiringReview;
+    const expectedRubric = HIRING_RUBRIC.id;
+    const promptMismatch = rr.versions.prompt !== expectedPrompt;
+    const rubricMismatch = rr.hiring.rubric.id !== expectedRubric;
+    const contractMismatch = Boolean(rr.contract && rr.contract !== INTEL_REVIEW_CONTRACT);
+    if (promptMismatch || rubricMismatch || contractMismatch) {
+      return {
+        code: "incompatible_engine",
+        reason: "an older review engine or rubric produced this review",
+        detail: `This review used ${rr.versions.prompt} / ${rr.hiring.rubric.id}${rr.contract ? ` (${rr.contract})` : ""}, but the current app requires ${expectedPrompt} / ${expectedRubric}. Make sure only the current background worker is running, then click Re-run review.`,
+      };
+    }
+  } else {
+    const lr = r as StoredLetterIntel;
+    const expectedPrompt = PROMPT_VERSIONS.letterReview;
+    const expectedRubric = LETTER_RUBRIC.id;
+    const promptMismatch = lr.versions.prompt !== expectedPrompt;
+    const rubricMismatch = lr.review.rubric.id !== expectedRubric;
+    const contractMismatch = Boolean(lr.contract && lr.contract !== INTEL_LETTER_CONTRACT);
+    if (promptMismatch || rubricMismatch || contractMismatch) {
+      return {
+        code: "incompatible_engine",
+        reason: "an older review engine or rubric produced this review",
+        detail: `This review used ${lr.versions.prompt} / ${lr.review.rubric.id}${lr.contract ? ` (${lr.contract})` : ""}, but the current app requires ${expectedPrompt} / ${expectedRubric}. Make sure only the current background worker is running, then re-run the review.`,
+      };
+    }
+  }
+  if (r.versions.documentHash !== now.documentHash) {
+    return {
+      code: "document_changed",
+      reason: "the document content changed",
+      detail: "The saved text of this version differs from the reviewed snapshot. Run the review again for current scores.",
+    };
+  }
+  if (r.versions.job !== now.job) {
+    return {
+      code: "job_changed",
+      reason: "the job description changed",
+      detail: "The job posting was updated after this review completed. Re-run the review to score against the current description.",
+    };
+  }
+  if (r.versions.evidence !== now.evidence) {
+    return {
+      code: "evidence_changed",
+      reason: "your master résumé changed",
+      detail: "Your verified master records were updated after this review completed. Re-run the review to refresh factual and gap checks.",
+    };
+  }
+  if (now.kind === "cover_letter" && "resume" in r.versions && now.resumeId !== undefined && r.versions.resume !== now.resumeId) {
+    return {
+      code: "resume_changed",
+      reason: "a different résumé version is selected",
+      detail: "This cover letter was reviewed against a different résumé version. Re-run the letter review to verify consistency with the current résumé.",
+    };
+  }
+  if ("template" in r.versions && now.template && r.versions.template !== now.template) {
+    return {
+      code: "format_changed",
+      reason: "the template or format changed",
+      detail: `This review measured format "${r.versions.template}", while the current format is "${now.template}". Switch back to reuse the cached review, or re-run for the new layout.`,
+    };
+  }
+  if (now.kind === "resume" && now.pageTarget != null) {
+    const rr = r as StoredResumeIntel;
+    if (rr.layout && rr.layout.pageTarget !== now.pageTarget) {
+      return {
+        code: "page_target_changed",
+        reason: "the page target changed",
+        detail: `This review targeted ${rr.layout.pageTarget} page(s), while this version targets ${now.pageTarget} page(s). Re-run the review to measure fit for the new target.`,
+      };
+    }
+  }
+  if (now.kind === "resume" && now.atsContextKey) {
+    const rr = r as StoredResumeIntel;
+    if (rr.atsContextKey && rr.atsContextKey !== now.atsContextKey) {
+      return {
+        code: "context_changed",
+        reason: "the contextual ATS interpretation changed",
+        detail: "The contextual qualification interpretation was updated after this review. Re-run the review for aligned ATS and hiring scores.",
+      };
+    }
+  }
+  return {
+    code: "method_updated",
+    reason: "the analysis method or model configuration was updated",
+    detail: "This review's cache signature no longer matches the current scoring configuration. Re-run the review for current results.",
+  };
 }
 
 export function resumeIntelView(input: {
@@ -104,20 +365,67 @@ export function resumeIntelView(input: {
   const format = input.format ?? defaultFormat(templateOf(evidence));
   const template = formatKey(format);
   const documentHash = contentHash(resume.parsed);
-  const own = input.checks.filter((c) => c.artifactId === resume.id && isIntelTag(c.provider, "review") && c.schemaVersion === INTEL_SCHEMA_VERSION);
-  const row = latest(own);
-  const stored = row ? (row.result as ResumeIntelResult & { cacheKey?: string; atsContextKey?: string | null }) : null;
-  const expected = stored ? cacheKey({ userId: input.userId, kind: "review", documentHash, jobHash: job.hash, evidenceHash: evidence.hash, template, pageTarget: resume.parsed.pageLimit, model: stored.model, atsContextKey: stored.atsContextKey ?? null }) : null;
-  const current = stored && stored.cacheKey === expected ? stored : null;
+  const own = sortNewest(
+    input.checks.filter((c) => c.artifactId === resume.id && isIntelTag(c.provider, "review") && c.schemaVersion === INTEL_SCHEMA_VERSION && isValidResumeIntel(c.result)),
+  );
+  // LIVE-05: scan all reviews for this version newest-first and pick the newest COMPATIBLE row
+  // so an incompatible or different-format row can never obscure a valid cached review.
+  const isCompatible = (row: CheckRow): boolean => {
+    const stored = row.result as StoredResumeIntel;
+    if (stored.versions.prompt !== PROMPT_VERSIONS.hiringReview) return false;
+    if (stored.hiring.rubric.id !== HIRING_RUBRIC.id) return false;
+    if (stored.contract && stored.contract !== INTEL_REVIEW_CONTRACT) return false;
+    const expected = cacheKey({
+      userId: input.userId,
+      kind: "review",
+      documentHash,
+      jobHash: job.hash,
+      evidenceHash: evidence.hash,
+      template,
+      pageTarget: resume.parsed.pageLimit,
+      model: stored.model,
+      atsContextKey: stored.atsContextKey ?? null,
+    });
+    return stored.cacheKey === expected;
+  };
+  const compatibleRow = own.find(isCompatible) ?? null;
+  const current = compatibleRow ? (compatibleRow.result as StoredResumeIntel) : null;
+  const newestOwn = own[0] ?? null;
+  const stored = newestOwn ? (newestOwn.result as StoredResumeIntel) : null;
   const run = runState(input.runs, "intel_review", resume.id);
   let stale: ResumeIntelView["stale"] = null;
-  if (stored && !current) stale = { result: stored, fromVersion: null, reason: staleness(stored, { job: job.hash, evidence: evidence.hash, template }) ?? "" };
+  if (stored && !current) {
+    const diag = diagnoseStaleness(stored, {
+      kind: "resume",
+      documentHash,
+      job: job.hash,
+      evidence: evidence.hash,
+      template,
+      pageTarget: resume.parsed.pageLimit,
+      atsContextKey: input.atsContext?.key ?? null,
+    });
+    stale = { result: stored, fromVersion: null, reason: diag.reason, code: diag.code, detail: diag.detail };
+  }
   const ancestors = input.ancestors ?? (resume.parentId ? [{ id: resume.parentId, version: input.parentVersion }] : []);
   if (!stored) {
     // The nearest reviewed ancestor (an automatic review of an intermediate version may have been skipped).
     const prior = baselineRow(input.checks, "review", ancestors, null);
-    if (prior) stale = { result: prior.row.result as ResumeIntelResult, fromVersion: prior.version, reason: "this version was edited after the review" };
+    if (prior) {
+      stale = {
+        result: prior.row.result as ResumeIntelResult,
+        fromVersion: prior.version,
+        reason: "this version was edited after the review",
+        code: "edited_since_review",
+        detail: "This version was created after the previous review. Run the review to score the updated résumé.",
+      };
+    }
   }
+  const runIssue: ResumeIntelView["runIssue"] =
+    !current && run.summary?.status === "succeeded"
+      ? stale?.code
+        ? { code: stale.code, message: stale.detail ?? `The last review completed, but it is not compatible with the current workspace (${stale.reason}).` }
+        : { code: "missing_result", message: "The last review task completed, but no valid review record was found for this version. Re-run the review to generate fresh results." }
+      : null;
   const state: AnalysisState = run.state ?? (current ? "current" : stale ? "stale" : "missing");
 
   // Deterministic ATS: the review's rendered measurement when current, else the saved export, else structured content.
@@ -145,42 +453,102 @@ export function resumeIntelView(input: {
   });
   const appliedRow = latest(input.checks.filter((c) => c.artifactId === resume.id && isIntelTag(c.provider, "applied")));
   const applied = appliedRow ? (appliedRow.result as ResumeIntelView["applied"]) : null;
-  const base = baselineRow(input.checks, "review", ancestors, (current as { previousCheckId?: string } | null)?.previousCheckId ?? applied?.reviewCheckId ?? null);
+  const base = baselineRow(input.checks, "review", ancestors, current?.previousCheckId ?? applied?.reviewCheckId ?? null);
   const comparison = base ? compareResumeReviews({
     baseline: { versionId: base.row.artifactId, version: base.version, checkId: base.row.id, result: base.row.result as ResumeIntelResult },
     current: { versionId: resume.id, version: resume.version ?? null, state, result: current },
     weights: { ats: overall.weights.ats, hiring: overall.weights.hiring }, applied: applied?.titles ?? [],
   }) : null;
+  const modeLabels = Object.fromEntries(QUALITY_MODES.map((m) => [m, modeLabel(m, config, "hiringReview")])) as Record<QualityMode, string>;
+  const configuredModels = Object.fromEntries(QUALITY_MODES.map((m) => [m, operationModels(m, config)])) as Record<QualityMode, ReturnType<typeof operationModels>>;
   return {
-    checkId: current ? row!.id : null, state, review: current, stale, ats, overall, readiness: ready,
+    checkId: compatibleRow ? compatibleRow.id : null, state, review: current, stale, ats, overall, readiness: ready,
     pages: { count: layout.pages, target: resume.parsed.pageLimit, basis: layout.pagesBasis, fill: layout.fillOfLastPage, fillBasis: layout.fillBasis ?? "estimated", fillStatus: layout.fillStatus ?? "" },
     error: run.error, applied, defaultMode: config.defaultMode, comparison, autoReview: state === "running" || state === "failed" ? run.auto : null,
+    run: run.summary, runIssue, modeLabels, configuredModels,
   };
 }
 
 export interface LetterIntelView {
-  checkId: string | null; state: AnalysisState; review: LetterIntelResult | null; stale: { result: LetterIntelResult; reason: string } | null; error: string | null; defaultMode: QualityMode;
-  applied: { fromVersionId: string; titles: string[] } | null; comparison: VersionComparison | null; autoReview: { trigger: string; queuedAt: string } | null;
+  checkId: string | null;
+  state: AnalysisState;
+  review: LetterIntelResult | null;
+  stale: { result: LetterIntelResult; reason: string; code?: StaleCode; detail?: string } | null;
+  error: string | null;
+  defaultMode: QualityMode;
+  applied: { fromVersionId: string; titles: string[] } | null;
+  comparison: VersionComparison | null;
+  autoReview: { trigger: string; queuedAt: string } | null;
+  run: ReviewRunSummary | null;
+  runIssue: { code: StaleCode; message: string } | null;
+  modeLabels: Record<QualityMode, string>;
 }
 
 export function letterIntelView(input: { format?: FormatSettings; letter: { id: string; parsed: LetterContent; version?: string }; resumeId: string | null; resumeHash: string | null; evidence: Evidence; job: JobContext; userId: string; checks: CheckRow[]; runs: RunRow[]; ancestors?: { id: string; version: string | null }[] }): LetterIntelView {
   const template = formatKey(input.format ?? defaultFormat(templateOf(input.evidence)));
-  const own = input.checks.filter((c) => c.artifactId === input.letter.id && isIntelTag(c.provider, "letter-review") && c.schemaVersion === INTEL_SCHEMA_VERSION);
-  const row = latest(own);
-  const stored = row ? (row.result as LetterIntelResult & { cacheKey?: string }) : null;
-  const expected = stored ? cacheKey({ userId: input.userId, kind: "letter-review", documentHash: contentHash(input.letter.parsed), jobHash: input.job.hash, evidenceHash: input.evidence.hash, template, pageTarget: 1, model: stored.model, relatedHash: stored.versions.resume === input.resumeId ? input.resumeHash : "other" }) : null;
-  const current = stored && stored.cacheKey === expected ? stored : null;
+  const documentHash = contentHash(input.letter.parsed);
+  const own = sortNewest(
+    input.checks.filter((c) => c.artifactId === input.letter.id && isIntelTag(c.provider, "letter-review") && c.schemaVersion === INTEL_SCHEMA_VERSION && isValidLetterIntel(c.result)),
+  );
+  const isCompatible = (row: CheckRow): boolean => {
+    const stored = row.result as StoredLetterIntel;
+    if (stored.versions.prompt !== PROMPT_VERSIONS.letterReview) return false;
+    if (stored.review.rubric.id !== LETTER_RUBRIC.id) return false;
+    if (stored.contract && stored.contract !== INTEL_LETTER_CONTRACT) return false;
+    if (stored.versions.resume !== input.resumeId) return false;
+    const expected = cacheKey({
+      userId: input.userId,
+      kind: "letter-review",
+      documentHash,
+      jobHash: input.job.hash,
+      evidenceHash: input.evidence.hash,
+      template,
+      pageTarget: 1,
+      model: stored.model,
+      relatedHash: input.resumeHash,
+    });
+    return stored.cacheKey === expected;
+  };
+  const compatibleRow = own.find(isCompatible) ?? null;
+  const current = compatibleRow ? (compatibleRow.result as StoredLetterIntel) : null;
+  const newestOwn = own[0] ?? null;
+  const stored = newestOwn ? (newestOwn.result as StoredLetterIntel) : null;
   const run = runState(input.runs, "intel_letter_review", input.letter.id);
-  const stale = stored && !current ? { result: stored, reason: stored.versions.resume !== input.resumeId ? "a different résumé version is selected" : staleness(stored, { job: input.job.hash, evidence: input.evidence.hash }) ?? "" } : null;
+  const stale = stored && !current
+    ? (() => {
+      const diag = diagnoseStaleness(stored, {
+        kind: "cover_letter",
+        documentHash,
+        job: input.job.hash,
+        evidence: input.evidence.hash,
+        template,
+        resumeId: input.resumeId,
+      });
+      return { result: stored, reason: diag.reason, code: diag.code, detail: diag.detail };
+    })()
+    : null;
+  const runIssue: LetterIntelView["runIssue"] =
+    !current && run.summary?.status === "succeeded"
+      ? stale?.code
+        ? { code: stale.code, message: stale.detail ?? `The last cover letter review completed, but it is not compatible (${stale.reason}).` }
+        : { code: "missing_result", message: "The last cover letter review completed, but no valid review record was found. Re-run the letter review." }
+      : null;
   const state: AnalysisState = run.state ?? (current ? "current" : stale ? "stale" : "missing");
   const appliedRow = latest(input.checks.filter((c) => c.artifactId === input.letter.id && isIntelTag(c.provider, "applied")));
   const applied = appliedRow ? (appliedRow.result as { fromVersionId: string; titles: string[]; reviewCheckId?: string }) : null;
-  const base = baselineRow(input.checks, "letter-review", input.ancestors ?? [], (current as { previousCheckId?: string } | null)?.previousCheckId ?? applied?.reviewCheckId ?? null);
+  const base = baselineRow(input.checks, "letter-review", input.ancestors ?? [], current?.previousCheckId ?? applied?.reviewCheckId ?? null);
   const comparison = base ? compareLetterReviews({
     baseline: { versionId: base.row.artifactId, version: base.version, checkId: base.row.id, result: base.row.result as LetterIntelResult },
     current: { versionId: input.letter.id, version: input.letter.version ?? null, state, result: current }, applied: applied?.titles ?? [],
   }) : null;
-  return { checkId: current ? row!.id : null, state, review: current, stale, error: run.error, defaultMode: intelConfigFromEnv().defaultMode, applied, comparison, autoReview: state === "running" || state === "failed" ? run.auto : null };
+  const letterConfig = intelConfigFromEnv();
+  const modeLabels = Object.fromEntries(QUALITY_MODES.map((m) => [m, modeLabel(m, letterConfig, "letterReview")])) as Record<QualityMode, string>;
+  return {
+    checkId: compatibleRow ? compatibleRow.id : null, state, review: current, stale, error: run.error,
+    defaultMode: letterConfig.defaultMode, applied, comparison,
+    autoReview: state === "running" || state === "failed" ? run.auto : null,
+    run: run.summary, runIssue, modeLabels,
+  };
 }
 
 // ---------------------------------------------------------------------------
