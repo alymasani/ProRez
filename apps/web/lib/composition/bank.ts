@@ -18,6 +18,7 @@ import type { AtsContext } from "../intelligence/ats-context";
 import type { ResumeContent } from "../studio/content";
 import { blocking, guardResume } from "../studio/facts";
 import { entryFromExperience, type Evidence } from "../studio/master";
+import { asStructured, structuredText } from "../profile/types";
 import { aiUnitMatches, mapText, metricFacts, overlap, preservesFact, type CreditTable, type RetrievedUnit } from "./evidence";
 import { capAiQuality, heuristicQuality, writingQuality } from "./quality";
 import { BANK_SCHEMA_VERSION, type AccomplishmentArchetype, type BulletCandidate, type CandidateBank, type EvidenceUnit, type GenerationProvenance, type QualityDimension, type RequirementMatrix, type Variant } from "./types";
@@ -119,10 +120,12 @@ export function finalizeCandidate(d: CandidateDraft, ctx: {
   if (reasons.length) return { ok: false, reasons };
   const primary = units[0];
   const sourceText = units.map((u) => u.text).join(" ");
+  // M16: approved structured facts (original metric wording, contribution technologies, mechanism) also support a candidate.
+  const supportText = [sourceText, ...units.map((u) => structuredText(asStructured(u.structured)))].join(" ");
   const guard = guardOne(text, d.sources, primary.experienceId, ctx.evidence);
-  const metrics = metricViolations(text, sourceText);
+  const metrics = metricViolations(text, supportText);
   const x = ctx.evidence.experiences.find((e) => e.id === primary.experienceId);
-  const attribution = attributionViolations(text, [sourceText, primary.entryTechnologies.join(", "), x?.description ?? "", x?.title ?? "", x?.role ?? ""].join("\n"));
+  const attribution = attributionViolations(text, [supportText, primary.entryTechnologies.join(", "), x?.description ?? "", x?.title ?? "", x?.role ?? ""].join("\n"));
   const facts = units.flatMap((u) => u.facts);
   const preserved = facts.filter((f) => preservesFact(text, f)).map((f) => f.id);
   const omitted = facts.filter((f) => !preserved.includes(f.id)).map((f) => f.id);

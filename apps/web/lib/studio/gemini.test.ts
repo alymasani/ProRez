@@ -182,7 +182,7 @@ describe("provider router", () => {
 });
 
 describe("routing configuration", () => {
-  const env = (e: Record<string, string>) => studioAiConfigFromEnv({ PROREZ_CODEX_BIN: "/bin/sh", ...e });
+  const env = (e: Record<string, string>) => studioAiConfigFromEnv({ PROREZ_CODEX_BIN: process.execPath, ...e });
 
   it("defaults to a stable Flash model, a Flash-Lite secondary, free-only mode and Luna fallback", () => {
     const c = env({ GEMINI_API_KEY: "k" });
@@ -240,7 +240,7 @@ describe("Luna plans, Gemini writes: selection", () => {
   it("needs both Luna and Gemini", () => {
     const c = studioAiConfigFromEnv({ PROREZ_CODEX_BIN: "/nonexistent", PATH: "", HOME: "/nonexistent", GEMINI_API_KEY: "k" });
     expect(providerUnavailable("plan", c)).toMatch(/Codex CLI not found/);
-    expect(providerUnavailable("plan", studioAiConfigFromEnv({ PROREZ_CODEX_BIN: "/bin/sh" }))).toMatch(/GEMINI_API_KEY/);
+    expect(providerUnavailable("plan", studioAiConfigFromEnv({ PROREZ_CODEX_BIN: process.execPath }))).toMatch(/GEMINI_API_KEY/);
   });
   it("renders the plan as numbered writer instructions", () => {
     expect(renderPlan({ order: ["E2", "E1"], edits: [{ target: "E2", action: "rewrite", directive: "Lead with the metric.", evidence: ["A3"] }], gaps: [] }))

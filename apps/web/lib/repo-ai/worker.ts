@@ -1,0 +1,47 @@
+/**
+ * Semantic analysis lane (M16F). Opt-in: PROREZ_REPO_AI_ENABLED=true (default off). It only ever processes jobs the owner explicitly
+ * enqueued with a pinned commit, named providers and an explicit budget, for providers the owner has authorised on that repository.
+ * It never schedules itself, never selects providers automatically, and runs one job at a time so résumé, discovery and application
+ * work in the same process is not starved. Providers are constructed individually (never the "auto" chain) so each is consent-guarded.
+ */
+import type { PrismaClient } from "../generated/prisma/client";
+import { createGithubClient } from "../github/client";
+import { loadGithubConnections } from "../github/credentials";
+import { knownSecretValues } from "../projects/qa";
+import type { GithubReader } from "../repo-index/sync";
+import { geminiProvider } from "../studio/gemini";
+import { claudeCodeProvider, codexProvider, openAiProvider, providerUnavailable, studioAiConfigFromEnv, type ProviderName, type StudioProvider } from "../studio/providers";
+import { processAnalysisJob, type AnalysisDeps } from "./analyze";
+import { claimNextAnalysisJob, createPrismaAnalysisStore } from "./store";
+
+export interface RepoAiLane { stop(): Promise<void> }
+
+/** Concrete provider by name, or null when not configured. "fixture" and "auto" are never available in production. */
+export function productionProvider(name: string, env: Readonly<Record<string, string | undefined>>): StudioProvider | null {
+  const config = studioAiConfigFromEnv(env);
+  if (name !== "gemini" && name !== "openai" && name !== "codex" && name !== "claude") return null;
+  if (providerUnavailable(name as ProviderName, config, env)) return null;
+  return name === "gemini" ? geminiProvider(config.gemini) : name === "openai" ? openAiProvider(config) : name === "codex" ? codexProvider(config) : claudeCodeProvider(config);
+}
+
+export function startRepositoryAnalysisWorker(db: PrismaClient, owner: string, log: AnalysisDeps["log"], env: Readonly<Record<string, string | undefined>> = process.env): RepoAiLane | null {
+  if (env.PROREZ_REPO_AI_ENABLED !== "true") return null;
+  const pollMs = Math.max(5_000, Number(env.PROREZ_REPO_AI_POLL_MS) || 20_000);
+  let stopping = false;
+  const connections = () => loadGithubConnections(env);
+  const known = () => [...knownSecretValues(env), ...connections().map((c) => c.token)];
+  const reader = (name: string): Pick<GithubReader, "getBlob"> | null => { const c = connections().find((x) => x.name === name); return c ? (createGithubClient(c, (url, init) => fetch(url, init)) as unknown as GithubReader) : null; };
+  const deps: AnalysisDeps = { store: createPrismaAnalysisStore(db, owner), reader, provider: (n) => productionProvider(n, env), now: () => new Date(), log, knownSecrets: known };
+  const tick = async () => {
+    if (stopping) return false;
+    try {
+      const job = await claimNextAnalysisJob(db, owner, new Date());
+      if (!job) return false;
+      log("repo_ai_start", { job: job.id, repository: job.repositoryId, attempt: job.attempts });
+      log("repo_ai_result", { job: job.id, result: await processAnalysisJob(deps, job) });
+      return true;
+    } catch (e) { log("repo_ai_error", { error: e instanceof Error ? e.message.slice(0, 200) : "error" }); return false; }
+  };
+  const current = (async () => { while (!stopping) { if (!(await tick()) && !stopping) await new Promise((r) => setTimeout(r, pollMs)); } })();
+  return { stop: async () => { stopping = true; await current; } };
+}

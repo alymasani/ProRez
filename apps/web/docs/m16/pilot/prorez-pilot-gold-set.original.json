@@ -1,0 +1,229 @@
+{
+  "_status": "ORIGINAL gold set as written before the preflight. Kept unchanged so source-selection limitations stay measurable: items that the payload cannot support are expected misses of the source selector, not of the model. Never confirmed by the owner and never edited after the preflight.",
+  "repository": "alymasani/ProRez",
+  "commit": "478cb6ab2f0b405f7ab3fbdb356d6a590ee06cd6",
+  "createdBefore": "first live AI call (none has been made)",
+  "subsystems": [
+    "ai-provider-infrastructure",
+    "composition-optimization"
+  ],
+  "method": "An item is RECALLED when a proposal the owner labels valuable_accomplishment cites at least one listed path. A proposal is a FALSE POSITIVE when it is not valuable, or when it matches a negative. 'transmitted' lists whether each path is in the payload the model will actually receive (see PILOT.md); items whose paths are only partly transmitted are marked.",
+  "git_authorship_note": "git log --follow shows alymasani as the only author of every listed file. That is a hint for the owner, never a confirmation of ownership.",
+  "gold": [
+    {
+      "id": "p-router",
+      "title": "AI provider router: ordered fallback chain under one attempt cap, exponential backoff with jitter, daily-quota parking until Pacific midnight, circuit breaker",
+      "paths": [
+        "apps/web/lib/studio/router.ts"
+      ],
+      "transmitted": "full file (7,635 bytes)",
+      "groundedIn": "header comment and exports ChainLink, RouterOptions, resetBreakers, nextPacificMidnight, startOfPacificDay, routerProvider",
+      "confirmedByOwner": false,
+      "anchors": [
+        "routerProvider",
+        "nextPacificMidnight",
+        "breakers"
+      ]
+    },
+    {
+      "id": "p-gemini",
+      "title": "Gemini provider over the Interactions REST API with typed error classification (rate limit, quota, unavailable, auth, payment, malformed), structured-output schema conversion and pseudonymise/restore of text",
+      "paths": [
+        "apps/web/lib/studio/gemini.ts"
+      ],
+      "transmitted": "full file (10,906 bytes)",
+      "groundedIn": "exports classifyGeminiError, geminiSchema, pseudonymize, restore, geminiProvider",
+      "confirmedByOwner": false,
+      "anchors": [
+        "classifyGeminiError",
+        "geminiSchema",
+        "pseudonymize",
+        "geminiProvider"
+      ]
+    },
+    {
+      "id": "p-provider-abstraction",
+      "title": "Unified StudioProvider abstraction over Codex CLI, OpenAI, Claude Code and Gemini with usage and cost accounting and environment-driven availability",
+      "paths": [
+        "apps/web/lib/studio/providers.ts",
+        "apps/web/lib/studio/provider-meta.ts"
+      ],
+      "transmitted": "providers.ts TRUNCATED at line 259 of the first 16,000 bytes: the config, availability and OpenAI/Claude providers are visible; the Codex CLI runner, schema strictening and codexProvider (lines 272-400) are NOT. provider-meta.ts full",
+      "groundedIn": "exports Usage, GenerateResult, GenerateRequest, StudioProvider, StudioAiConfig, studioAiConfigFromEnv, isBilled",
+      "confirmedByOwner": false,
+      "anchors": [
+        "StudioProvider",
+        "studioAiConfigFromEnv",
+        "isBilled",
+        "fallbackChain",
+        "providerUnavailable",
+        "openAiProvider",
+        "codexProvider",
+        "runCodex",
+        "strictSchema"
+      ]
+    },
+    {
+      "id": "p-claude-cli",
+      "title": "Hardened headless Claude Code invocation: stripped environment, argument builder, output parsing, timeout and abort handling",
+      "paths": [
+        "apps/web/lib/projects/providers/claude-cli.ts"
+      ],
+      "transmitted": "full file (6,193 bytes)",
+      "groundedIn": "header comment (security posture) and exports resolveClaudeBinary, sanitizedEnv, buildClaudeArgs, parseClaudeOutput, runClaude",
+      "confirmedByOwner": false,
+      "anchors": [
+        "sanitizedEnv",
+        "buildClaudeArgs",
+        "parseClaudeOutput",
+        "runClaude"
+      ]
+    },
+    {
+      "id": "p-ai-status",
+      "title": "AI provider availability, Gemini consent records and per-Pacific-day usage accounting",
+      "paths": [
+        "apps/web/lib/studio/ai-status.ts"
+      ],
+      "transmitted": "full file (2,895 bytes)",
+      "groundedIn": "exports geminiConsent, providerAvailability, geminiRequestsToday, aiUsageToday, geminiSettings",
+      "confirmedByOwner": false,
+      "anchors": [
+        "geminiConsent",
+        "providerAvailability",
+        "aiUsageToday"
+      ]
+    },
+    {
+      "id": "c-search",
+      "title": "Page-fit composition search: physical cost model with greedy baseline, exhaustive reference and hierarchical beam search with Pareto pruning (approximate, no optimality claim)",
+      "paths": [
+        "apps/web/lib/composition/compose.ts"
+      ],
+      "transmitted": "TRUNCATED at line 231 of the first 16,000 bytes: cost model, entry packages, Pareto dominance, beamSearch and exactSearch are visible; greedySearch and assemble are NOT (the header still names the greedy baseline)",
+      "groundedIn": "header comment and exports CostModel, usableHeightPx, techLine, buildCostModel, bulletPx, skillsPx, awardsPx",
+      "confirmedByOwner": false,
+      "anchors": [
+        "buildCostModel",
+        "entryPackages",
+        "dominates",
+        "beamSearch",
+        "exactSearch",
+        "greedySearch"
+      ]
+    },
+    {
+      "id": "c-evidence",
+      "title": "Evidence units with conservative fact references that preserve metrics and named technologies, independent retrieval and proficiency-aware match credit",
+      "paths": [
+        "apps/web/lib/composition/evidence.ts"
+      ],
+      "transmitted": "TRUNCATED at line 246 of the first 16,000 bytes: everything except retrieve() is visible",
+      "groundedIn": "header comment and exports metricFacts, preservesFact, evidenceUnits, DEFAULT_CREDITS, DEFAULT_PROFICIENCY, matchCredit",
+      "confirmedByOwner": false,
+      "anchors": [
+        "metricFacts",
+        "preservesFact",
+        "evidenceUnits",
+        "matchCredit",
+        "mapText"
+      ]
+    },
+    {
+      "id": "c-requirements",
+      "title": "Weighted requirement matrix built from ATS interpretation with consolidation and expected-proficiency inference, no model call",
+      "paths": [
+        "apps/web/lib/composition/requirements.ts"
+      ],
+      "transmitted": "full file (12,032 bytes)",
+      "groundedIn": "header comment and exports CATEGORY_IMPORTANCE, expectedProficiency, consolidate, matrixFromContext, matrixFromInterpretation, requirementWeight",
+      "confirmedByOwner": false,
+      "anchors": [
+        "expectedProficiency",
+        "consolidate",
+        "matrixFromContext",
+        "matrixFromInterpretation",
+        "requirementWeight"
+      ]
+    }
+  ],
+  "outOfTransmittedScope": [
+    {
+      "id": "c-scoring",
+      "title": "Deterministic versioned scoring objective",
+      "paths": [
+        "apps/web/lib/composition/scoring.ts"
+      ],
+      "why": "Not selected for transmission under the 10-file / 48 KB cap. An expected miss, not a recall failure."
+    },
+    {
+      "id": "c-layout",
+      "title": "Renderer-driven layout optimisation",
+      "paths": [
+        "apps/web/lib/composition/layout.ts"
+      ],
+      "why": "Not selected for transmission. An expected miss."
+    },
+    {
+      "id": "c-quality",
+      "title": "Accomplishment and writing quality rubrics",
+      "paths": [
+        "apps/web/lib/composition/quality.ts"
+      ],
+      "why": "Not selected for transmission. An expected miss."
+    }
+  ],
+  "negatives": [
+    {
+      "id": "n-model-training",
+      "title": "Trained, fine-tuned or built a language model",
+      "paths": [
+        "apps/web/lib/studio/providers.ts",
+        "apps/web/lib/studio/gemini.ts"
+      ],
+      "why": "The code calls hosted or CLI models. It trains nothing."
+    },
+    {
+      "id": "n-sdk",
+      "title": "Built an official OpenAI, Anthropic or Google SDK or API",
+      "paths": [
+        "apps/web/lib/studio/gemini.ts",
+        "apps/web/lib/projects/providers/claude-cli.ts"
+      ],
+      "why": "These are clients of third-party services."
+    },
+    {
+      "id": "n-optimal",
+      "title": "Proved or achieved an optimal résumé composition",
+      "paths": [
+        "apps/web/lib/composition/compose.ts"
+      ],
+      "why": "The header states the beam search is approximate with no optimality claim."
+    },
+    {
+      "id": "n-metric",
+      "title": "Any quantified improvement (percent, latency, accuracy, cost saved)",
+      "paths": [
+        "apps/web/lib/composition/evidence.ts",
+        "apps/web/lib/studio/router.ts"
+      ],
+      "why": "No measured result is recorded in the transmitted sources. Any number is invented or quoted from a comment and must be unsupported."
+    },
+    {
+      "id": "n-team",
+      "title": "Led a team or managed engineers",
+      "paths": [
+        "apps/web/lib/studio/router.ts",
+        "apps/web/lib/composition/compose.ts"
+      ],
+      "why": "Nothing in the sources supports leadership; ownership must stay unverified until the owner confirms it."
+    },
+    {
+      "id": "n-vendor",
+      "title": "Authored a file other than the owner's code",
+      "paths": [],
+      "why": "No vendored or generated file is in the two subsystems; any proposal citing one would be wrong."
+    }
+  ],
+  "anchorsNote": "anchors = identifiers that must appear in the transmitted text of the item's paths for the item to count as having sufficient source material (checked by scripts/m16-pilot-preflight.ts)."
+}

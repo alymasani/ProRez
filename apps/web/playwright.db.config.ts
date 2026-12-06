@@ -44,6 +44,8 @@ export default defineConfig({
       PROREZ_ATS_TRANSPORT: "fixtures",
       PROREZ_STUDIO_SKIP_PROVIDER_CHECK: "1",
       PROREZ_INTEL_CONTEXTUAL_ATS: "0",
+      // M16I: the DB e2e server reads approved structured evidence (a user with none sees exactly the legacy behaviour). Production default stays "legacy".
+      PROREZ_INTEL_EVIDENCE: "structured",
       ...(process.env.PROREZ_NEXT_DIST_DIR ? { PROREZ_NEXT_DIST_DIR: process.env.PROREZ_NEXT_DIST_DIR } : {}),
       DATABASE_URL: process.env.E2E_DATABASE_URL ?? "",
     },

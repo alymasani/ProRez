@@ -24,8 +24,10 @@ export function requireTestDatabaseUrl(): string {
 
 /** Runs the Prisma CLI against the test database. Returns stdout. */
 export function prisma(args: string[], options: ExecFileSyncOptions = {}): string {
-  return execFileSync(PRISMA_BIN, args, {
+  return execFileSync(process.platform === "win32" ? `"${PRISMA_BIN}"` : PRISMA_BIN, args, {
     cwd: APP_ROOT,
+    // Node refuses to spawn .cmd shims without a shell on Windows (EINVAL).
+    shell: process.platform === "win32",
     encoding: "utf8",
     stdio: ["ignore", "pipe", "pipe"],
     ...options,

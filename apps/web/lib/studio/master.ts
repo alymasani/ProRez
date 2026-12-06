@@ -13,9 +13,16 @@ import { skillCatalog } from "../skills/catalog";
 import { contentHash, type ResumeContent, type ResumeEntry, type ResumeHeader } from "./content";
 import { fitResumeToPages } from "./fit";
 import { DEFAULT_TEMPLATE, isTemplate } from "./render";
+import { evidenceModeFromEnv, loadProfileRows } from "../profile/load";
+import { applyProjection, projectStructured } from "../profile/projection";
+import { structuredText, type StructuredEvidence } from "../profile/types";
 
 export type Verification = "verified" | "needs_verification" | "unverified";
-export interface EvidenceAccomplishment { id: string; text: string; verification: Verification; note: string; archived: boolean; position: number }
+export interface EvidenceAccomplishment {
+  id: string; text: string; verification: Verification; note: string; archived: boolean; position: number;
+  /** M16: approved structured facts (metrics with qualifiers, technologies, ownership, status). Present only in `structured` evidence mode. */
+  structured?: StructuredEvidence;
+}
 export interface EvidenceExperience {
   id: string; kind: string; title: string; organization: string | null; role: string | null; location: string | null;
   startDate: Date | null; endDate: Date | null; isCurrent: boolean; description: string; technologies: string[]; source: string;
@@ -70,14 +77,17 @@ export async function loadEvidence(db: PrismaClient, userId: string): Promise<Ev
       a.note = `${a.note ? `${a.note} ` : ""}Same fact as an award marked "verify" in the master résumé.`.trim();
     }
   }
-  return { ...evidence, hash: contentHash({ ...evidence, letterPreferences: undefined }) };
+  const legacy: Evidence = { ...evidence, hash: contentHash({ ...evidence, letterPreferences: undefined }) };
+  // M16: default `legacy` mode never reads the Master Profile tables and returns exactly the pre-M16 evidence and hash.
+  if (evidenceModeFromEnv() !== "structured") return legacy;
+  return applyProjection(legacy, projectStructured(await loadProfileRows(db, userId)));
 }
 
 /** Every factual string in the master record (the fact guard's corpus). */
 export function evidenceCorpus(e: Evidence): string {
   return [
     e.header.name, e.header.headline, e.header.location, e.summary, ...e.awards.map((a) => a.text),
-    ...e.experiences.flatMap((x) => [x.title, x.organization ?? "", x.role ?? "", x.location ?? "", x.description, x.technologies.join(", "), ...x.accomplishments.filter((a) => !a.archived).map((a) => a.text)]),
+    ...e.experiences.flatMap((x) => [x.title, x.organization ?? "", x.role ?? "", x.location ?? "", x.description, x.technologies.join(", "), ...x.accomplishments.filter((a) => !a.archived).map((a) => (a.structured ? `${a.text}\n${structuredText(a.structured)}` : a.text))]),
     ...e.skills.filter((s) => CLAIMED_SKILL_STATES.includes(s.verification)).map((s) => s.name),
   ].filter(Boolean).join("\n");
 }

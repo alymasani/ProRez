@@ -51,7 +51,7 @@ export type CompletionStatus = "optimized_within_budget" | "evidence_limited" | 
 
 export interface CompositionDiagnostics {
   version: string; policy: string; matrix: { source: RequirementMatrix["source"]; key: string; requirements: number; eligibility: RequirementMatrix["eligibility"]; notes: string[] };
-  retrieval: { eligible: number; retrieved: number; excluded: Retrieval["excluded"]; gaps: string[] };
+  retrieval: { eligible: number; retrieved: number; excluded: Retrieval["excluded"]; gaps: string[]; /** Why each considered unit was selected or excluded (bounded to 80). */ trace: Retrieval["trace"] };
   bank: { key: string; source: "master" | "ai"; cached: boolean; candidates: number; rejected: number; rejectedSamples: CandidateBank["rejected"]; questions: CandidateBank["questions"] };
   search: { stats: SearchStats[]; shortlist: { F: number; heightPx: number; ids: number }[]; chosen: string };
   objective: Objective;
@@ -246,7 +246,7 @@ export async function runComposition(input: CompositionInput): Promise<Compositi
     const diagnostics: CompositionDiagnostics = {
       version: COMPOSITION_VERSION, policy: policy.version,
       matrix: { source: matrix.source, key: matrix.key, requirements: matrix.requirements.length, eligibility: matrix.eligibility, notes: [...matrix.notes, ...infeasible.map((e) => `Required entry ${e} has no eligible verified accomplishment: requirement infeasible.`)] },
-      retrieval: { eligible: units.filter((u) => u.eligible).length, retrieved: retrieval.retrieved.length, excluded: retrieval.excluded.slice(0, 40), gaps: retrieval.gaps },
+      retrieval: { eligible: units.filter((u) => u.eligible).length, retrieved: retrieval.retrieved.length, excluded: retrieval.excluded.slice(0, 40), gaps: retrieval.gaps, trace: retrieval.trace.slice(0, 80) },
       bank: { key: bank.key, source: input.bankSource, cached, candidates: bank.candidates.length, rejected: bank.rejected.length, rejectedSamples: bank.rejected.slice(0, 8), questions: bank.questions },
       search: { stats, shortlist: shortlist.map((o) => ({ F: o.state.F, heightPx: Math.round(o.state.heightPx), ids: o.state.ids.length })), chosen: best.o.algo },
       objective: finalObj,

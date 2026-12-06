@@ -35,7 +35,7 @@ export function parseTestSummary(output: string): TestSummary {
 
 export interface Finding { rule: string; file: string; line: number; severity: "high" | "medium" | "low"; detail: string }
 
-const SECRET_RULES: { rule: string; re: RegExp }[] = [
+export const SECRET_RULES: { rule: string; re: RegExp }[] = [
   { rule: "private-key", re: /-----BEGIN (?:RSA |EC |OPENSSH |DSA |PGP )?PRIVATE KEY-----/ },
   { rule: "aws-access-key", re: /\bAKIA[0-9A-Z]{16}\b/ },
   { rule: "github-token", re: /\b(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{60,})\b/ },
@@ -47,7 +47,7 @@ const SECRET_RULES: { rule: string; re: RegExp }[] = [
   { rule: "postgres-url-with-password", re: /\bpostgres(?:ql)?:\/\/[^\s:/@]+:[^\s@/]{6,}@[^\s/]+/ },
   { rule: "generic-assigned-secret", re: /\b(?:api[_-]?key|secret|password|passwd|token)\b\s*[:=]\s*["'][A-Za-z0-9/+_\-=]{20,}["']/i },
 ];
-const PLACEHOLDER = /(?:example|placeholder|changeme|your[_-]|xxxx|dummy|fake|test[_-]?secret)/i;
+export const PLACEHOLDER = /(?:example|placeholder|changeme|your[_-]|xxxx|dummy|fake|test[_-]?secret)/i;
 
 const TEXT_EXT = /\.(?:[cm]?[jt]sx?|json|ya?ml|toml|md|txt|py|go|rs|sh|env|ini|cfg|conf|html|css|sql|lock|gitignore|dockerfile)$|^(?:Dockerfile|Makefile|\.env.*)$/i;
 

@@ -94,7 +94,7 @@ test.describe("employer board sync", () => {
 
     // Exactly what `npm run worker -- --once` does, against the isolated e2e database.
     const appRoot = path.resolve(__dirname, "..");
-    const output = execFileSync(path.join(appRoot, "node_modules", ".bin", process.platform === "win32" ? "tsx.cmd" : "tsx"), ["scripts/sync-worker.ts", "--once"], {
+    const output = execFileSync(process.execPath, [path.join(appRoot, "node_modules", "tsx", "dist", "cli.mjs"), "scripts/sync-worker.ts", "--once"], {
       cwd: appRoot,
       env: {
         ...process.env,

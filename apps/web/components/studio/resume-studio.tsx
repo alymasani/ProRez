@@ -12,6 +12,7 @@ import { Textarea } from "@/components/ui/input";
 import { studioAction } from "@/app/jobs/[jobId]/apply/actions";
 import { formatDateTime } from "@/lib/format";
 import { QUALITY_MODES, type QualityMode } from "@/lib/intelligence/config";
+import { provenanceSummary } from "@/lib/profile/provenance";
 import type { ResumeEntry } from "@/lib/studio/content";
 import type { EditorSectionId } from "@/lib/studio/diff";
 import type { ResumeGenerationViewMeta, Workspace } from "@/lib/studio/load";
@@ -328,6 +329,7 @@ export function ResumeStudio({ ws, base }: { ws: Workspace; base: string }) {
             const isUpdated = updatedBulletSet.has(b.id);
             const isReordered = reorderedBulletSet.has(b.id);
             const changed = isAdded || isUpdated || isReordered;
+            const prov = [...new Set(b.sourceIds.map((sid) => provenanceSummary(x?.accomplishments.find((a) => a.id === sid)?.structured)).filter(Boolean))].join(" | ");
             const bulletBadge = isAdded ? "Added" : isMerged ? "Merged" : isSplit ? "Split" : isUpdated ? "Rewritten" : isReordered ? "Reordered" : null;
             return (
               <div
@@ -363,6 +365,7 @@ export function ResumeStudio({ ws, base }: { ws: Workspace; base: string }) {
                   </label>
                   {bulletBadge ? <Badge variant={isAdded ? "success" : "info"}>{bulletBadge}</Badge> : null}
                 </div>
+                {prov ? <p data-testid="bullet-provenance" className="pl-5.5 text-[10.5px] leading-snug text-muted-foreground">Evidence: {prov}</p> : null}
               </div>
             );
           })}

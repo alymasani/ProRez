@@ -13,7 +13,10 @@ import { mentions, satisfiers } from "../ats/taxonomy";
 import { containsTerm, type AtsContext, type MatchLevel } from "../intelligence/ats-context";
 import { numbersIn } from "../studio/facts";
 import { TO_CONFIRM, type Evidence } from "../studio/master";
+import type { StructuredEvidence } from "../profile/types";
+import { asStructured, structuredText } from "../profile/types";
 import { heuristicQuality } from "./quality";
+import { structuredQuality } from "./structured-quality";
 import { requirementWeight } from "./requirements";
 import { proficiencyRank, PROFICIENCY_LEVELS, type EvidenceFact, type EvidenceUnit, type JobRequirement, type MatchRelationship, type ProficiencyLevel, type QualityAssessment, type RequirementMatch, type RequirementMatrix, type StatusSignal } from "./types";
 
@@ -35,20 +38,36 @@ export function metricFacts(text: string): { surface: string; number: string; un
   return out;
 }
 
-function deriveFacts(id: string, text: string, technologies: readonly string[]): EvidenceFact[] {
+function deriveFacts(id: string, text: string, technologies: readonly string[], structured: StructuredEvidence | null = null): EvidenceFact[] {
   const facts: EvidenceFact[] = [{ id: `${id}#core`, kind: "core", text, material: false }];
   const seen = new Set<string>();
-  for (const m of metricFacts(text)) {
-    const k = `${m.number}${m.unit}`;
-    if (seen.has(k)) continue;
+  const addMetric = (surface: string, number: string, unit: string) => {
+    const k = `${number}${unit}`;
+    if (seen.has(k)) return;
     seen.add(k);
-    facts.push({ id: `${id}#metric:${k}`, kind: "metric", text: m.surface, material: true });
-  }
+    facts.push({ id: `${id}#metric:${k}`, kind: "metric", text: surface, material: true });
+  };
+  for (const m of metricFacts(text)) addMetric(m.surface, m.number, m.unit);
+  // M16: recorded metrics are facts even when the canonical sentence does not repeat them (original wording and approximation preserved).
+  for (const sm of structured?.metrics ?? []) for (const m of metricFacts(sm.originalText)) addMetric(m.surface, m.number, m.unit);
   const techs = new Set<string>();
   for (const t of technologies) if (t && containsTerm(text, t)) techs.add(t);
   for (const m of mentions(text)) techs.add(m.alias);
+  for (const t of structured?.technologies ?? []) techs.add(t.name);
   for (const t of techs) facts.push({ id: `${id}#tech:${normSurface(t)}`, kind: "technology", text: t, material: false });
   return facts;
+}
+
+const STATUS_FROM_STRUCTURED: Partial<Record<StructuredEvidence["implementationStatus"], StatusSignal>> = { implemented: "completed", tested: "completed", experimental: "in_progress", abandoned: "in_progress" };
+
+/** What the structured record still cannot tell us (replaces the text-only guesses when richer evidence exists). */
+function structuredLimitations(st: StructuredEvidence, status: StatusSignal): string[] {
+  const out = [...st.limitations];
+  if (!st.metrics.length) out.push("no measured outcome recorded");
+  if (st.ownership === "team" || st.involvement === "collaborated") out.push("individual vs team share unspecified");
+  if (st.ownership === "unverified_inferred" && st.involvement === "unknown") out.push("personal ownership is not explicit");
+  if (status === "unknown") out.push("implementation status not recorded");
+  return [...new Set(out)];
 }
 
 /** Whether `text` preserves `fact` (literal: metric number with its unit; technology by name). */
@@ -74,18 +93,24 @@ export function evidenceUnits(evidence: Evidence): EvidenceUnit[] {
     if (x.kind === "education") continue;
     for (const a of x.accomplishments) {
       const ineligibleReason = a.archived ? "archived" : x.source === "project_builder" ? "unreviewed Project Builder draft" : TO_CONFIRM.test(x.description) ? "entry details are marked to confirm in the master record" : a.verification !== "verified" ? `not verified (${a.verification})` : null;
-      const facts = deriveFacts(a.id, a.text, x.technologies);
-      const status = statusOf(a.text, x.kind, x.organization, x.description);
-      const limitations = ["methods, constraints and trade-offs are not structured (legacy text-only record)"];
-      if (!facts.some((f) => f.kind === "metric")) limitations.push("no measured outcome recorded");
-      if (!/^(?:led|designed|built|implemented|wrote|developed|created|architected|owned|trained|deployed|automated|rewrote|containeri[sz]ed|added|profiled|reviewed|run|ran|presented)\b/i.test(a.text.trim())) limitations.push("personal ownership is not explicit");
-      if (/\b(?:team|with the|subteam|teammates?)\b/i.test(`${a.text} ${x.description}`) && !/\bled\b/i.test(a.text)) limitations.push("individual vs team share unspecified");
-      if (status === "unknown") limitations.push("implementation status not recorded");
+      const st = a.structured ?? null;
+      const facts = deriveFacts(a.id, a.text, x.technologies, st);
+      const status = (st && STATUS_FROM_STRUCTURED[st.implementationStatus]) || statusOf(a.text, x.kind, x.organization, x.description);
+      let limitations: string[];
+      if (st) limitations = structuredLimitations(st, status);
+      else {
+        limitations = ["methods, constraints and trade-offs are not structured (legacy text-only record)"];
+        if (!facts.some((f) => f.kind === "metric")) limitations.push("no measured outcome recorded");
+        if (!/^(?:led|designed|built|implemented|wrote|developed|created|architected|owned|trained|deployed|automated|rewrote|containeri[sz]ed|added|profiled|reviewed|run|ran|presented)\b/i.test(a.text.trim())) limitations.push("personal ownership is not explicit");
+        if (/\b(?:team|with the|subteam|teammates?)\b/i.test(`${a.text} ${x.description}`) && !/\bled\b/i.test(a.text)) limitations.push("individual vs team share unspecified");
+        if (status === "unknown") limitations.push("implementation status not recorded");
+      }
       units.push({
         id: a.id, experienceId: x.id, entryKind: x.kind, entryTitle: x.role || x.title, organization: x.organization,
         start: x.startDate?.getTime() ?? null, end: x.isCurrent ? Date.now() : x.endDate?.getTime() ?? x.startDate?.getTime() ?? null,
         text: a.text, entryTechnologies: x.technologies, facts, verification: a.verification,
         eligible: !ineligibleReason, ineligibleReason, status, limitations,
+        ...(st ? { structured: st as unknown as Record<string, unknown> } : {}),
       });
     }
   }
@@ -204,8 +229,12 @@ export function mapText(input: {
 // ---------------------------------------------------------------------------
 
 export interface RetrievedUnit { unit: EvidenceUnit; quality: QualityAssessment; matches: RequirementMatch[]; relevance: number; utility: number; protectedBy: string[] }
+/** Why one unit was selected or left out (diagnostic; never affects scoring). */
+export interface RetrievalTrace { id: string; text: string; decision: "selected" | "excluded"; reasons: string[]; relevance: number; quality: number; utility: number; requirements: string[]; structured: boolean }
 export interface Retrieval {
   retrieved: RetrievedUnit[];
+  /** One entry per unit considered, in decision order (bounded by the number of units). */
+  trace: RetrievalTrace[];
   excluded: { id: string; text: string; reason: string }[];
   /** Essential requirements with no eligible evidence at all (genuine gaps, before writing). */
   gaps: string[];
@@ -220,15 +249,29 @@ export function relevanceOf(matches: readonly RequirementMatch[], matrix: Requir
   return best;
 }
 
+/** What retrieval may match a unit against: its canonical text plus the approved structured facts (technologies, mechanism, metrics, outcome). Legacy units: the text only. */
+export function retrievalText(u: EvidenceUnit): string {
+  const st = asStructured(u.structured);
+  return st ? `${u.text}
+${structuredText(st)}` : u.text;
+}
+const sourceKey = (u: EvidenceUnit) => new Set((asStructured(u.structured)?.sources ?? []).map((x) => x.path).filter((p): p is string => !!p));
+const jaccard = (a: Set<string>, b: Set<string>) => { if (!a.size || !b.size) return 0; let n = 0; for (const x of a) if (b.has(x)) n++; return n / (a.size + b.size - n); };
+/** Two structured accomplishments of one entry built on (nearly) the same source files say the same thing twice. */
+export const REDUNDANCY_THRESHOLD = 0.6;
+
 export function retrieve(input: { units: readonly EvidenceUnit[]; matrix: RequirementMatrix; context: AtsContext | null; pageLimit: 1 | 2; limit?: number; perEssential?: number }): Retrieval {
   const limit = input.limit ?? (input.pageLimit === 2 ? 60 : 40);
   const ai = aiUnitMatches(input.context, input.units);
   const excluded: Retrieval["excluded"] = [];
+  const trace: RetrievalTrace[] = [];
   const scored: RetrievedUnit[] = [];
   for (const u of input.units) {
-    if (!u.eligible) { excluded.push({ id: u.id, text: u.text, reason: u.ineligibleReason ?? "ineligible" }); continue; }
-    const quality = heuristicQuality(u.text, { entryKind: u.entryKind, technologies: u.entryTechnologies });
-    const matches = mapText({ text: u.text, unit: u, matrix: input.matrix, quality, ai: ai.get(u.id) });
+    if (!u.eligible) { excluded.push({ id: u.id, text: u.text, reason: u.ineligibleReason ?? "ineligible" }); trace.push({ id: u.id, text: u.text, decision: "excluded", reasons: [u.ineligibleReason ?? "ineligible"], relevance: 0, quality: 0, utility: 0, requirements: [], structured: !!u.structured }); continue; }
+    const st = asStructured(u.structured);
+    const quality = structuredQuality(heuristicQuality(u.text, { entryKind: u.entryKind, technologies: u.entryTechnologies }), st);
+    const matchUnit = st ? { ...u, text: retrievalText(u) } : u;
+    const matches = mapText({ text: matchUnit.text, unit: matchUnit, matrix: input.matrix, quality, ai: ai.get(u.id) });
     const relevance = relevanceOf(matches, input.matrix);
     scored.push({ unit: u, quality, matches, relevance, utility: relevance * quality.score, protectedBy: [] });
   }
@@ -245,12 +288,23 @@ export function retrieve(input: { units: readonly EvidenceUnit[]; matrix: Requir
   for (const x of scored) { const b = byEntry.get(x.unit.experienceId); if (!b || x.utility > b.utility) byEntry.set(x.unit.experienceId, x); }
   for (const x of byEntry.values()) protect(x, "best of its entry");
   const rest = scored.filter((x) => !keep.has(x.unit.id)).sort((a, b) => b.utility - a.utility || b.quality.score - a.quality.score || a.unit.id.localeCompare(b.unit.id));
+  const exclude = (x: RetrievedUnit, reason: string) => excluded.push({ id: x.unit.id, text: x.unit.text, reason });
+  const redundantWith = new Map<string, string>();
   for (const x of rest) {
-    if (keep.size >= limit) { excluded.push({ id: x.unit.id, text: x.unit.text, reason: `below retrieval bound (${limit}); utility ${x.utility.toFixed(3)}` }); continue; }
+    if (keep.size >= limit) { exclude(x, `below retrieval bound (${limit}); utility ${x.utility.toFixed(3)}`); continue; }
+    const mine = sourceKey(x.unit);
+    const twin = mine.size ? [...keep.values()].find((k) => k.unit.experienceId === x.unit.experienceId && jaccard(mine, sourceKey(k.unit)) >= REDUNDANCY_THRESHOLD) : undefined;
+    if (twin) { redundantWith.set(x.unit.id, twin.unit.id); exclude(x, `redundant with ${twin.unit.id}: same source files (${Math.round(jaccard(mine, sourceKey(twin.unit)) * 100)}% overlap), lower utility`); continue; }
     keep.set(x.unit.id, x);
   }
   const gaps = input.matrix.requirements.filter((r) => r.category === "essential" && !scored.some((x) => x.matches.some((m) => m.requirementId === r.id && m.relationship !== "transferable" && m.relationship !== "mention_only"))).map((r) => r.id);
   const retrieved = [...keep.values()].sort((a, b) => b.utility - a.utility || a.unit.id.localeCompare(b.unit.id));
-  return { retrieved, excluded, gaps };
+  const reqIds = (x: RetrievedUnit) => x.matches.map((m) => m.requirementId);
+  for (const x of scored) {
+    const sel = keep.has(x.unit.id);
+    const why = sel ? (x.protectedBy.length ? x.protectedBy : [x.relevance === 0 ? `matches no requirement; kept only because the bound (${limit}) has room` : `utility ${x.utility.toFixed(3)} within the bound (${limit})`]) : [excluded.find((e) => e.id === x.unit.id)?.reason ?? "not retained"];
+    trace.push({ id: x.unit.id, text: x.unit.text, decision: sel ? "selected" : "excluded", reasons: why, relevance: x.relevance, quality: x.quality.score, utility: x.utility, requirements: reqIds(x), structured: !!x.unit.structured });
+  }
+  return { retrieved, excluded, gaps, trace };
 }
 const credit = (x: RetrievedUnit, r: JobRequirement) => x.matches.find((m) => m.requirementId === r.id)?.credit ?? 0;

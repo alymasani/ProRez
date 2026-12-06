@@ -12,6 +12,8 @@
  * is never sent; "needs verification" items are sent marked [verify].
  */
 import type { Evidence, EvidenceAccomplishment, EvidenceExperience } from "../studio/master";
+import { structuredPromptLine } from "../profile/prompt";
+import { structuredText } from "../profile/types";
 import type { Aliases } from "../studio/proposals";
 import type { ResumeContent } from "../studio/content";
 import { mentions, satisfiers } from "../ats/taxonomy";
@@ -35,7 +37,10 @@ const OWNERSHIP = /\b(?:designed|built|implemented|developed|architected|wrote|c
 const OUTCOME = /\d|\b(?:reduc|increas|improv|cut|eliminat|enabl|achiev|deliver|prevent|accelerat|sav)\w*/i;
 
 function accomplishmentValue(a: EvidenceAccomplishment): number {
-  return (OWNERSHIP.test(a.text) ? 1 : 0) + (OUTCOME.test(a.text) ? 1 : 0) + (a.text.length > 60 ? 0.5 : 0) + (a.verification === "verified" ? 0.5 : 0);
+  // Approved structured facts count as substance (recorded metric = outcome, stated mechanism = depth); legacy text-only evidence scores exactly as before.
+  const st = a.structured;
+  const structuredBonus = st ? (st.metrics.length && !OUTCOME.test(a.text) ? 1 : 0) + (st.mechanism ? 0.5 : 0) : 0;
+  return (OWNERSHIP.test(a.text) ? 1 : 0) + (OUTCOME.test(a.text) ? 1 : 0) + (a.text.length > 60 ? 0.5 : 0) + (a.verification === "verified" ? 0.5 : 0) + structuredBonus;
 }
 
 /**
@@ -56,12 +61,13 @@ export function scoreAccomplishmentForJob(
     const w = r.importance === "required" ? 3 : r.importance === "preferred" ? 1.5 : 1;
     for (const id of r.groupIds.flat()) weight.set(id, Math.max(weight.get(id) ?? 0, w));
   }
-  const found = new Set(mentions(`${a.text}\n${x.technologies.join(", ")}`).map((m) => m.id));
+  const support = a.structured ? `${a.text}\n${structuredText(a.structured)}` : a.text; // structured technologies, mechanism and metrics are evidence too
+  const found = new Set(mentions(`${support}\n${x.technologies.join(", ")}`).map((m) => m.id));
   let concept = 0;
   for (const [id, w] of weight) {
     if (found.has(id) || satisfiers(id).some((s) => found.has(s.id))) concept += w;
   }
-  const words = tokens(a.text);
+  const words = tokens(support);
   let overlap = 0;
   for (const w of words) if (jobWords.has(w)) overlap++;
   const wordScore = Math.min(3, overlap * 0.5);
@@ -183,7 +189,8 @@ export function evidencePack(
       if (allowedAccIds && !allowedAccIds.has(a.id)) continue;
       const aa = `A${++ai}`;
       toId.set(aa, a.id); toAlias.set(a.id, aa);
-      lines.push(`  ${aa}: ${a.text}${a.verification === "needs_verification" ? " [verify]" : ""}${shown.has(a.id) ? " (shown)" : ""}`);
+      const facts = structuredPromptLine(a.structured);
+      lines.push(`  ${aa}: ${a.text}${a.verification === "needs_verification" ? " [verify]" : ""}${shown.has(a.id) ? " (shown)" : ""}${facts ? ` ${facts}` : ""}`);
     }
   }
   const claimed = evidence.skills.filter((s) => ["user_confirmed", "document_supported", "project_supported"].includes(s.verification)).map((s) => s.name);

@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import pg from "pg";
 import { DB_MODE, resetE2EDatabase } from "./db-reset";
@@ -18,7 +19,7 @@ const JOB_ID = "job-e2e-m14a-0001";
 const OWNER = "00000000-0000-0000-0000-000000000001";
 
 function runWorkerStep(opts: { level?: number; letterLevel?: number; fail?: boolean } = {}): { ran: boolean; calls: string[] } {
-  const out = execFileSync("npx", ["tsx", "e2e/m14a-worker-step.ts"], {
+  const out = execFileSync(process.execPath, [join(__dirname, "..", "node_modules", "tsx", "dist", "cli.mjs"), "e2e/m14a-worker-step.ts"], {
     encoding: "utf8",
     env: {
       ...process.env,

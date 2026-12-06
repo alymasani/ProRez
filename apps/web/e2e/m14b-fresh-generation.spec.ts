@@ -21,7 +21,7 @@ const OWNER = "00000000-0000-0000-0000-000000000001";
 let storeDir = "";
 
 function runWorkerStep(opts: { level?: number; fail?: boolean } = {}): { ran: boolean; calls: string[] } {
-  const out = execFileSync("npx", ["tsx", "e2e/m14a-worker-step.ts"], {
+  const out = execFileSync(process.execPath, [join(__dirname, "..", "node_modules", "tsx", "dist", "cli.mjs"), "e2e/m14a-worker-step.ts"], {
     encoding: "utf8",
     env: {
       ...process.env,

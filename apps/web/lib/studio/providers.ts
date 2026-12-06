@@ -268,24 +268,53 @@ export function providerFor(name: ProviderName, config: StudioAiConfig, deps: Pr
 // GPT-6 Luna via the Codex CLI
 // ---------------------------------------------------------------------------
 
-/** PROREZ_CODEX_BIN, a `codex` on PATH, or the newest binary bundled with the OpenAI VS Code extension. */
-export function resolveCodexBinary(env: Readonly<Record<string, string | undefined>> = process.env): string | null {
-  if (env.PROREZ_CODEX_BIN) return existsSync(env.PROREZ_CODEX_BIN) ? env.PROREZ_CODEX_BIN : null;
-  for (const dir of (env.PATH ?? "").split(path.delimiter).filter(Boolean)) {
+/** File-system and platform inputs of resolveCodexBinary, injectable so the Windows and POSIX layouts can be tested without either OS. */
+export interface CodexResolveDeps { platform: NodeJS.Platform; arch: string; exists: (p: string) => boolean; readdir: (p: string) => string[]; home: string }
+const realResolveDeps = (env: Readonly<Record<string, string | undefined>>): CodexResolveDeps => ({
+  platform: process.platform, arch: process.arch, exists: (p) => existsSync(/*turbopackIgnore: true*/ p), readdir: (p) => readdirSync(/*turbopackIgnore: true*/ p), home: env.HOME || env.USERPROFILE || homedir(),
+});
+
+/**
+ * PROREZ_CODEX_BIN, a `codex` on PATH, or the newest binary bundled with the OpenAI VS Code extension.
+ * On Windows a spawnable binary is a real .exe: the extensionless npm shim (and the .cmd/.ps1 launchers) cannot be spawned without a shell,
+ * so each PATH entry is searched for codex.exe and then for the native binary inside the npm package layout; the shim is never returned.
+ */
+export function resolveCodexBinary(env: Readonly<Record<string, string | undefined>> = process.env, deps: CodexResolveDeps = realResolveDeps(env)): string | null {
+  const win = deps.platform === "win32";
+  if (env.PROREZ_CODEX_BIN) return deps.exists(env.PROREZ_CODEX_BIN) ? env.PROREZ_CODEX_BIN : null;
+  const winArch = deps.arch === "arm64" ? "arm64" : "x64";
+  const triple = deps.arch === "arm64" ? "aarch64-pc-windows-msvc" : "x86_64-pc-windows-msvc";
+  for (const dir of (env.PATH ?? "").split(win ? ";" : path.delimiter).filter(Boolean)) {
+    if (win) {
+      const direct = path.join(dir, "codex.exe");
+      if (deps.exists(direct)) return direct;
+      const vendored = path.join(dir, "node_modules", "@openai", "codex", "node_modules", "@openai", `codex-win32-${winArch}`, "vendor", triple, "bin", "codex.exe");
+      if (deps.exists(vendored)) return vendored;
+      continue;
+    }
     const p = path.join(dir, "codex");
-    if (existsSync(p)) return p;
+    if (deps.exists(p)) return p;
   }
-  const arch = process.arch === "arm64" ? "aarch64" : "x86_64";
-  const os = process.platform === "darwin" ? "macos" : process.platform === "linux" ? "linux" : null;
+  const arch = deps.arch === "arm64" ? "aarch64" : "x86_64";
+  const os = deps.platform === "darwin" ? "macos" : deps.platform === "linux" ? "linux" : win ? "windows" : null;
   if (!os) return null;
-  for (const root of [".vscode", ".vscode-insiders", ".cursor"].map((d) => path.join(/*turbopackIgnore: true*/ env.HOME || homedir(), d, "extensions"))) {
+  const exe = win ? "codex.exe" : "codex";
+  for (const root of [".vscode", ".vscode-insiders", ".cursor"].map((d) => path.join(deps.home, d, "extensions"))) {
     let dirs: string[] = [];
-    try { dirs = readdirSync(/*turbopackIgnore: true*/ root).filter((d) => d.startsWith("openai.chatgpt-")); } catch { continue; }
-    const newest = dirs.sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).reverse()
-      .map((d) => path.join(/*turbopackIgnore: true*/ root, d, "bin", `${os}-${arch}`, "codex")).find((p) => existsSync(/*turbopackIgnore: true*/ p));
+    try { dirs = deps.readdir(root).filter((d) => d.startsWith("openai.chatgpt-")); } catch { continue; }
+    const newest = dirs.sort((x, y) => x.localeCompare(y, undefined, { numeric: true })).reverse()
+      .map((d) => path.join(root, d, "bin", `${os}-${arch}`, exe)).find((p) => deps.exists(p));
     if (newest) return newest;
   }
   return null;
+}
+
+/** The environment passed to the Codex child: nothing from the application's env. Windows additionally needs its profile and system variables. */
+export function codexChildEnv(source: Readonly<Record<string, string | undefined>>, platform: NodeJS.Platform, home: string): NodeJS.ProcessEnv {
+  const env: Record<string, string> = { PATH: "/usr/bin:/bin:/usr/sbin:/sbin", HOME: source.HOME ?? home, LANG: "en_US.UTF-8" };
+  if (platform === "win32") for (const k of ["SystemRoot", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "TEMP", "TMP"]) if (source[k]) env[k] = source[k]!;
+  if (source.CODEX_HOME) env.CODEX_HOME = source.CODEX_HOME;
+  return env as unknown as NodeJS.ProcessEnv;
 }
 
 /** Codex features that give the model tools; all are switched off for document generation. */
@@ -323,8 +352,7 @@ export type CodexRunner = (input: { bin: string; args: string[]; stdin: string; 
 
 export const runCodex: CodexRunner = ({ bin, args, stdin, cwd, outFile, timeoutMs, signal }) => new Promise((resolve) => {
   // Minimal environment: Codex needs HOME (its ChatGPT login lives in ~/.codex); nothing from the app's env (database URLs, keys) is passed.
-  const env = { PATH: "/usr/bin:/bin:/usr/sbin:/sbin", HOME: process.env.HOME ?? homedir(), LANG: "en_US.UTF-8" } as Record<string, string> as NodeJS.ProcessEnv;
-  if (process.env.CODEX_HOME) env.CODEX_HOME = process.env.CODEX_HOME;
+  const env = codexChildEnv(process.env, process.platform, homedir());
   const child = spawn(bin, args, { cwd, env, stdio: ["pipe", "pipe", "pipe"] });
   let stdout = "", stderr = "", aborted = false, timedOut = false;
   const kill = () => { if (!child.killed) child.kill("SIGTERM"); setTimeout(() => { if (child.exitCode === null) child.kill("SIGKILL"); }, 3000).unref(); };

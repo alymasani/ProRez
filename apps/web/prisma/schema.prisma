@@ -1434,6 +1434,10 @@ model AppUser {
   resumeArtifacts     ResumeArtifact[]
   coverLetters        CoverLetterArtifact[]
   documentChecks      DocumentCheck[]
+  repositories        Repository[]
+  contributions       Contribution[]
+  evidenceSources     EvidenceSource[]
+  evidenceEvents      EvidenceEvent[]
 
   @@map("app_users")
 }
@@ -1499,6 +1503,7 @@ model Skill {
   relationsTo   SkillRelationship[] @relation("RelTo")
   userSkills    UserSkill[]
   evidence      SkillEvidence[]
+  contributionSkills ContributionSkill[]
 
   @@index([category])
   @@map("skills")
@@ -1578,12 +1583,20 @@ model Experience {
   source       String    @default("manual")
   /// Provenance of imported records (e.g. "projects:<id>"); unique per user.
   sourceRef    String?   @map("source_ref")
+  /// M16 (additive, nullable): active · completed · paused · abandoned · planned.
+  status       String?
+  /// M16: team size/role context in the owner's words.
+  teamContext  String?   @map("team_context")
+  /// M16: the owner's personal responsibilities in this entry.
+  responsibilities String[] @default([])
   createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   user            AppUser                @relation(fields: [userId], references: [id], onDelete: Cascade, map: "experiences_user_fkey")
   evidence        SkillEvidence[]
   accomplishments ResumeAccomplishment[]
+  contributions   Contribution[]
+  repositories    Repository[]
 
   @@unique([userId, sourceRef], map: "experiences_owner_source_key")
   @@unique([id, userId], map: "experiences_id_owner_key")
@@ -2080,6 +2093,10 @@ model MasterResume {
   summary           String   @default("")
   awards            Json     @default("[]")
   letterPreferences Json     @default("{}") @map("letter_preferences")
+  /// M16: spoken/written languages [{ name, level }].
+  languages         Json     @default("[]")
+  /// M16: the owner's git author identities for attribution [{ kind: name|email|github, value, status: candidate|confirmed|rejected, source }]. Only "confirmed" entries count.
+  identities        Json     @default("[]")
   version           Int      @default(1)
   createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt         DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
@@ -2105,9 +2122,12 @@ model ResumeAccomplishment {
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  user       AppUser    @relation(fields: [userId], references: [id], onDelete: Cascade, map: "resume_accomplishments_user_fkey")
-  experience Experience @relation(fields: [experienceId, userId], references: [id, userId], onDelete: Cascade, map: "resume_accomplishments_experience_fkey")
+  user         AppUser       @relation(fields: [userId], references: [id], onDelete: Cascade, map: "resume_accomplishments_user_fkey")
+  experience   Experience    @relation(fields: [experienceId, userId], references: [id, userId], onDelete: Cascade, map: "resume_accomplishments_experience_fkey")
+  contribution Contribution?
 
+  /// M16: tenant-safe FK target for contributions.legacy_accomplishment_id.
+  @@unique([id, userId], map: "resume_accomplishments_id_owner_key")
   @@index([experienceId, position], map: "resume_accomplishments_experience_idx")
   @@index([userId], map: "resume_accomplishments_user_idx")
   @@map("resume_accomplishments")
@@ -2132,4 +2152,424 @@ model DocumentCheck {
 
   @@unique([artifactId, kind, provider, jobDescriptionHash, schemaVersion], map: "document_checks_inputs_key")
   @@map("document_checks")
+}
+
+// ---------------------------------------------------------------------------
+// Milestone 16: Master Profile and GitHub evidence (additive; design in docs/m16/02-evidence-architecture.md)
+//
+// Tenant safety: every child references its parent with a composite FK (parent_id, user_id) against a
+// UNIQUE (id, user_id) on the parent, so no row can point at another user's record.
+// Nullable composite relations are declared `NoAction` here only because Prisma cannot express
+// `ON DELETE SET NULL (column)`; the migration SQL sets that action by hand (see the migration header).
+// CHECK constraints, partial indexes, RLS and policies live in the migration SQL.
+// ---------------------------------------------------------------------------
+
+/// A GitHub repository the owner chose to connect. Three separate authorizations: access (the token
+/// connection), analysis (ai_authorization, per provider) and résumé disclosure (disclosure).
+model Repository {
+  id                 String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId             String    @map("user_id") @db.Uuid
+  /// Name of the credential connection (env PROREZ_GITHUB_<NAME>_TOKEN); never a secret.
+  connection         String    @default("default")
+  provider           String    @default("github")
+  /// GitHub's immutable numeric id (survives renames and transfers).
+  githubRepoId       BigInt    @map("github_repo_id")
+  owner              String
+  name               String
+  /// public · private · internal
+  visibility         String
+  isFork             Boolean   @default(false) @map("is_fork")
+  isArchived         Boolean   @default(false) @map("is_archived")
+  defaultBranch      String?   @map("default_branch")
+  selectedBranch     String?   @map("selected_branch")
+  experienceId       String?   @map("experience_id") @db.Uuid
+  /// linked · paused · excluded · disconnected
+  status             String    @default("linked")
+  /// ok · auth_failed · rate_limited · not_found · access_revoked · error
+  health             String    @default("ok")
+  healthDetail       String?   @map("health_detail")
+  /// Per-provider explicit opt-in for analysis: { "<provider>": { grantedAt, scope } }. {} = local deterministic analysis only.
+  aiAuthorization    Json      @default("{}") @map("ai_authorization")
+  /// Whether contributions from this repository may appear in résumés: undecided · allowed · denied.
+  disclosure         String    @default("undecided")
+  excludeGlobs       String[]  @default([]) @map("exclude_globs")
+  /// Per-repository budget caps { maxCalls?, maxCostUsd? }.
+  budget             Json      @default("{}")
+  /// Scheduled polling interval in minutes; null = scheduled sync disabled (default). Manual sync is always available.
+  syncIntervalMinutes Int?     @map("sync_interval_minutes")
+  /// Last time a sync was attempted (success or failure); drives scheduling back-off.
+  lastAttemptAt      DateTime? @map("last_attempt_at") @db.Timestamptz(3)
+  /// Owner-defined subsystem mapping { "<name>": ["glob", ...] }. Never read from repository content.
+  subsystemMap       Json      @default("{}") @map("subsystem_map")
+  /// Last commit whose snapshot was COMPLETE. Never advanced by a partial or failed analysis.
+  lastSyncedSha      String?   @map("last_synced_sha")
+  lastSyncedAt       DateTime? @map("last_synced_at") @db.Timestamptz(3)
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user         AppUser               @relation(fields: [userId], references: [id], onDelete: Cascade, map: "repositories_user_fkey")
+  experience   Experience?           @relation(fields: [experienceId, userId], references: [id, userId], onDelete: NoAction, map: "repositories_experience_fkey")
+  snapshots    RepositorySnapshot[]
+  subsystems   RepositorySubsystem[]
+  syncJobs     RepositorySyncJob[]
+  analyses     RepositoryAnalysis[]
+  sources      EvidenceSource[]
+  contributions Contribution[]
+
+  @@unique([id, userId], map: "repositories_id_owner_key")
+  @@unique([userId, githubRepoId], map: "repositories_owner_github_key")
+  @@index([userId, status])
+  @@map("repositories")
+}
+
+/// Deterministic inventory of one analyzed commit (no AI). Latest few per repository are kept.
+model RepositorySnapshot {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId          String   @map("user_id") @db.Uuid
+  repositoryId    String   @map("repository_id") @db.Uuid
+  commitSha       String   @map("commit_sha")
+  branch          String
+  treeHash        String   @map("tree_hash")
+  /// complete · partial (budget/size/tree truncation; never advances last_synced_sha)
+  status          String   @default("complete")
+  /// Human-readable analysis limitations (truncation, unsupported languages, budgets).
+  limitations     Json     @default("[]")
+  stats           Json     @default("{}")
+  /// Structured deterministic index (files, symbols, observations, dependency edges) used by M16F source selection.
+  index           Json     @default("{}")
+  inventory       Json
+  manifests       Json     @default("{}")
+  pipelineVersion Int      @map("pipeline_version")
+  analyzedAt      DateTime @default(now()) @map("analyzed_at") @db.Timestamptz(3)
+
+  repository Repository @relation(fields: [repositoryId, userId], references: [id, userId], onDelete: Cascade, map: "repository_snapshots_repository_fkey")
+
+  @@unique([repositoryId, commitSha, pipelineVersion], map: "repository_snapshots_commit_key")
+  @@map("repository_snapshots")
+}
+
+/// A coherent group of paths. analysis is reused while content_hash is unchanged (incremental re-analysis).
+model RepositorySubsystem {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId        String   @map("user_id") @db.Uuid
+  repositoryId  String   @map("repository_id") @db.Uuid
+  name          String
+  paths         String[]
+  contentHash   String   @map("content_hash")
+  deterministic Json     @default("{}")
+  analysis      Json?
+  analysisKey   String?  @map("analysis_key")
+  /// current · stale · removed
+  state         String   @default("current")
+  firstSeenSha  String   @map("first_seen_sha")
+  lastSeenSha   String   @map("last_seen_sha")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  repository    Repository     @relation(fields: [repositoryId, userId], references: [id, userId], onDelete: Cascade, map: "repository_subsystems_repository_fkey")
+  contributions Contribution[]
+
+  @@unique([id, userId], map: "repository_subsystems_id_owner_key")
+  @@unique([repositoryId, name], map: "repository_subsystems_name_key")
+  @@index([repositoryId, state])
+  @@map("repository_subsystems")
+}
+
+/// Leased queue for repository work (own table: workflow_runs requires an application and a fixed task list).
+model RepositorySyncJob {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId          String    @map("user_id") @db.Uuid
+  repositoryId    String    @map("repository_id") @db.Uuid
+  /// index · analyze · sync
+  kind            String
+  /// manual · scheduled (manual is claimed first)
+  trigger         String    @default("manual")
+  branch          String?
+  /// Do not claim before this time (rate-limit and retry back-off).
+  runAfter        DateTime? @map("run_after") @db.Timestamptz(3)
+  /// { phase, done, total } for the UI.
+  progress        Json      @default("{}")
+  /// kind=analyze: { snapshotCommit, provider, model, budget { maxCalls, maxInputTokens, maxOutputTokens, maxCostUsd }, subsystems? }. Explicit per request; absent budget = job refused.
+  params          Json      @default("{}")
+  /// queued · running · succeeded · failed · cancelled
+  status          String    @default("queued")
+  fromSha         String?   @map("from_sha")
+  toSha           String?   @map("to_sha")
+  /// kind + target commit + pipeline version: a repeat request for the same work is a no-op.
+  idempotencyKey  String    @map("idempotency_key")
+  attempts        Int       @default(0)
+  leaseOwner      String?   @map("lease_owner")
+  leaseExpiresAt  DateTime? @map("lease_expires_at") @db.Timestamptz(3)
+  cancelRequested Boolean   @default(false) @map("cancel_requested")
+  /// { calls, inputTokens, outputTokens, latencyMs, costUsd }
+  usage           Json      @default("{}")
+  error           String?
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  startedAt       DateTime? @map("started_at") @db.Timestamptz(3)
+  finishedAt      DateTime? @map("finished_at") @db.Timestamptz(3)
+  updatedAt       DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  repository Repository @relation(fields: [repositoryId, userId], references: [id, userId], onDelete: Cascade, map: "repository_sync_jobs_repository_fkey")
+
+  @@unique([repositoryId, idempotencyKey], map: "repository_sync_jobs_idempotency_key")
+  @@map("repository_sync_jobs")
+}
+
+/// Cache and result of one semantic (AI) analysis unit. Separate from deterministic snapshots: a complete index is not a semantic analysis.
+/// cache_key covers source content, prompt/schema versions, provider and model, so changed content never reuses an entry.
+model RepositoryAnalysis {
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId           String    @map("user_id") @db.Uuid
+  repositoryId     String    @map("repository_id") @db.Uuid
+  commitSha        String    @map("commit_sha")
+  /// repository · subsystem
+  level            String
+  subsystem        String?
+  cacheKey         String    @map("cache_key")
+  provider         String
+  model            String
+  promptVersion    Int       @map("prompt_version")
+  schemaVersion    Int       @map("schema_version")
+  /// valid · invalidated (consent revoked, repository excluded, owner request)
+  status           String    @default("valid")
+  /// Validated extraction: understanding, proposals, rejections. Never raw source text.
+  result           Json
+  usage            Json      @default("{}")
+  invalidatedReason String?  @map("invalidated_reason")
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  invalidatedAt    DateTime? @map("invalidated_at") @db.Timestamptz(3)
+
+  repository Repository @relation(fields: [repositoryId, userId], references: [id, userId], onDelete: Cascade, map: "repository_analyses_repository_fkey")
+
+  @@unique([userId, repositoryId, cacheKey], map: "repository_analyses_key")
+  @@index([repositoryId, level, subsystem, status], map: "repository_analyses_lookup_idx")
+  @@map("repository_analyses")
+}
+
+/// Append-only provenance. source_key = sha256 of the normalised locator, so repeats are idempotent.
+model EvidenceSource {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId       String   @map("user_id") @db.Uuid
+  /// resume · owner_statement · repo · commit · pull_request · file · doc · test_result · benchmark · upload
+  kind         String
+  repositoryId String?  @map("repository_id") @db.Uuid
+  /// Immutable 40-hex commit for repository sources (never only a branch name).
+  commitSha    String?  @map("commit_sha")
+  path         String?
+  lineStart    Int?     @map("line_start")
+  lineEnd      Int?     @map("line_end")
+  symbol       String?
+  contentHash  String   @map("content_hash")
+  locator      Json     @default("{}")
+  /// owner_entered · owner_confirmed · deterministic · ai_extracted
+  trust        String
+  sourceKey    String   @map("source_key")
+  capturedAt   DateTime @default(now()) @map("captured_at") @db.Timestamptz(3)
+
+  user       AppUser      @relation(fields: [userId], references: [id], onDelete: Cascade, map: "evidence_sources_user_fkey")
+  repository Repository?  @relation(fields: [repositoryId, userId], references: [id, userId], onDelete: NoAction, map: "evidence_sources_repository_fkey")
+  claims     ClaimSource[]
+
+  @@unique([id, userId], map: "evidence_sources_id_owner_key")
+  @@unique([userId, sourceKey], map: "evidence_sources_key")
+  @@map("evidence_sources")
+}
+
+/// One distinct engineering accomplishment. Legacy résumé bullets map 1:1 (legacy_accomplishment_id).
+model Contribution {
+  id                       String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId                   String   @map("user_id") @db.Uuid
+  experienceId             String   @map("experience_id") @db.Uuid
+  repositoryId             String?  @map("repository_id") @db.Uuid
+  subsystemId              String?  @map("subsystem_id") @db.Uuid
+  legacyAccomplishmentId   String?  @unique(map: "contributions_legacy_key") @map("legacy_accomplishment_id") @db.Uuid
+  title                    String
+  /// Validated optional detail: problem, action, implementation, mechanism, decisions[], outcome, validation, limitations[].
+  detail                   Json     @default("{}")
+  /// implemented · tested · experimental · planned · abandoned · unknown
+  implementationStatus     String   @default("unknown") @map("implementation_status")
+  /// owner_confirmed · authored · reviewed_maintained · team · repo_capability · unverified_inferred
+  ownership                String   @default("unverified_inferred")
+  /// How ownership was established (deterministic evidence summary or the owner's note).
+  ownershipBasis           String?  @map("ownership_basis")
+  /// What the owner actually did; decides which verbs a bullet may use:
+  /// led · implemented · designed · integrated · tested · audited · reviewed · maintained · collaborated · unknown
+  involvement              String   @default("unknown")
+  /// public · confidential · redacted
+  disclosure               String   @default("public")
+  /// extracted · needs_review · approved · rejected · superseded · stale
+  state                    String   @default("needs_review")
+  /// owner_entered · owner_imported · github_deterministic · ai_extracted
+  origin                   String
+  /// The owner-approved sentence used for résumé generation, when the owner has approved one.
+  canonicalText            String?  @map("canonical_text")
+  /// The owner (or a legacy backfill) added structured detail; makes a legacy-linked contribution enrich evidence.
+  enriched                 Boolean  @default(false)
+  /// Stable key of an AI proposal (repository + subsystem + content-derived id): materialising it twice never duplicates.
+  proposalKey              String?  @map("proposal_key")
+  /// current · changed · removed: whether the pinned sources still match the repository head. Approved evidence stays valid historically.
+  sourceStatus             String   @default("current") @map("source_status")
+  /// Set when the owner edits, confirms or corrects; later AI output can never overwrite an owner-edited contribution.
+  ownerEditedAt            DateTime? @map("owner_edited_at") @db.Timestamptz(3)
+  version                  Int      @default(1)
+  createdAt                DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt                DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user       AppUser              @relation(fields: [userId], references: [id], onDelete: Cascade, map: "contributions_user_fkey")
+  experience Experience           @relation(fields: [experienceId, userId], references: [id, userId], onDelete: Cascade, map: "contributions_experience_fkey")
+  repository Repository?          @relation(fields: [repositoryId, userId], references: [id, userId], onDelete: NoAction, map: "contributions_repository_fkey")
+  subsystem  RepositorySubsystem? @relation(fields: [subsystemId, userId], references: [id, userId], onDelete: NoAction, map: "contributions_subsystem_fkey")
+  legacy     ResumeAccomplishment? @relation(fields: [legacyAccomplishmentId, userId], references: [id, userId], onDelete: Cascade, map: "contributions_legacy_fkey")
+  claims     EvidenceClaim[]
+  skills     ContributionSkill[]
+  competencies ContributionCompetency[]
+
+  @@unique([id, userId], map: "contributions_id_owner_key")
+  @@unique([legacyAccomplishmentId, userId], map: "contributions_legacy_owner_key")
+  @@index([userId, experienceId, state])
+  @@map("contributions")
+}
+
+/// An individually traceable claim. Extraction confidence is stored but never used for eligibility.
+model EvidenceClaim {
+  id                   String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId               String   @map("user_id") @db.Uuid
+  contributionId       String   @map("contribution_id") @db.Uuid
+  /// action · mechanism · technology · outcome · validation · ownership · status · context
+  claimType            String   @map("claim_type")
+  statement            String
+  statementHash        String   @map("statement_hash")
+  structured           Json     @default("{}")
+  /// extracted · needs_review · approved · rejected · superseded · stale
+  verification         String   @default("needs_review")
+  /// owner · owner_legacy (owner-entered before M16, not independently verified) · deterministic
+  verifiedBy           String?  @map("verified_by")
+  extractionConfidence Float?   @map("extraction_confidence")
+  limitations          String[] @default([])
+  supersedesId         String?  @map("supersedes_id") @db.Uuid
+  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  contribution Contribution     @relation(fields: [contributionId, userId], references: [id, userId], onDelete: Cascade, map: "evidence_claims_contribution_fkey")
+  metrics      EvidenceMetric[]
+  sources      ClaimSource[]
+
+  @@unique([id, userId], map: "evidence_claims_id_owner_key")
+  @@unique([contributionId, statementHash], map: "evidence_claims_statement_key")
+  @@index([contributionId, verification])
+  @@map("evidence_claims")
+}
+
+/// Measured results stored independently of wording. Ranges and approximations are preserved, never collapsed.
+model EvidenceMetric {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId       String   @map("user_id") @db.Uuid
+  claimId      String   @map("claim_id") @db.Uuid
+  name         String
+  unit         String   @default("")
+  baselineLow  Float?   @map("baseline_low")
+  baselineHigh Float?   @map("baseline_high")
+  resultLow    Float?   @map("result_low")
+  resultHigh   Float?   @map("result_high")
+  /// exact · approx · at_least · at_most · range
+  qualifier    String   @default("exact")
+  /// The metric exactly as the owner or source wrote it, e.g. "~2-3 GB to 600 MB".
+  originalText String   @map("original_text")
+  context      String?
+  methodology  String?
+  /// Computed values (e.g. a percentage); flagged derived and never a substitute for originalText.
+  derived      Json?
+  /// personal · team · unknown
+  attribution  String   @default("unknown")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  claim EvidenceClaim @relation(fields: [claimId, userId], references: [id, userId], onDelete: Cascade, map: "evidence_metrics_claim_fkey")
+
+  @@index([claimId])
+  @@map("evidence_metrics")
+}
+
+model ClaimSource {
+  userId   String @map("user_id") @db.Uuid
+  claimId  String @map("claim_id") @db.Uuid
+  sourceId String @map("source_id") @db.Uuid
+  /// supports · contradicts · context
+  role     String @default("supports")
+
+  claim  EvidenceClaim  @relation(fields: [claimId, userId], references: [id, userId], onDelete: Cascade, map: "claim_sources_claim_fkey")
+  source EvidenceSource @relation(fields: [sourceId, userId], references: [id, userId], onDelete: Cascade, map: "claim_sources_source_fkey")
+
+  @@id([claimId, sourceId, role])
+  @@index([sourceId])
+  @@map("claim_sources")
+}
+
+/// Which technology a specific contribution used (experience-specific attribution). Presence in a repository alone never creates a row.
+model ContributionSkill {
+  userId         String @map("user_id") @db.Uuid
+  contributionId String @map("contribution_id") @db.Uuid
+  skillId        String @map("skill_id")
+  /// language · framework · library · tool · hardware · platform · protocol
+  role           String @default("tool")
+  /// direct · exposure
+  level          String @default("direct")
+
+  contribution Contribution @relation(fields: [contributionId, userId], references: [id, userId], onDelete: Cascade, map: "contribution_skills_contribution_fkey")
+  skill        Skill        @relation(fields: [skillId], references: [id], onDelete: Restrict, map: "contribution_skills_skill_fkey")
+
+  @@id([contributionId, skillId])
+  @@index([skillId])
+  @@map("contribution_skills")
+}
+
+/// Engineering capabilities (global catalogue, seeded by the migration; mirrors lib/profile/competencies.ts).
+model Competency {
+  id          String  @id
+  name        String
+  category    String
+  description String  @default("")
+  parentId    String? @map("parent_id")
+
+  parent       Competency?              @relation("CompetencyParent", fields: [parentId], references: [id], onDelete: SetNull, map: "competencies_parent_fkey")
+  children     Competency[]             @relation("CompetencyParent")
+  contributions ContributionCompetency[]
+
+  @@map("competencies")
+}
+
+model ContributionCompetency {
+  userId         String  @map("user_id") @db.Uuid
+  contributionId String  @map("contribution_id") @db.Uuid
+  competencyId   String  @map("competency_id")
+  /// direct · transferable · exposure · inferred
+  level          String  @default("inferred")
+  claimId        String? @map("claim_id") @db.Uuid
+
+  contribution Contribution @relation(fields: [contributionId, userId], references: [id, userId], onDelete: Cascade, map: "contribution_competencies_contribution_fkey")
+  competency   Competency   @relation(fields: [competencyId], references: [id], onDelete: Restrict, map: "contribution_competencies_competency_fkey")
+
+  @@id([contributionId, competencyId])
+  @@index([competencyId])
+  @@map("contribution_competencies")
+}
+
+/// Append-only history of evidence changes (who, what, when). Domain-specific, so not merged with other event tables.
+model EvidenceEvent {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  /// contribution · claim · repository · identity
+  entityType String  @map("entity_type")
+  entityId  String   @map("entity_id")
+  action    String
+  fromState String?  @map("from_state")
+  toState   String?  @map("to_state")
+  /// owner · system · ai
+  actor     String
+  diff      Json?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user AppUser @relation(fields: [userId], references: [id], onDelete: Cascade, map: "evidence_events_user_fkey")
+
+  @@index([userId, entityType, entityId, createdAt], map: "evidence_events_entity_idx")
+  @@map("evidence_events")
 }

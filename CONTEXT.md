@@ -2,7 +2,7 @@
 
 Read this first; keep it ~5 KB, current state only. History: `apps/web/docs/HISTORY.md`. Resume Intelligence contracts: `apps/web/docs/RESUME_INTELLIGENCE.md`. Design system: `DESIGN.md`. Update this file when status, commands, env, architecture or rules change.
 
-Last updated: 2026-12-05. `main` has Resume Intelligence 2.0, M12–M13 and **M14A/M14B (committed `4ec462b`, `c4f2455`)**. **M15 Resume Composition Intelligence (`lib/composition/`) is in the working tree, uncommitted, behind `PROREZ_INTEL_COMPOSER` (default `m14` = unchanged behaviour).** Restart `worker:cloud` (one worker) to pick it up.
+Last updated: 2026-12-05. `main` has Resume Intelligence 2.0, M12–M13 and **M14A/M14B (committed `4ec462b`, `c4f2455`)**. **M15 Resume Composition Intelligence (`lib/composition/`) is committed (`478cb6a`) behind `PROREZ_INTEL_COMPOSER` (default `m14` = unchanged behaviour).** Restart `worker:cloud` (one worker) to pick it up. **M16 (Master Profile and GitHub Evidence) in progress, uncommitted. Infrastructure verification run 2026-12-05: the M16C migration (14 tables) is EXECUTED and VERIFIED on a disposable local PostgreSQL 19 on 5433 (runbook in `docs/m16/DB_TEST_SETUP.md`). M16H pilot preparation (same day) added the owner subsystem map (explicit globs, per-repository, regroups an existing snapshot), explicit subsystem selection for analysis, per-file transmission caps, a real browser + DB e2e of the whole repository/evidence workflow (fake GitHub reader and scripted model only), and a labelled pilot gold set. Current results: unit 994, `npm run test:db` 29 files / 277 passed / 5 skipped / 0 failed, e2e fixtures 124 passed, e2e DB 155 passed (incl. `e2e/m16-master-profile.spec.ts`), tsc and eslint clean; the build ran inside the DB e2e. Live read-only GitHub and deterministic indexing of `alymasani/ProRez` are VERIFIED. Production role probe (`scripts/db/prod-role-probe.cjs`, verified TLS only) is NOT run: needs the Supabase CA file. Flags unchanged (`PROREZ_INTEL_EVIDENCE=legacy`, composer `m14`); no commit, push, production migration, repository write or AI call. **The live pilot (amended: existing `codex` provider with `gpt-6.2-sol`, Medium effort, ChatGPT-plan billing, 2 subsystems, 3 planned calls, 6 attempts, 80,000 input / 30,000 output+reasoning tokens, isolated local DB `prorez_pilot`) has PASSED preflight (`scripts/m16-pilot-preflight.ts`, 25/25, no model call) but is NOT run: it awaits the owner's go (`docs/m16/PILOT.md`). On Windows set `PROREZ_CODEX_BIN` to the native `codex.exe`: the PATH shim is not spawnable.** Do not start M16I/M16J before that. Start at `apps/web/docs/m16/HANDOFF.md`.**
 
 ## Roadmap (owner priorities)
 1. Reliable résumé and cover-letter generation, editing and critique (M12 + M13 done; awaiting owner review, human blind comparison and the deferred Luna/Sol benchmark).
@@ -29,7 +29,7 @@ Personal career platform for one owner: discovers Canadian entry-level software 
 
 ## Commands (from `apps/web`)
 - Run: `npm run web:cloud` + `npm run worker:cloud` (one worker; restart after studio/worker/intelligence changes). Never `dev:all` for real work (local DB is rollback-only).
-- Checks: `npm run lint`, `npx tsc --noEmit`, `npm test`, `npm run test:db`, `npm run test:e2e` (`:db`, `:render`), `npm run build`. DB suites one at a time.
+- Checks: `npm run lint`, `npx tsc --noEmit`, `npm test`, `npm run test:db`, `npm run test:e2e` (`:db`, `:render`), `npm run build`. DB suites one at a time. Local DB runs need `TEST_DATABASE_URL`/`E2E_DATABASE_URL` pointing at the 5433 instance. Offline pilot preview: `node node_modules/tsx/dist/cli.mjs scripts/m16-pilot-preview.ts <rev> <map.json> <subsystems>`.
 - Benchmarks (synthetic only): M15 `npx tsx scripts/intel-benchmark-m15.mts [--holdout]` (0 calls, ~15 min), M15 live pilot `npx tsx --env-file-if-exists=.env.worker.local scripts/intel-live-m15.mts [--budget 20]`; `npx tsx scripts/intel-benchmark-m13.mts` (0 calls); live smoke `npx tsx scripts/intel-smoke-m13.mts [--budget 8]`; M12 live benchmark `scripts/intel-benchmark-m12.mts` (+ `-report.mts`).
 - `npm run gemini:smoke`, `npm run board-audit`, `npm run discovery -- run|status|import`, `npm run -s db:maintenance -- …` (`docs/SUPABASE_SETUP.md`).
 
@@ -57,3 +57,9 @@ Personal career platform for one owner: discovers Canadian entry-level software 
 - Don't commit or push unless asked. Don't reset or delete data; destructive or production steps need explicit approval.
 - Don't edit the root `README.md`; don't disturb running dev processes. Codex may edit this repo concurrently.
 - Report results truthfully; claim only tests/live steps that ran. Live AI tests use synthetic data only.
+
+- M16 pilot run complete 2026-12-06 (Sol Medium via Codex, 3 calls, 6 proposals pending approval). Results: apps/web/docs/m16/HANDOFF.md.
+
+- M16I complete 2026-12-06 (structured evidence integrated into retrieval/ATS/Studio provenance). See apps/web/docs/m16/M16I_INTEGRATION.md and HANDOFF.md.
+
+- M16J0 offline verification and M16J1 single-job benchmark plan prepared 2026-12-06 (0 model calls, nothing approved, nothing committed). 7 primary attempts planned (ceiling 10), plan hash and owner actions in `apps/web/docs/m16/m16j/M16J1_PLAN.md` and `M16J0_REPORT.md`; no real posting available locally. Commands: `scripts/m16j0-verify.ts`, `scripts/m16j-benchmark.ts plan|rehearse|run` (`run` refuses without approval). Details: `apps/web/docs/m16/HANDOFF.md`.

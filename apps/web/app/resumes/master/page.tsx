@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { ArrowLeft } from "lucide-react";
 import { ActionForm } from "@/components/action-form";
+import { MasterNav } from "@/components/master-nav";
 import { PageHeader } from "@/components/page-header";
 import { TableSkeleton } from "@/components/page-skeletons";
 import { PreviewNotice } from "@/components/states";
@@ -28,6 +29,7 @@ export default function MasterResumePage() {
     <div className="min-w-0 space-y-6">
       <Button asChild variant="ghost" size="sm" className="-ml-2"><Link href="/resumes"><ArrowLeft /> Resume library</Link></Button>
       <PageHeader title="Master résumé" description="The factual source for every tailored résumé and cover letter. Tailoring can select, order and reword these records; it never adds new facts." />
+      <MasterNav active="records" />
       <Suspense fallback={<TableSkeleton label="Loading master résumé…" rows={6} />}><Content /></Suspense>
     </div>
   );

@@ -15,7 +15,7 @@ const boardRows = (page: Page) => page.getByRole("table", { name: "Registered bo
  */
 const appRoot = path.resolve(__dirname, "..");
 function discovery(...args: string[]) {
-  return execFileSync(path.join(appRoot, "node_modules", ".bin", process.platform === "win32" ? "tsx.cmd" : "tsx"), ["scripts/discovery.ts", ...args], {
+  return execFileSync(process.execPath, [path.join(appRoot, "node_modules", "tsx", "dist", "cli.mjs"), "scripts/discovery.ts", ...args], {
     cwd: appRoot,
     env: {
       ...process.env,

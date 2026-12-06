@@ -24,6 +24,8 @@ import { startProjectWorker } from "../lib/projects/runner";
 import { startStudioWorker } from "../lib/studio/worker";
 import { currentBuildId, INTEL_REVIEW_CONTRACT, STUDIO_TASK_PROTOCOL } from "../lib/studio/protocol";
 import { createSafeSiteFetcher } from "../lib/discovery/net";
+import { startRepositorySyncWorker } from "../lib/repo-index/worker";
+import { startRepositoryAnalysisWorker } from "../lib/repo-ai/worker";
 
 async function main() {
   if (process.env.PROREZ_WRITE_FREEZE === "true") throw new Error("The worker is paused for database cutover.");
@@ -63,6 +65,9 @@ async function main() {
   const projects = process.env.PROREZ_PROJECT_BUILDER_ENABLED === "false" ? null : startProjectWorker(prisma, owner, consoleLogger);
   // Milestone 6 Application Studio lane: user-initiated tailoring, cover letters, alignment, PDF/DOCX export.
   const studio = process.env.PROREZ_STUDIO_ENABLED === "false" ? null : startStudioWorker(prisma, owner, consoleLogger);
+  // M16E repository sync lane: opt-in (PROREZ_REPO_SYNC_ENABLED=true); scheduled polling needs PROREZ_REPO_SYNC_SCHEDULE=on.
+  const repoSync = startRepositorySyncWorker(prisma, owner, consoleLogger);
+  const repoAi = startRepositoryAnalysisWorker(prisma, owner, consoleLogger);
   const startedAt = new Date().toISOString();
   consoleLogger("worker_ready", { owner, pid: process.pid, protocol: STUDIO_TASK_PROTOCOL, buildId: currentBuildId(), reviewContract: INTEL_REVIEW_CONTRACT, composer: composerFromEnv(), startedAt });
   const heartbeat = setInterval(() => {
@@ -75,7 +80,7 @@ async function main() {
     if (signals > 1) process.exit(1); // second Ctrl+C: leave now; leases expire on their own
     clearInterval(heartbeat);
     consoleLogger("signal", { signal, owner, pid: process.pid });
-    void Promise.all([worker.stop(), career.stop(), projects?.stop(), studio?.stop()]).finally(() => prisma.$disconnect().finally(() => process.exit(0)));
+    void Promise.all([worker.stop(), career.stop(), projects?.stop(), studio?.stop(), repoSync?.stop(), repoAi?.stop()]).finally(() => prisma.$disconnect().finally(() => process.exit(0)));
   };
   process.on("SIGINT", () => shutdown("SIGINT"));
   process.on("SIGTERM", () => shutdown("SIGTERM"));

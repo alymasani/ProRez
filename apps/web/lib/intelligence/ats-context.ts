@@ -28,6 +28,7 @@ import { resumeText, type ResumeContent } from "../studio/content";
 import type { Evidence } from "../studio/master";
 import type { JobContext } from "../studio/proposals";
 import type { StudioProvider, Usage } from "../studio/providers";
+import { structuredText } from "../profile/types";
 import { atsCompatibility, type AtsCompatibilityReport, type AtsFinding, type AtsInput, type CategoryScore, type QualificationAssessment, type QualificationStatus } from "./ats-engine";
 import { providerTag } from "./cache";
 import { ATS_CATEGORIES, ATS_CONTEXT_RUBRIC, INTEL_SCHEMA_VERSION, PROMPT_VERSIONS, type AtsCategory, type ModelChoice } from "./config";
@@ -137,7 +138,7 @@ function resolveRef(alias: string, toId: Map<string, string>, evidence: Evidence
   for (const x of evidence.experiences) {
     if (x.id === id) return { type: "experience", id, label: x.role || x.title, text: [x.role, x.title, x.organization, x.description, x.technologies.join(", "), ...x.accomplishments.filter((y) => !y.archived).map((y) => y.text)].join(" ") };
     const acc = x.accomplishments.find((y) => y.id === id);
-    if (acc) return { type: "accomplishment", id, label: `${acc.text.slice(0, 90)} (${x.role || x.title})`, text: `${acc.text} ${x.technologies.join(", ")}` };
+    if (acc) return { type: "accomplishment", id, label: `${acc.text.slice(0, 90)} (${x.role || x.title})`, text: `${acc.text} ${x.technologies.join(", ")}${acc.structured ? ` ${structuredText(acc.structured)}` : ""}` };
   }
   return null;
 }

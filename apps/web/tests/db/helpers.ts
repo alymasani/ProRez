@@ -13,7 +13,7 @@ export function createTestPrisma(): PrismaClient {
 export async function truncateAll(prisma: PrismaClient): Promise<void> {
   const rows = await prisma.$queryRaw<{ tablename: string }[]>`
     SELECT tablename FROM pg_tables
-    WHERE schemaname = 'public' AND tablename NOT IN ('_prisma_migrations', 'job_sources')`;
+    WHERE schemaname = 'public' AND tablename NOT IN ('_prisma_migrations', 'job_sources', 'competencies')`;
   if (rows.length === 0) return;
   const tables = rows.map((r) => `"public"."${r.tablename}"`).join(", ");
   await prisma.$executeRawUnsafe(`TRUNCATE TABLE ${tables} RESTART IDENTITY CASCADE`);

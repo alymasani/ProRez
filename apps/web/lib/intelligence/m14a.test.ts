@@ -451,7 +451,7 @@ describe("M14A LIVE-08: honest model attribution, Codex routing, env overrides, 
   });
 
   it("passes exact configured model and reasoning effort to Codex CLI and distinguishes requested vs served model", async () => {
-    const cfg = studioAiConfigFromEnv({ PROREZ_CODEX_BIN: "/bin/sh" });
+    const cfg = studioAiConfigFromEnv({ PROREZ_CODEX_BIN: process.execPath });
     const proArgs = codexArgs({ codexModel: "gpt-6.2-sol", codexEffort: "medium" }, "/w", "/s.json", "/o.json");
     expect(proArgs).toEqual(expect.arrayContaining(["-m", "gpt-6.2-sol", "-c", `model_reasoning_effort="medium"`]));
     const deepArgs = codexArgs({ codexModel: "gpt-6.2-sol", codexEffort: "high" }, "/w", "/s.json", "/o.json");

@@ -14,7 +14,7 @@ import { baseResume } from "./master";
 import { sampleEvidence } from "./test-fixtures";
 
 const schema = z.object({ text: z.string().max(20) });
-const config = (env: Record<string, string> = {}) => studioAiConfigFromEnv({ PROREZ_CODEX_BIN: "/bin/sh", ...env });
+const config = (env: Record<string, string> = {}) => studioAiConfigFromEnv({ PROREZ_CODEX_BIN: process.execPath, ...env });
 
 describe("GPT-6 Luna via Codex", () => {
   it("defaults to gpt-6-luna and reports a missing CLI instead of falling back", () => {

@@ -47,7 +47,8 @@ async function rebuildSchema(url: URL) {
     await client.end();
   }
   const prisma = path.join(__dirname, "..", "node_modules", ".bin", process.platform === "win32" ? "prisma.cmd" : "prisma");
-  execFileSync(prisma, ["migrate", "deploy"], {
+  execFileSync(process.platform === "win32" ? `"${prisma}"` : prisma, ["migrate", "deploy"], {
+    shell: process.platform === "win32", // Node refuses to spawn .cmd shims without a shell on Windows (EINVAL)
     cwd: path.join(__dirname, ".."),
     stdio: "ignore",
     env: { ...process.env, DATABASE_URL: url.toString(), DIRECT_URL: "" },
@@ -59,7 +60,7 @@ async function resetData(url: URL) {
   try {
     const rows = await prisma.$queryRaw<{ tablename: string }[]>`
       SELECT tablename FROM pg_tables
-      WHERE schemaname = 'public' AND tablename NOT IN ('_prisma_migrations', 'job_sources')`;
+      WHERE schemaname = 'public' AND tablename NOT IN ('_prisma_migrations', 'job_sources', 'competencies')`;
     await prisma.$executeRawUnsafe(`TRUNCATE TABLE ${rows.map((r) => `"public"."${r.tablename}"`).join(", ")} RESTART IDENTITY CASCADE`);
     await seedDemoData(prisma);
     await prisma.appUser.upsert({

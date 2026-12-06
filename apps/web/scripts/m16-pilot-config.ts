@@ -1,0 +1,2 @@
+/** The ONLY configuration the owner has approved for the live M16 pilot. Changing it requires a new owner approval. */
+export const APPROVED = { commit: "478cb6ab2f0b405f7ab3fbdb356d6a590ee06cd6", provider: "codex", model: "gpt-6.2-sol", effort: "medium", subsystems: ["ai-provider-infrastructure", "composition-optimization"], maxCalls: 6, maxInputTokens: 80_000, maxOutputTokens: 30_000, plannedCalls: 3 } as const;

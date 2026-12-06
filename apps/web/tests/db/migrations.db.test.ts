@@ -37,17 +37,27 @@ describe("migrations", () => {
     expect(prismaCli(["migrate", "deploy"])).toMatch(/No pending migrations to apply/);
   });
 
-  it("produces exactly the schema in schema.prisma (no drift)", () => {
-    // --exit-code: 0 = no difference, 2 = difference (execFileSync throws on non-zero).
-    const out = prismaCli([
-      "migrate",
-      "diff",
-      "--from-config-datasource",
-      "--to-schema",
-      "prisma/schema.prisma",
-      "--exit-code",
-    ]);
-    expect(out).toMatch(/No difference detected/);
+  it("produces exactly the schema in schema.prisma (no drift) apart from the four M16 column-list SET NULL foreign keys", () => {
+    // Prisma cannot express `ON DELETE SET NULL (column)` (PostgreSQL 15+), so the M16 migration hand-writes four composite
+    // foreign keys that schema.prisma models as NoAction. Any OTHER difference is real drift.
+    const known = new Set(["contributions_repository_fkey", "contributions_subsystem_fkey", "evidence_sources_repository_fkey", "repositories_experience_fkey"]);
+    const script = prismaCli(["migrate", "diff", "--from-config-datasource", "--to-schema", "prisma/schema.prisma", "--script"]);
+    const statements = script
+      .split(/\r?\n/)
+      .filter((l) => l.trim() && !l.startsWith("--") && !l.startsWith("Loaded Prisma config"))
+      .filter((l) => {
+        const m = /CONSTRAINT "([^"]+)"/.exec(l);
+        return !(m && known.has(m[1]));
+      });
+    expect(statements).toEqual([]);
+  });
+
+  it("keeps the four M16 composite foreign keys on column-list SET NULL (deleting a parent never nulls user_id)", async () => {
+    const rows = await db.$queryRaw<{ conname: string; def: string }[]>`
+      SELECT conname, pg_get_constraintdef(oid) AS def FROM pg_constraint
+      WHERE conname IN ('contributions_repository_fkey','contributions_subsystem_fkey','evidence_sources_repository_fkey','repositories_experience_fkey')`;
+    expect(rows).toHaveLength(4);
+    for (const r of rows) expect(r.def).toMatch(/ON DELETE SET NULL \(\w+\)/);
   });
 
   it("creates the hand-written CHECK constraints and partial unique index", async () => {

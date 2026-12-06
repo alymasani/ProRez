@@ -17,10 +17,13 @@ import { skillMentions } from "../recommend/engine";
 import { conceptIds, conceptName, relatedTo, satisfiers } from "../ats/taxonomy";
 import { CLAIMED_SKILL_STATES, TO_CONFIRM, accomplishmentIndex, evidenceCorpus, formatDates, type Evidence } from "./master";
 import { LETTER_WORD_TARGETS, wordCount, type LetterContent, type ResumeContent } from "./content";
+import { checkAttribution } from "../profile/attribution";
+import { structuredText, type StructuredEvidence } from "../profile/types";
 
 export type IssueKind =
   | "unsupported_number" | "unsupported_skill" | "no_evidence" | "wrong_evidence" | "unverified_evidence" | "needs_verification"
-  | "unknown_entry" | "unsupported_item" | "branding" | "generic_language" | "length" | "header_mismatch" | "protected_field" | "uncertain_claim";
+  | "unknown_entry" | "unsupported_item" | "branding" | "generic_language" | "length" | "header_mismatch" | "protected_field" | "uncertain_claim"
+  | "attribution_mismatch" | "qualifier_dropped" | "unattributed_technology";
 export interface GuardIssue { id: string; severity: "blocking" | "warning"; kind: IssueKind; location: string; text: string; message: string }
 
 const issueId = (kind: string, location: string, token: string) => createHash("sha256").update(`${kind}|${location}|${token}`).digest("hex").slice(0, 16);
@@ -105,8 +108,50 @@ function sourceText(ctx: Ctx, ids: readonly string[]): string {
       return x ? [x.title, x.organization, x.description, x.technologies.join(", "), ...x.accomplishments.filter((a) => !a.archived).map((a) => a.text)].join("\n") : "";
     }
     const hit = ctx.index.get(id);
-    return hit ? `${hit.accomplishment.text}\n${hit.experience.technologies.join(", ")}\n${hit.experience.title} ${hit.experience.organization ?? ""}` : "";
+    // M16: approved structured facts (metric wording, mechanism, technologies) are part of what the source supports.
+    return hit ? `${hit.accomplishment.text}\n${structuredText(hit.accomplishment.structured)}\n${hit.experience.technologies.join(", ")}\n${hit.experience.title} ${hit.experience.organization ?? ""}` : "";
   }).join("\n");
+}
+
+const QUALIFIER_WORD = /(?:[~≈]|\b(?:about|approximately|approx|roughly|around|nearly|almost|over|under|up to|at least|at most|more than|less than|fewer than)\b)/i;
+
+/**
+ * M16 checks that apply only when a cited bullet carries approved structured evidence (legacy bullets are unaffected):
+ * attribution verbs, implementation status, approximation qualifiers and contribution-scoped technologies.
+ */
+function checkStructured(ctx: Ctx, location: string, text: string, ids: readonly string[], out: GuardIssue[]) {
+  const cited: StructuredEvidence[] = [];
+  for (const id of ids) { const s = ctx.index.get(id)?.accomplishment.structured; if (s) cited.push(s); }
+  if (!cited.length) return;
+
+  const verdict = checkAttribution(text, cited.map((s) => ({ involvement: s.involvement, ownership: s.ownership })));
+  if (!verdict.ok && verdict.message) out.push(make("blocking", "attribution_mismatch", location, text, verdict.message, "attribution"));
+
+  const shipped = cited.some((s) => s.implementationStatus === "implemented" || s.implementationStatus === "tested");
+  if (!shipped && cited.some((s) => s.implementationStatus === "experimental" || s.implementationStatus === "abandoned") && (COMPLETED_CLAIM.test(text) || REAL_WORLD_CLAIM.test(text))) {
+    out.push(make("blocking", "uncertain_claim", location, text, "Describes work as completed, shipped or real-world, while the cited evidence records it as experimental or abandoned.", "status"));
+  }
+
+  const used = new Set(numbersIn(text));
+  for (const s of cited) for (const m of s.metrics) {
+    if (m.qualifier === "exact") continue;
+    const own = numbersIn(m.originalText);
+    if (!own.some((n) => used.has(n))) continue;
+    if (!QUALIFIER_WORD.test(text)) out.push(make("blocking", "qualifier_dropped", location, text, `"${m.originalText}" is recorded as ${m.qualifier}; the bullet states it as exact.`, `q:${m.originalText}`));
+    else if (m.qualifier === "range" && m.baselineLow !== null && m.baselineHigh !== null && used.has(String(m.baselineHigh)) !== used.has(String(m.baselineLow))) {
+      out.push(make("blocking", "qualifier_dropped", location, text, `"${m.originalText}" is a range; the bullet states only one end of it.`, `r:${m.originalText}`));
+    }
+  }
+
+  // Contribution-scoped technologies: when every cited source names the technologies it used, the bullet may name only those.
+  if (cited.length === ids.length && cited.every((s) => s.technologies.length > 0)) {
+    const scope = ids.map((id) => { const h = ctx.index.get(id); return h ? `${h.accomplishment.text}\n${structuredText(h.accomplishment.structured)}` : ""; }).join("\n");
+    const scoped = { corpusConcepts: new Set(conceptIds(scope)), corpusSkills: new Set(skillMentions(scope).map((m) => m.skillId)), claimed: new Map<string, string>() };
+    for (const m of conceptsIn(text)) {
+      const level = conceptSupport(scoped, m.id).level;
+      if (level !== "direct" && level !== "semantic") out.push(make("blocking", "unattributed_technology", location, text, `${m.name} is not among the technologies recorded for the cited contribution.`, m.id));
+    }
+  }
 }
 
 /**
@@ -206,6 +251,7 @@ export function guardResume(content: ResumeContent, evidence: Evidence): GuardIs
       const allowed = b.origin === "manual" && !b.sourceIds.length ? ctx.corpusNumbers : numberSet(src);
       checkText(ctx, loc, b.text, allowed, out);
       checkSources(ctx, loc, b.text, b.sourceIds, b.origin, entry.experienceId, out);
+      checkStructured(ctx, loc, b.text, b.sourceIds, out);
       if (src) {
         if (REAL_WORLD_CLAIM.test(b.text) && SIMULATED_SOURCE.test(src) && !REAL_WORLD_CLAIM.test(src)) {
           out.push(make("blocking", "uncertain_claim", loc, b.text, "Claims real-world or field/production results, while the cited evidence describes simulation or lab work.", "sim-vs-real"));

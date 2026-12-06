@@ -34,6 +34,8 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+/env
+/env.*
 
 # vercel
 .vercel
@@ -53,3 +55,6 @@ next-env.d.ts
 
 # ATS-1 independent PDF extractor (pdfminer.six venv; see docs/ATS_ENGINE.md)
 .venv-ats/
+
+# M16J benchmark outputs that contain the owner contact details (rehearsal packets, live run packets)
+/docs/m16/m16j/private/

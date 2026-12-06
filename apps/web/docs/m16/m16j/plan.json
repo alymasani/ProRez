@@ -1,0 +1,120 @@
+{
+ "hash": "75933faf1bf4f374",
+ "provisional": [
+  "JOB IS A SYNTHETIC PROXY (m12-h-fullstack): no real posting was available. Prompt sizes scale with the real posting; re-run `plan --job <file>` once one is supplied.",
+  "Arm C evidence equals arm B in this plan (no approved structured enrichment exists). Arm C is sized like arm B.",
+  "Contextual-ATS relationships are unknown before the first call, so writer prompts are sized with the deterministic matrix."
+ ],
+ "rows": [
+  {
+   "id": "ats:legacy",
+   "arm": "shared",
+   "kind": "ats_context",
+   "attempts": 1,
+   "note": "contextual ATS interpretation of the legacy evidence; shared by arms A and B (identical input)",
+   "chars": 17085,
+   "input": 15492,
+   "outTyp": 2100,
+   "outMax": 3100
+  },
+  {
+   "id": "ats:C",
+   "arm": "C",
+   "kind": "ats_context",
+   "attempts": 1,
+   "note": "interpretation bound to arm C's evidence hash",
+   "chars": 17085,
+   "input": 15492,
+   "outTyp": 2100,
+   "outMax": 3100
+  },
+  {
+   "id": "ats:D",
+   "arm": "D",
+   "kind": "ats_context",
+   "attempts": 1,
+   "note": "interpretation bound to arm D's evidence hash",
+   "chars": 21269,
+   "input": 16910,
+   "outTyp": 2100,
+   "outMax": 3100
+  },
+  {
+   "id": "A:generate",
+   "arm": "A",
+   "kind": "generate",
+   "attempts": 1,
+   "note": "M14B independent complete-document generation",
+   "chars": 21819,
+   "input": 17097,
+   "outTyp": 3500,
+   "outMax": 6000
+  },
+  {
+   "id": "B:writer",
+   "arm": "B",
+   "kind": "writer",
+   "attempts": 1,
+   "note": "M15 batched candidate-bank writer",
+   "chars": 13220,
+   "input": 14182,
+   "outTyp": 11583,
+   "outMax": 16200,
+   "retrieved": 33
+  },
+  {
+   "id": "C:writer",
+   "arm": "C",
+   "kind": "writer",
+   "attempts": 1,
+   "note": "M15 batched candidate-bank writer",
+   "chars": 13220,
+   "input": 14182,
+   "outTyp": 11583,
+   "outMax": 16200,
+   "retrieved": 33
+  },
+  {
+   "id": "D:writer",
+   "arm": "D",
+   "kind": "writer",
+   "attempts": 1,
+   "note": "M15 batched candidate-bank writer",
+   "chars": 20549,
+   "input": 16666,
+   "outTyp": 13689,
+   "outMax": 16200,
+   "retrieved": 39
+  }
+ ],
+ "cond": [
+  {
+   "id": "A:corrective",
+   "input": 23097,
+   "out": 3500
+  },
+  {
+   "id": "B:repair",
+   "input": 15682,
+   "out": 2500
+  },
+  {
+   "id": "C:repair",
+   "input": 15682,
+   "out": 2500
+  },
+  {
+   "id": "D:repair",
+   "input": 18166,
+   "out": 2500
+  }
+ ],
+ "primary": {
+  "attempts": 7,
+  "input": 110021,
+  "outTyp": 46655,
+  "outMax": 63900
+ },
+ "invariants": [],
+ "githubItems": 6
+}

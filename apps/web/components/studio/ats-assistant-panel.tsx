@@ -1,5 +1,6 @@
 "use client";
 
+import { provenanceSummary } from "@/lib/profile/provenance";
 import { useRef, useState } from "react";
 import { ChevronDown, Sparkles, Wand2 } from "lucide-react";
 import { ActionForm } from "@/components/action-form";
@@ -66,7 +67,7 @@ export function AtsAssistantPanel({
     }
     for (const x of ws.evidence.experiences) {
       const a = x.accomplishments.find((acc) => acc.id === id);
-      if (a) return `${a.text}${a.verification !== "verified" ? ` [${a.verification === "unverified" ? "unverified" : "verify"}]` : ""}`;
+      if (a) return `${a.text}${a.verification !== "verified" ? ` [${a.verification === "unverified" ? "unverified" : "verify"}]` : ""}${a.structured ? ` (${provenanceSummary(a.structured)})` : ""}`;
     }
     return "Evidence no longer exists";
   };

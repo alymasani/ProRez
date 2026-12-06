@@ -9,6 +9,8 @@ import { TRUTH_RULES } from "../intelligence/prompts";
 import type { StudioProvider, Usage } from "../studio/providers";
 import type { Evidence } from "../studio/master";
 import { formatDates } from "../studio/master";
+import { structuredPromptLine } from "../profile/prompt";
+import { asStructured } from "../profile/types";
 import type { CandidateDraft } from "./bank";
 import type { RetrievedUnit } from "./evidence";
 import { QUALITY_DIMENSIONS, type GenerationProvenance, type RequirementMatrix } from "./types";
@@ -53,7 +55,8 @@ export function writerPrompt(input: { matrix: RequirementMatrix; retrieved: read
       const a = `U${++n}`;
       aliases.set(a, r.unit.id);
       const req = r.matches.slice(0, 4).map((m) => `${m.requirementId}:${m.relationship}`).join(" ");
-      return `  <unit id="${a}" status="${r.unit.status}"${req ? ` relates="${req}"` : ""}>${r.unit.text}</unit>`;
+      const facts = structuredPromptLine(asStructured(r.unit.structured));
+      return `  <unit id="${a}" status="${r.unit.status}"${req ? ` relates="${req}"` : ""}>${r.unit.text}${facts ? ` ${facts}` : ""}</unit>`;
     });
     blocks.push(`<entry kind="${x.kind}" title="${(x.role || x.title).replace(/"/g, "'")}" org="${(x.organization ?? "").replace(/"/g, "'")}" dates="${formatDates(x)}" technologies="${x.technologies.join(", ")}">\n  ${x.description ? `<context>${x.description.slice(0, 300)}</context>\n` : ""}${lines.join("\n")}\n</entry>`);
   }
