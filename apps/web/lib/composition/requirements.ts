@@ -10,6 +10,7 @@
  */
 import { createHash } from "node:crypto";
 import { conceptIds } from "../ats/taxonomy";
+import { requirementConstraints, substantiveTerms, termConcepts } from "../intelligence/requirement-terms";
 import type { Evidence } from "../studio/master";
 import type { AtsContext, ValidatedRequirement } from "../intelligence/ats-context";
 import type { InterpretedRequirement, JobInterpretation } from "../intelligence/job";
@@ -89,13 +90,17 @@ export function matrixFromContext(ctx: AtsContext, evidence: Evidence | null, in
     if (!r.grounded) { notes.push(`${r.id} not grounded in the posting text; excluded from scoring.`); continue; }
     const category = categoryOfContext(r);
     if (category === "eligibility") { eligibility.push({ id: r.id, description: r.text, status: eligibilityStatus(r.text, r.kind, evidence, now), basis: "contextual interpretation" }); continue; }
-    const alts = [...new Set(r.alternatives.flat())];
+    // v2: only substantive terms can match literally; activities ("developing"), seniority ("internship experience") and
+    // constraints ("at scale") are kept as the requirement's description and constraints, never as standalone match terms.
+    const alts = substantiveTerms([...new Set(r.alternatives.flat())]);
+    const terms = substantiveTerms(r.terms);
     reqs.push({
       id: r.id, description: r.text, sourceText: [r.text], category, importance: CATEGORY_IMPORTANCE[category],
-      expectedProficiency: expectedProficiency(r.text, r.years), terms: r.terms, acceptedAlternatives: alts,
+      expectedProficiency: expectedProficiency(r.text, r.years), terms, acceptedAlternatives: alts,
       logicalOperator: alts.length ? "OR" : undefined, weightShare: 1, years: r.years,
       interpretationConfidence: !r.known || r.uncertainty ? "medium" : "high",
-      conceptIds: conceptIds([r.text, ...r.terms, ...alts].join(" ")),
+      conceptIds: [...new Set([...conceptIds([r.text, ...terms, ...alts].join(" ")), ...terms.flatMap(termConcepts)])],
+      kind: r.kind, constraints: requirementConstraints(r.text, r.terms), sourceTerms: r.terms,
     });
   }
   const requirements = consolidate(reqs);
@@ -122,7 +127,8 @@ export function matrixFromInterpretation(interp: JobInterpretation, evidence: Ev
     const category = categoryOfDeterministic(r);
     if (category === "eligibility") { eligibility.push({ id: r.id, description: r.text, status: eligibilityStatus(r.text, r.kind, evidence, now), basis: "deterministic parse" }); continue; }
     const prof = r.soft ? "familiarity" : expectedProficiency(r.text, r.years);
-    const base = { description: r.text, sourceText: [r.text], category, importance: CATEGORY_IMPORTANCE[category], expectedProficiency: prof, years: r.years, interpretationConfidence: "medium" as const };
+    const base = { description: r.text, sourceText: [r.text], category, importance: CATEGORY_IMPORTANCE[category], expectedProficiency: prof, years: r.years, interpretationConfidence: "medium" as const,
+      kind: r.kind === "skill" ? "technology" : r.kind, constraints: requirementConstraints(r.text) };
     if (r.relation === "all_of" && r.groups.length > 1) {
       r.groups.forEach((g, i) => reqs.push({
         ...base, id: `${r.id}.${i + 1}`, terms: g.length === 1 ? g : [], acceptedAlternatives: g.length > 1 ? g : [],

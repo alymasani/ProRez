@@ -11,6 +11,7 @@
  */
 import { mentions, satisfiers } from "../ats/taxonomy";
 import { containsTerm, type AtsContext, type MatchLevel } from "../intelligence/ats-context";
+import { showsConstraint, termMatch } from "../intelligence/requirement-terms";
 import { numbersIn } from "../studio/facts";
 import { TO_CONFIRM, type Evidence } from "../studio/master";
 import type { StructuredEvidence } from "../profile/types";
@@ -199,15 +200,21 @@ export function mapText(input: {
     let rel: MatchRelationship | null = null;
     let basis: RequirementMatch["basis"] = "literal";
     let explanation = "";
-    const term = r.terms.find((t) => containsTerm(input.text, t));
-    const alt = term ? undefined : r.acceptedAlternatives.find((t) => containsTerm(input.text, t));
+    // v2: only substantive terms match literally; a lone unknown word ("downtime") is weak evidence (at most contextual).
+    const hit = (ts: readonly string[]) => { let best: { t: string; s: "strong" | "weak" } | null = null; for (const t of ts) { const m = termMatch(input.text, t); if (m && (!best || (m === "strong" && best.s === "weak"))) best = { t, s: m }; } return best; };
+    const term = hit(r.terms);
+    const alt = term ? null : hit(r.acceptedAlternatives);
     const ai = input.ai?.get(r.id) ?? null;
+    // Constraints the requirement states ("at scale", "production") that this text does not show: such a match is at most contextual.
+    const unmet = (r.constraints ?? []).filter((f) => !showsConstraint(input.text, f));
     // A responsibility describes an activity: naming its technology without any of its activity words is transferable, not direct.
     const activity = r.category === "core_responsibility" ? activityStems(r) : null;
     const doesActivity = !activity || !activity.size || [...stemsOf(input.text)].some((w) => activity.has(w));
-    if ((term || alt) && !doesActivity) { rel = "transferable"; explanation = `names "${term ?? alt}" but not the responsibility's activity`; }
-    else if (term) { rel = "direct"; explanation = `states "${term}"`; }
-    else if (alt) { rel = "accepted_alternative"; explanation = `states accepted alternative "${alt}"`; }
+    const lit = term ?? alt;
+    if (lit && !doesActivity) { rel = "transferable"; explanation = `names "${lit.t}" but not the responsibility's activity`; }
+    else if (lit && (lit.s === "weak" || unmet.length)) { rel = "contextual"; explanation = `states "${lit.t}"${lit.s === "weak" ? " (a single non-technical word)" : ""}${unmet.length ? `; does not show ${unmet.join(", ")}` : ""}`; }
+    else if (term) { rel = "direct"; explanation = `states "${term.t}"`; }
+    else if (alt) { rel = "accepted_alternative"; explanation = `states accepted alternative "${alt.t}"`; }
     else if (ai && ai !== "mention_only" && retains) {
       rel = ai === "direct" ? "contextual" : ai; basis = ai === "direct" ? "ai_downgraded" : "ai_validated";
       explanation = ai === "direct" ? "model judged direct; the text lacks the posting's term, counted as contextual" : `model judged ${ai}; text retains the source substance`;
@@ -217,12 +224,22 @@ export function mapText(input: {
       rel = n >= 2 ? "contextual" : "transferable"; basis = "literal"; explanation = `shares ${n} of the requirement's descriptive term(s)`;
     } else if (r.conceptIds.some((c) => found.has(c) || satisfiers(c).some((s) => found.has(s.id)))) {
       rel = doesActivity ? "contextual" : "transferable"; basis = "taxonomy"; explanation = doesActivity ? "names a technology that satisfies the requirement (taxonomy)" : "related technology without the responsibility's activity (taxonomy)";
+    } else {
+      // Capability without the object: the text demonstrates one of the requirement's constraints (e.g. million-point data for
+      // "at scale") in other work. Transferable only, never coverage of a credential or a named technology (below).
+      const shown = (r.constraints ?? []).filter((f) => showsConstraint(input.text, f));
+      if (shown.length) { rel = "transferable"; basis = "constraint"; explanation = `shows ${shown.join(", ")} in other work (transferable)`; }
     }
     if (!rel) continue;
-    out.push({ requirementId: r.id, relationship: rel, proficiency: prof, credit: matchCredit(rel, prof, r.expectedProficiency, input.credits, input.proficiency), basis, explanation });
+    // Transferable evidence never satisfies a mandatory credential or named technology (a Java bullet is not Kotlin experience).
+    if (rel === "transferable" && r.category === "essential" && r.kind && NO_TRANSFER_KINDS.has(r.kind)) continue;
+    const m: RequirementMatch = { requirementId: r.id, relationship: rel, proficiency: prof, credit: matchCredit(rel, prof, r.expectedProficiency, input.credits, input.proficiency), basis, explanation };
+    if (unmet.length && rel !== "transferable") m.unmet = unmet;
+    out.push(m);
   }
   return out;
 }
+const NO_TRANSFER_KINDS = new Set(["technology", "certification", "education", "experience_years", "eligibility"]);
 
 // ---------------------------------------------------------------------------
 // Independent retrieval (§4.2)

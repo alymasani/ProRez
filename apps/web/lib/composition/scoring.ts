@@ -171,7 +171,7 @@ export function objective(sel: SelectionInput, scored: ReadonlyMap<string, Score
     }
     if (r.importance >= policy.corroborationMinImportance) bDen += w;
     const rel = by?.c.requirementMatches.find((m) => m.requirementId === r.id);
-    const status = best > 0 && rel && rel.relationship !== "transferable" && rel.relationship !== "mention_only" && proficiencyRank(rel.proficiency) >= proficiencyRank(r.expectedProficiency) ? "satisfied" : best > 0 ? "partial" : "gap";
+    const status = best > 0 && rel && rel.relationship !== "transferable" && rel.relationship !== "mention_only" && !rel.unmet?.length && proficiencyRank(rel.proficiency) >= proficiencyRank(r.expectedProficiency) ? "satisfied" : best > 0 ? "partial" : "gap";
     perRequirement.push({ id: r.id, weight: w, covered: Math.round(best * 1000) / 1000, by: by?.c.id ?? null, discoverable: disc, status });
   }
   const coverageDefined = totalW > 0;
@@ -253,7 +253,10 @@ export function rankSkills(input: { evidence: Evidence; matrix: RequirementMatri
     const reqs = input.matrix.requirements.filter((r) => [...r.terms, ...r.acceptedAlternatives].some((t) => names.some((n) => t.toLowerCase() === n.toLowerCase() || containsTerm(t, n) || containsTerm(n, t))));
     const jd = reqs.length ? Math.max(...reqs.map((r) => requirementWeight(r) / 5)) : 0;
     const prof = it.basis === "accomplishment" ? 1 : it.basis === "entry_technology" ? 0.5 : 0.25;
-    const disc = input.selectedText && containsTerm(input.selectedText, it.name) ? 0.3 : 1;
+    // Already on the page (a bullet or technology line): discounted, unless an essential requirement names it and the record
+    // supports it. A required technology stays in the searchable skills list even when a bullet also states it.
+    const essential = it.basis !== "claimed" && reqs.some((r) => r.category === "essential");
+    const disc = input.selectedText && !essential && containsTerm(input.selectedText, it.name) ? 0.3 : 1;
     const support = input.candidates.some((c) => containsTerm(c.text, it.name)) ? 1 : 0;
     // Tie-break evidence: how much of the owner's verified record names the skill, so equal scores are not ordered alphabetically.
     const evidence = input.evidence.experiences.filter((x) => input.eligibleEntryIds.has(x.id)).reduce((n, x) => n + x.accomplishments.filter((q) => !q.archived && q.verification === "verified" && containsTerm(q.text, it.name)).length, 0) + (it.basis === "claimed" || claimedNames.has(it.name.toLowerCase()) ? 1 : 0);

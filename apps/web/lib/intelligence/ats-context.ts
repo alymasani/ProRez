@@ -34,6 +34,7 @@ import { providerTag } from "./cache";
 import { ATS_CATEGORIES, ATS_CONTEXT_RUBRIC, INTEL_SCHEMA_VERSION, PROMPT_VERSIONS, type AtsCategory, type ModelChoice } from "./config";
 import { evidencePack } from "./evidence";
 import { interpretJob } from "./job";
+import { mentionsTerm, substantiveTerms } from "./requirement-terms";
 import { TRUTH_RULES } from "./prompts";
 
 // ---------------------------------------------------------------------------
@@ -183,7 +184,8 @@ export function validateContext(raw: AtsContextOutput, opts: { posting: string; 
     const w = words(r.text);
     const grounded = terms.length > 0 || alternatives.length > 0 || (w.length > 0 && w.filter((x) => postingWords.has(x)).length / w.length >= 0.5);
     if (!grounded) v.ungrounded++;
-    const literal = [...terms, ...alternatives.flat()];
+    // Only substantive terms can prove a literal match ("developing" or "at scale" alone never does; lib/intelligence/requirement-terms.ts).
+    const literal = substantiveTerms([...terms, ...alternatives.flat()]);
     const matches: ValidatedMatch[] = [];
     for (const m of r.matches) {
       const ref = resolveRef(m.evidence, opts.toId, opts.evidence);
@@ -192,7 +194,7 @@ export function validateContext(raw: AtsContextOutput, opts: { posting: string; 
       let downgraded: string | undefined;
       if (level === "transferable" && (CREDENTIAL_KINDS.has(r.kind))) { v.droppedMatches++; continue; }
       if (ref.type === "skill" && level !== "mention_only") { level = "mention_only"; downgraded = "a claimed skill alone is a mention, not demonstrated proficiency"; v.downgraded++; }
-      else if (level === "direct" && literal.length && !literal.some((t) => containsTerm(ref.text, t))) { level = "contextual"; downgraded = "the evidence does not contain the posting's term literally"; v.downgraded++; }
+      else if (level === "direct" && literal.length && !literal.some((t) => mentionsTerm(ref.text, t))) { level = "contextual"; downgraded = "the evidence does not contain the posting's term literally"; v.downgraded++; }
       matches.push({ ref, level, explanation: m.explanation, confidence: Math.max(0, Math.min(1, m.confidence)), ...(downgraded ? { downgraded } : {}) });
     }
     requirements.push({ id: r.id, text: r.text, importance: r.importance, kind: r.kind, terms, alternatives, years: r.years, known: r.known, grounded, matches, gap: r.gap, uncertainty: r.uncertainty, action: r.action });
@@ -299,7 +301,7 @@ export function contextualAts(input: AtsInput, context: AtsContext): ContextualR
 
   const meta = new Map<string, { credit: number; grounded: boolean }>();
   const requirements: ContextualQualification[] = context.requirements.map((r) => {
-    const literal = [...r.terms, ...r.alternatives.flat()];
+    const literal = substantiveTerms([...r.terms, ...r.alternatives.flat()]);
     let credit = 0; let level: MatchLevel | null = null; const shown: string[] = []; const master: string[] = []; const hidden: string[] = []; let conf = 0;
     for (const m of r.matches) {
       const where = locate(m.ref);
@@ -307,7 +309,7 @@ export function contextualAts(input: AtsInput, context: AtsContext): ContextualR
       if (!readable(where.texts)) { hidden.push(m.ref.label); continue; }
       // In the document: a "direct" match whose term was rewritten away counts as contextual.
       let lv = m.level;
-      if (lv === "direct" && literal.length && !where.texts.some((t) => literal.some((x) => containsTerm(t, x)))) lv = "contextual";
+      if (lv === "direct" && literal.length && !where.texts.some((t) => literal.some((x) => mentionsTerm(t, x)))) lv = "contextual";
       const c = lv === "transferable" && r.importance === "mandatory" ? 0 : C[lv];
       shown.push(`${m.ref.label} — ${lv.replace("_", " ")}`);
       if (c > credit) { credit = c; level = lv; conf = m.confidence; }
@@ -336,8 +338,10 @@ export function contextualAts(input: AtsInput, context: AtsContext): ContextualR
   const mand = scored((q) => q.importance === "required");
   const tech = scored((q) => q.importance === "preferred" && q.kind === "technology");
   const pref = scored((q) => q.importance === "preferred" && q.kind !== "technology");
-  const termReqs = scored((q) => q.importance !== "context" && (q.terms.length > 0 || q.alternatives.length > 0));
-  const termHit = (q: ContextualQualification) => [...q.terms, ...q.alternatives.flat()].some((t) => containsTerm(visibleText, t));
+  // Terminology counts only searchable substantive terms (a posting's "developing" or "at scale" is not a keyword anyone searches for alone).
+  const searchable = (q: ContextualQualification) => substantiveTerms([...q.terms, ...q.alternatives.flat()]);
+  const termReqs = scored((q) => q.importance !== "context" && searchable(q).length > 0);
+  const termHit = (q: ContextualQualification) => searchable(q).some((t) => containsTerm(visibleText, t));
   const W = ATS_CONTEXT_RUBRIC.weights, L = ATS_CONTEXT_RUBRIC.labels;
   const structureScore = (() => { const xs = [base.categories.structure.score, base.categories.experienceEducation.score].filter((x): x is number => x !== null); return xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : null; })();
   const cat = (k: AtsCategory, score: number | null, detail: string, basis?: string): CategoryScore => ({ score, weight: W[k], label: L[k], detail, ...(basis ? { basis } : {}) });
@@ -369,13 +373,13 @@ export function contextualAts(input: AtsInput, context: AtsContext): ContextualR
   for (const q of genuineGaps.filter((x) => x.importance === "required")) findings.push({ id: fid(`gap-${q.id}`), severity: "high", area: "mandatory", title: "Mandatory requirement your records do not support", detail: `${q.text}${q.explanation ? ` — ${q.explanation}` : ""}`, action: "Address it honestly elsewhere (for example, in the cover letter) or add real evidence to your master résumé; never claim it.", requirementId: q.id });
   for (const q of missingSupported) findings.push({ id: fid(`missing-${q.id}`), severity: q.importance === "required" ? "high" : "low", area: q.importance === "required" ? "mandatory" : "preferred", title: `${q.importance === "required" ? "Mandatory" : "Preferred"} qualification you have but do not show`, detail: q.text, action: q.action ?? `Show it where your records support it: ${q.masterEvidence.slice(0, 2).join(" / ")}`, requirementId: q.id, evidence: q.masterEvidence });
   for (const q of mandatory.filter((x) => x.status === "partially_satisfied")) findings.push({ id: fid(`partial-${q.id}`), severity: "medium", area: "mandatory", title: "Mandatory qualification only partly shown", detail: `${q.text} — ${q.explanation}`, action: q.action, requirementId: q.id });
-  const missingTerms = requirements.filter((q) => groundedOf(q) && q.importance !== "context" && q.status !== "unsupported" && (q.terms.length || q.alternatives.length) && !termHit(q));
-  if (missingTerms.length) findings.push({ id: fid("terms"), severity: "low", area: "terminology", title: "Posting terms not used", detail: missingTerms.slice(0, 6).map((q) => (q.terms[0] ?? q.alternatives[0]?.[0])).join(", "), action: "Where your evidence supports it, use the posting's exact term once in the bullet that demonstrates it; repetition adds nothing." });
+  const missingTerms = requirements.filter((q) => groundedOf(q) && q.importance !== "context" && q.status !== "unsupported" && searchable(q).length && !termHit(q));
+  if (missingTerms.length) findings.push({ id: fid("terms"), severity: "low", area: "terminology", title: "Posting terms not used", detail: missingTerms.slice(0, 6).map((q) => searchable(q)[0]).join(", "), action: "Where your evidence supports it, use the posting's exact term once in the bullet that demonstrates it; repetition adds nothing." });
   const order = { critical: 0, high: 1, medium: 2, low: 3 };
   findings.sort((a, b) => order[a.severity] - order[b.severity]);
 
-  const visibleTerms = [...new Set(termReqs.flatMap((q) => [...q.terms, ...q.alternatives.flat()].filter((t) => containsTerm(visibleText, t))))];
-  const missingTermList = [...new Set(missingTerms.map((q) => q.terms[0] ?? q.alternatives[0]?.[0]).filter(Boolean))] as string[];
+  const visibleTerms = [...new Set(termReqs.flatMap((q) => searchable(q).filter((t) => containsTerm(visibleText, t))))];
+  const missingTermList = [...new Set(missingTerms.map((q) => searchable(q)[0]).filter(Boolean))] as string[];
   const unavailable = [...ATS_CATEGORIES.filter((k) => categories[k].score === null && categories[k].weight > 0).map((k) => L[k]), ...base.checks.filter((c) => c.status === "unavailable").map((c) => c.label)];
   return {
     ...base,

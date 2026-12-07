@@ -229,6 +229,28 @@ export function journaledStep(live: StudioProvider | null, journal: ResponseJour
 }
 
 /** A provider that records the prompt and returns a failure without any model call (used for planning and dry runs). */
+/**
+ * Offline only: returns the step's journaled response even when today's request differs from the journaled one (e.g. the
+ * prompt's requirement relations changed after a matching fix). Never sends. `onReplay` receives the stale/current hashes so
+ * the report can state the request was not byte-identical. Use only with pinned inputs that keep the response's ids valid.
+ */
+export function staleReplayStep(journal: ResponseJournal, step: string, id: { provider: string; model: string; effort?: string | null }, onReplay?: (e: JournalEntry, currentHash: string) => void): StudioProvider {
+  return {
+    name: id.provider as StudioProvider["name"], model: id.model,
+    async generate<T>(req: GenerateRequest<T>): Promise<GenerateResult<T>> {
+      const hash = requestHash(req as GenerateRequest<unknown>, id);
+      const saved = journal.find(hash) ?? journal.entries().find((e) => e.step === step && e.ok && e.raw);
+      const zero: Usage = { provider: id.provider as Usage["provider"], model: id.model, inputTokens: 0, outputTokens: 0, costUsd: 0, costNote: saved ? `stale replay of journaled "${step}" (${saved.receivedAt}); no call` : "offline: not sent" };
+      if (!saved) return { ok: false, error: `offline replay: no journaled response for "${step}"; not sent`, usage: zero };
+      onReplay?.(saved, hash);
+      let json: unknown = null; try { json = JSON.parse(saved.raw!); } catch { /* invalid JSON stays invalid */ }
+      const { parsed, normalized } = parseStructured(req, json);
+      if (!parsed.success) return { ok: false, error: `journaled response for "${step}" does not fit today's schema; not resent`, usage: zero, raw: saved.raw };
+      return { ok: true, value: parsed.data, usage: zero, raw: saved.raw, normalized };
+    },
+  };
+}
+
 export function recordingProvider(onCall: (req: { system: string; prompt: string }) => void, identity: { name: string; model: string } = { name: FIXED.provider, model: FIXED.model }): StudioProvider {
   return {
     name: identity.name as StudioProvider["name"], model: identity.model,

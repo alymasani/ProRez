@@ -23,9 +23,11 @@ export const WRITER_PROMPT_VERSION = "m15-writer-v1";
  */
 export const WRITER_LEAN_PROMPT_VERSION = "m15-writer-lean-v1";
 export const WRITER_LEAN_SCHEMA_VERSION = "writer-out-lean-v1";
-export type WriterContract = "full" | "lean";
+/** M17 (prepared, not yet run): lean output + consolidation rule. Same schema as lean; its own prompt version and cache key. */
+export const WRITER_LEAN_MERGE_PROMPT_VERSION = "m15-writer-lean-v2";
+export type WriterContract = "full" | "lean" | "lean-merge";
 /** The version string bound into the bank key: the full contract keeps its historical value so existing caches stay valid. */
-export const writerContractVersion = (c: WriterContract = "full") => (c === "lean" ? `${WRITER_LEAN_PROMPT_VERSION}/${WRITER_LEAN_SCHEMA_VERSION}` : WRITER_PROMPT_VERSION);
+export const writerContractVersion = (c: WriterContract = "full") => (c === "lean" ? `${WRITER_LEAN_PROMPT_VERSION}/${WRITER_LEAN_SCHEMA_VERSION}` : c === "lean-merge" ? `${WRITER_LEAN_MERGE_PROMPT_VERSION}/${WRITER_LEAN_SCHEMA_VERSION}` : WRITER_PROMPT_VERSION);
 
 const ARCHETYPES_FULL = ["performance", "architecture", "feature", "algorithm", "testing", "infrastructure", "research", "leadership", "problem_solving", "operations", "data", "other"] as const;
 const rating = z.object({ rating: z.number().int().min(0).max(4), why: z.string().max(160) });
@@ -110,6 +112,15 @@ export const WRITER_LEAN_SYSTEM = (() => {
   return WRITER_SYSTEM.replace(RATINGS_FULL, RATINGS_LEAN).replace("Bank:\n", "Output keys: s = cited U# aliases, v = variant (s standard, c compact, d detailed), a = archetype, t = bullet text, r = ratings.\nBank:\n");
 })();
 
+const BANK_PER_UNIT = `- For every unit write one "standard" candidate. Add a "compact" or "detailed" variant ONLY when it changes the information or emphasis meaningfully (a compact variant that drops a detail loses that detail). Merged candidates cite every unit they use.`;
+const BANK_CONSOLIDATE = `- Consolidate first: when units of the SAME entry are complementary mechanisms of one accomplishment (the system, the method that makes it work, the result it enabled), write one "standard" candidate that states the accomplishment with its key mechanisms and cites every unit it uses. Keep a unit's own "standard" candidate only if it also stands alone as a distinct accomplishment. Never merge across entries or merge unrelated work to save space; never drop a number to fit a merge.
+- Every other unit gets one "standard" candidate. Add a "compact" or "detailed" variant ONLY when it changes the information or emphasis meaningfully (a compact variant that drops a detail loses that detail).`;
+/** Lean contract + consolidation (M17, prepared for one controlled call): resolves "one standard per unit" vs "merge related facts". */
+export const WRITER_LEAN_MERGE_SYSTEM = (() => {
+  if (!WRITER_LEAN_SYSTEM.includes(BANK_PER_UNIT)) throw new Error("writer system changed: update the consolidation rule");
+  return WRITER_LEAN_SYSTEM.replace(BANK_PER_UNIT, BANK_CONSOLIDATE);
+})();
+
 export function writerPrompt(input: { matrix: RequirementMatrix; retrieved: readonly RetrievedUnit[]; evidence: Evidence; roleTitle: string; company: string; preferences: string[] }): { prompt: string; aliases: Map<string, string> } {
   const aliases = new Map<string, string>();
   const byEntry = new Map<string, RetrievedUnit[]>();
@@ -128,7 +139,7 @@ export function writerPrompt(input: { matrix: RequirementMatrix; retrieved: read
     });
     blocks.push(`<entry kind="${x.kind}" title="${(x.role || x.title).replace(/"/g, "'")}" org="${(x.organization ?? "").replace(/"/g, "'")}" dates="${formatDates(x)}" technologies="${x.technologies.join(", ")}">\n  ${x.description ? `<context>${x.description.slice(0, 300)}</context>\n` : ""}${lines.join("\n")}\n</entry>`);
   }
-  const reqs = input.matrix.requirements.map((r) => `- ${r.id} [${r.category}, w${r.importance}${r.logicalOperator ? `, ${r.logicalOperator}` : ""}] ${r.description.slice(0, 200)}${r.terms.length ? ` | terms: ${r.terms.join(", ")}` : ""}${r.acceptedAlternatives.length ? ` | any of: ${r.acceptedAlternatives.join(", ")}` : ""}`).join("\n");
+  const reqs = input.matrix.requirements.map((r) => `- ${r.id} [${r.category}, w${r.importance}${r.logicalOperator ? `, ${r.logicalOperator}` : ""}] ${r.description.slice(0, 200)}${(r.sourceTerms ?? r.terms).length ? ` | terms: ${(r.sourceTerms ?? r.terms).join(", ")}` : ""}${r.acceptedAlternatives.length ? ` | any of: ${r.acceptedAlternatives.join(", ")}` : ""}`).join("\n");
   const prompt = `<target_role>${input.roleTitle} at ${input.company} (${input.matrix.roleFamily}, ${input.matrix.seniority})</target_role>
 <requirements>
 ${reqs || "- (no parsed requirements: emphasize the strongest general engineering evidence)"}
@@ -164,8 +175,8 @@ export function draftsFromLeanOutput(out: WriterLeanOutput, aliases: Map<string,
 
 /** Everything that differs between the two output contracts, in one place (system text, schema, normalizer, parser, version). */
 export function writerContractSpec(contract: WriterContract = "full") {
-  return contract === "lean"
-    ? { system: WRITER_LEAN_SYSTEM, schema: writerLeanOutputSchema as z.ZodType<unknown>, normalize: normalizeLeanWriterOutput, drafts: (v: unknown, a: Map<string, string>, p: GenerationProvenance) => draftsFromLeanOutput(v as WriterLeanOutput, a, p), version: writerContractVersion("lean") }
+  return contract === "lean" || contract === "lean-merge"
+    ? { system: contract === "lean" ? WRITER_LEAN_SYSTEM : WRITER_LEAN_MERGE_SYSTEM, schema: writerLeanOutputSchema as z.ZodType<unknown>, normalize: normalizeLeanWriterOutput, drafts: (v: unknown, a: Map<string, string>, p: GenerationProvenance) => draftsFromLeanOutput(v as WriterLeanOutput, a, p), version: writerContractVersion(contract) }
     : { system: WRITER_SYSTEM, schema: writerOutputSchema as z.ZodType<unknown>, normalize: normalizeWriterOutput, drafts: (v: unknown, a: Map<string, string>, p: GenerationProvenance) => draftsFromOutput(v as WriterOutput, a, p), version: writerContractVersion("full") };
 }
 

@@ -6,6 +6,12 @@
  *   run     <run2 dir>            LIVE: exactly one call (step lean:writer). Refuses unless PROREZ_LEAN_APPROVED = plan hash.
  *   replay  <run2 dir> <lean dir> 0 calls. Rebuilds every document from the two journals.
  *   compare <run2 dir> <lean dir> 0 calls. A, original C, offline v3/v4, full reference, lean: PDFs, text and metrics.
+ *   plan-merge <run2 dir>         0 calls. The request the NEXT experiment (lean-merge contract, corrected matching) would send:
+ *           size, hash, budget. Writes docs/m17/AFFIRM_PLAN_LEAN_MERGE.{md,json}. There is no run mode for it yet.
+ *   rematch <run2 dir> <lean dir> <label>  0 calls. Both journaled writer outputs (full run 2, lean) recomposed under TODAY's
+ *           requirement matching and POLICY_V3, on run 2's 40 units pinned in run 2's order (so U1..U40 stay valid). The
+ *           prompt's relations differ from the journaled request, so this is a stale replay (hashes recorded). Writes
+ *           <lean dir>/rematch/<label>/; never overwrites the lean run.
  *
  * Fixed: same ATS interpretation (run-2 ats-context.json, no ATS call), same evidence (hash-checked), same retrieved units in
  * run 2's order, same writing instructions; only the output contract differs. Repair off, no retry, no fallback, no critique.
@@ -18,7 +24,8 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from "
 import path from "node:path";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../lib/generated/prisma/client";
-import { codexInputTokens, FIXED, guardedStep, journaledStep, recordingProvider, requestHash, ResponseJournal, RunLedger, sha256, writeAtomic, type PlannedStep } from "../lib/benchmark/m16j";
+import { codexInputTokens, FIXED, guardedStep, journaledStep, recordingProvider, requestHash, ResponseJournal, RunLedger, sha256, staleReplayStep, writeAtomic, type PlannedStep } from "../lib/benchmark/m16j";
+import { evidenceUnits, retrieve } from "../lib/composition/evidence";
 import { runComposition, type CompositionResult } from "../lib/composition/pipeline";
 import { POLICY_V3, type ScoringPolicy } from "../lib/composition/scoring";
 import type { CandidateBank } from "../lib/composition/types";
@@ -40,10 +47,11 @@ import type { JobContext } from "../lib/studio/proposals";
 import { blocksToHtml, documentTitle, resumeBlocks } from "../lib/studio/render";
 import { jobHash } from "../lib/studio/service";
 
-const [MODE, RUN2, LEAN] = process.argv.slice(2);
+const [MODE, RUN2, LEAN, LABEL] = process.argv.slice(2);
 const die = (m: string): never => { console.error(`REFUSED: ${m}`); process.exit(3); };
-if (!["plan", "run", "replay", "compare"].includes(MODE ?? "") || !RUN2 || !existsSync(path.join(RUN2, "arms", "C", "ats-context.json"))) die("usage: affirm-lean.ts plan|run <run2 dir> | replay|compare <run2 dir> <lean dir>");
-if ((MODE === "replay" || MODE === "compare") && (!LEAN || !existsSync(path.join(LEAN, "manifest.json")))) die(`${MODE} needs a lean run directory with manifest.json`);
+if (!["plan", "plan-merge", "run", "replay", "compare", "rematch"].includes(MODE ?? "") || !RUN2 || !existsSync(path.join(RUN2, "arms", "C", "ats-context.json"))) die("usage: affirm-lean.ts plan|run <run2 dir> | replay|compare <run2 dir> <lean dir>");
+if (MODE === "rematch" && !/^[\w.-]+$/.test(LABEL ?? "")) die("rematch needs a label ([\\w.-]+)");
+if ((MODE === "replay" || MODE === "compare" || MODE === "rematch") && (!LEAN || !existsSync(path.join(LEAN, "manifest.json")))) die(`${MODE} needs a lean run directory with manifest.json`);
 const URL = process.env.AFFIRM_DATABASE_URL ?? "postgresql://prorez@127.0.0.1:5433/prorez_affirm";
 if (!/@(127\.0\.0\.1|localhost):\d+\/prorez_affirm$/.test(URL)) die("AFFIRM_DATABASE_URL must be the local prorez_affirm scratch database.");
 const OWNER = "00000000-0000-0000-0000-000000000001";
@@ -138,6 +146,38 @@ async function plan() {
   ];
   writeAtomic("docs/m17/AFFIRM_PLAN_LEAN.md", L.join("\n"));
   writeAtomic("docs/m17/AFFIRM_PLAN_LEAN.json", JSON.stringify({ hash, checks: i.checks, estimatedInput: est, chars: { full: full.chars, lean: lean.chars }, requests: { full: full.hash, lean: lean.hash, run2: i.run2WriterHash }, ceilings: CEILINGS, reserve: OUTPUT_RESERVE, impl: implFingerprint() }, null, 1));
+  console.log(L.join("\n"));
+}
+
+/** Next experiment, prepared only (no run mode exists): one lean-merge call on the same inputs under today's matching. */
+async function planMerge() {
+  const i = await inputs();
+  const lean = await captureRequest(i, "lean"), merge = await captureRequest(i, "lean-merge");
+  if (merge.prompt !== lean.prompt) i.checks.push("lean and lean-merge prompts differ (evidence input must be identical)");
+  const est = codexInputTokens(merge.chars);
+  if (est > CEILINGS.inputTokens) i.checks.push(`estimated input ${est} exceeds ${CEILINGS.inputTokens}`);
+  const impl = implFingerprint();
+  // The lean run produced 3,997 output tokens (above its 3,000 reserve); consolidation should not lengthen output.
+  const MERGE_RESERVE = 4_500;
+  const hash = sha256(JSON.stringify({ step: "lean-merge:writer", request: merge.hash, ceilings: CEILINGS, reserve: MERGE_RESERVE, impl: impl.fingerprint, evidence: contentHash(i.C), job: i.job.hash, context: i.ctx.key })).slice(0, 16);
+  const L = [
+    "# Lean-merge writer experiment: plan (prepared; NOT run)", "",
+    `**Plan hash:** \`${hash}\` · implementation \`${impl.fingerprint}\` on HEAD \`${impl.gitHead}\` plus uncommitted changes`, "",
+    i.checks.length ? `**CHECKS FAILED:** ${i.checks.join("; ")}` : "Checks: pass.", "",
+    "| Item | Value |", "|---|---|",
+    `| Job / evidence / interpretation | same as the lean run (\`${i.job.hash.slice(0, 8)}\`, \`${contentHash(i.C).slice(0, 12)}\`, run-2 context \`${i.ctx.key.slice(0, 12)}\`; no ATS call) |`,
+    `| Retrieved units | ${i.order.length}, run 2's set and order (corrected retrieval selects the same set) |`,
+    `| Evidence prompt | identical to today's lean prompt (sha \`${merge.promptSha}\`); differs from the lean run's journaled prompt only in corrected \`relates=\` annotations |`,
+    `| System text | lean ${WRITER_LEAN_SYSTEM.length} → lean-merge ${merge.system.length} chars; one bank rule replaced (consolidate complementary mechanisms of one accomplishment, cite every unit) |`,
+    `| Output contract | \`${writerContractSpec("lean-merge").version}\` (lean schema, numeric ratings) |`,
+    `| Model | ${FIXED.provider} ${FIXED.model} ${FIXED.effort}; 1 attempt; repair, retries, fallback, critique off |`,
+    `| Input tokens (est.) | ${est.toLocaleString("en-US")}; ceiling ${CEILINGS.inputTokens.toLocaleString("en-US")} (lean run measured 17,160) |`,
+    `| Output tokens incl. reasoning | reserve ${MERGE_RESERVE.toLocaleString("en-US")}; ceiling ${CEILINGS.outputTokens.toLocaleString("en-US")} (lean run measured 3,997) |`,
+    `| Scoring | ${POLICY_V3.version}, corrected matching, skills revision on |`,
+    `| Request hash | \`${merge.hash.slice(0, 16)}\` |`, "",
+  ];
+  writeAtomic("docs/m17/AFFIRM_PLAN_LEAN_MERGE.md", L.join("\n"));
+  writeAtomic("docs/m17/AFFIRM_PLAN_LEAN_MERGE.json", JSON.stringify({ hash, checks: i.checks, estimatedInput: est, chars: merge.chars, request: merge.hash, ceilings: CEILINGS, reserve: MERGE_RESERVE, impl }, null, 1));
   console.log(L.join("\n"));
 }
 
@@ -291,6 +331,52 @@ async function compare() {
   writeAtomic(path.join(out, "comparison.json"), JSON.stringify({ documents: res, writer }, null, 1));
   console.log(JSON.stringify({ documents: Object.fromEntries(Object.entries(res).map(([k, v]) => [k, { pages: v.pages, fill: v.fill, bullets: v.bullets, exp: v.expBullets, proj: v.projBullets, avgWords: v.avgWords, tech: v.techPerBullet, nums: v.numbersPerBullet, skills: `${v.skillRows}/${v.skillItems}`, rep: v.skillsOnTechLines.length, blocking: v.blocking, ats: v.ats, markers: v.markers.length }])), writer: { ...writer, selectedText: undefined, selectedBySource: undefined, pairs: undefined } }, null, 1));
 }
+// ------------------------------------------------------------------------------------------------------------------------------
+// Rematch (0 calls): same writer outputs, today's matching
+// ------------------------------------------------------------------------------------------------------------------------------
+async function rematch() {
+  const i = await inputs();
+  if (i.checks.length) die(`checks failed: ${i.checks.join("; ")}`);
+  const dir = path.join(LEAN!, "rematch", LABEL!);
+  const replays: { step: string; journaled: string; current: string; identical: boolean }[] = [];
+  const onReplay = (step: string) => (e: { requestHash: string }, current: string) => replays.push({ step, journaled: e.requestHash.slice(0, 12), current: current.slice(0, 12), identical: e.requestHash === current });
+  const providers = { lean: staleReplayStep(new ResponseJournal(`${LEAN}/responses`), STEP, ID, onReplay(STEP)), "full-ref": staleReplayStep(new ResponseJournal(path.join(RUN2, "responses")), "C:writer", ID, onReplay("C:writer")) };
+  const shared = await createChromiumRenderer(); const renderer = async (): Promise<PdfRenderer> => ({ render: (h) => shared.render(h), measure: (h) => shared.measure!(h), close: async () => undefined });
+  type Diag = { objective: { F: number; C: number; A: number; B: number; perRequirement: { id: string; covered: number; by: string | null; discoverable: boolean; status: string }[] }; retrieval: { trace: { id: string; decision: string; requirements: string[]; utility: number; text: string }[] }; layout: { outcome: { utilization: number } }; selected: { candidateIds: string[] } };
+  const out: Record<string, unknown> = {};
+  try {
+    for (const arm of ["full-ref", "lean"] as const) {
+      const contract: WriterContract = arm === "lean" ? "lean" : "full";
+      const w = await runComposition({ evidence: i.C, job: i.job, layout, pageLimit: 1, atsContext: i.ctx, bankSource: "ai", repair: false, writerContract: contract, retrievedOrder: i.order, pinRetrieved: true, skillsRevision: !/no-skills/.test(LABEL!), policy: POLICY_V3, provider: providers[arm], providerMeta: ID, renderer, bankStore: null, now: NOW });
+      if (!w.ok) { console.log(arm, "FAILED:", w.error); out[arm] = { error: w.error }; continue; }
+      const d = `${dir}/${arm}`;
+      await persist(d, w, shared, { policy: POLICY_V3.version, contract: writerContractSpec(contract).version, pinned: true });
+      const before = json<Diag>(`${LEAN}/arms/${arm}@v3.0/diagnostics.json`), after = w.diagnostics as unknown as Diag;
+      // Corrected retrieval (not pinned): which units today's matching would send to the writer instead.
+      const fresh = retrieve({ units: evidenceUnits(i.C), matrix: w.matrix, context: i.ctx, pageLimit: 1 }).retrieved.map((r) => r.unit.id);
+      const pinnedSet = new Set(i.order);
+      const unitReqs = (dg: Diag) => Object.fromEntries(dg.retrieval.trace.filter((t) => pinnedSet.has(t.id)).map((t) => [t.id, t.requirements]));
+      const ub = unitReqs(before), ua = unitReqs(after);
+      const perReq = (dg: Diag) => Object.fromEntries(dg.objective.perRequirement.map((r) => [r.id, `${r.status}${r.discoverable ? "" : " (not discoverable)"} ${Math.round(r.covered * 100) / 100}`]));
+      const rb = perReq(before), ra = perReq(after);
+      const metricsBefore = await metrics(json<ResumeContent>(`${LEAN}/arms/${arm}@v3.0/content.json`), i.C, i.job, shared), metricsAfter = await metrics(w.content, i.C, i.job, shared);
+      const textOf = new Map(after.retrieval.trace.map((t) => [t.id, t.text]));
+      out[arm] = {
+        objective: { before: pick(before.objective, ["F", "C", "A", "B"]), after: pick(after.objective, ["F", "C", "A", "B"]) },
+        requirementStatus: Object.keys({ ...rb, ...ra }).filter((k) => rb[k] !== ra[k]).map((k) => ({ id: k, before: rb[k] ?? null, after: ra[k] ?? null })),
+        unitMatchChanges: Object.keys(ub).filter((k) => JSON.stringify(ub[k]) !== JSON.stringify(ua[k])).map((k) => ({ id: k, text: (textOf.get(k) ?? "").slice(0, 90), before: ub[k], after: ua[k] ?? [] })),
+        retrieval: { pinned: i.order.length, freshSameSet: fresh.length === pinnedSet.size && fresh.every((x) => pinnedSet.has(x)), wouldAdd: fresh.filter((x) => !pinnedSet.has(x)).map((x) => `${x}: ${(textOf.get(x) ?? "").slice(0, 80)}`), wouldDrop: i.order.filter((x) => !fresh.includes(x)).map((x) => `${x}: ${(textOf.get(x) ?? "").slice(0, 80)}`) },
+        selected: { before: before.selected.candidateIds.length, after: after.selected.candidateIds.length },
+        documents: { before: metricsBefore, after: metricsAfter },
+        guard: { blocking: w.blockingIssues.length, issues: w.guard.length },
+        skills: w.diagnostics.skills ?? null,
+      };
+    }
+  } finally { await shared.close(); }
+  writeAtomic(`${dir}/rematch.json`, JSON.stringify({ label: LABEL, policy: POLICY_V3.version, implementation: implFingerprint(), calls: 0, replays, out }, null, 1));
+  console.log(JSON.stringify({ dir, replays }, null, 1));
+}
+const pick = <T extends object>(o: T, ks: (keyof T)[]) => Object.fromEntries(ks.map((k) => [k, typeof o[k] === "number" ? Math.round((o[k] as number) * 1000) / 1000 : o[k]]));
 const count = (xs: string[]) => xs.reduce<Record<string, number>>((m, x) => ({ ...m, [x]: (m[x] ?? 0) + 1 }), {});
 const mkdirP = (d: string) => { mkdirSync(d, { recursive: true }); return d; };
 function alignSelected(lean: { sources: string[]; text: string }[], full: { sources: string[]; text: string }[]) {
@@ -298,4 +384,4 @@ function alignSelected(lean: { sources: string[]; text: string }[], full: { sour
   return [...keys].map((k) => ({ sources: k, lean: lean.filter((x) => x.sources.join("+") === k).map((x) => x.text), full: full.filter((x) => x.sources.join("+") === k).map((x) => x.text) }));
 }
 
-(MODE === "plan" ? plan() : MODE === "run" ? build(false) : MODE === "replay" ? build(true) : compare()).catch((e) => { console.error(e instanceof Error ? e.stack : e); process.exit(1); });
+(MODE === "plan" ? plan() : MODE === "plan-merge" ? planMerge() : MODE === "run" ? build(false) : MODE === "replay" ? build(true) : MODE === "rematch" ? rematch() : compare()).catch((e) => { console.error(e instanceof Error ? e.stack : e); process.exit(1); });

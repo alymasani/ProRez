@@ -93,5 +93,12 @@ Full report: `apps/web/docs/m17/AFFIRM_RELIABILITY_RECOVERY.md` (supersedes caus
 - 2026-12-07 lean writer experiment (1 approved call, uncommitted, production untouched). Report: `apps/web/docs/m17/LEAN_WRITER_EXPERIMENT.md`.
   - Run dir: `<run2>/lean/2026-12-07T06-45-38-338Z/` (PDFs in `comparison/`). Plan hash `85c4ba30e5e0de37`.
   - Lean contract `writerContract: "lean"` (default `"full"`): output 9,289 → 3,997 tokens, writer 182 s → 79 s, same input, same rating semantics.
-  - Composed lean page weaker on SOAR (lost UKF) via a near-tie plus a confirmed defect: generic verbs ("developing") as requirement terms earn full direct credit. Not fixed.
+  - Composed lean page weaker on SOAR (lost UKF) via a near-tie plus a confirmed defect: generic verbs ("developing") as requirement terms earn full direct credit. Fixed 2026-12-07 (next entry).
   - Commands (from `apps/web`, 0 calls): `node node_modules/tsx/dist/cli.mjs scripts/affirm-lean.ts plan|replay|compare <run2> [<lean dir>]`.
+- 2026-12-07 requirement intelligence (0 calls, uncommitted, production untouched). Report: `apps/web/docs/m17/REQUIREMENT_INTELLIGENCE.md`.
+  - `lib/intelligence/requirement-terms.ts`: one term-role rule (substantive / constraint / activity / generic) shared by composition (`mapText`, matrix `req-matrix-v2` with `constraints`, `sourceTerms`, `kind`) and the contextual ATS (literal check, terminology). Unmet constraint → contextual + `unmet`, objective status `partial`; constraint shown in other work → transferable (never for essential technology/credential kinds).
+  - V3-only `reviseSkills` (post-selection skills re-rank; posting-named value only; render-verified). Measured on Affirm: no change.
+  - Prepared, NOT run: writer contract `lean-merge` (`m15-writer-lean-v2`), plan `docs/m17/AFFIRM_PLAN_LEAN_MERGE.md` (hash `afe7980aff1408c2`). Report advises deciding constraint-aware coverage first.
+  - Offline replays: `affirm-lean.ts rematch <run2> <lean dir> <label>` (pinned units + `staleReplayStep`); `plan-merge <run2>`. Outputs in `<lean dir>/rematch/`. Lean page regains UKF; static-fire still off (max-coverage limitation).
+  - ATS-1 96 is saturated for Affirm (0 qualifications parsed; a page with no bullets scores 90): not usable to compare documents.
+  - Unit 1,094 pass; tsc/eslint clean on changed files. DB/e2e not run.

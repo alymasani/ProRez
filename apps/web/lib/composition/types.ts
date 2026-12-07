@@ -12,7 +12,7 @@
  */
 
 export const COMPOSITION_VERSION = "m15-compose-v1";
-export const MATRIX_VERSION = "req-matrix-v1";
+export const MATRIX_VERSION = "req-matrix-v2"; // v2: term roles (lib/intelligence/requirement-terms.ts)
 export const BANK_SCHEMA_VERSION = "bank-v1";
 
 // ---------------------------------------------------------------------------
@@ -44,6 +44,12 @@ export interface JobRequirement {
   interpretationConfidence: "low" | "medium" | "high";
   /** Taxonomy concept ids (deterministic matching); may be empty for unknown or internal tools. */
   conceptIds: string[];
+  /** v2: requirement kind from the interpretation (technology, certification, responsibility …); gates transferable credit. */
+  kind?: string;
+  /** v2: material constraints the requirement states (scale, production, performance …): direct credit needs the text to show them. */
+  constraints?: ("scale" | "production" | "performance" | "realtime" | "reliability")[];
+  /** v2: the interpretation's original terms (activities and constraints included), for prompts only; matching uses `terms`. */
+  sourceTerms?: string[];
 }
 
 export interface EligibilityItem { id: string; description: string; status: "satisfied" | "unsatisfied" | "unknown"; basis: string }
@@ -115,8 +121,10 @@ export interface RequirementMatch {
   proficiency: ProficiencyLevel;
   /** Code-applied credit in [0,1] (relationship credit × proficiency adjustment). */
   credit: number;
-  basis: "ai_validated" | "literal" | "taxonomy" | "ai_downgraded";
+  basis: "ai_validated" | "literal" | "taxonomy" | "ai_downgraded" | "constraint";
   explanation: string;
+  /** v2: constraints of the requirement the text does not show (a match with unmet constraints is never "satisfied"). */
+  unmet?: string[];
 }
 
 export const QUALITY_DIMENSIONS = ["technicalDepth", "impact", "ownership", "specificity", "professionalContext"] as const;

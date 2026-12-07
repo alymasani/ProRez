@@ -19,11 +19,11 @@ import type { PdfRenderer } from "../studio/pdf";
 import type { JobContext } from "../studio/proposals";
 import type { StudioProvider, Usage } from "../studio/providers";
 import { assembleBank, bankKey, masterDrafts } from "./bank";
-import { assemble, awardsPx, beamSearch, buildCostModel, entryPackages, greedySearch, skillGroups, skillsPx, techLine, type EntryPreference, type SearchProblem, type SearchState, type SearchStats } from "./compose";
+import { assemble, awardsPx, beamSearch, buildCostModel, entryPackages, greedySearch, skillGroups, skillsPx, techLine, type CostModel, type EntryPreference, type SearchProblem, type SearchState, type SearchStats } from "./compose";
 import { evidenceUnits, retrieve, type Retrieval } from "./evidence";
 import { domDocMeasure, localSearch, measureComponents, MeasurementCache, trailingLine, type LayoutOutcome } from "./layout";
 import { buildMatrix } from "./requirements";
-import { DEFAULT_POLICY, distinctOptions, objective, rankSkills, scoreCandidates, skillsSectionValue, type Objective, type ScoringPolicy } from "./scoring";
+import { DEFAULT_POLICY, distinctOptions, objective, rankSkills, scoreCandidates, skillsSectionValue, type Objective, type RankedSkill, type ScoringPolicy } from "./scoring";
 import { COMPOSITION_VERSION, type CandidateBank, type ComponentMeasurement, type RequirementMatrix } from "./types";
 import { repairPrompt, runWriter, writerContractSpec, type WriterContract } from "./writer";
 
@@ -38,6 +38,13 @@ export interface CompositionInput {
    * controlled experiment send byte-identical evidence to an earlier run whose order came from older heuristics.
    */
   retrievedOrder?: readonly string[];
+  /**
+   * Benchmark only, with retrievedOrder: use exactly those units (re-matched under the current matrix) even when today's
+   * retrieval would choose a different set. Lets an offline replay keep an earlier writer's unit aliases (U1..Un) valid.
+   */
+  pinRetrieved?: boolean;
+  /** Benchmark ablation: false disables the v3 post-selection skills revision (default: on whenever the policy values skills). */
+  skillsRevision?: boolean;
   /** Writer output contract (default "full" = production). "lean" = numeric ratings, no reasons (M17 experiment); its own cache key. */
   writerContract?: WriterContract;
   /** Allow the one bounded repair call (default true). false = exactly one writer call; rejected candidates stay rejected and are counted in diagnostics.bank.repair. */
@@ -68,8 +75,11 @@ export interface CompositionDiagnostics {
   selected: { entries: { id: string; title: string; bullets: number }[]; candidateIds: string[] };
   omitted: { id: string; text: string; reason: string }[];
   status: { primary: CompletionStatus; flags: CompletionStatus[]; explanation: string };
+  /** v3 only: skills re-ranked against the provisional page (absent when the policy gives skills no value). */
+  skills?: SkillsRevision;
   timings: Record<string, number>;
 }
+export interface SkillsRevision { revised: boolean; reverted: boolean; before: string[]; after: string[]; valueBefore: number; valueAfter: number; px: { before: number; after: number } }
 
 export interface CompositionResult {
   ok: true; content: ResumeContent; diagnostics: CompositionDiagnostics; bank: CandidateBank; matrix: RequirementMatrix;
@@ -98,9 +108,10 @@ export async function runComposition(input: CompositionInput): Promise<Compositi
   const interp = interpretJob(input.job);
   const matrix = buildMatrix({ interp, context: input.atsContext, evidence: input.evidence, now: input.now, postingText: postingText(input.job) });
   const units = evidenceUnits(input.evidence);
-  const retrieval = retrieve({ units, matrix, context: input.atsContext, pageLimit: pages });
+  const retrieval = retrieve({ units, matrix, context: input.atsContext, pageLimit: pages, limit: input.pinRetrieved ? units.length : undefined });
   if (input.retrievedOrder) {
     const pos = new Map(input.retrievedOrder.map((id, i) => [id, i]));
+    if (input.pinRetrieved) retrieval.retrieved = retrieval.retrieved.filter((r) => pos.has(r.unit.id));
     if (pos.size !== retrieval.retrieved.length || retrieval.retrieved.some((r) => !pos.has(r.unit.id))) return { ok: false, error: "retrievedOrder does not name exactly the retrieved units.", usages };
     retrieval.retrieved.sort((a, b) => pos.get(a.unit.id)! - pos.get(b.unit.id)!);
   }
@@ -219,16 +230,24 @@ export async function runComposition(input: CompositionInput): Promise<Compositi
     // L3 final render and validation (authoritative)
     t0 = Date.now();
     let content = assemble({ evidence: input.evidence, matrix, ids: best.out.ids, scored, skills: best.o.skills, awards: best.o.awards, pages, sectionOrder });
+    // v3: the skills section was ranked before any entry was chosen, so it can repeat what the page already shows. Re-rank
+    // against the provisional page and take another configuration only if it adds value within the same estimated height.
+    const revision = policy.skillValue > 0 && input.skillsRevision !== false ? reviseSkills(content, best.o.skills, (pageText) => rankSkills({ evidence: input.evidence, matrix, candidates, eligibleEntryIds: eligibleEntries, selectedText: pageText }), cm, policy) : null;
+    const assembleWith = (skills: { group: string; items: string[] }[], xs: readonly string[]) => assemble({ evidence: input.evidence, matrix, ids: xs, scored, skills, awards: best!.o.awards, pages, sectionOrder });
+    let skillsFinal = best.o.skills;
+    if (revision?.revised) { skillsFinal = revision.groups; content = assembleWith(skillsFinal, best.out.ids); }
     let rendered: Rendered | null = null;
     let ids = best.out.ids;
     if (renderer && !input.estimateOnly) {
       for (let i = 0; i < 3; i++) {
         rendered = await renderAndMeasure(content, input.layout, renderer, input.job.company).catch(() => null);
         if (!rendered || rendered.pages <= pages) break;
+        // The revised skills section must not cost the page: revert it before dropping any bullet.
+        if (revision?.revised && !revision.reverted) { revision.reverted = true; skillsFinal = best.o.skills; content = assembleWith(skillsFinal, ids); i--; continue; }
         // PDF disagrees with DOM: drop the lowest-utility optional bullet and re-render (bounded).
         const drop = [...ids].sort((a, b) => scored.get(a)!.U - scored.get(b)!.U)[0];
         ids = ids.filter((x) => x !== drop);
-        content = assemble({ evidence: input.evidence, matrix, ids, scored, skills: best.o.skills, awards: best.o.awards, pages, sectionOrder });
+        content = assembleWith(skillsFinal, ids);
       }
     }
     tick("finalRender", t0);
@@ -277,12 +296,39 @@ export async function runComposition(input: CompositionInput): Promise<Compositi
       selected: { entries: content.entries.filter((e) => e.section !== "education").map((e) => ({ id: e.experienceId, title: e.title, bullets: e.bullets.length })), candidateIds: [...selectedSet] },
       omitted: omitted.slice(0, 60),
       status: { primary, flags, explanation },
+      ...(revision ? { skills: { revised: revision.revised, reverted: revision.reverted, before: revision.before, after: revision.after, valueBefore: revision.valueBefore, valueAfter: revision.valueAfter, px: revision.px } } : {}),
       timings: t,
     };
     return { ok: true, content, diagnostics, bank, matrix, rendered, guard, blockingIssues: blocking(guard), checks, usages, pages: { final: pagesFinal, target: pages, basis: rendered ? "measured" : "estimated", fill: Math.round(fillFinal * 1000) / 1000 } };
   } finally {
     await renderer?.close().catch(() => undefined);
   }
+}
+
+/**
+ * Skills after a provisional entry selection (v3). Skills the page already names in a bullet or technology line are
+ * discounted (rankSkills selectedText), except evidence-backed skills an essential requirement names. Every count that fits
+ * within the original section's estimated height is considered (the page, not a fixed n, bounds it); the most valuable
+ * configuration replaces the original only when strictly better. The final render verifies it (reverted on overflow).
+ */
+export function reviseSkills(content: ResumeContent, original: { group: string; items: string[] }[], rerank: (pageText: string) => RankedSkill[], cm: CostModel, policy: Pick<ScoringPolicy, "skillValue">): SkillsRevision & { groups: { group: string; items: string[] }[] } {
+  const pageText = content.entries.flatMap((e) => [...e.bullets.map((b) => b.text), e.technologies ?? ""]).join(" | ");
+  // Only skills a posting requirement names justify a change: role-family affinity alone would reward padding (more
+  // tools at equal height), which the Affirm replay showed (MVVM, Prophet, Hamcrest displacing nothing of value).
+  const ranked = rerank(pageText).map((s) => (s.requirementIds.length ? s : { ...s, affinity: 0 }));
+  const basePx = skillsPx(cm, original);
+  const valueBefore = skillsSectionValue(original, ranked, policy);
+  let pick = { groups: original, v: valueBefore, px: basePx };
+  for (let n = 1; n <= ranked.length; n++) {
+    const g = skillGroups(ranked.filter((s) => s.requirementIds.length || original.some((o) => o.items.includes(s.name))), n);
+    const px = skillsPx(cm, g);
+    if (px > basePx) continue;
+    const v = skillsSectionValue(g, ranked, policy);
+    if (v > pick.v + 1e-6) pick = { groups: g, v, px };
+  }
+  const revised = pick.groups !== original;
+  const r3 = (x: number) => Math.round(x * 1000) / 1000;
+  return { revised, reverted: false, groups: pick.groups, before: original.flatMap((g) => g.items), after: pick.groups.flatMap((g) => g.items), valueBefore: r3(valueBefore), valueAfter: r3(pick.v), px: { before: Math.round(basePx), after: Math.round(pick.px) } };
 }
 
 export const compositionInputsHash = (x: { evidenceHash: string; jobHash: string; layout: Layout; pageLimit: number; policy: string; bankKey: string }) =>
