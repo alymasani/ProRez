@@ -141,7 +141,7 @@ export function evidencePack(
   evidence: Evidence,
   job: JobInterpretation,
   jobText: string,
-  opts: { current?: ResumeContent | null; independent?: boolean; atsContext?: AtsContext | null; pageLimit?: number; maxProjects?: number; maxAccomplishments?: number; now?: Date } = {},
+  opts: { current?: ResumeContent | null; independent?: boolean; atsContext?: AtsContext | null; pageLimit?: number; maxProjects?: number; maxAccomplishments?: number; now?: Date; /** Benchmark only: omit the code-computed "relevance" label from entry lines. */ relevanceLabels?: boolean } = {},
 ): EvidencePack {
   const independent = Boolean(opts.independent || !opts.current);
   const jobWords = tokens(jobText);
@@ -182,7 +182,7 @@ export function evidencePack(
     const alias = `E${++ei}`;
     toId.set(alias, x.id); toAlias.set(x.id, alias);
     const dates = [yearMonth(x.startDate), x.isCurrent ? "present" : yearMonth(x.endDate)].filter(Boolean).join(" to ");
-    lines.push(`${alias} | ${x.kind} | ${x.role || x.title}${x.role && x.title !== x.role ? ` (${x.title})` : ""}${x.organization ? ` | ${x.organization}` : ""}${dates ? ` | ${dates}` : ""}${x.technologies.length ? ` | technologies: ${x.technologies.join(", ")}` : ""} | relevance ${r.score}${r.reasons.length ? ` (${r.reasons.join("; ")})` : ""}${active.has(x.id) ? " | in current résumé" : ""}`);
+    lines.push(`${alias} | ${x.kind} | ${x.role || x.title}${x.role && x.title !== x.role ? ` (${x.title})` : ""}${x.organization ? ` | ${x.organization}` : ""}${dates ? ` | ${dates}` : ""}${x.technologies.length ? ` | technologies: ${x.technologies.join(", ")}` : ""} ${opts.relevanceLabels === false ? "" : `| relevance ${r.score}${r.reasons.length ? ` (${r.reasons.join("; ")})` : ""}`}${active.has(x.id) ? " | in current résumé" : ""}`);
     if (x.description.trim()) lines.push(`  context: ${x.description.trim().slice(0, 600)}`);
     for (const a of x.accomplishments) {
       if (a.archived || a.verification === "unverified") continue;
@@ -208,7 +208,7 @@ export function independentEvidencePack(
   evidence: Evidence,
   job: JobInterpretation,
   jobText: string,
-  opts: { atsContext?: AtsContext | null; pageLimit?: number; maxProjects?: number; maxAccomplishments?: number; now?: Date } = {},
+  opts: { atsContext?: AtsContext | null; pageLimit?: number; maxProjects?: number; maxAccomplishments?: number; now?: Date; relevanceLabels?: boolean } = {},
 ): EvidencePack {
   return evidencePack(evidence, job, jobText, { ...opts, current: null, independent: true });
 }

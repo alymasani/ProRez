@@ -487,13 +487,20 @@ export async function runFreshGeneration(input: {
   record?: (u: Usage) => Promise<void>;
   fill?: PageFillConfig;
   atsContext?: AtsContext | null;
+  /**
+   * Benchmark only (M17 direct-generation experiment; defaults = production behaviour):
+   * allEvidence: send every eligible entry and accomplishment instead of the job-ranked pack (7 projects / 55 accomplishments);
+   * plan: false omits the code-ranked <evidence_plan> advice so the model alone selects, prioritizes and allocates;
+   * relevanceLabels: false omits the code-computed relevance score on each entry line.
+   */
+  direct?: { allEvidence?: boolean; plan?: boolean; relevanceLabels?: boolean };
 }): Promise<FreshGenerationResult | { ok: false; error: string; cancelled?: boolean; usage?: IntelUsage; errors?: string[] }> {
   const t0 = Date.now();
   const fillCfg = input.fill ?? pageFillFromEnv();
   const target: 1 | 2 = input.pageLimit === 2 ? 2 : 1;
   const fullJobText = jobText(input.job);
   const interp = interpretJob(input.job);
-  const pack = independentEvidencePack(input.evidence, interp, fullJobText, { atsContext: input.atsContext ?? null, pageLimit: target });
+  const pack = independentEvidencePack(input.evidence, interp, fullJobText, { atsContext: input.atsContext ?? null, pageLimit: target, ...(input.direct?.allEvidence ? { maxProjects: 1_000, maxAccomplishments: 10_000 } : {}), ...(input.direct?.relevanceLabels === false ? { relevanceLabels: false } : {}) });
   if (!pack.selected.experiences.some((x) => !["education", "certification", "training"].includes(x.kind))) {
     return { ok: false, error: "Add at least one experience or project with verified accomplishments to your master résumé before generating." };
   }
@@ -544,7 +551,7 @@ export async function runFreshGeneration(input: {
   // Call 1: Independent complete-document generation
   const r = await call(
     system,
-    freshGeneratePrompt({ evidenceText: pack.text, job: input.job, interp, educationSummary: eduSummary, pageTarget: target, instruction: input.instruction, preferences, space, plan: planLines(plan, 22) }),
+    freshGeneratePrompt({ evidenceText: pack.text, job: input.job, interp, educationSummary: eduSummary, pageTarget: target, instruction: input.instruction, preferences, space, plan: input.direct?.plan === false ? [] : planLines(plan, 22) }),
     freshResumeOutputSchema,
   );
   if (!r.ok) {

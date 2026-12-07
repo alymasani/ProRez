@@ -102,3 +102,8 @@ Full report: `apps/web/docs/m17/AFFIRM_RELIABILITY_RECOVERY.md` (supersedes caus
   - Offline replays: `affirm-lean.ts rematch <run2> <lean dir> <label>` (pinned units + `staleReplayStep`); `plan-merge <run2>`. Outputs in `<lean dir>/rematch/`. Lean page regains UKF; static-fire still off (max-coverage limitation).
   - ATS-1 96 is saturated for Affirm (0 qualifications parsed; a page with no bullets scores 90): not usable to compare documents.
   - Unit 1,094 pass; tsc/eslint clean on changed files. DB/e2e not run.
+- 2026-12-07 architecture challenge (0 calls; uncommitted). Report: `apps/web/docs/m17/DIRECT_GENERATION_ARCHITECTURE.md`. Constraint-coverage scoring and the lean-merge run are PAUSED.
+  - M14B `runFreshGeneration` already is direct generation; benchmark switches `direct: { allEvidence, plan, relevanceLabels }` (default off) make it the arm-C pathway. No ATS call.
+  - Prepared, NOT run: `scripts/affirm-direct.ts plan|run|replay|compare`, plan `docs/m17/AFFIRM_PLAN_DIRECT.md` (hash `5d875e0489ae8bc3`; 1 call, ≤30k in / ≤10k out). Arm C uses B's 41 eligible accomplishments (same eligibility policy).
+  - Decision rule fixed in the report: C ≥ B with 0 fact-guard blocks → direct becomes the default path; M15 scoring/search/bank become optional.
+- 2026-12-07 direct-generation experiment RUN (1 approved call, plan `5d875e0489ae8bc3`): 19,495 in / 3,789 out / 57.6 s, 1 page, fill 0.941, 0 fact-guard findings, fit removed nothing. Results: `apps/web/docs/m17/DIRECT_GENERATION_RESULTS.md`; run dir `<run2>/direct/2026-12-07T18-54-36-107Z/` (blind packet `report/blind/`, key `report/blind-key.json`). Awaiting the owner's blind ranking; no production activation; no further calls authorized. `affirm-direct.ts report|compare` are 0-call.

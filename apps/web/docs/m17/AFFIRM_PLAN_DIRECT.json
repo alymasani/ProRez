@@ -1,0 +1,41 @@
+{
+ "hash": "5d875e0489ae8bc3",
+ "checks": [],
+ "request": {
+  "hash": "a82e6fe3789ab29ec443a3f9a4b400cf302b8dd5fec99af119b816db83e4e960",
+  "chars": 35838,
+  "est": 21849
+ },
+ "m14bDefaults": {
+  "chars": 37852,
+  "est": 22532
+ },
+ "ceilings": {
+  "providerAttempts": 1,
+  "inputTokens": 30000,
+  "outputTokens": 10000
+ },
+ "reserve": 7000,
+ "direct": {
+  "allEvidence": true,
+  "plan": false,
+  "relevanceLabels": false
+ },
+ "fill": {
+  "id": "page-fill-v1",
+  "min": 0.85,
+  "max": 0.97,
+  "maxCorrectivePasses": 0
+ },
+ "impl": {
+  "fingerprint": "8bc99d19fb04ceff",
+  "files": {
+   "lib/intelligence/fresh-generation.ts": "bc85ad68952b179c",
+   "lib/intelligence/evidence.ts": "331d85a6c8532d36",
+   "lib/intelligence/prompts.ts": "d5f9a4e3f0f236a9",
+   "lib/studio/facts.ts": "798f4cdd314900dd",
+   "scripts/affirm-direct.ts": "04f003c125607058"
+  },
+  "gitHead": "11a7b45"
+ }
+}
