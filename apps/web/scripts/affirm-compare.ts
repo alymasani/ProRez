@@ -257,9 +257,18 @@ async function run(offline: boolean) {
   const runTokens: string[] = [planHash(i), implFingerprint().fingerprint, compat.evidence.B, compat.evidence.C];
   const fp = (arm: string, extra: Record<string, unknown>) => ({ arm, planHash: planHash(i), implementation: implFingerprint().fingerprint, compatibility: compat, session, ...extra });
   const bankStoreFor = (arm: string) => ({ get: async () => null, put: async (k: string, b: unknown) => { writeAtomic(`${dir}/arms/${arm}/bank-${sha256(k).slice(0, 12)}.json`, JSON.stringify({ key: k, bank: b }, null, 1)); runTokens.push(k); } });
+  const selection = (w: Extract<Awaited<ReturnType<typeof runComposition>>, { ok: true }>) => {
+    const chosen = new Set(w.diagnostics.selected.candidateIds);
+    const c = (x: (typeof w.bank.candidates)[number]) => ({ id: x.id, origin: x.provenance.origin, variant: x.variant, sources: x.sourceEvidenceIds, text: x.text });
+    const generated = w.bank.candidates.filter((x) => x.provenance.origin === "ai");
+    return {
+      counts: { bankCandidates: w.bank.candidates.length, aiGenerated: generated.length, master: w.bank.candidates.length - generated.length, rejected: w.bank.rejected.length, selected: chosen.size, aiSelected: generated.filter((x) => chosen.has(x.id)).length, aiDiscarded: generated.filter((x) => !chosen.has(x.id)).length },
+      selected: w.bank.candidates.filter((x) => chosen.has(x.id)).map(c), notSelected: w.bank.candidates.filter((x) => !chosen.has(x.id)).map(c), rejected: w.bank.rejected, omittedEvidence: w.diagnostics.omitted, repair: w.diagnostics.bank.repair ?? null,
+    };
+  };
   const persistComposition = async (arm: string, ev: Evidence, w: Awaited<ReturnType<typeof runComposition>>, extra: Record<string, unknown>) => {
     if (!w.ok) { writeArmArtifacts(dir, arm, { fingerprint: fp(arm, extra), files: { "error.json": { stage: "composition", error: w.error, usages: w.usages } } }); console.log(arm, "composition failed:", w.error); return; }
-    writeArmArtifacts(dir, arm, { fingerprint: fp(arm, { ...extra, bankKey: w.bank.key, matrixKey: w.matrix.key, contentHash: contentHash(w.content) }), files: { "content.json": w.content, "diagnostics.json": w.diagnostics, "guard.json": { guard: w.guard, blocking: w.blockingIssues, checks: w.checks }, "resume.md": resumeText(w.content) } });
+    writeArmArtifacts(dir, arm, { fingerprint: fp(arm, { ...extra, bankKey: w.bank.key, matrixKey: w.matrix.key, contentHash: contentHash(w.content) }), files: { "content.json": w.content, "diagnostics.json": w.diagnostics, "guard.json": { guard: w.guard, blocking: w.blockingIssues, checks: w.checks }, "resume.md": resumeText(w.content), "selection.json": selection(w) } });
     try { writeAtomic(`${dir}/arms/${arm.replace("′", "p")}/resume.pdf`, await renderPdf(w.content, shared)); } catch (e) { console.log(arm, "PDF render failed (content kept):", e instanceof Error ? e.message : e); }
     got[arm] = { content: w.content, ev, ms: null };
   };
@@ -268,14 +277,17 @@ async function run(offline: boolean) {
       const ev = i[arm];
       if (halted()) { writeArmArtifacts(dir, arm, { fingerprint: fp(arm, {}), files: { "error.json": { stage: "skipped", error: "an earlier deterministic provider failure halted the run" } } }); continue; }
       try {
-        const a = await runAtsContext({ provider: step(`ats:${arm}`, ats), choice: ats, userId: OWNER, evidence: ev, job: i.job, now: NOW }); save();
+        const timings: Record<string, number> = {}; let t0 = Date.now();
+        const a = await runAtsContext({ provider: step(`ats:${arm}`, ats), choice: ats, userId: OWNER, evidence: ev, job: i.job, now: NOW }); save(); timings.atsMs = Date.now() - t0;
         if (!a.ok) { writeArmArtifacts(dir, arm, { fingerprint: fp(arm, {}), files: { "error.json": { stage: "ats", error: a.error } } }); console.log(arm, "interpretation failed:", a.error); continue; }
         runTokens.push(a.context.key);
         writeArmArtifacts(dir, arm, { fingerprint: fp(arm, { contextKey: a.context.key }), files: { "ats-context.json": a.context } });
         if (halted()) continue;
+        t0 = Date.now();
         const w = await runComposition({ evidence: ev, job: i.job, layout, pageLimit: 1, atsContext: a.context, bankSource: "ai", repair: false, provider: step(`${arm}:writer`, writer), providerMeta: { provider: FIXED.provider, model: FIXED.model, effort: FIXED.effort }, renderer, bankStore: bankStoreFor(arm), now: NOW });
-        save();
-        await persistComposition(arm, ev, w, { contextKey: a.context.key });
+        save(); timings.compositionMs = Date.now() - t0; t0 = Date.now();
+        await persistComposition(arm, ev, w, { contextKey: a.context.key }); timings.persistAndRenderMs = Date.now() - t0;
+        writeAtomic(`${dir}/arms/${arm}/timings.json`, JSON.stringify({ ...timings, compositionStages: w.ok ? w.diagnostics.timings : null, calls: ledger.attempts.filter((x) => x.step.endsWith(arm) || x.step.startsWith(`${arm}:`)).map((x) => ({ step: x.step, ok: x.ok, refused: x.refused, latencyMs: x.latencyMs, inputTokens: x.inputTokens, cachedInputTokens: x.cachedInputTokens, outputTokens: x.outputTokens, reasoningTokens: x.reasoningTokens })) }, null, 1));
         if (arm === "B") { const p = await runComposition({ evidence: ev, job: i.job, layout, pageLimit: 1, atsContext: a.context, bankSource: "master", renderer, now: NOW }); await persistComposition("B′", ev, p, { contextKey: a.context.key }); }
       } catch (e) {
         writeArmArtifacts(dir, arm, { fingerprint: fp(arm, {}), files: { "error.json": { stage: "exception", error: e instanceof Error ? e.stack ?? e.message : String(e) } } }); console.log(arm, "arm failed:", e instanceof Error ? e.message : e);

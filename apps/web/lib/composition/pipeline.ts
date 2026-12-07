@@ -148,7 +148,7 @@ export async function runComposition(input: CompositionInput): Promise<Compositi
   try {
     // M15D/E
     t0 = Date.now();
-    const scored = scoreCandidates(candidates, matrix, policy);
+    const scored = scoreCandidates(candidates, matrix, policy, { entryKinds: new Map(input.evidence.experiences.map((x) => [x.id, x.kind])) });
     const measuredLines = new Map([...components].map(([id, m]) => [id, m.lineCount]));
     const cm = buildCostModel({ evidence: input.evidence, matrix, layout: input.layout, pages, candidates, fillMax: fill.max, measuredLines });
     const prefs = input.entryPreferences ?? {};
@@ -178,9 +178,15 @@ export async function runComposition(input: CompositionInput): Promise<Compositi
       const g = greedySearch(problem, [...scored.values()]); stats.push(g.stats);
       options.push({ state: g.best, skills, awards: aw, extraPx, algo: "greedy" });
     }
-    const awardsValue = (o: Option) => o.awards.length * 0.5; // small, documented value for verified awards (HYPOTHESIS)
+    // v3: shown skills carry value in proportion to their rank score, so a row of relevant skills that fits (often at no extra
+    // height) is no longer lost to a tie that ignored the skills section's content. Space is still paid through extraPx.
+    // Only skills the posting names or whose category belongs to the role family carry value; others may show only if free.
+    const skillScore = new Map(ranked.map((s) => [s.name, s.requirementIds.length || s.affinity ? s.score : 0]));
+    const skillsValue = (o: Option) => policy.skillValue * o.skills.reduce((t, g) => t + g.items.reduce((u, n) => u + (skillScore.get(n) ?? 0), 0), 0);
+    const awardsValue = (o: Option) => o.awards.length * 0.5 + skillsValue(o); // small, documented value for verified awards (HYPOTHESIS)
     options.sort((a, b) => (b.state.F + awardsValue(b)) - (a.state.F + awardsValue(a)) || a.state.heightPx - b.state.heightPx || a.state.ids.join().localeCompare(b.state.ids.join()));
-    const shortlist = options.filter((o, i) => options.findIndex((p) => p.state.ids.join() === o.state.ids.join() && p.skills.length === o.skills.length && p.awards.length === o.awards.length) === i).slice(0, input.shortlist ?? 5);
+    const skillsKey = (o: Option) => o.skills.map((g) => `${g.group}:${g.items.join(",")}`).join("|");
+    const shortlist = options.filter((o, i) => options.findIndex((p) => p.state.ids.join() === o.state.ids.join() && skillsKey(p) === skillsKey(o) && p.awards.length === o.awards.length) === i).slice(0, input.shortlist ?? 5);
     tick("search", t0);
 
     // M15F L2 + local search on the shortlist; keep the best valid

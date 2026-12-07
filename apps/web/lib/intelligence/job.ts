@@ -78,9 +78,12 @@ export function seniority(title: string, description: string): Seniority {
   if (/\bintern(ship)?\b/.test(t)) return "intern";
   if (/\bnew grad|graduate|entry[- ]level|junior\b|\bjr\.?\b/.test(t)) return /\bjunior|\bjr\b/.test(t) ? "junior" : "new_grad";
   if (/\bsenior|\bsr\.?\b|staff|principal|lead\b/.test(t)) return "senior";
+  // A level-I title ("Software Engineer I", "Developer 1") is an entry-level professional role, whatever the qualifications mention.
+  if (/\b(?:engineer|developer|analyst|programmer)\s*,?\s*(?:i|1)\b/.test(t)) return "new_grad";
   const d = description.toLowerCase();
   if (/\bco-?op\b|work term/.test(d)) return "coop";
-  if (/\binternship\b/.test(d)) return "intern";
+  // Only a description of THIS posting as an internship counts; "previous work or internship experience" is a qualification.
+  if (/\b(?:this|our|summer|fall|winter|spring|\d{1,2}[- ]month)\s+internship\b(?!\s+experience)|\binternship\s+(?:position|program(?:me)?|role|term|opportunit(?:y|ies)|placement)\b/.test(d)) return "intern";
   const years = /\b(\d{1,2})\s*\+?\s*(?:years?|yrs?)\b/.exec(d);
   if (years && Number(years[1]) >= 5) return "senior";
   if (years && Number(years[1]) >= 2) return "intermediate";

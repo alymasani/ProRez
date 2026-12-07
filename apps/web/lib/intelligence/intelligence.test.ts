@@ -49,6 +49,18 @@ describe("job interpretation", () => {
     expect(interpretJob(job("firmware on STM32 microcontrollers", { title: "Embedded Software Co-op" }))).toMatchObject({ roleFamily: "embedded", seniority: "coop" });
     expect(interpretJob(job("5+ years building distributed APIs", { title: "Senior Backend Engineer" }))).toMatchObject({ roleFamily: "backend", seniority: "senior" });
   });
+  it("seniority: an incidental 'internship' in qualifications never makes a professional role an internship (Affirm)", () => {
+    const s = (title: string, d: string) => interpretJob(job(d, { title })).seniority;
+    expect(s("Software Engineer I, Backend", "What we look for\n- You have previous work or internship experience designing and launching backend systems")).toBe("new_grad");
+    expect(s("Software Engineer", "You have previous work or internship experience with APIs.")).toBe("new_grad");
+    expect(s("Software Engineering Intern", "Join us for a 16-month placement building APIs.")).toBe("intern");
+    expect(s("Software Engineer", "This internship runs for 4 months over the summer.")).toBe("intern");
+    expect(s("Software Engineer", "Our Summer 2027 internship program places students on product teams.")).toBe("intern");
+    expect(s("Junior Software Engineer", "Internship experience is a plus.")).toBe("junior");
+    expect(s("New Graduate Software Engineer", "Prior internship experience preferred.")).toBe("new_grad");
+    expect(s("Senior Software Engineer", "You will mentor interns and run our internship program.")).toBe("senior");
+    expect(s("Software Engineer II", "3+ years of experience; internship experience counts.")).toBe("intermediate");
+  });
 });
 
 describe("legacy alignment display (M1 fix)", () => {

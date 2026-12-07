@@ -62,3 +62,19 @@ Risks: the writer still sees `seniority: intern` (finding 5; smallest fix: ignor
 PROREZ_CODEX_BIN=<native codex.exe> PROREZ_STUDIO_CODEX_MODEL=gpt-6.2-sol PROREZ_STUDIO_CODEX_EFFORT=medium PROREZ_STUDIO_FALLBACK=none \
 PROREZ_AFFIRM_ARMS=C PROREZ_AFFIRM_APPROVED=13825e8ee0bf5471 node node_modules/tsx/dist/cli.mjs scripts/affirm-compare.ts run
 ```
+
+## Run 2: arm C (2026-12-07, owner-approved)
+
+Seniority fix first (`lib/intelligence/job.ts`: a level-I title is entry-level professional; "internship" in the description counts only when it describes the posting, never "internship experience"; tests in `intelligence.test.ts`; 72 labelled fixture postings: no classification changed). Affirm now `backend, new_grad`; writer prompt `<target_role>Software Engineer I, Backend at Affirm (backend, new_grad)</target_role>`. Plan hash `28b9d884822066c6`, implementation `f4a1851d3a434c9d` (git HEAD `a28bc5c` + uncommitted). Evidence, job, model, calls and ceilings unchanged.
+
+Run dir `docs/m16/m16j/private/affirm/runs/2026-12-07T06-03-52-725Z/`: 2 calls sent, 0 refused, 0 retries.
+
+| Step | Latency | Input (cached) | Output (reasoning) |
+|---|---|---|---|
+| `ats:C` | 88.4 s | 18,492 (0) | 4,591 (300) |
+| `C:writer` | 182.1 s | 17,330 (0) | 9,289 (316) |
+| Total | 270.5 s model; composition after the writer 7.1 s; render 0.3 s | 35,822 / 45,000 | 13,880 / 24,000 |
+
+Result: one page, fact-guard 0 findings, status `optimized_within_budget` (layout_limited, 96% of usable page). Repair would have fired for 1 candidate; disabled in code (no call). Zero-call `replay` of a copy reproduced `content.json` byte-identically.
+
+Writer output, measured from the journaled response (visible output 8,973 tokens; split by character share of the minified JSON, since no tokenizer is installed): 43 candidates for 40 units (40 standard, 1 compact, 2 detailed). Ratings object 66.6% (`why` reasons alone 43.1%, about 3.9k tokens); bullet text 22.2% (alternative variants 1.8% of raw); remainder keys, sources, enums. Only 9 of 43 generated candidates (21%) reached the résumé (plus 4 master sentences); 34 (about 70% of output) contributed nothing. At the measured ~51 output tokens/s, the `why` text costs about 75 s of the 182 s writer call (inferred from throughput, not timed separately). ATS: 20 requirements; matches are 24.8% of its output.

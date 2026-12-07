@@ -65,6 +65,17 @@ export function endsCleanly(s: string): boolean {
   return true;
 }
 
+/**
+ * True when cutting at `cut` would end the text inside a list ("estimates altitude, velocity, and acceleration …" →
+ * "estimates altitude, velocity"): the remainder ends with a comma, or the cut opens with "and" while the remainder's last
+ * comma-separated item is a short list item. Affirm run 2 compact c84 lost "acceleration" and the apogee prediction this way.
+ */
+function insideEnumeration(rest: string, cut: string): boolean {
+  if (/,$/.test(rest)) return true;
+  if (!/^,?\s*and\b/i.test(cut.trimStart()) || !rest.includes(",")) return false;
+  return rest.slice(rest.lastIndexOf(",") + 1).trim().split(/\s+/).length <= 3;
+}
+
 /** Deterministic compact variant: drop one trailing clause when the remainder still stands alone. */
 export function compactOf(text: string): string | null {
   const t = text.trim().replace(/\.$/, "");
@@ -73,6 +84,7 @@ export function compactOf(text: string): string | null {
     const m = t.match(re);
     if (!m || m.index === undefined) continue;
     const rest = t.slice(0, m.index).trim();
+    if (insideEnumeration(rest, m[0])) continue;
     if (rest.split(/\s+/).length >= 8 && rest.length <= t.length * 0.8 && endsCleanly(rest)) return rest;
   }
   return null;

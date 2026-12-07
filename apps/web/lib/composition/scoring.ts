@@ -1,7 +1,7 @@
 /**
  * M15D deterministic scoring: pure, versioned, configurable (HYPOTHESIS until calibrated).
  *
- *   R_i = max_r [(w_r / 5) · m_ir]            U_i = Q_i · R_i
+ *   R_i = max_r [(w_r / 5) · m_ir]            U_i = Q_i · R_i · Pf_i   (Pf = metric-preservation factor, v3)
  *   F(S) = Wc·C(S) + Wa·A(S) + Wb·B(S) − P(S)   (default Wc,Wa,Wb = 60,35,5)
  *   C_r(S) = max_{i∈S} m_ir;  C = Σ w_r C_r / Σ w_r  (AND components carry split weights)
  *   C_combined = (1−d)·C_demonstrated + d·C_discoverable  (d = 0.05)
@@ -12,6 +12,7 @@
  * Composition utility is NOT an ATS, Hiring Manager or Overall score, and not a hiring probability.
  */
 import { containsTerm } from "../intelligence/ats-context";
+import { normalizeSkill, skillCatalog } from "../skills/catalog";
 import { CLAIMED_SKILL_STATES, type Evidence } from "../studio/master";
 import { DEFAULT_CREDITS, DEFAULT_PROFICIENCY, matchCredit, overlap, type CreditTable, type ProficiencyPolicy } from "./evidence";
 import { QUALITY_WEIGHTS, qualityScore } from "./quality";
@@ -49,10 +50,23 @@ export interface ScoringPolicy {
    * match. Kept below utilityFloor so it only competes for space that would otherwise stay blank; never coverage.
    */
   generalCredit: number;
+  /**
+   * v3 (Affirm run 2 trace). Share of U lost when a candidate drops the measured results its OWN source states:
+   * Pf = 1 − preservation · omittedMetrics / sourceMetrics. Only ranks versions of the same accomplishment (or a rewrite
+   * that loses numbers) against each other; it never rewards adding numbers. 0 = off.
+   */
+  preservation: number;
+  /**
+   * v3 HYPOTHESIS: relevance floor for substantive technical work in an EMPLOYMENT entry (capped technicalDepth ≥ 3) that the
+   * interpretation happened not to cite. Equal to transferable credit on a weight-5 requirement; never counted as coverage. 0 = off.
+   */
+  professionalCredit: number;
+  /** v3: objective points per unit of ranked-skill score shown in the skills section (lets a free or cheap row of relevant skills win). 0 = off. */
+  skillValue: number;
 }
 
 export const DEFAULT_POLICY: ScoringPolicy = {
-  version: "score-m15-v2",
+  version: "score-m15-v3",
   weights: { coverage: 60, quality: 35, corroboration: 5 },
   credits: DEFAULT_CREDITS,
   proficiency: DEFAULT_PROFICIENCY,
@@ -68,7 +82,12 @@ export const DEFAULT_POLICY: ScoringPolicy = {
   fillShortfall: 20,
   underfillFloor: 0.01,
   generalCredit: 0.045,
+  preservation: 0.3,
+  professionalCredit: 0.35,
+  skillValue: 0.05,
 };
+/** The policy M15 shipped with until v3 (used to reproduce earlier runs). */
+export const POLICY_V2: ScoringPolicy = { ...DEFAULT_POLICY, version: "score-m15-v2", preservation: 0, professionalCredit: 0, skillValue: 0 };
 
 /** Normalize the three positive weights to sum 100 (sweeps change ratios, not scale). */
 export function withWeights(p: ScoringPolicy, c: number, a: number, b: number): ScoringPolicy {
@@ -79,7 +98,7 @@ export function withWeights(p: ScoringPolicy, c: number, a: number, b: number): 
 export interface ScoredCandidate { c: BulletCandidate; Q: number; credits: Map<string, number>; R: number; U: number }
 
 /** Re-derive Q, m_ir, R and U under a policy (cached text/measurements stay valid across policy changes). */
-export function scoreCandidates(cands: readonly BulletCandidate[], matrix: RequirementMatrix, policy: ScoringPolicy = DEFAULT_POLICY): Map<string, ScoredCandidate> {
+export function scoreCandidates(cands: readonly BulletCandidate[], matrix: RequirementMatrix, policy: ScoringPolicy = DEFAULT_POLICY, opts: { entryKinds?: ReadonlyMap<string, string> } = {}): Map<string, ScoredCandidate> {
   const req = new Map(matrix.requirements.map((r) => [r.id, r]));
   const out = new Map<string, ScoredCandidate>();
   for (const c of cands) {
@@ -95,9 +114,17 @@ export function scoreCandidates(cands: readonly BulletCandidate[], matrix: Requi
     }
     R = Math.max(R, policy.domainCredit * (c.domainRelevance ?? 0));
     if (c.preservedFactIds.some((f) => f.includes("#tech:"))) R = Math.max(R, policy.generalCredit);
-    out.set(c.id, { c, Q, credits, R, U: Q * R });
+    if (policy.professionalCredit > 0 && opts.entryKinds?.get(c.experienceId) === "employment" && c.intrinsicQuality.ratings.technicalDepth >= 3) R = Math.max(R, policy.professionalCredit);
+    out.set(c.id, { c, Q, credits, R, U: Q * R * preservationFactor(c, policy) });
   }
   return out;
+}
+
+/** 1 when the candidate keeps every measured result of its sources; lower in proportion to the metrics it drops. */
+export function preservationFactor(c: Pick<BulletCandidate, "preservedFactIds" | "omittedFactIds">, policy: Pick<ScoringPolicy, "preservation">): number {
+  if (!policy.preservation) return 1;
+  const kept = c.preservedFactIds.filter((f) => f.includes("#metric:")).length, lost = c.omittedFactIds.filter((f) => f.includes("#metric:")).length;
+  return kept + lost ? 1 - policy.preservation * (lost / (kept + lost)) : 1;
 }
 
 export interface SelectionInput {
@@ -191,6 +218,9 @@ const ROLE_SKILL_CATEGORIES: Record<string, string[]> = {
   data: ["data", "databases", "languages", "ml"], ml: ["ml", "data", "languages", "databases"], devops: ["devops", "cloud", "languages", "backend"], embedded: ["embedded", "rtos", "languages", "signal processing"], qa: ["testing", "languages", "backend"],
 };
 
+const ALIASES = new Map(skillCatalog.flatMap((k) => k.aliases.map((a) => [normalizeSkill(a), k.aliases] as const)));
+const aliasesOf = (name: string): readonly string[] => ALIASES.get(normalizeSkill(name)) ?? [name];
+
 export function rankSkills(input: { evidence: Evidence; matrix: RequirementMatrix; candidates: readonly BulletCandidate[]; selectedText?: string; eligibleEntryIds: ReadonlySet<string> }): RankedSkill[] {
   const items = new Map<string, { name: string; category: string; basis: RankedSkill["basis"] }>();
   const add = (name: string, category: string, basis: RankedSkill["basis"]) => {
@@ -211,7 +241,9 @@ export function rankSkills(input: { evidence: Evidence; matrix: RequirementMatri
   const claimedNames = new Set(input.evidence.skills.filter((k) => CLAIMED_SKILL_STATES.includes(k.verification)).map((k) => k.name.toLowerCase()));
   const out: RankedSkill[] = [];
   for (const it of items.values()) {
-    const reqs = input.matrix.requirements.filter((r) => [...r.terms, ...r.acceptedAlternatives].some((t) => t.toLowerCase() === it.name.toLowerCase() || containsTerm(t, it.name) || containsTerm(it.name, t)));
+    // Every catalog name of the skill ("Amazon Web Services" = "AWS"), so a posting's spelling still credits a claimed skill.
+    const names = aliasesOf(it.name);
+    const reqs = input.matrix.requirements.filter((r) => [...r.terms, ...r.acceptedAlternatives].some((t) => names.some((n) => t.toLowerCase() === n.toLowerCase() || containsTerm(t, n) || containsTerm(n, t))));
     const jd = reqs.length ? Math.max(...reqs.map((r) => requirementWeight(r) / 5)) : 0;
     const prof = it.basis === "accomplishment" ? 1 : it.basis === "entry_technology" ? 0.5 : 0.25;
     const disc = input.selectedText && containsTerm(input.selectedText, it.name) ? 0.3 : 1;

@@ -1,5 +1,5 @@
 {
- "hash": "13825e8ee0bf5471",
+ "hash": "28b9d884822066c6",
  "arms": [
   "C"
  ],
@@ -21,8 +21,8 @@
    "kind": "writer",
    "attempts": 1,
    "note": "M15 batched candidate-bank writer on enriched structured evidence",
-   "chars": 25189,
-   "input": 18239,
+   "chars": 25191,
+   "input": 18240,
    "outTyp": 14040,
    "outMax": 16200,
    "retrieved": 40
@@ -30,7 +30,7 @@
  ],
  "tot": {
   "attempts": 2,
-  "input": 39249,
+  "input": 39250,
   "outTyp": 16140,
   "outMax": 19300
  },

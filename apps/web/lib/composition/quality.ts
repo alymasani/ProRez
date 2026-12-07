@@ -17,7 +17,10 @@ const clamp4 = (n: number): R => Math.max(0, Math.min(4, Math.round(n))) as R;
 
 const METHOD = /\b(?:algorithm|filter|kalman|index(?:es|ing)?|cach(?:e|ing)|scheduler|queue|pipeline|architecture|protocol|driver|model|autoencoder|lstm|regression|concurren\w*|thread\w*|dma|interrupt|bootloader|replication|consensus|raft|snapshot\w*|schema|materialized|partition\w*|state machine|estimat\w*|fusion|compression|optimi[sz]\w*|profil\w*|benchmark\w*|parser|compiler|api|microservice|etl|orchestrat\w*|feature pipeline|inference|quantiz\w*|vectori[sz]\w*)\b/gi;
 const DESIGN = /\b(?:designed|architected|trade-?offs?|bounded|latency|throughput|fault|recovery|scal\w+|real-time|dual-bank|priority|idempot\w+|consisten\w+)\b/i;
-const IMPL = /\b(?:implemented|built|wrote|developed|engineered|created|added|rewrote|automated|integrated|containeri[sz]ed|deployed|trained|migrated|refactored|debugged|profiled)\b/i;
+// Hands-on engineering verbs, past or in-progress ("Developing" for current work). Affirm run 2: "Reworked", "Delivered",
+// "Optimized", "Calibrated", "Configured", "Developing" … fell through, so ownership proxied to 0 and capped the model's rating at 1.
+// Verb forms only (never the nouns "engineers", "profile", "deployment", "configuration").
+const IMPL = /\b(?:implement(?:ed|ing)|buil(?:t|ding)|wr(?:ote|iting)|develop(?:ed|ing)|(?:re-?)?engineer(?:ed|ing)|creat(?:ed|ing)|add(?:ed|ing)|rewr(?:ote|iting)|automat(?:ed|ing)|integrat(?:ed|ing)|containeri[sz](?:ed|ing)|deploy(?:ed|ing)|train(?:ed)|migrat(?:ed|ing)|refactor(?:ed|ing)|debugg(?:ed|ing)|profil(?:ed|ing)|rework(?:ed|ing)|deliver(?:ed|ing)|optimi[sz](?:ed|ing)|calibrat(?:ed|ing)|configur(?:ed|ing)|reconstruct(?:ed|ing)|redesign(?:ed|ing)|instrument(?:ed|ing)|benchmark(?:ed|ing))\b/i;
 const OWN_LEAD = /\b(?:led|owned|owning|architected|headed|managed|mentored|drove)\b/i;
 const OWN_DESIGN = /\b(?:designed|architected|owned)\b/i;
 const WEAK_OWN = /\b(?:assisted|helped|participated|contributed to|supported|involved in|exposure to)\b/i;

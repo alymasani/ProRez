@@ -12,7 +12,7 @@ import { localSearch, MeasurementCache, trailingLine } from "./layout";
 import { runComposition } from "./pipeline";
 import { heuristicQuality, qualityScore, writingQuality } from "./quality";
 import { buildMatrix, consolidate, matrixFromInterpretation, requirementWeight, textAlternatives } from "./requirements";
-import { DEFAULT_POLICY, objective, rankSkills, scoreCandidates, withWeights } from "./scoring";
+import { DEFAULT_POLICY, objective, POLICY_V2, preservationFactor, rankSkills, scoreCandidates, withWeights } from "./scoring";
 import type { BulletCandidate, JobRequirement, RequirementMatrix } from "./types";
 
 const ev = richBenchmarkEvidence();
@@ -453,5 +453,52 @@ describe("rehearsal defect fixes (Affirm, 2026-12-06)", () => {
     for (let i = 1; i < ranked.length; i++) {
       if (ranked[i - 1].score === ranked[i].score) expect((ranked[i - 1].evidence ?? 0) >= (ranked[i].evidence ?? 0)).toBe(true);
     }
+  });
+});
+
+describe("M15 quality remediation (Affirm run 2 traces, 2026-12-07)", () => {
+  const ctx = { entryKind: "employment", technologies: ["Power Automate"] };
+
+  it("hands-on verb forms count as implementation; nouns do not", () => {
+    for (const v of ["Reworked", "Delivered", "Optimized", "Calibrated", "Configured", "Developing"]) {
+      expect(heuristicQuality(`${v} Power Automate workflows for the team`, ctx).ratings.ownership).toBe(2);
+    }
+    expect(heuristicQuality("Power Automate workflows for engineers with a deployment profile", ctx).ratings.ownership).toBe(0);
+  });
+
+  it("a compact never cuts inside an enumeration", () => {
+    expect(compactOf("Built and tuned an Unscented Kalman Filter to estimate rocket altitude, velocity, and acceleration from flight sensor data and predict apogee before peak altitude to support recovery decisions")).toBeNull();
+    expect(compactOf("Reworked Power Automate workflows, cutting memory use from 2–3 GB to under 600 MB and processing time from about 2 minutes to 15 seconds")).toBe("Reworked Power Automate workflows, cutting memory use from 2–3 GB to under 600 MB");
+  });
+
+  it("preservation discounts U in proportion to dropped metrics only", () => {
+    const c = { preservedFactIds: ["u#metric:600 mb", "u#metric:2–3 gb", "u#tech:x"], omittedFactIds: ["u#metric:2 minutes", "u#metric:15 seconds"] };
+    expect(preservationFactor(c, { preservation: 0.3 })).toBeCloseTo(1 - 0.3 * 0.5, 6);
+    expect(preservationFactor({ preservedFactIds: ["u#tech:x"], omittedFactIds: ["u#tech:y"] }, { preservation: 0.3 })).toBe(1);
+    expect(preservationFactor(c, POLICY_V2)).toBe(1);
+  });
+
+  it("professional floor: employment entries with technical depth ≥ 3 only, never counted as coverage", () => {
+    const m = matrixOf([req("R1")]);
+    const deep = cand("p", "emp", {}, 3), shallow = cand("s", "emp", {}, 2), proj = cand("x", "proj", {}, 4);
+    const kinds = new Map([["emp", "employment"], ["proj", "project"]]);
+    const s = scoreCandidates([deep, shallow, proj], m, DEFAULT_POLICY, { entryKinds: kinds });
+    expect(s.get("p")!.R).toBe(DEFAULT_POLICY.professionalCredit);
+    expect(s.get("s")!.R).toBeLessThan(DEFAULT_POLICY.professionalCredit);
+    expect(s.get("x")!.R).toBeLessThan(DEFAULT_POLICY.professionalCredit);
+    expect(s.get("p")!.credits.size).toBe(0);
+    expect(objective({ candidateIds: ["p"], discoverableText: "" }, s, m, DEFAULT_POLICY).Cdemonstrated).toBe(0);
+    expect(scoreCandidates([deep], m, POLICY_V2, { entryKinds: kinds }).get("p")!.R).toBeLessThan(DEFAULT_POLICY.professionalCredit);
+  });
+
+  it("a posting's catalog alias credits a claimed skill (Amazon Web Services = AWS)", () => {
+    const m = matrixOf([req("R1", { terms: ["Amazon Web Services"] })]);
+    const ranked = rankSkills({ evidence: ev, matrix: m, candidates: [], eligibleEntryIds: new Set(ev.experiences.map((x) => x.id)) });
+    expect(ranked.find((s) => s.name === "AWS")!.requirementIds).toEqual(["R1"]);
+  });
+
+  it("POLICY_V2 keeps the run-2 behaviour switches off", () => {
+    expect([POLICY_V2.preservation, POLICY_V2.professionalCredit, POLICY_V2.skillValue]).toEqual([0, 0, 0]);
+    expect(POLICY_V2.version).toBe("score-m15-v2");
   });
 });
