@@ -29,3 +29,8 @@ it("recognises resume skills in postings", () => {
 it("does not match ordinary prose", () => {
   expect(found("You will excel in a fast-paced team. Start date: Spring 2027. Please express interest by email.")).toEqual([]);
 });
+
+it("resolves the M16 AI technologies by name or alias, as vocabulary only (no proficiency is implied)", () => {
+  const byName = new Map(skillCatalog.flatMap((s) => s.aliases.map((a) => [normalizeSkill(a), s.id] as const)));
+  for (const [name, id] of [["Zod", "zod"], ["Gemini Developer API", "gemini-api"], ["Gemini API", "gemini-api"], ["Claude Code CLI", "claude-code-cli"], ["Prisma", "prisma"]] as const) expect(byName.get(normalizeSkill(name)), name).toBe(id);
+});

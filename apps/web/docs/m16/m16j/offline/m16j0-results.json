@@ -1,13 +1,7 @@
 {
  "generatedFor": "C:/Users/amrm2/Downloads/master_resume.md",
  "hypotheticalProRezEntry": true,
- "moved": [
-  {
-   "entry": "Avionics Software Engineer",
-   "bullets": 9,
-   "from": "Bachelor of Science in Software Engineering, Minor in Mechatronics"
-  }
- ],
+ "moved": [],
  "scenarios": {
   "S0": {
    "eligible": 33,
@@ -19583,8 +19577,10 @@
     "Claude Code CLI"
    ],
    "linkedTech": [],
-   "catalogLinkable": [],
-   "techFacts": 0,
+   "catalogLinkable": [
+    "Claude Code CLI"
+   ],
+   "techFacts": 1,
    "metricFacts": 0,
    "inPromptLine": {
     "mechanism": true,
@@ -19628,8 +19624,11 @@
     "Zod"
    ],
    "linkedTech": [],
-   "catalogLinkable": [],
-   "techFacts": 1,
+   "catalogLinkable": [
+    "Gemini Developer API",
+    "Zod"
+   ],
+   "techFacts": 2,
    "metricFacts": 0,
    "inPromptLine": {
     "mechanism": true,

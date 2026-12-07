@@ -25,7 +25,7 @@ import { domDocMeasure, localSearch, measureComponents, MeasurementCache, traili
 import { buildMatrix } from "./requirements";
 import { DEFAULT_POLICY, objective, rankSkills, scoreCandidates, type Objective, type ScoringPolicy } from "./scoring";
 import { COMPOSITION_VERSION, type CandidateBank, type ComponentMeasurement, type RequirementMatrix } from "./types";
-import { repairPrompt, runWriter, WRITER_PROMPT_VERSION, writerOutputSchema, WRITER_SYSTEM, draftsFromOutput } from "./writer";
+import { normalizeWriterOutput, repairPrompt, runWriter, WRITER_PROMPT_VERSION, writerOutputSchema, WRITER_SYSTEM, draftsFromOutput } from "./writer";
 
 export interface BankStore { get(key: string): Promise<CandidateBank | null>; put(key: string, bank: CandidateBank): Promise<void> }
 
@@ -33,6 +33,8 @@ export interface CompositionInput {
   evidence: Evidence; job: JobContext; layout: Layout; pageLimit: 1 | 2; atsContext: AtsContext | null;
   /** "master": verified source sentences only (0 calls). "ai": one batched writer call (+≤1 repair). */
   bankSource: "master" | "ai";
+  /** Allow the one bounded repair call (default true). false = exactly one writer call; rejected candidates stay rejected and are counted in diagnostics.bank.repair. */
+  repair?: boolean;
   provider?: StudioProvider; providerMeta?: { provider: string; model: string | null; effort: string | null };
   renderer?: (() => Promise<PdfRenderer>) | null;
   policy?: ScoringPolicy; beamWidth?: number; shortlist?: number; maxLocalAttempts?: number;
@@ -52,7 +54,7 @@ export type CompletionStatus = "optimized_within_budget" | "evidence_limited" | 
 export interface CompositionDiagnostics {
   version: string; policy: string; matrix: { source: RequirementMatrix["source"]; key: string; requirements: number; eligibility: RequirementMatrix["eligibility"]; notes: string[] };
   retrieval: { eligible: number; retrieved: number; excluded: Retrieval["excluded"]; gaps: string[]; /** Why each considered unit was selected or excluded (bounded to 80). */ trace: Retrieval["trace"] };
-  bank: { key: string; source: "master" | "ai"; cached: boolean; candidates: number; rejected: number; rejectedSamples: CandidateBank["rejected"]; questions: CandidateBank["questions"] };
+  bank: { key: string; source: "master" | "ai"; cached: boolean; candidates: number; rejected: number; rejectedSamples: CandidateBank["rejected"]; questions: CandidateBank["questions"]; /** Repair call outcome for this run (absent when the bank came from cache or the master bank). */ repair?: { status: "not_needed" | "sent" | "failed" | "disabled"; repairable: number } };
   search: { stats: SearchStats[]; shortlist: { F: number; heightPx: number; ids: number }[]; chosen: string };
   objective: Objective;
   layout: { outcome: LayoutOutcome | null; components: number; componentBatches: number; font: ComponentMeasurement["fontStatus"]; measurementError: string | null; trailing: Record<string, number>; cache: { hits: number; misses: number } };
@@ -98,6 +100,7 @@ export async function runComposition(input: CompositionInput): Promise<Compositi
   const unitIds = retrieval.retrieved.map((r) => r.unit.id);
   const key = bankKey({ evidenceHash: input.evidence.hash, matrixKey: matrix.key, unitIds, source: input.bankSource, model: input.providerMeta?.model, effort: input.providerMeta?.effort, promptVersion: input.bankSource === "ai" ? WRITER_PROMPT_VERSION : null });
   let bank = (await input.bankStore?.get(key).catch(() => null)) ?? null;
+  let repairInfo: CompositionDiagnostics["bank"]["repair"];
   const cached = !!bank;
   if (!bank) {
     if (input.bankSource === "ai") {
@@ -113,10 +116,12 @@ export async function runComposition(input: CompositionInput): Promise<Compositi
       bank = assembleBank({ drafts, retrieved: retrieval.retrieved, evidence: input.evidence, matrix, context: input.atsContext, key });
       const essentialUnits = new Set(retrieval.retrieved.filter((r) => r.protectedBy.some((p) => p.startsWith("essential"))).map((r) => r.unit.id));
       const repairable = bank.rejected.filter((r) => r.sources.some((s) => essentialUnits.has(s)) && !r.reasons.some((x) => /unknown|ineligible|different entries/.test(x)));
-      if (repairable.length) {
-        const r = await input.provider.generate({ system: WRITER_SYSTEM, prompt: `${w.prompt}\n\n${repairPrompt(repairable, w.aliases)}`, schema: writerOutputSchema, signal: input.signal, pseudonyms: input.pseudonyms });
+      repairInfo = { status: !repairable.length ? "not_needed" : input.repair === false ? "disabled" : "sent", repairable: repairable.length };
+      if (repairable.length && input.repair !== false) {
+        const r = await input.provider.generate({ system: WRITER_SYSTEM, prompt: `${w.prompt}\n\n${repairPrompt(repairable, w.aliases)}`, schema: writerOutputSchema, normalize: normalizeWriterOutput, signal: input.signal, pseudonyms: input.pseudonyms });
         usages.push(r.usage); await input.record?.(r.usage).catch(() => undefined);
         if (r.ok) { drafts = [...drafts, ...draftsFromOutput(r.value, w.aliases, { ...provenance, origin: "ai" })]; bank = assembleBank({ drafts, retrieved: retrieval.retrieved, evidence: input.evidence, matrix, context: input.atsContext, key }); }
+        else repairInfo = { status: "failed", repairable: repairable.length };
       }
       bank.usage = { calls: usages.length, inputTokens: usages.reduce((s, u) => s + u.inputTokens, 0), outputTokens: usages.reduce((s, u) => s + u.outputTokens, 0), ms: Date.now() - t0 };
     } else {
@@ -247,7 +252,7 @@ export async function runComposition(input: CompositionInput): Promise<Compositi
       version: COMPOSITION_VERSION, policy: policy.version,
       matrix: { source: matrix.source, key: matrix.key, requirements: matrix.requirements.length, eligibility: matrix.eligibility, notes: [...matrix.notes, ...infeasible.map((e) => `Required entry ${e} has no eligible verified accomplishment: requirement infeasible.`)] },
       retrieval: { eligible: units.filter((u) => u.eligible).length, retrieved: retrieval.retrieved.length, excluded: retrieval.excluded.slice(0, 40), gaps: retrieval.gaps, trace: retrieval.trace.slice(0, 80) },
-      bank: { key: bank.key, source: input.bankSource, cached, candidates: bank.candidates.length, rejected: bank.rejected.length, rejectedSamples: bank.rejected.slice(0, 8), questions: bank.questions },
+      bank: { key: bank.key, source: input.bankSource, cached, candidates: bank.candidates.length, rejected: bank.rejected.length, rejectedSamples: bank.rejected.slice(0, 8), questions: bank.questions, ...(repairInfo ? { repair: repairInfo } : {}) },
       search: { stats, shortlist: shortlist.map((o) => ({ F: o.state.F, heightPx: Math.round(o.state.heightPx), ids: o.state.ids.length })), chosen: best.o.algo },
       objective: finalObj,
       layout: { outcome: best.out, components: components.size, componentBatches: batches, font, measurementError, trailing, cache: { hits: cache.hits, misses: cache.misses } },

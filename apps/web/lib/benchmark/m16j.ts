@@ -9,11 +9,14 @@
  * Nothing here optimises the composer or prompts: it only measures what the shipped pipelines produce.
  */
 import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { cliJsonSchema } from "../projects/providers/planner";
 import { evidenceUnits, preservesFact } from "../composition/evidence";
 import type { EvidenceUnit } from "../composition/types";
 import { contentHash, resumeText, type ResumeContent } from "../studio/content";
 import type { Evidence } from "../studio/master";
-import type { GenerateRequest, GenerateResult, StudioProvider, Usage } from "../studio/providers";
+import { parseStructured, type GenerateRequest, type GenerateResult, type StudioProvider, type Usage } from "../studio/providers";
 import { applyProjection, semanticHash, type ProjectedItem, type Projection } from "../profile/projection";
 import { asStructured } from "../profile/types";
 
@@ -31,7 +34,7 @@ export const ARM_DEFS: Record<ArmId, { composer: "m14b" | "m15"; evidence: "lega
 };
 
 /** Planning ceilings from the owner (NOT authorisation to execute and NOT targets to consume). */
-export const PLANNING_CEILINGS = { jobs: 1, variants: 4, providerAttempts: 10, inputTokens: 300_000, outputTokens: 60_000 } as const;
+export const PLANNING_CEILINGS = { jobs: 1, variants: 4, providerAttempts: 10, inputTokens: 300_000, outputTokens: 70_000 } as const;
 /** Fixed configuration shared by every arm. */
 export const FIXED = { provider: "codex", model: "gpt-6.2-sol", effort: "medium", template: "jakes", pageLimit: 1 } as const;
 
@@ -89,7 +92,7 @@ export function verifyArmInvariants(e: ArmEvidence): string[] {
 // Call plan, ledger and guarded provider
 // ---------------------------------------------------------------------------
 
-export interface PlannedStep { id: string; arm: ArmId | "shared"; kind: "ats_context" | "generate" | "writer"; /** Attempts allowed without further approval. */ attempts: 1; note: string }
+export interface PlannedStep { id: string; arm: ArmId | "shared"; kind: "ats_context" | "generate" | "writer"; /** Attempts allowed without further approval. */ attempts: 1; note: string; /** Estimated need (input tokens, typical output tokens), reserved for every not-yet-sent step so an early call cannot starve a later arm. */ reserve?: { input: number; output: number } }
 export interface AttemptRecord {
   n: number; step: string; ok: boolean; error: string | null; refused: boolean;
   requestedModel: string | null; servedModel: string | null; modelVerified: boolean | null; effort: string | null;
@@ -111,9 +114,14 @@ export class RunLedger {
     if (!planned) return `step "${step}" is not in the approved call plan`;
     const allowed = planned.attempts + (this.o.approvedExtra?.[step] ?? 0);
     if ((this.count.get(step) ?? 0) >= allowed) return `deferred: "${step}" already used its ${allowed} planned attempt(s); a repair or corrective call needs the owner's explicit approval`;
-    if (this.sent >= this.ceilings.providerAttempts) return `provider-attempt ceiling reached (${this.ceilings.providerAttempts})`;
-    if (this.inputSpent + estimatedInput > this.ceilings.inputTokens) return `input-token ceiling would be exceeded (${this.ceilings.inputTokens})`;
-    if (this.outputSpent >= this.ceilings.outputTokens) return `output-token ceiling reached (${this.ceilings.outputTokens})`;
+    // Budget check that accounts for every arm still to run: this call plus all unsent planned steps must fit.
+    const remaining = this.o.plan.filter((p) => p.id !== step && (this.count.get(p.id) ?? 0) === 0);
+    const thisReserve = planned.reserve ?? { input: estimatedInput, output: 0 };
+    if (this.sent + 1 + remaining.length > this.ceilings.providerAttempts) return `provider-attempt ceiling (${this.ceilings.providerAttempts}) cannot cover this call and the ${remaining.length} remaining planned step(s)`;
+    const needIn = this.inputSpent + estimatedInput + remaining.reduce((a, p) => a + (p.reserve?.input ?? 0), 0);
+    if (needIn > this.ceilings.inputTokens) return `input-token ceiling (${this.ceilings.inputTokens}) cannot cover this call (${estimatedInput}) plus the remaining planned steps (${needIn - this.inputSpent - estimatedInput}), ${this.inputSpent} already spent`;
+    const needOut = this.outputSpent + thisReserve.output + remaining.reduce((a, p) => a + (p.reserve?.output ?? 0), 0);
+    if (this.outputSpent >= this.ceilings.outputTokens || needOut > this.ceilings.outputTokens) return `output-token ceiling (${this.ceilings.outputTokens}) cannot cover this call and the remaining planned steps (${needOut} needed incl. ${this.outputSpent} spent)`;
     return null;
   }
   note(step: string) { this.count.set(step, (this.count.get(step) ?? 0) + 1); }
@@ -141,6 +149,80 @@ export function guardedStep(inner: StudioProvider, ledger: RunLedger, step: stri
       const r = await inner.generate(req);
       const u = r.usage as Usage & Record<string, unknown>;
       ledger.attempts.push({ ...base, ok: r.ok, error: r.ok ? null : r.error.slice(0, 300), refused: false, requestedModel: (u.requestedModel as string) ?? null, servedModel: (u.servedModel as string) ?? null, modelVerified: (u.modelVerified as boolean) ?? null, effort: (u.effort as string) ?? null, inputTokens: r.usage.inputTokens, cachedInputTokens: r.usage.cachedInputTokens ?? 0, outputTokens: r.usage.outputTokens, reasoningTokens: r.usage.reasoningTokens ?? 0, latencyMs: r.usage.latencyMs ?? 0 });
+      return r;
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Response journal: every raw provider response is on disk before anything downstream can fail
+// ---------------------------------------------------------------------------
+
+/** Writes via a temporary file and rename, so a crash never leaves a half-written artifact. */
+export function writeAtomic(file: string, data: string | Uint8Array): void {
+  mkdirSync(path.dirname(file), { recursive: true });
+  const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
+  writeFileSync(tmp, data); renameSync(tmp, file);
+}
+export const sha256 = (s: string | Uint8Array) => createHash("sha256").update(s).digest("hex");
+
+/**
+ * Identity of one provider request: exact system text, prompt, JSON schema sent, provider, model and effort. A journaled
+ * response is reusable only for the identical request; any change to evidence, job, prompt, schema or model changes the hash.
+ */
+export function requestHash(req: Pick<GenerateRequest<unknown>, "system" | "prompt" | "schema">, id: { provider: string; model: string; effort?: string | null }): string {
+  return sha256(JSON.stringify({ v: 1, provider: id.provider, model: id.model, effort: id.effort ?? null, system: req.system, prompt: req.prompt, schema: cliJsonSchema(req.schema) }));
+}
+
+export interface JournalEntry {
+  step: string; requestHash: string; receivedAt: string; ok: boolean; error: string | null; normalized: boolean;
+  /** Unparsed provider output; null when the provider exposed none (e.g. refused before sending). */ raw: string | null; rawSha256: string | null;
+  usage: Pick<Usage, "provider" | "model" | "inputTokens" | "outputTokens" | "latencyMs" | "cachedInputTokens" | "reasoningTokens"> & { effort?: string | null; servedModel?: string | null };
+}
+export class ResponseJournal {
+  constructor(readonly dir: string) { mkdirSync(dir, { recursive: true }); }
+  record(e: JournalEntry): string {
+    const file = path.join(this.dir, `${e.receivedAt.replace(/[:.]/g, "-")}-${e.step.replace(/[^\w-]+/g, "_")}-${e.requestHash.slice(0, 12)}.json`);
+    writeAtomic(file, JSON.stringify(e, null, 1)); return file;
+  }
+  entries(): JournalEntry[] {
+    if (!existsSync(this.dir)) return [];
+    return readdirSync(this.dir).filter((f) => f.endsWith(".json")).sort().flatMap((f) => { try { return [JSON.parse(readFileSync(path.join(this.dir, f), "utf8")) as JournalEntry]; } catch { return []; } });
+  }
+  /** Newest entry with a raw response whose bytes still match their recorded hash. */
+  find(hash: string): JournalEntry | null {
+    return this.entries().filter((e) => e.requestHash === hash && e.raw !== null && e.rawSha256 === sha256(e.raw)).at(-1) ?? null;
+  }
+}
+
+/**
+ * Wraps one plan step. A request whose exact hash is journaled is answered from the journal (0 calls, no ledger
+ * attempt; the saved text is re-validated with today's schema and normalizer). Otherwise the call goes through
+ * `live` (normally `guardedStep`, so the ledger still enforces the plan) and its raw output, valid or not, is journaled
+ * immediately. `live: null` = offline replay: anything not journaled is refused, never sent.
+ */
+export function journaledStep(live: StudioProvider | null, journal: ResponseJournal, step: string, id: { provider: string; model: string; effort?: string | null }, onReplay?: (e: JournalEntry) => void): StudioProvider {
+  return {
+    name: (live?.name ?? id.provider) as StudioProvider["name"], model: live?.model ?? id.model,
+    async generate<T>(req: GenerateRequest<T>): Promise<GenerateResult<T>> {
+      const hash = requestHash(req as GenerateRequest<unknown>, id);
+      const saved = journal.find(hash);
+      const zero: Usage = { provider: id.provider as Usage["provider"], model: id.model, inputTokens: 0, outputTokens: 0, costUsd: 0, costNote: saved ? `replayed from journal (${saved.receivedAt}); no call` : "offline: not sent" };
+      if (saved) {
+        onReplay?.(saved);
+        let json: unknown = null; try { json = JSON.parse(saved.raw!); } catch { /* invalid JSON stays invalid */ }
+        const { parsed, normalized } = parseStructured(req, json);
+        if (!parsed.success) return { ok: false, error: `journaled response for "${step}" is still invalid (${parsed.error.issues[0]?.path.join(".") ?? "root"}: ${parsed.error.issues[0]?.message ?? ""}); not resent`, usage: zero, raw: saved.raw };
+        return { ok: true, value: parsed.data, usage: zero, raw: saved.raw, normalized };
+      }
+      if (!live) return { ok: false, error: `offline replay: no journaled response for "${step}" (request ${hash.slice(0, 12)}); not sent`, usage: zero };
+      const r = await live.generate(req);
+      const u = r.usage as Usage & { effort?: string | null; servedModel?: string | null };
+      if (u.costNote !== "not sent") {
+        const raw = r.raw ?? null;
+        journal.record({ step, requestHash: hash, receivedAt: new Date().toISOString(), ok: r.ok, error: r.ok ? null : r.error, normalized: r.ok ? !!r.normalized : false, raw, rawSha256: raw === null ? null : sha256(raw),
+          usage: { provider: u.provider, model: u.model, inputTokens: u.inputTokens, outputTokens: u.outputTokens, latencyMs: u.latencyMs, cachedInputTokens: u.cachedInputTokens, reasoningTokens: u.reasoningTokens, effort: u.effort ?? null, servedModel: u.servedModel ?? null } });
+      }
       return r;
     },
   };
@@ -208,9 +290,75 @@ export function blindPackets(arms: readonly BlindArm[], seed: string): { packets
   return { packets, key };
 }
 
-/** Words that must never appear in a reviewer-facing packet. */
-export const LEAK_PATTERNS = [/\bM1[45]\b/i, /\bm14b\b/i, /\bM15\b/i, /\bCodex\b/i, /\bGPT-?\d/i, /\bSol\b/, /\bLuna\b/, /\bgithub[- ]derived\b/i, /\bstructured\b/i, /\blegacy\b/i, /\barm [A-D]\b/i, /\bscore\b/i, /\bATS\b/, /\bprovenance\b/i];
-export const leaksIn = (text: string): string[] => LEAK_PATTERNS.filter((re) => re.test(text)).map((re) => re.source);
+/** Vocabulary of the experiment (composer, model, evidence lane, scoring) that suggests an arm when it appears in a packet. */
+export const LEAK_PATTERNS = [/\bM1[45]\b/i, /\bm14b\b/i, /\bM15\b/i, /\bCodex\b/i, /\bGPT-?\d/i, /\bSol\b/, /\bLuna\b/, /\bgithub[- ]derived\b/i, /\bstructured (evidence|details?|lane|projection)\b/i, /\blegacy (evidence|lane|bank|composer)\b/i, /\barm [A-D]\b/i, /\bscore\b/i, /\bATS\b/, /\bprovenance\b/i];
+const norm = (t: string) => t.toLowerCase().replace(/\s+/g, " ");
+/**
+ * Leak check for a packet built from the résumé's own fields (`resumeText`: header, sections, entries, bullets, skills, awards;
+ * never diagnostics, provenance, bank keys or file metadata). A pattern match counts as a leak only when the matched words do
+ * not occur in the owner's own source evidence: "GPT-4" in the Fridge project or "legacy systems" in a bullet is résumé content,
+ * not an arm identity. Exact run tokens (plan hash, fingerprints, evidence hashes, bank keys, arm labels) are always leaks.
+ * Without `sourceText` every pattern match counts (the strict, previous behaviour).
+ */
+export function packetLeaks(text: string, opts: { sourceText?: string; runTokens?: readonly string[] } = {}): string[] {
+  const t = norm(text), src = opts.sourceText !== undefined ? norm(opts.sourceText) : null;
+  const out: string[] = [];
+  for (const re of LEAK_PATTERNS) {
+    const g = new RegExp(re.source, re.flags.includes("g") ? re.flags : `${re.flags}g`);
+    const hits = [...text.matchAll(g)].map((m) => m[0]);
+    const unexplained = hits.filter((h) => src === null || !src.includes(norm(h)));
+    if (unexplained.length) out.push(`${re.source} (${[...new Set(unexplained)].slice(0, 3).join(", ")})`);
+  }
+  for (const tok of opts.runTokens ?? []) if (tok.trim().length >= 4 && t.includes(norm(tok))) out.push(`run token "${tok}"`);
+  return out;
+}
+/** Strict check without source evidence (kept for callers that have none). */
+export const leaksIn = (text: string): string[] => packetLeaks(text).map((l) => l.replace(/ \(.*\)$/, ""));
+
+/** All text the owner supplied for this candidate (the evidence the résumé may legitimately repeat). */
+export function evidenceSourceText(e: Evidence): string {
+  return [
+    e.header.name, e.header.headline, e.summary,
+    ...e.experiences.flatMap((x) => [x.title, x.organization, x.location, x.technologies, ...x.accomplishments.flatMap((a) => [a.text, a.structured ? JSON.stringify(a.structured) : ""])]),
+    ...e.skills.flatMap((s) => [s.name, s.category]), ...e.awards.map((a) => a.text),
+  ].filter((x): x is string => typeof x === "string" && x.length > 0).join("\n");
+}
+
+/** Persists one arm the moment it exists, independently of every other arm and of packet preparation. Returns the files written. */
+export function writeArmArtifacts(dir: string, arm: string, a: { fingerprint: Record<string, unknown>; files: Record<string, string | Uint8Array | object> }): string[] {
+  const base = path.join(dir, "arms", arm.replace("′", "p"));
+  const out: string[] = [];
+  for (const [name, v] of Object.entries(a.files)) {
+    const f = path.join(base, name);
+    writeAtomic(f, typeof v === "string" || v instanceof Uint8Array ? v : JSON.stringify(v, null, 1)); out.push(f);
+  }
+  const f = path.join(base, "fingerprint.json"); writeAtomic(f, JSON.stringify(a.fingerprint, null, 1)); out.push(f);
+  return out;
+}
+
+export interface PacketArm { arm: string; content: ResumeContent; sourceText: string }
+/**
+ * Blind packets from already-persisted arms. Never throws for a leak: a leaking packet is withheld (kept outside the packet
+ * folder with its reasons) and the others are still written. The key is written last and lists withheld codes.
+ */
+export async function writeBlindPackets(input: { dir: string; arms: readonly PacketArm[]; seed: string; runTokens: readonly string[]; renderPdf?: (c: ResumeContent) => Promise<Uint8Array> }): Promise<{ key: Record<string, string>; written: string[]; withheld: Record<string, string[]> }> {
+  const order = seededOrder(input.arms, input.seed);
+  const key: Record<string, string> = {}; const written: string[] = []; const withheld: Record<string, string[]> = {};
+  for (const [n, a] of order.entries()) {
+    const code = `R${n + 1}`; key[code] = a.arm;
+    const text = resumeText(a.content);
+    const leaks = packetLeaks(text, { sourceText: a.sourceText, runTokens: input.runTokens });
+    if (leaks.length) { withheld[code] = leaks; writeAtomic(path.join(input.dir, "withheld", `${code}.md`), text); continue; }
+    writeAtomic(path.join(input.dir, "packets", `${code}.md`), text); written.push(code);
+    if (input.renderPdf) {
+      try { writeAtomic(path.join(input.dir, "packets", `${code}.pdf`), await input.renderPdf(a.content)); }
+      catch (e) { withheld[code] = [`PDF render failed: ${e instanceof Error ? e.message.slice(0, 200) : String(e)}`]; }
+    }
+  }
+  if (written.length) writeAtomic(path.join(input.dir, "packets", "REVIEW_FORM.md"), reviewForm(written));
+  writeAtomic(path.join(input.dir, "key", "blind-key.json"), JSON.stringify({ NOTE: "Do not open until you have read every résumé.", key, withheld }, null, 1));
+  return { key, written, withheld };
+}
 
 export function reviewForm(codes: readonly string[]): string {
   const rows = RUBRIC.map((r) => `| ${r.label} (${Math.round(r.weight * 100)}%) | ${codes.map(() => "").join(" | ")} |`).join("\n");

@@ -29,6 +29,23 @@ export const writerOutputSchema = z.object({
 });
 export type WriterOutput = z.infer<typeof writerOutputSchema>;
 
+const WHY_MAX = 160;
+/**
+ * Codex structured output cannot enforce maxLength (`strictSchema` drops it), so one over-long rating reason would void the
+ * whole batched bank (~180 s, ~9k output tokens in Affirm run 1). A reason is only checked for presence (`capAiQuality`), so
+ * clipping it is meaning-preserving. Bullet text, sources and the candidate count are never altered: those fail as before.
+ */
+export function normalizeWriterOutput(json: unknown): unknown {
+  const cs = (json as { candidates?: unknown })?.candidates;
+  if (!Array.isArray(cs)) return json;
+  for (const c of cs) {
+    const ratings = (c as { ratings?: Record<string, { why?: unknown }> })?.ratings;
+    if (!ratings || typeof ratings !== "object") continue;
+    for (const r of Object.values(ratings)) if (r && typeof r.why === "string" && r.why.length > WHY_MAX) r.why = `${r.why.slice(0, WHY_MAX - 1).trimEnd()}…`;
+  }
+  return json;
+}
+
 export const WRITER_SYSTEM = `You are a senior engineer and technical résumé writer. You write a BANK of candidate résumé accomplishment bullets for one target role from the candidate's verified evidence. Software, not you, later selects which bullets appear and fits them to the page, so write each bullet to stand alone.
 Writing:
 - Evidence-first: write from the facts in each <unit>; do not just lightly rephrase. Combine action + technical object + method + purpose + supported outcome in whatever order reads naturally for that accomplishment (performance, architecture, feature, algorithm, testing, infrastructure, research, leadership, operations). XYZ/STAR are reasoning aids, not templates.
@@ -92,7 +109,7 @@ export async function runWriter(input: {
   preferences: string[]; provenance: Omit<GenerationProvenance, "origin">; signal?: AbortSignal; pseudonyms?: readonly (readonly [string, string])[];
 }): Promise<WriterRun> {
   const { prompt, aliases } = writerPrompt(input);
-  const r = await input.provider.generate({ system: WRITER_SYSTEM, prompt, schema: writerOutputSchema, signal: input.signal, pseudonyms: input.pseudonyms });
+  const r = await input.provider.generate({ system: WRITER_SYSTEM, prompt, schema: writerOutputSchema, normalize: normalizeWriterOutput, signal: input.signal, pseudonyms: input.pseudonyms });
   if (!r.ok) return { drafts: [], usages: [r.usage], error: r.error, aliases, prompt };
   return { drafts: draftsFromOutput(r.value, aliases, { ...input.provenance, origin: "ai" }), usages: [r.usage], error: null, aliases, prompt };
 }

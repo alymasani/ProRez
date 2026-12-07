@@ -317,15 +317,24 @@ export function similarity(a: string, b: string): number {
 }
 
 const base = (s: string) => s.toLowerCase().replace(/\(.*?\)/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-function matchExperience(entry: ParsedEntry, experiences: readonly EvidenceExperience[]): EvidenceExperience | null {
+/** Structural family of a record: the master file's section decides it, never the institution's name. */
+const isEducationKind = (kind: string) => kind === "education" || kind === "certification";
+/**
+ * Finds the existing record a parsed entry belongs to. An entry under "Education" only matches education or
+ * certification records; an entry under "Experience" or "Projects" never matches an education record, even when
+ * the organisation name contains the institution ("Student Organization of Aerospace Research, University of Calgary").
+ */
+export function matchExperience(entry: ParsedEntry, experiences: readonly EvidenceExperience[]): EvidenceExperience | null {
+  const wantEducation = entry.section === "education";
+  const pool = experiences.filter((x) => isEducationKind(x.kind) === wantEducation);
   const t = base(entry.title), o = base(entry.organization);
-  const exact = experiences.find((x) => base(x.title) === t && (!o || !x.organization || base(x.organization).includes(o) || o.includes(base(x.organization))));
+  const exact = pool.find((x) => base(x.title) === t && (!o || !x.organization || base(x.organization).includes(o) || o.includes(base(x.organization))));
   if (exact) return exact;
-  if (entry.section === "education") {
-    const edu = experiences.find((x) => x.kind === "education" && x.organization && (base(x.organization) === t || base(x.organization) === o));
+  if (wantEducation) {
+    const edu = pool.find((x) => x.kind === "education" && x.organization && (base(x.organization) === t || base(x.organization) === o));
     if (edu) return edu;
   }
-  return experiences.find((x) => {
+  return pool.find((x) => {
     const names = [base(x.title), base(x.organization ?? "")].filter((n) => n.length >= 5);
     return [t, o].filter((n) => n.length >= 5).some((n) => names.some((m) => m.includes(n) || n.includes(m)));
   }) ?? null;

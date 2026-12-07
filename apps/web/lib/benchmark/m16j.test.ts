@@ -87,18 +87,40 @@ describe("run ledger and guarded provider", () => {
     expect((await guardedStep(fake("codex", "gpt-other"), ledger, "s1").generate(req)).ok).toBe(false);
     expect(sentCount).toBe(0);
   });
-  it("enforces the attempt, input and output ceilings before sending", async () => {
+  it("enforces the attempt, input and output ceilings before sending, counting every remaining planned step", async () => {
     sentCount = 0;
+    // One attempt cannot cover two planned steps: the FIRST call is refused, so no arm is run half-way.
     const small = new RunLedger({ plan: PLAN, ceilings: { providerAttempts: 1, inputTokens: PLANNING_CEILINGS.inputTokens, outputTokens: PLANNING_CEILINGS.outputTokens } });
-    await guardedStep(fake(), small, "s1").generate(req);
-    const r = await guardedStep(fake(), small, "s2").generate(req);
+    const r = await guardedStep(fake(), small, "s1").generate(req);
     expect(!r.ok && r.error).toMatch(/attempt ceiling/);
     const out = new RunLedger({ plan: PLAN, ceilings: { providerAttempts: 10, inputTokens: 1_000_000, outputTokens: 400 } });
     await guardedStep(fake("codex", FIXED.model, 100, 500), out, "s1").generate(req);
     expect((await guardedStep(fake(), out, "s2").generate(req)).ok).toBe(false);
     const inp = new RunLedger({ plan: PLAN, ceilings: { providerAttempts: 10, inputTokens: 5_000, outputTokens: 60_000 } });
     expect((await guardedStep(fake(), inp, "s1").generate(req)).ok).toBe(false); // Codex overhead alone (9,700) exceeds 5,000
+    expect(sentCount).toBe(1);
+  });
+  it("reserves budget for the remaining arms: a call that would starve a later step is refused before it is sent", async () => {
+    sentCount = 0;
+    const plan: PlannedStep[] = [
+      { id: "s1", arm: "A", kind: "generate", attempts: 1, note: "", reserve: { input: 12_000, output: 30_000 } },
+      { id: "s2", arm: "B", kind: "writer", attempts: 1, note: "", reserve: { input: 12_000, output: 30_000 } },
+    ];
+    // Output: s1 (30k) + s2 (30k) = 60k > 50k: refuse s1 now instead of discovering it at s2.
+    const tight = new RunLedger({ plan, ceilings: { providerAttempts: 10, inputTokens: 300_000, outputTokens: 50_000 } });
+    const a = await guardedStep(fake(), tight, "s1").generate(req);
+    expect(!a.ok && a.error).toMatch(/output-token ceiling.*remaining planned/);
+    // Input: two calls of 12k+ cannot fit in 20k.
+    const tightIn = new RunLedger({ plan, ceilings: { providerAttempts: 10, inputTokens: 20_000, outputTokens: 70_000 } });
+    expect((await guardedStep(fake(), tightIn, "s1").generate(req)).ok).toBe(false);
+    // Enough room for both: s1 is sent, and s2 is still allowed afterwards.
+    const roomy = new RunLedger({ plan, ceilings: { providerAttempts: 10, inputTokens: 300_000, outputTokens: 70_000 } });
+    expect((await guardedStep(fake(), roomy, "s1").generate(req)).ok).toBe(true);
+    expect((await guardedStep(fake(), roomy, "s2").generate(req)).ok).toBe(true);
     expect(sentCount).toBe(2);
+  });
+  it("planning ceilings are the owner's: 10 attempts, 300,000 input, 70,000 output, one job, four arms", () => {
+    expect(PLANNING_CEILINGS).toEqual({ jobs: 1, variants: 4, providerAttempts: 10, inputTokens: 300_000, outputTokens: 70_000 });
   });
 });
 

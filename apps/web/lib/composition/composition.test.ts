@@ -5,14 +5,14 @@ import { M12_POSTINGS, richBenchmarkEvidence } from "../studio/benchmark-fixture
 import { defaultFormat } from "../studio/format";
 import type { GenerateRequest, GenerateResult, StudioProvider, Usage } from "../studio/providers";
 import type { JobContext } from "../studio/proposals";
-import { assembleBank, compactOf, linkConflicts, masterDrafts, metricViolations, pruneDominated } from "./bank";
+import { assembleBank, compactOf, endsCleanly, linkConflicts, masterDrafts, metricViolations, pruneDominated } from "./bank";
 import { assemble, beamSearch, buildCostModel, dominates, entryPackages, exactSearch, greedySearch, type EntryPackage, type SearchProblem } from "./compose";
 import { evidenceUnits, mapText, matchCredit, metricFacts, preservesFact, retrieve } from "./evidence";
 import { localSearch, MeasurementCache, trailingLine } from "./layout";
 import { runComposition } from "./pipeline";
 import { heuristicQuality, qualityScore, writingQuality } from "./quality";
 import { buildMatrix, consolidate, matrixFromInterpretation, requirementWeight, textAlternatives } from "./requirements";
-import { DEFAULT_POLICY, objective, scoreCandidates, withWeights } from "./scoring";
+import { DEFAULT_POLICY, objective, rankSkills, scoreCandidates, withWeights } from "./scoring";
 import type { BulletCandidate, JobRequirement, RequirementMatrix } from "./types";
 
 const ev = richBenchmarkEvidence();
@@ -387,6 +387,30 @@ describe("M15 pipeline", () => {
     expect(r.bank.candidates.some((c) => c.provenance.origin === "ai" && c.intrinsicQuality.basis === "ai_capped")).toBe(true);
     expect(r.bank.candidates.some((c) => c.provenance.origin === "master")).toBe(true);
     expect(r.usages).toHaveLength(2);
+    expect(r.diagnostics.bank.repair).toEqual({ status: "sent", repairable: expect.any(Number) });
+  });
+
+  it("repair: false makes exactly one writer call; the would-be repair is counted, not sent (Affirm run 1)", async () => {
+    const calls: string[] = [];
+    const usage: Usage = { provider: "fixture", model: "fixture-1", inputTokens: 100, outputTokens: 50, costUsd: 0, costNote: "" };
+    const provider: StudioProvider = {
+      name: "fixture", model: "fixture-1",
+      async generate<T>(r: GenerateRequest<T>): Promise<GenerateResult<T>> {
+        calls.push(r.prompt.includes("failed deterministic validation") ? "repair" : "write");
+        const alias = r.prompt.match(/<unit id="(U\d+)"[^>]*>Wrote DMA-driven/)![1];
+        const rating = { rating: 4, why: "states drivers and measured CPU savings" };
+        // Only an invalid candidate (wrong metric) for an essential unit: exactly the case that triggers repair.
+        const value = { candidates: [{ sources: [alias], variant: "compact", archetype: "performance", text: "Wrote DMA drivers in C that freed 40% of CPU time", ratings: { technicalDepth: rating, impact: rating, ownership: rating, specificity: rating, professionalContext: rating } }] };
+        return { ok: true, value: value as T, usage };
+      },
+    };
+    const r = await runComposition({ evidence: ev, job: job("m12-embedded"), layout: "jakes", pageLimit: 1, atsContext: null, bankSource: "ai", repair: false, provider, providerMeta: { provider: "fixture", model: "fixture-1", effort: null }, estimateOnly: true, now: NOW });
+    if (!r.ok) throw new Error(r.error);
+    expect(calls).toEqual(["write"]);
+    expect(r.usages).toHaveLength(1);
+    expect(r.diagnostics.bank.repair?.status).toBe("disabled");
+    expect(r.diagnostics.bank.repair?.repairable).toBeGreaterThan(0);
+    expect(r.bank.candidates.some((c) => c.provenance.origin === "master")).toBe(true); // master floor still composes a résumé
   });
 
   it("cached bank is reused without model calls", async () => {
@@ -412,5 +436,22 @@ describe("M15 pipeline", () => {
     const empty = { ...ev, experiences: ev.experiences.filter((x) => x.kind === "education") };
     const r = await runComposition({ evidence: empty, job: job("m12-devops") as JobContext, layout: "jakes", pageLimit: 1, atsContext: null, bankSource: "master", estimateOnly: true });
     expect(r.ok).toBe(false);
+  });
+});
+
+describe("rehearsal defect fixes (Affirm, 2026-12-06)", () => {
+  it("compact variants end as complete clauses, never at a dangling word or a cut participial clause", () => {
+    expect(compactOf("Built a locally hosted simulation pipeline in Go, Python, and Svelte on an on-premises server, letting propulsion and simulation teams replay historical flight data and run validation tests")).toBeNull();
+    expect(endsCleanly("Built a Flask backend for load-cell calibration that exchanges real-time data with the")).toBe(false);
+    expect(endsCleanly("Built a Flask backend for load-cell calibration that exchanges real-time data")).toBe(true);
+    expect(endsCleanly("Built a pipeline on a server, letting propulsion")).toBe(false);
+  });
+
+  it("equal-scoring skills are ordered by verified evidence, not alphabetically", () => {
+    const m = matrixFromInterpretation(interpretJob(job("m12-backend")), ev, NOW);
+    const ranked = rankSkills({ evidence: ev, matrix: m, candidates: [], eligibleEntryIds: new Set(ev.experiences.map((x) => x.id)) });
+    for (let i = 1; i < ranked.length; i++) {
+      if (ranked[i - 1].score === ranked[i].score) expect((ranked[i - 1].evidence ?? 0) >= (ranked[i].evidence ?? 0)).toBe(true);
+    }
   });
 });

@@ -183,7 +183,13 @@ export function marginal(base: SelectionInput, add: string, scored: ReadonlyMap<
 // Skills (§6.3): JD importance 45%, evidence-backed proficiency 30%, discoverability 15%, supporting 10%
 // ---------------------------------------------------------------------------
 
-export interface RankedSkill { name: string; category: string; score: number; requirementIds: string[]; basis: "accomplishment" | "entry_technology" | "claimed" }
+export interface RankedSkill { name: string; category: string; score: number; requirementIds: string[]; basis: "accomplishment" | "entry_technology" | "claimed"; /** Verified accomplishments in eligible entries that name the skill, plus 1 when the owner claims it (tie-break only; never part of the score). */ evidence?: number; /** Tie-break only: 1 when the skill's category belongs to the posting's role family. */ affinity?: number }
+
+/** Tie-break only (never part of the score): skill categories that belong to a role family, lower-case. */
+const ROLE_SKILL_CATEGORIES: Record<string, string[]> = {
+  backend: ["backend", "databases", "languages", "devops", "cloud", "testing"], fullstack: ["backend", "frontend", "databases", "languages", "devops", "cloud"], frontend: ["frontend", "languages", "testing"],
+  data: ["data", "databases", "languages", "ml"], ml: ["ml", "data", "languages", "databases"], devops: ["devops", "cloud", "languages", "backend"], embedded: ["embedded", "rtos", "languages", "signal processing"], qa: ["testing", "languages", "backend"],
+};
 
 export function rankSkills(input: { evidence: Evidence; matrix: RequirementMatrix; candidates: readonly BulletCandidate[]; selectedText?: string; eligibleEntryIds: ReadonlySet<string> }): RankedSkill[] {
   const items = new Map<string, { name: string; category: string; basis: RankedSkill["basis"] }>();
@@ -201,6 +207,8 @@ export function rankSkills(input: { evidence: Evidence; matrix: RequirementMatri
       add(t, items.get(t.toLowerCase())?.category ?? "technical", demonstrated ? "accomplishment" : "entry_technology");
     }
   }
+  const wantedCategories = ROLE_SKILL_CATEGORIES[input.matrix.roleFamily] ?? [];
+  const claimedNames = new Set(input.evidence.skills.filter((k) => CLAIMED_SKILL_STATES.includes(k.verification)).map((k) => k.name.toLowerCase()));
   const out: RankedSkill[] = [];
   for (const it of items.values()) {
     const reqs = input.matrix.requirements.filter((r) => [...r.terms, ...r.acceptedAlternatives].some((t) => t.toLowerCase() === it.name.toLowerCase() || containsTerm(t, it.name) || containsTerm(it.name, t)));
@@ -208,7 +216,9 @@ export function rankSkills(input: { evidence: Evidence; matrix: RequirementMatri
     const prof = it.basis === "accomplishment" ? 1 : it.basis === "entry_technology" ? 0.5 : 0.25;
     const disc = input.selectedText && containsTerm(input.selectedText, it.name) ? 0.3 : 1;
     const support = input.candidates.some((c) => containsTerm(c.text, it.name)) ? 1 : 0;
-    out.push({ ...it, score: Math.round((0.45 * jd + 0.3 * prof + 0.15 * disc + 0.1 * support) * 1000) / 1000, requirementIds: reqs.map((r) => r.id) });
+    // Tie-break evidence: how much of the owner's verified record names the skill, so equal scores are not ordered alphabetically.
+    const evidence = input.evidence.experiences.filter((x) => input.eligibleEntryIds.has(x.id)).reduce((n, x) => n + x.accomplishments.filter((q) => !q.archived && q.verification === "verified" && containsTerm(q.text, it.name)).length, 0) + (it.basis === "claimed" || claimedNames.has(it.name.toLowerCase()) ? 1 : 0);
+    out.push({ ...it, score: Math.round((0.45 * jd + 0.3 * prof + 0.15 * disc + 0.1 * support) * 1000) / 1000, requirementIds: reqs.map((r) => r.id), evidence, affinity: wantedCategories.includes(it.category.toLowerCase()) ? 1 : 0 });
   }
-  return out.sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
+  return out.sort((a, b) => b.score - a.score || (b.affinity ?? 0) - (a.affinity ?? 0) || (b.evidence ?? 0) - (a.evidence ?? 0) || a.name.localeCompare(b.name));
 }

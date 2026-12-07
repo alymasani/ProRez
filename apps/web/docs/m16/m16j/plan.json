@@ -1,5 +1,5 @@
 {
- "hash": "75933faf1bf4f374",
+ "hash": "0fcbe0a1da14cdd0",
  "provisional": [
   "JOB IS A SYNTHETIC PROXY (m12-h-fullstack): no real posting was available. Prompt sizes scale with the real posting; re-run `plan --job <file>` once one is supplied.",
   "Arm C evidence equals arm B in this plan (no approved structured enrichment exists). Arm C is sized like arm B.",
@@ -12,8 +12,8 @@
    "kind": "ats_context",
    "attempts": 1,
    "note": "contextual ATS interpretation of the legacy evidence; shared by arms A and B (identical input)",
-   "chars": 17085,
-   "input": 15492,
+   "chars": 17123,
+   "input": 15505,
    "outTyp": 2100,
    "outMax": 3100
   },
@@ -23,8 +23,8 @@
    "kind": "ats_context",
    "attempts": 1,
    "note": "interpretation bound to arm C's evidence hash",
-   "chars": 17085,
-   "input": 15492,
+   "chars": 17123,
+   "input": 15505,
    "outTyp": 2100,
    "outMax": 3100
   },
@@ -34,8 +34,8 @@
    "kind": "ats_context",
    "attempts": 1,
    "note": "interpretation bound to arm D's evidence hash",
-   "chars": 21269,
-   "input": 16910,
+   "chars": 21307,
+   "input": 16923,
    "outTyp": 2100,
    "outMax": 3100
   },
@@ -45,8 +45,8 @@
    "kind": "generate",
    "attempts": 1,
    "note": "M14B independent complete-document generation",
-   "chars": 21819,
-   "input": 17097,
+   "chars": 21857,
+   "input": 17110,
    "outTyp": 3500,
    "outMax": 6000
   },
@@ -56,8 +56,8 @@
    "kind": "writer",
    "attempts": 1,
    "note": "M15 batched candidate-bank writer",
-   "chars": 13220,
-   "input": 14182,
+   "chars": 13266,
+   "input": 14197,
    "outTyp": 11583,
    "outMax": 16200,
    "retrieved": 33
@@ -68,8 +68,8 @@
    "kind": "writer",
    "attempts": 1,
    "note": "M15 batched candidate-bank writer",
-   "chars": 13220,
-   "input": 14182,
+   "chars": 13266,
+   "input": 14197,
    "outTyp": 11583,
    "outMax": 16200,
    "retrieved": 33
@@ -80,8 +80,8 @@
    "kind": "writer",
    "attempts": 1,
    "note": "M15 batched candidate-bank writer",
-   "chars": 20549,
-   "input": 16666,
+   "chars": 20595,
+   "input": 16682,
    "outTyp": 13689,
    "outMax": 16200,
    "retrieved": 39
@@ -90,28 +90,28 @@
  "cond": [
   {
    "id": "A:corrective",
-   "input": 23097,
+   "input": 23110,
    "out": 3500
   },
   {
    "id": "B:repair",
-   "input": 15682,
+   "input": 15697,
    "out": 2500
   },
   {
    "id": "C:repair",
-   "input": 15682,
+   "input": 15697,
    "out": 2500
   },
   {
    "id": "D:repair",
-   "input": 18166,
+   "input": 18182,
    "out": 2500
   }
  ],
  "primary": {
   "attempts": 7,
-  "input": 110021,
+  "input": 110119,
   "outTyp": 46655,
   "outMax": 63900
  },

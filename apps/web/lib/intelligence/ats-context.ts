@@ -69,6 +69,26 @@ export const atsContextSchema = z.object({
 });
 export type AtsContextOutput = z.infer<typeof atsContextSchema>;
 
+const ALT_GROUP_MAX = 6, ALT_GROUPS_MAX = 4;
+/**
+ * Lossless repair for the one limit Codex structured output cannot enforce here (`strictSchema` drops maxItems): an
+ * `alternatives` group longer than 6 terms is split into consecutive groups of at most 6, keeping every term and its order.
+ * Safe because every consumer reads alternatives as one flat union (`validateContext`, `qualify`, `matrixFromContext`).
+ * When the split would exceed 4 groups the output is returned unchanged and fails validation as before (never truncated).
+ * Affirm run 1, `ats:B`: `requirements.19.alternatives.0: Too big: expected array to have <=6 items`.
+ */
+export function normalizeAtsContextOutput(json: unknown): unknown {
+  if (!json || typeof json !== "object" || !Array.isArray((json as { requirements?: unknown }).requirements)) return json;
+  const out = json as { requirements: unknown[] };
+  out.requirements = out.requirements.map((r) => {
+    const alts = (r as { alternatives?: unknown })?.alternatives;
+    if (!Array.isArray(alts) || !alts.every((g) => Array.isArray(g)) || !alts.some((g) => (g as unknown[]).length > ALT_GROUP_MAX)) return r;
+    const groups = (alts as unknown[][]).flatMap((g) => Array.from({ length: Math.max(1, Math.ceil(g.length / ALT_GROUP_MAX)) }, (_, i) => g.slice(i * ALT_GROUP_MAX, (i + 1) * ALT_GROUP_MAX)));
+    return groups.length <= ALT_GROUPS_MAX ? { ...(r as object), alternatives: groups } : r;
+  });
+  return out;
+}
+
 export const ATS_CONTEXT_SYSTEM = `You interpret a job posting for applicant-tracking (ATS) compatibility and relate each requirement to a candidate's verified evidence. Code validates and scores your output; be precise, not generous.
 Requirements:
 - List each distinct qualification once (R1, R2, …). importance: "mandatory" when stated as required / must / minimum; "preferred" for nice-to-have / bonus / plus / preferred; "context" for responsibilities that describe the work but are not qualifications. When unclear, choose "preferred" and say why in uncertainty.
@@ -197,7 +217,7 @@ export async function runAtsContext(input: {
   const posting = postingText(input.job);
   const pack = evidencePack(input.evidence, interpretJob(input.job), posting, { maxProjects: 40 });
   const known = input.reuse ? knownRequirements(input.reuse) : undefined;
-  const r = await input.provider.generate({ system: ATS_CONTEXT_SYSTEM, prompt: atsContextPrompt({ evidenceText: pack.text, posting, known }), schema: atsContextSchema, signal: input.signal, pseudonyms: input.choice.provider === "auto" ? input.pseudonyms : undefined });
+  const r = await input.provider.generate({ system: ATS_CONTEXT_SYSTEM, prompt: atsContextPrompt({ evidenceText: pack.text, posting, known }), schema: atsContextSchema, normalize: normalizeAtsContextOutput, signal: input.signal, pseudonyms: input.choice.provider === "auto" ? input.pseudonyms : undefined });
   if (!r.ok) return { ok: false, error: r.error, usage: r.usage, cancelled: r.cancelled };
   const ik = interpretationKey({ userId: input.userId, jobHash: input.job.hash, model: input.choice });
   const validated = validateContext(r.value, { posting, toId: pack.aliases.toId, evidence: input.evidence, known });

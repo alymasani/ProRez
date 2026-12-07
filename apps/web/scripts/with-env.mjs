@@ -41,7 +41,9 @@ try {
 const env = { ...vars, ...process.env };
 // The cloud file must win over the local .env that Next would otherwise load for DATABASE_URL.
 for (const key of ["DATABASE_URL", "DIRECT_URL"]) if (vars[key]) env[key] = vars[key];
-const bin = path.join("node_modules", ".bin", command);
-const child = spawn(bin, args, { stdio: "inherit", env });
+// Windows cannot spawn the extensionless .bin shim: run Next through node directly.
+const child = command === "next"
+  ? spawn(process.execPath, [path.join("node_modules", "next", "dist", "bin", "next"), ...args], { stdio: "inherit", env })
+  : spawn(path.join("node_modules", ".bin", command), args, { stdio: "inherit", env });
 for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => child.kill(signal));
 child.on("exit", (code, signal) => process.exit(signal ? 1 : code ?? 0));

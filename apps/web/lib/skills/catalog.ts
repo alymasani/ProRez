@@ -101,7 +101,11 @@ const entries = [
   ["scikit-learn", "scikit-learn", "AI and ML", ["sklearn", "scikit learn"]],
   ["forecasting", "Time-series forecasting", "AI and ML", ["time series forecasting", "Prophet"]],
   ["opencv", "OpenCV", "AI and ML", []],
-  ["llm", "LLM APIs", "AI and ML", ["OpenAI API", "Gemini API", "large language models", "LLMs"]],
+  ["llm", "LLM APIs", "AI and ML", ["OpenAI API", "large language models", "LLMs"]],
+  // Catalogue entries only: a catalogue row is vocabulary, never a claim that the owner is proficient (that needs a user_skills row the owner creates).
+  ["gemini-api", "Gemini Developer API", "AI and ML", ["Gemini API", "Google Gemini API", "Gemini Interactions API"]],
+  ["claude-code-cli", "Claude Code CLI", "AI and ML", ["Claude Code", "Claude Code command line"]],
+  ["zod", "Zod", "Backend", ["Zod schemas", "Zod validation"]],
   ["power-apps", "Power Apps", "Automation", ["PowerApps", "Microsoft Power Apps", "Power Platform", "Microsoft Power Platform"]],
   ["sharepoint", "SharePoint", "Automation", ["Microsoft SharePoint"]],
   ["junit", "JUnit", "Testing", []],
@@ -130,6 +134,7 @@ export const skillRelationships = [
   ["pandas", "data-analysis", "transferable_foundation", .85], ["power-bi", "data-analysis", "transferable_foundation", .75],
   ["power-apps", "automation", "transferable_foundation", .8], ["junit", "unit-testing", "closely_related", .85], ["sqlite", "sql", "transferable_foundation", .7],
   ["scikit-learn", "ml", "transferable_foundation", .8], ["svelte", "frontend", "transferable_foundation", .7], ["react", "frontend", "transferable_foundation", .8],
+  ["gemini-api", "llm", "closely_related", .9], ["claude-code-cli", "llm", "transferable_foundation", .6], ["zod", "typescript", "transferable_foundation", .55],
   ["playwright", "testing", "transferable_foundation", .9], ["selenium", "testing", "transferable_foundation", .81],
 ] as const;
 

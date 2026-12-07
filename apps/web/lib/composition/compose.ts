@@ -52,7 +52,7 @@ function shell(evidence: Evidence, pages: 1 | 2, entries: ResumeEntry[], section
 export function buildCostModel(input: { evidence: Evidence; matrix: RequirementMatrix; layout: Layout; pages: 1 | 2; candidates: readonly BulletCandidate[]; fillMax: number; measuredLines?: Map<string, number> }): CostModel {
   const m = metricsFor(input.layout);
   const order: ResumeSection[] = ["education", "experience", "projects", "skills", "awards"];
-  const edu = buildEducationEntries(input.evidence);
+  const edu = buildEducationEntries(input.evidence).map((e) => ({ ...e, technologies: "" }));
   const empty = estimateHeight(shell(input.evidence, input.pages, [], order), input.layout);
   const withEdu = estimateHeight(shell(input.evidence, input.pages, edu, order), input.layout);
   const entryHeaderPx = new Map<string, number>();
@@ -274,7 +274,7 @@ export function greedySearch(p: SearchProblem, all: readonly ScoredCandidate[]):
 // Skills / awards options and document assembly
 // ---------------------------------------------------------------------------
 
-const LABEL: Record<string, string> = { languages: "Languages", language: "Languages", embedded: "Embedded", databases: "Databases", devops: "DevOps & Cloud", cloud: "DevOps & Cloud", ml: "ML & Data", data: "ML & Data", frameworks: "Frameworks", tools: "Tools", technical: "Technologies" };
+const LABEL: Record<string, string> = { languages: "Languages", language: "Languages", embedded: "Embedded", databases: "Databases", devops: "DevOps & Cloud", cloud: "DevOps & Cloud", ml: "ML & Data", data: "ML & Data", frameworks: "Frameworks", tools: "Tools", technical: "Technologies", backend: "Backend", frontend: "Frontend", testing: "Testing" };
 export function skillGroups(skills: readonly RankedSkill[], n: number): { group: string; items: string[] }[] {
   const chosen = skills.filter((s) => s.score > 0.2).slice(0, n);
   const groups = new Map<string, string[]>();
@@ -294,14 +294,14 @@ export function assemble(input: { evidence: Evidence; matrix: RequirementMatrix;
     const base = x && entryFromExperience(x, []);
     if (!x || !base) continue;
     list.sort((a, b) => b.U - a.U || a.c.id.localeCompare(b.c.id));
-    entries.push({ ...base, technologies: techLine(x, input.matrix), bullets: list.map((s) => ({ id: `b-${s.c.sourceEvidenceIds.join("-")}`.slice(0, 120), text: s.c.text, sourceIds: s.c.sourceEvidenceIds, origin: s.c.provenance.origin === "ai" ? "ai" as const : "master" as const })) });
+    entries.push({ ...base, technologies: base.section === "education" ? "" : techLine(x, input.matrix), bullets: list.map((s) => ({ id: `b-${s.c.sourceEvidenceIds.join("-")}`.slice(0, 120), text: s.c.text, sourceIds: s.c.sourceEvidenceIds, origin: s.c.provenance.origin === "ai" ? "ai" as const : "master" as const })) });
   }
   const when = (id: string) => { const x = input.evidence.experiences.find((e) => e.id === id); return x?.isCurrent ? Date.now() : x?.endDate?.getTime() ?? x?.startDate?.getTime() ?? 0; };
   const value = (e: ResumeEntry) => (byEntry.get(e.experienceId) ?? []).reduce((s, x) => s + x.U, 0);
   const exp = entries.filter((e) => e.section === "experience").sort((a, b) => when(b.experienceId) - when(a.experienceId) || a.experienceId.localeCompare(b.experienceId));
   const proj = entries.filter((e) => e.section === "projects").sort((a, b) => value(b) - value(a) || a.experienceId.localeCompare(b.experienceId));
   const order = (input.sectionOrder ?? ["education", "experience", "projects", "skills", "awards"]).filter((s) => s !== "summary");
-  const all = [...buildEducationEntries(input.evidence), ...exp, ...proj];
+  const all = [...buildEducationEntries(input.evidence).map((e) => ({ ...e, technologies: "" })), ...exp, ...proj];
   const present = order.filter((s) => s === "skills" ? input.skills.length > 0 : s === "awards" ? input.awards.length > 0 : all.some((e) => e.section === s));
   return { kind: "resume", header: input.evidence.header, summary: { text: "", sourceIds: [], origin: "ai" }, skills: input.skills, entries: all, awards: input.awards, sectionOrder: present.length ? present : ["experience"], pageLimit: input.pages };
 }

@@ -38,7 +38,7 @@ export async function materializeProposals(tx: Tx, input: { userId: string; repo
   const rows = await tx.contribution.findMany({ where: { userId, repositoryId: repo.id, origin: "ai_extracted" }, select: { id: true, proposalKey: true, state: true, ownerEditedAt: true, title: true, detail: true, disclosure: true, subsystem: { select: { name: true } } } });
   const existing: ExistingContribution[] = rows.map((r) => ({ id: r.id, proposalKey: r.proposalKey, state: r.state as ReviewState, ownerEditedAt: r.ownerEditedAt?.toISOString() ?? null, subsystem: r.subsystem?.name ?? null, title: r.title, implementation: String((r.detail as Record<string, unknown>)?.action ?? ""), disclosure: r.disclosure as Disclosure }));
   const subs = new Map((await tx.repositorySubsystem.findMany({ where: { userId, repositoryId: repo.id }, select: { id: true, name: true } })).map((s) => [s.name, s.id]));
-  const skills = await tx.skill.findMany({ select: { id: true, name: true } }); const skillByName = new Map(skills.map((s) => [s.name.toLowerCase(), s.id]));
+  const skills = await tx.skill.findMany({ select: { id: true, name: true, aliases: { select: { alias: true } } } }); const skillByName = new Map(skills.flatMap((s) => [[s.name.toLowerCase(), s.id] as const, ...s.aliases.map((a) => [a.alias.toLowerCase(), s.id] as const)]));
   const events: Prisma.EvidenceEventCreateManyInput[] = [];
 
   for (const step of planMaterialization(existing, input.proposals)) {

@@ -167,6 +167,7 @@ export function geminiProvider(config: GeminiConfig, fetchImpl: typeof fetch = f
       const text = (body?.steps ?? []).filter((s) => s.type === "model_output").flatMap((s) => s.content ?? []).filter((c) => c.type === "text").map((c) => c.text ?? "").join("");
       let json: unknown = null;
       try { json = JSON.parse(restore(text, pairs)); } catch { /* handled below */ }
+      if (req.normalize && json !== null) { try { json = req.normalize(json); } catch { /* keep the original */ } }
       const parsed = req.schema.safeParse(json);
       if (!parsed.success) {
         const issue = parsed.error.issues[0];

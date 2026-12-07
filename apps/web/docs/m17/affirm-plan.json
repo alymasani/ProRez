@@ -1,0 +1,63 @@
+{
+ "hash": "187e7416efbeaf5f",
+ "rows": [
+  {
+   "id": "ats:B",
+   "arm": "B",
+   "kind": "ats_context",
+   "attempts": 1,
+   "note": "contextual ATS interpretation of the enriched legacy evidence; also used by B′ (identical evidence hash)",
+   "chars": 23771,
+   "input": 17758,
+   "outTyp": 2100,
+   "outMax": 3100
+  },
+  {
+   "id": "B:writer",
+   "arm": "B",
+   "kind": "writer",
+   "attempts": 1,
+   "note": "M15 batched candidate-bank writer on enriched legacy evidence",
+   "chars": 14990,
+   "input": 14782,
+   "outTyp": 14040,
+   "outMax": 16200,
+   "retrieved": 40
+  },
+  {
+   "id": "ats:C",
+   "arm": "C",
+   "kind": "ats_context",
+   "attempts": 1,
+   "note": "interpretation bound to arm C's evidence hash (different from B's)",
+   "chars": 33362,
+   "input": 21010,
+   "outTyp": 2100,
+   "outMax": 3100
+  },
+  {
+   "id": "C:writer",
+   "arm": "C",
+   "kind": "writer",
+   "attempts": 1,
+   "note": "M15 batched candidate-bank writer on enriched structured evidence",
+   "chars": 25189,
+   "input": 18239,
+   "outTyp": 14040,
+   "outMax": 16200,
+   "retrieved": 40
+  }
+ ],
+ "tot": {
+  "attempts": 4,
+  "input": 71789,
+  "outTyp": 32280,
+  "outMax": 38600
+ },
+ "CEILINGS": {
+  "providerAttempts": 4,
+  "inputTokens": 80000,
+  "outputTokens": 45000
+ },
+ "checks": []
+}

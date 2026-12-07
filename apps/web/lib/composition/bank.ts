@@ -54,6 +54,17 @@ function archetypeOf(text: string): AccomplishmentArchetype {
   return "other";
 }
 
+/** Words a complete clause never ends on (articles, prepositions, conjunctions, relative pronouns, clause-introducing participles). */
+const DANGLING = new Set(["a", "an", "the", "of", "for", "to", "in", "on", "at", "by", "from", "into", "onto", "over", "under", "per", "via", "as", "than", "that", "which", "who", "whose", "and", "or", "but", "with", "without", "within", "between", "across", "through", "using", "letting", "allowing", "enabling", "making", "helping", "giving", "providing", "supporting", "their", "its", "our", "his", "her", "each", "every", "both", "all", "any", "such", "this", "these", "those"]);
+/** A compact variant must end as a complete clause: no dangling function word and no participial clause cut after its first words ("..., letting propulsion"). */
+export function endsCleanly(s: string): boolean {
+  const words = s.trim().replace(/[.,;:]+$/, "").split(/\s+/);
+  const last = (words[words.length - 1] ?? "").toLowerCase();
+  if (!last || DANGLING.has(last)) return false;
+  if (/,\s+(?:letting|allowing|enabling|making|helping|giving|providing|supporting|ensuring|reducing|using|keeping)\s+\S+(?:\s+\S+)?$/i.test(s)) return false;
+  return true;
+}
+
 /** Deterministic compact variant: drop one trailing clause when the remainder still stands alone. */
 export function compactOf(text: string): string | null {
   const t = text.trim().replace(/\.$/, "");
@@ -62,7 +73,7 @@ export function compactOf(text: string): string | null {
     const m = t.match(re);
     if (!m || m.index === undefined) continue;
     const rest = t.slice(0, m.index).trim();
-    if (rest.split(/\s+/).length >= 8 && rest.length <= t.length * 0.8) return rest;
+    if (rest.split(/\s+/).length >= 8 && rest.length <= t.length * 0.8 && endsCleanly(rest)) return rest;
   }
   return null;
 }

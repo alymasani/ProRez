@@ -163,3 +163,16 @@ Read `docs/m16/m16j/M16J0_REPORT.md` (offline verification) and `docs/m16/m16j/M
 - **Verification:** unit 1032 passed (80 files), tsc and eslint clean on the new files. DB/e2e suites not re-run (no app code changed).
 - **Owner actions O1–O7:** `M16J0_REPORT.md` section 8. Not done by design: approvals, any live call, additional jobs, M17, production changes, commits, pushes.
 - **Reproduce:** start the local PG on 5433, then `M16J_DATABASE_URL=postgresql://prorez@127.0.0.1:5433/prorez_m16j PILOT_DATABASE_URL=postgresql://prorez@127.0.0.1:5433/prorez_pilot node node_modules/tsx/dist/cli.mjs scripts/m16j0-verify.ts` (and `scripts/m16j-benchmark.ts plan|rehearse`).
+
+## M16J readiness (2026-12-06): importer fixed, owner review prepared, benchmark configured. NO live call; changes uncommitted
+Read `docs/m16/m16j/M16J_FIXES.md` (what changed), `docs/m16/m16j/OWNER_REVIEW.md` (the one owner document; nothing approved on your behalf) and `M16J1_PLAN.md` (provisional plan, proxy job).
+- Importer: structural section context replaces substring matching (`matchExperience`); regression tests in `lib/studio/master-import-match.test.ts`. Existing records: `scripts/m16j-fix-misfiled-roles.ts` (dry-run default, non-local apply needs `FIX_APPROVED_FOR`); applied only to the local scratch snapshot, NOT production.
+- Catalogue: Zod, Gemini Developer API, Claude Code CLI added as vocabulary (no `user_skills`); materialisation resolves aliases and links at level `exposure`; `scripts/m16j-link-technologies.ts` for existing items (dry-run default; not run). Competency mapping documented, catalogue unchanged.
+- Benchmark: 4 arms, 7 primary calls, codex/gpt-6.2-sol/medium, 10 attempts, 300k input, 70k output; ledger checks the whole remaining plan before every call; arm D needs at least 1 approved GitHub item. Plan hash (proxy, provisional) is in `M16J1_PLAN.md`; it changes with the real job and the approved evidence.
+- Offline on the corrected snapshot: 33 of 57 legacy units eligible; 24 excluded (18 by six "Date to confirm" entries, 6 flagged bullets). GitHub items: 0 eligible until approved.
+- M17 note: capability-level semantic relevance (zero-relevance GitHub items under technology-only matching); scoring unchanged for the benchmark.
+- Verification: unit 1043 pass (81 files); `tsc --noEmit` clean; eslint clean on touched files; DB studio and intelligence suites pass. Full DB and e2e suites not re-run.
+- Open: real job posting (none locally); owner review; then regenerate snapshot (`m16j0-verify.ts`), `plan --job <file>`, explicit approval of the hash.
+- Local scratch PostgreSQL 19 for `prorez_m16j` / `prorez_pilot` runs from the scratchpad data dir on port 5433 (may be gone after cleanup).
+
+## M17 audit (2026-12-06): see `docs/m17/` and CONTEXT.md. Production: M16 migration applied (backup D:/Side Projects/ProRez/backups, restore verified), 320 board candidates approved, backfill NOT run. Web (3000) and worker were started with `npm run web:cloud` / `worker:cloud` (`with-env.mjs` fixed for Windows; CA path in `.env.supabase.local` fixed).

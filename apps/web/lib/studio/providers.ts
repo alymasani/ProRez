@@ -56,11 +56,29 @@ export interface Usage {
   attempts?: Usage[];
   routing?: { selected: string; model: string; reason: string; fallbackReason?: string };
 }
-export type GenerateResult<T> = { ok: true; value: T; usage: Usage } | { ok: false; error: string; usage: Usage; cancelled?: boolean };
+/**
+ * `raw` is the provider's unparsed output text when the provider exposes it (Codex): kept on success AND on a structure
+ * failure so callers can persist it before anything downstream can lose it. `normalized` is true when `normalize` changed it.
+ */
+export type GenerateResult<T> = { ok: true; value: T; usage: Usage; raw?: string | null; normalized?: boolean } | { ok: false; error: string; usage: Usage; cancelled?: boolean; raw?: string | null };
 export interface GenerateRequest<T> {
   system: string; prompt: string; schema: z.ZodType<T>; signal?: AbortSignal;
   /** [real, placeholder] pairs: providers that send data to a third party replace them in the request and restore them in the reply. */
   pseudonyms?: readonly (readonly [string, string])[];
+  /**
+   * Deterministic, meaning-preserving repair of the parsed JSON before schema validation (e.g. re-chunking a list whose
+   * size limit structured output cannot enforce). Must never invent or drop content; return the input unchanged otherwise.
+   */
+  normalize?: (json: unknown) => unknown;
+}
+
+/** Applies the request's normalizer (if any), then its schema. */
+export function parseStructured<T>(req: Pick<GenerateRequest<T>, "schema" | "normalize">, json: unknown): { parsed: ReturnType<z.ZodType<T>["safeParse"]>; normalized: boolean } {
+  let input = json, normalized = false;
+  if (req.normalize && json !== null && json !== undefined) {
+    try { const before = JSON.stringify(json); input = req.normalize(structuredClone(json)); normalized = JSON.stringify(input) !== before; } catch { input = json; }
+  }
+  return { parsed: req.schema.safeParse(input), normalized };
 }
 export interface StudioProvider {
   name: ProviderName | "fixture";
@@ -164,7 +182,7 @@ export function claudeCodeProvider(config: StudioAiConfig, deps: { run?: typeof 
         if (r.aborted) return { ok: false, error: "Cancelled.", usage, cancelled: true };
         if (!r.ok) return { ok: false, error: r.error ?? "Claude Code failed.", usage };
         if (r.denials.length) return { ok: false, error: "Claude Code attempted a tool call; the output was discarded.", usage };
-        const parsed = req.schema.safeParse(r.structured ?? safeJson(r.result));
+        const { parsed } = parseStructured(req, r.structured ?? safeJson(r.result));
         if (!parsed.success) return { ok: false, error: `The model's output did not match the expected structure (${parsed.error.issues[0]?.path.join(".") ?? "root"}: ${parsed.error.issues[0]?.message ?? ""}).`, usage };
         return { ok: true, value: parsed.data, usage };
       } finally {
@@ -224,7 +242,7 @@ export function openAiProvider(config: StudioAiConfig, fetchImpl: typeof fetch =
       if (!res.ok) return { ok: false, error: `GPT returned HTTP ${res.status}${body?.error?.message ? `: ${body.error.message.slice(0, 200)}` : ""}.`, usage };
       const message = body?.choices?.[0]?.message;
       if (message?.refusal) return { ok: false, error: "GPT declined the request.", usage };
-      const parsed = req.schema.safeParse(safeJson(message?.content ?? ""));
+      const { parsed } = parseStructured(req, safeJson(message?.content ?? ""));
       if (!parsed.success) return { ok: false, error: "GPT's output did not match the expected structure.", usage };
       return { ok: true, value: parsed.data, usage };
     },
@@ -430,10 +448,11 @@ export function codexProvider(config: StudioAiConfig, deps: { run?: CodexRunner 
           costNote: note,
         };
         if (r.aborted) return { ok: false, error: "Cancelled.", usage, cancelled: true };
-        if (!r.ok) return { ok: false, error: r.error ?? "Codex failed.", usage };
-        const parsed = req.schema.safeParse(safeJson(r.output ?? ""));
-        if (!parsed.success) return { ok: false, error: `Codex (${config.codexModel}) output did not match the expected structure (${parsed.error.issues[0]?.path.join(".") ?? "root"}: ${parsed.error.issues[0]?.message ?? ""}).`, usage };
-        return { ok: true, value: parsed.data, usage };
+        const raw = r.output ?? null;
+        if (!r.ok) return { ok: false, error: r.error ?? "Codex failed.", usage, raw };
+        const { parsed, normalized } = parseStructured(req, safeJson(raw ?? ""));
+        if (!parsed.success) return { ok: false, error: `Codex (${config.codexModel}) output did not match the expected structure (${parsed.error.issues[0]?.path.join(".") ?? "root"}: ${parsed.error.issues[0]?.message ?? ""}).`, usage, raw };
+        return { ok: true, value: parsed.data, usage, raw, normalized };
       } finally {
         await rm(cwd, { recursive: true, force: true });
       }
