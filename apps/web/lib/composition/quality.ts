@@ -67,17 +67,23 @@ export function qualityScore(r: Record<QualityDimension, number>, weights: Recor
   return Math.round(QUALITY_DIMENSIONS.reduce((s, d) => s + (weights[d] / total) * (r[d] / 4), 0) * 1000) / 1000;
 }
 
-/** Combine model ratings with the deterministic proxy: each model rating is capped at proxy + 1; missing justification → proxy. */
-export function capAiQuality(proxy: QualityAssessment, ai: Partial<Record<QualityDimension, { rating: number; why: string }>> | null | undefined): QualityAssessment {
+/**
+ * Combine model ratings with the deterministic proxy: each model rating is capped at proxy + 1.
+ * "explained" contract (production): a rating without a written reason → proxy for that dimension.
+ * "numeric" contract (lean writer): no reasons exist by design, so a valid number is used as-is (still capped); the reason
+ * text was never read downstream, only its presence. The +1 cap stays the inflation guard in both contracts.
+ */
+export function capAiQuality(proxy: QualityAssessment, ai: Partial<Record<QualityDimension, { rating: number; why?: string }>> | null | undefined, contract: "explained" | "numeric" = "explained"): QualityAssessment {
   if (!ai) return proxy;
   const ratings = { ...proxy.ratings };
   const justifications = { ...proxy.justifications };
   let used = false;
   for (const d of QUALITY_DIMENSIONS) {
     const x = ai[d];
-    if (!x || !x.why?.trim()) continue;
+    if (!x || typeof x.rating !== "number" || !Number.isFinite(x.rating)) continue;
+    if (contract === "explained" && !x.why?.trim()) continue;
     ratings[d] = clamp4(Math.min(x.rating, proxy.ratings[d] + 1));
-    justifications[d] = x.why.slice(0, 200);
+    justifications[d] = x.why?.trim() ? x.why.slice(0, 200) : "model rating (numeric contract)";
     used = true;
   }
   return used ? { ratings, justifications, score: qualityScore(ratings), basis: "ai_capped", unknowns: proxy.unknowns } : proxy;

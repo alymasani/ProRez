@@ -95,7 +95,9 @@ export interface CandidateDraft {
   sources: string[]; // accomplishment ids
   variant: Variant;
   archetype?: AccomplishmentArchetype;
-  ratings?: Partial<Record<QualityDimension, { rating: number; why: string }>> | null;
+  ratings?: Partial<Record<QualityDimension, { rating: number; why?: string }>> | null;
+  /** "explained" (production writer: a rating needs its reason) or "numeric" (lean writer: numbers only). Default explained. */
+  ratingContract?: "explained" | "numeric";
   provenance: GenerationProvenance;
 }
 
@@ -153,7 +155,7 @@ export function finalizeCandidate(d: CandidateDraft, ctx: {
   const preserved = facts.filter((f) => preservesFact(text, f)).map((f) => f.id);
   const omitted = facts.filter((f) => !preserved.includes(f.id)).map((f) => f.id);
   const proxy = heuristicQuality(text, { entryKind: primary.entryKind, technologies: primary.entryTechnologies });
-  const intrinsic = capAiQuality(proxy, d.ratings);
+  const intrinsic = capAiQuality(proxy, d.ratings, d.ratingContract);
   const merged = new Map<string, "direct" | "contextual" | "transferable" | "mention_only">();
   for (const u of units) for (const [k, v] of ctx.ai.get(u.id) ?? []) if (!merged.has(k) || v === "direct") merged.set(k, v);
   const pseudoUnit: EvidenceUnit = { ...primary, text: sourceText };

@@ -20,7 +20,7 @@ import { evidenceUnits, retrieve } from "../lib/composition/evidence";
 import { runComposition } from "../lib/composition/pipeline";
 import { capAiQuality, heuristicQuality } from "../lib/composition/quality";
 import { buildMatrix } from "../lib/composition/requirements";
-import { DEFAULT_POLICY, objective, POLICY_V2, scoreCandidates, type ScoringPolicy } from "../lib/composition/scoring";
+import { objective, POLICY_V2, POLICY_V3, scoreCandidates, type ScoringPolicy } from "../lib/composition/scoring";
 import type { CandidateBank, QualityDimension } from "../lib/composition/types";
 import { postingText, type AtsContext } from "../lib/intelligence/ats-context";
 import { interpretJob } from "../lib/intelligence/job";
@@ -146,9 +146,9 @@ async function renderPdf(content: ResumeContent, renderer: PdfRenderer): Promise
 const PRESETS: Record<string, { policy: ScoringPolicy; requalify: boolean }> = {
   baseline: { policy: POLICY_V2, requalify: false },
   "v1-heuristic": { policy: POLICY_V2, requalify: true },
-  "v2-preserve": { policy: { ...POLICY_V2, preservation: DEFAULT_POLICY.preservation, version: "lab-v2" }, requalify: true },
-  "v3-professional": { policy: { ...POLICY_V2, preservation: DEFAULT_POLICY.preservation, professionalCredit: DEFAULT_POLICY.professionalCredit, version: "lab-v3" }, requalify: true },
-  "v4-skills": { policy: DEFAULT_POLICY, requalify: true },
+  "v2-preserve": { policy: { ...POLICY_V2, preservation: POLICY_V3.preservation, version: "lab-v2" }, requalify: true },
+  "v3-professional": { policy: { ...POLICY_V2, preservation: POLICY_V3.preservation, professionalCredit: POLICY_V3.professionalCredit, version: "lab-v3" }, requalify: true },
+  "v4-skills": { policy: POLICY_V3, requalify: true },
 };
 /** What assembleBank would compute today for the same drafts: heuristic proxy, then the model's persisted ratings capped by it. */
 function requalify(bank: CandidateBank, ev: Evidence, raw: { text: string; ratings: Record<string, { rating: number; why: string }> }[]): CandidateBank {

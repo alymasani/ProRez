@@ -23,9 +23,9 @@ import { assemble, awardsPx, beamSearch, buildCostModel, entryPackages, greedySe
 import { evidenceUnits, retrieve, type Retrieval } from "./evidence";
 import { domDocMeasure, localSearch, measureComponents, MeasurementCache, trailingLine, type LayoutOutcome } from "./layout";
 import { buildMatrix } from "./requirements";
-import { DEFAULT_POLICY, objective, rankSkills, scoreCandidates, type Objective, type ScoringPolicy } from "./scoring";
+import { DEFAULT_POLICY, distinctOptions, objective, rankSkills, scoreCandidates, skillsSectionValue, type Objective, type ScoringPolicy } from "./scoring";
 import { COMPOSITION_VERSION, type CandidateBank, type ComponentMeasurement, type RequirementMatrix } from "./types";
-import { normalizeWriterOutput, repairPrompt, runWriter, WRITER_PROMPT_VERSION, writerOutputSchema, WRITER_SYSTEM, draftsFromOutput } from "./writer";
+import { repairPrompt, runWriter, writerContractSpec, type WriterContract } from "./writer";
 
 export interface BankStore { get(key: string): Promise<CandidateBank | null>; put(key: string, bank: CandidateBank): Promise<void> }
 
@@ -33,6 +33,13 @@ export interface CompositionInput {
   evidence: Evidence; job: JobContext; layout: Layout; pageLimit: 1 | 2; atsContext: AtsContext | null;
   /** "master": verified source sentences only (0 calls). "ai": one batched writer call (+≤1 repair). */
   bankSource: "master" | "ai";
+  /**
+   * Benchmark only: present the retrieved units in this order (the SAME set is required, else the run fails). Lets a
+   * controlled experiment send byte-identical evidence to an earlier run whose order came from older heuristics.
+   */
+  retrievedOrder?: readonly string[];
+  /** Writer output contract (default "full" = production). "lean" = numeric ratings, no reasons (M17 experiment); its own cache key. */
+  writerContract?: WriterContract;
   /** Allow the one bounded repair call (default true). false = exactly one writer call; rejected candidates stay rejected and are counted in diagnostics.bank.repair. */
   repair?: boolean;
   provider?: StudioProvider; providerMeta?: { provider: string; model: string | null; effort: string | null };
@@ -54,7 +61,7 @@ export type CompletionStatus = "optimized_within_budget" | "evidence_limited" | 
 export interface CompositionDiagnostics {
   version: string; policy: string; matrix: { source: RequirementMatrix["source"]; key: string; requirements: number; eligibility: RequirementMatrix["eligibility"]; notes: string[] };
   retrieval: { eligible: number; retrieved: number; excluded: Retrieval["excluded"]; gaps: string[]; /** Why each considered unit was selected or excluded (bounded to 80). */ trace: Retrieval["trace"] };
-  bank: { key: string; source: "master" | "ai"; cached: boolean; candidates: number; rejected: number; rejectedSamples: CandidateBank["rejected"]; questions: CandidateBank["questions"]; /** Repair call outcome for this run (absent when the bank came from cache or the master bank). */ repair?: { status: "not_needed" | "sent" | "failed" | "disabled"; repairable: number } };
+  bank: { key: string; source: "master" | "ai"; /** Writer output contract version (absent for the master bank). */ contract?: string; cached: boolean; candidates: number; rejected: number; rejectedSamples: CandidateBank["rejected"]; questions: CandidateBank["questions"]; /** Repair call outcome for this run (absent when the bank came from cache or the master bank). */ repair?: { status: "not_needed" | "sent" | "failed" | "disabled"; repairable: number } };
   search: { stats: SearchStats[]; shortlist: { F: number; heightPx: number; ids: number }[]; chosen: string };
   objective: Objective;
   layout: { outcome: LayoutOutcome | null; components: number; componentBatches: number; font: ComponentMeasurement["fontStatus"]; measurementError: string | null; trailing: Record<string, number>; cache: { hits: number; misses: number } };
@@ -92,13 +99,19 @@ export async function runComposition(input: CompositionInput): Promise<Compositi
   const matrix = buildMatrix({ interp, context: input.atsContext, evidence: input.evidence, now: input.now, postingText: postingText(input.job) });
   const units = evidenceUnits(input.evidence);
   const retrieval = retrieve({ units, matrix, context: input.atsContext, pageLimit: pages });
+  if (input.retrievedOrder) {
+    const pos = new Map(input.retrievedOrder.map((id, i) => [id, i]));
+    if (pos.size !== retrieval.retrieved.length || retrieval.retrieved.some((r) => !pos.has(r.unit.id))) return { ok: false, error: "retrievedOrder does not name exactly the retrieved units.", usages };
+    retrieval.retrieved.sort((a, b) => pos.get(a.unit.id)! - pos.get(b.unit.id)!);
+  }
   tick("intelligence", t0);
   if (!retrieval.retrieved.some((r) => r.unit.entryKind !== "education")) return { ok: false, error: "Add at least one experience or project with verified accomplishments to your master résumé before generating.", usages };
 
   // M15C
   t0 = Date.now();
   const unitIds = retrieval.retrieved.map((r) => r.unit.id);
-  const key = bankKey({ evidenceHash: input.evidence.hash, matrixKey: matrix.key, unitIds, source: input.bankSource, model: input.providerMeta?.model, effort: input.providerMeta?.effort, promptVersion: input.bankSource === "ai" ? WRITER_PROMPT_VERSION : null });
+  const spec = writerContractSpec(input.writerContract);
+  const key = bankKey({ evidenceHash: input.evidence.hash, matrixKey: matrix.key, unitIds, source: input.bankSource, model: input.providerMeta?.model, effort: input.providerMeta?.effort, promptVersion: input.bankSource === "ai" ? spec.version : null });
   let bank = (await input.bankStore?.get(key).catch(() => null)) ?? null;
   let repairInfo: CompositionDiagnostics["bank"]["repair"];
   const cached = !!bank;
@@ -107,8 +120,8 @@ export async function runComposition(input: CompositionInput): Promise<Compositi
       if (!input.provider) return { ok: false, error: "No writer provider configured.", usages };
       const prefs = input.evidence.letterPreferences.resumePreferences;
       const preferences = prefs ? [prefs.terminology ? `Preferred terminology: ${prefs.terminology.slice(0, 200)}` : "", prefs.detailLevel ? `Detail level: ${prefs.detailLevel}` : "", prefs.bulletLength ? `Bullet length: ${prefs.bulletLength}` : ""].filter(Boolean) : [];
-      const provenance = { provider: input.providerMeta?.provider ?? input.provider.name, model: input.providerMeta?.model ?? input.provider.model, effort: input.providerMeta?.effort ?? null, promptVersion: WRITER_PROMPT_VERSION, bankKey: key };
-      const w = await runWriter({ provider: input.provider, matrix, retrieved: retrieval.retrieved, evidence: input.evidence, roleTitle: input.job.title, company: input.job.company, preferences, provenance, signal: input.signal, pseudonyms: input.pseudonyms });
+      const provenance = { provider: input.providerMeta?.provider ?? input.provider.name, model: input.providerMeta?.model ?? input.provider.model, effort: input.providerMeta?.effort ?? null, promptVersion: spec.version, bankKey: key };
+      const w = await runWriter({ provider: input.provider, matrix, retrieved: retrieval.retrieved, evidence: input.evidence, roleTitle: input.job.title, company: input.job.company, preferences, provenance, signal: input.signal, pseudonyms: input.pseudonyms, contract: input.writerContract });
       for (const u of w.usages) { usages.push(u); await input.record?.(u).catch(() => undefined); }
       if (w.error) return { ok: false, error: `The writer could not produce candidates: ${w.error}`, cancelled: input.signal?.aborted, usages };
       // Master sentences stay in the bank as a floor: the writer's variants compete with them, never silently replace evidence.
@@ -118,9 +131,9 @@ export async function runComposition(input: CompositionInput): Promise<Compositi
       const repairable = bank.rejected.filter((r) => r.sources.some((s) => essentialUnits.has(s)) && !r.reasons.some((x) => /unknown|ineligible|different entries/.test(x)));
       repairInfo = { status: !repairable.length ? "not_needed" : input.repair === false ? "disabled" : "sent", repairable: repairable.length };
       if (repairable.length && input.repair !== false) {
-        const r = await input.provider.generate({ system: WRITER_SYSTEM, prompt: `${w.prompt}\n\n${repairPrompt(repairable, w.aliases)}`, schema: writerOutputSchema, normalize: normalizeWriterOutput, signal: input.signal, pseudonyms: input.pseudonyms });
+        const r = await input.provider.generate({ system: spec.system, prompt: `${w.prompt}\n\n${repairPrompt(repairable, w.aliases)}`, schema: spec.schema, normalize: spec.normalize, signal: input.signal, pseudonyms: input.pseudonyms });
         usages.push(r.usage); await input.record?.(r.usage).catch(() => undefined);
-        if (r.ok) { drafts = [...drafts, ...draftsFromOutput(r.value, w.aliases, { ...provenance, origin: "ai" })]; bank = assembleBank({ drafts, retrieved: retrieval.retrieved, evidence: input.evidence, matrix, context: input.atsContext, key }); }
+        if (r.ok) { drafts = [...drafts, ...spec.drafts(r.value, w.aliases, { ...provenance, origin: "ai" })]; bank = assembleBank({ drafts, retrieved: retrieval.retrieved, evidence: input.evidence, matrix, context: input.atsContext, key }); }
         else repairInfo = { status: "failed", repairable: repairable.length };
       }
       bank.usage = { calls: usages.length, inputTokens: usages.reduce((s, u) => s + u.inputTokens, 0), outputTokens: usages.reduce((s, u) => s + u.outputTokens, 0), ms: Date.now() - t0 };
@@ -181,12 +194,11 @@ export async function runComposition(input: CompositionInput): Promise<Compositi
     // v3: shown skills carry value in proportion to their rank score, so a row of relevant skills that fits (often at no extra
     // height) is no longer lost to a tie that ignored the skills section's content. Space is still paid through extraPx.
     // Only skills the posting names or whose category belongs to the role family carry value; others may show only if free.
-    const skillScore = new Map(ranked.map((s) => [s.name, s.requirementIds.length || s.affinity ? s.score : 0]));
-    const skillsValue = (o: Option) => policy.skillValue * o.skills.reduce((t, g) => t + g.items.reduce((u, n) => u + (skillScore.get(n) ?? 0), 0), 0);
+    // v3: shown skills carry value in proportion to their rank score (relevant skills only), so a row that fits is not lost to a tie.
+    const skillsValue = (o: Option) => skillsSectionValue(o.skills, ranked, policy);
     const awardsValue = (o: Option) => o.awards.length * 0.5 + skillsValue(o); // small, documented value for verified awards (HYPOTHESIS)
     options.sort((a, b) => (b.state.F + awardsValue(b)) - (a.state.F + awardsValue(a)) || a.state.heightPx - b.state.heightPx || a.state.ids.join().localeCompare(b.state.ids.join()));
-    const skillsKey = (o: Option) => o.skills.map((g) => `${g.group}:${g.items.join(",")}`).join("|");
-    const shortlist = options.filter((o, i) => options.findIndex((p) => p.state.ids.join() === o.state.ids.join() && skillsKey(p) === skillsKey(o) && p.awards.length === o.awards.length) === i).slice(0, input.shortlist ?? 5);
+    const shortlist = distinctOptions(options, (o) => ({ ids: o.state.ids, skills: o.skills, awards: o.awards.length })).slice(0, input.shortlist ?? 5);
     tick("search", t0);
 
     // M15F L2 + local search on the shortlist; keep the best valid
@@ -258,7 +270,7 @@ export async function runComposition(input: CompositionInput): Promise<Compositi
       version: COMPOSITION_VERSION, policy: policy.version,
       matrix: { source: matrix.source, key: matrix.key, requirements: matrix.requirements.length, eligibility: matrix.eligibility, notes: [...matrix.notes, ...infeasible.map((e) => `Required entry ${e} has no eligible verified accomplishment: requirement infeasible.`)] },
       retrieval: { eligible: units.filter((u) => u.eligible).length, retrieved: retrieval.retrieved.length, excluded: retrieval.excluded.slice(0, 40), gaps: retrieval.gaps, trace: retrieval.trace.slice(0, 80) },
-      bank: { key: bank.key, source: input.bankSource, cached, candidates: bank.candidates.length, rejected: bank.rejected.length, rejectedSamples: bank.rejected.slice(0, 8), questions: bank.questions, ...(repairInfo ? { repair: repairInfo } : {}) },
+      bank: { key: bank.key, source: input.bankSource, ...(input.bankSource === "ai" ? { contract: spec.version } : {}), cached, candidates: bank.candidates.length, rejected: bank.rejected.length, rejectedSamples: bank.rejected.slice(0, 8), questions: bank.questions, ...(repairInfo ? { repair: repairInfo } : {}) },
       search: { stats, shortlist: shortlist.map((o) => ({ F: o.state.F, heightPx: Math.round(o.state.heightPx), ids: o.state.ids.length })), chosen: best.o.algo },
       objective: finalObj,
       layout: { outcome: best.out, components: components.size, componentBatches: batches, font, measurementError, trailing, cache: { hits: cache.hits, misses: cache.misses } },

@@ -16,18 +16,61 @@ import type { RetrievedUnit } from "./evidence";
 import { QUALITY_DIMENSIONS, type GenerationProvenance, type RequirementMatrix } from "./types";
 
 export const WRITER_PROMPT_VERSION = "m15-writer-v1";
+/**
+ * Lean output contract (M17 experiment, not used by production): same evidence, same writing instructions, same rating
+ * anchors; the five ratings come back as one numeric array and the written reasons are gone. Versioned separately so a
+ * lean bank never shares a cache key with a full one.
+ */
+export const WRITER_LEAN_PROMPT_VERSION = "m15-writer-lean-v1";
+export const WRITER_LEAN_SCHEMA_VERSION = "writer-out-lean-v1";
+export type WriterContract = "full" | "lean";
+/** The version string bound into the bank key: the full contract keeps its historical value so existing caches stay valid. */
+export const writerContractVersion = (c: WriterContract = "full") => (c === "lean" ? `${WRITER_LEAN_PROMPT_VERSION}/${WRITER_LEAN_SCHEMA_VERSION}` : WRITER_PROMPT_VERSION);
 
+const ARCHETYPES_FULL = ["performance", "architecture", "feature", "algorithm", "testing", "infrastructure", "research", "leadership", "problem_solving", "operations", "data", "other"] as const;
 const rating = z.object({ rating: z.number().int().min(0).max(4), why: z.string().max(160) });
 export const writerOutputSchema = z.object({
   candidates: z.array(z.object({
     sources: z.array(z.string().max(8)).min(1).max(3).describe("U# aliases of ONE entry that the text relies on"),
     variant: z.enum(["compact", "standard", "detailed"]),
-    archetype: z.enum(["performance", "architecture", "feature", "algorithm", "testing", "infrastructure", "research", "leadership", "problem_solving", "operations", "data", "other"]),
+    archetype: z.enum(ARCHETYPES_FULL),
     text: z.string().max(330),
     ratings: z.object(Object.fromEntries(QUALITY_DIMENSIONS.map((d) => [d, rating])) as Record<(typeof QUALITY_DIMENSIONS)[number], typeof rating>),
   })).max(60),
 });
 export type WriterOutput = z.infer<typeof writerOutputSchema>;
+
+const ARCHETYPES = ARCHETYPES_FULL;
+const LEAN_VARIANT = { s: "standard", c: "compact", d: "detailed" } as const;
+/** Lean contract: s sources, v variant code, a archetype, t text, r = [technicalDepth, impact, ownership, specificity, professionalContext]. */
+export const writerLeanOutputSchema = z.object({
+  c: z.array(z.object({
+    s: z.array(z.string().max(8)).min(1).max(3).describe("U# aliases of ONE entry that the text relies on"),
+    v: z.enum(["s", "c", "d"]).describe("s standard, c compact, d detailed"),
+    a: z.enum(ARCHETYPES),
+    t: z.string().max(330),
+    // Optional only for parsing: a malformed array is dropped by the normalizer so that candidate falls back to the heuristic proxy instead of voiding the bank.
+    r: z.array(z.number().int().min(0).max(4)).length(5).optional().describe("ratings 0-4 in order: technicalDepth, impact, ownership, specificity, professionalContext"),
+  })).max(60),
+});
+export type WriterLeanOutput = z.infer<typeof writerLeanOutputSchema>;
+
+/**
+ * Codex does not enforce array lengths (strictSchema turns them into text), so one 4-item rating array would fail the whole
+ * response. Round in-range numbers; drop an array that is not exactly five numbers (that candidate is then rated by the
+ * deterministic proxy alone, and counted). Text, sources and variants are never altered.
+ */
+export function normalizeLeanWriterOutput(json: unknown): unknown {
+  const cs = (json as { c?: unknown })?.c;
+  if (!Array.isArray(cs)) return json;
+  for (const c of cs as { r?: unknown }[]) {
+    if (!c || typeof c !== "object" || c.r === undefined) continue;
+    const r = c.r;
+    if (Array.isArray(r) && r.length === 5 && r.every((x) => typeof x === "number" && Number.isFinite(x))) c.r = r.map((x) => Math.max(0, Math.min(4, Math.round(x as number))));
+    else delete c.r;
+  }
+  return json;
+}
 
 const WHY_MAX = 160;
 /**
@@ -58,6 +101,14 @@ Bank:
 - Strong, relevant units first. Skip a unit only if it is irrelevant and weak.
 - ratings: anchored 0–4 with a one-line reason grounded in the text. technicalDepth: generic → tool use → functional component → substantial problem → advanced design/trade-offs. impact: none → activity → functional result → supported improvement → substantial supported impact. ownership: unclear → assisted → implemented a component → owned a feature → led/designed the solution. specificity: generic → named activity → technology named → method and purpose → specific detail with supported outcome. professionalContext: real constraints, validation, deployment, collaboration. Unknown is low, never assumed.
 ${TRUTH_RULES.replace(/A1, E2 …/g, "U1, U2 …").replace(/\(A…\) or the entry itself \(E…\)/g, "(U…)")}`;
+
+const RATINGS_FULL = "- ratings: anchored 0–4 with a one-line reason grounded in the text.";
+const RATINGS_LEAN = "- r: five anchored 0–4 integers, no reasons, in this order: technicalDepth, impact, ownership, specificity, professionalContext.";
+/** Identical to WRITER_SYSTEM except the one line that says how ratings are returned (asserted by a unit test). */
+export const WRITER_LEAN_SYSTEM = (() => {
+  if (!WRITER_SYSTEM.includes(RATINGS_FULL)) throw new Error("writer system changed: update the lean rating line");
+  return WRITER_SYSTEM.replace(RATINGS_FULL, RATINGS_LEAN).replace("Bank:\n", "Output keys: s = cited U# aliases, v = variant (s standard, c compact, d detailed), a = archetype, t = bullet text, r = ratings.\nBank:\n");
+})();
 
 export function writerPrompt(input: { matrix: RequirementMatrix; retrieved: readonly RetrievedUnit[]; evidence: Evidence; roleTitle: string; company: string; preferences: string[] }): { prompt: string; aliases: Map<string, string> } {
   const aliases = new Map<string, string>();
@@ -97,9 +148,25 @@ export function repairPrompt(rejected: { text: string; sources: string[]; reason
 
 export function draftsFromOutput(out: WriterOutput, aliases: Map<string, string>, provenance: GenerationProvenance): CandidateDraft[] {
   return out.candidates.map((c) => ({
-    text: c.text, variant: c.variant, archetype: c.archetype, ratings: c.ratings,
+    text: c.text, variant: c.variant, archetype: c.archetype, ratings: c.ratings, ratingContract: "explained" as const,
     sources: c.sources.map((s) => aliases.get(s.trim().toUpperCase()) ?? `unknown:${s}`), provenance,
   }));
+}
+
+/** Lean candidates carry the same identity, text, sources and (numeric) ratings as full ones; only the reasons are absent. */
+export function draftsFromLeanOutput(out: WriterLeanOutput, aliases: Map<string, string>, provenance: GenerationProvenance): CandidateDraft[] {
+  return out.c.map((c) => ({
+    text: c.t, variant: LEAN_VARIANT[c.v], archetype: c.a, ratingContract: "numeric" as const,
+    ratings: c.r ? Object.fromEntries(QUALITY_DIMENSIONS.map((d, i) => [d, { rating: c.r![i] }])) as CandidateDraft["ratings"] : null,
+    sources: c.s.map((s) => aliases.get(s.trim().toUpperCase()) ?? `unknown:${s}`), provenance,
+  }));
+}
+
+/** Everything that differs between the two output contracts, in one place (system text, schema, normalizer, parser, version). */
+export function writerContractSpec(contract: WriterContract = "full") {
+  return contract === "lean"
+    ? { system: WRITER_LEAN_SYSTEM, schema: writerLeanOutputSchema as z.ZodType<unknown>, normalize: normalizeLeanWriterOutput, drafts: (v: unknown, a: Map<string, string>, p: GenerationProvenance) => draftsFromLeanOutput(v as WriterLeanOutput, a, p), version: writerContractVersion("lean") }
+    : { system: WRITER_SYSTEM, schema: writerOutputSchema as z.ZodType<unknown>, normalize: normalizeWriterOutput, drafts: (v: unknown, a: Map<string, string>, p: GenerationProvenance) => draftsFromOutput(v as WriterOutput, a, p), version: writerContractVersion("full") };
 }
 
 export interface WriterRun { drafts: CandidateDraft[]; usages: Usage[]; error: string | null; aliases: Map<string, string>; prompt: string }
@@ -107,9 +174,12 @@ export interface WriterRun { drafts: CandidateDraft[]; usages: Usage[]; error: s
 export async function runWriter(input: {
   provider: StudioProvider; matrix: RequirementMatrix; retrieved: readonly RetrievedUnit[]; evidence: Evidence; roleTitle: string; company: string;
   preferences: string[]; provenance: Omit<GenerationProvenance, "origin">; signal?: AbortSignal; pseudonyms?: readonly (readonly [string, string])[];
+  /** Output contract (default "full" = production). The prompt (evidence and requirements) is identical for both. */
+  contract?: WriterContract;
 }): Promise<WriterRun> {
   const { prompt, aliases } = writerPrompt(input);
-  const r = await input.provider.generate({ system: WRITER_SYSTEM, prompt, schema: writerOutputSchema, normalize: normalizeWriterOutput, signal: input.signal, pseudonyms: input.pseudonyms });
+  const spec = writerContractSpec(input.contract);
+  const r = await input.provider.generate({ system: spec.system, prompt, schema: spec.schema, normalize: spec.normalize, signal: input.signal, pseudonyms: input.pseudonyms });
   if (!r.ok) return { drafts: [], usages: [r.usage], error: r.error, aliases, prompt };
-  return { drafts: draftsFromOutput(r.value, aliases, { ...input.provenance, origin: "ai" }), usages: [r.usage], error: null, aliases, prompt };
+  return { drafts: spec.drafts(r.value, aliases, { ...input.provenance, origin: "ai" }), usages: [r.usage], error: null, aliases, prompt };
 }

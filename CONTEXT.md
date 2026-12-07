@@ -83,10 +83,15 @@ Full report: `apps/web/docs/m17/AFFIRM_RELIABILITY_RECOVERY.md` (supersedes caus
 - Commands (from `apps/web`): `PROREZ_AFFIRM_ARMS=C node node_modules/tsx/dist/cli.mjs scripts/affirm-compare.ts plan` (0 calls); `… replay <run dir>` (0 calls).
 - 2026-12-07 run 2 (arm C, approved): COMPLETE. Seniority fix (`job.ts`, uncommitted). Résumé `apps/web/docs/m16/m16j/private/affirm/runs/2026-12-07T06-03-52-725Z/arms/C/resume.pdf` (+ `.md`, selection, guard, timings, journaled raw responses); blind packets with A in `blind-run-…/`. 2 calls, 35,822 in / 13,880 out, 270 s model time. Writer output: ratings 67% (why 43%), bullet text 22%; 9 of 43 generated candidates used. Results in `docs/m17/AFFIRM_RELIABILITY_RECOVERY.md` §Run 2. Awaiting owner's read of C vs A; do not run B or optimize the writer before that. Known flake: `lib/profile/m16i.test.ts` composition test times out (5 s) under full-suite load, passes alone.
 - 2026-12-07 M15 quality remediation (0 model calls, uncommitted, production untouched). Report: `apps/web/docs/m17/M15_QUALITY_REMEDIATION.md`.
-  - `DEFAULT_POLICY` is now `score-m15-v3`: metric `preservation` 0.3, employment `professionalCredit` 0.35 (raises U only, not coverage), relevance-gated `skillValue` 0.05.
-  - `POLICY_V2` replays run-2 scoring.
+  - Revised policy is `POLICY_V3` (`score-m15-v3`, EXPERIMENTAL, selectable via `SCORING_POLICIES`): metric `preservation` 0.3, employment `professionalCredit` 0.35, relevance-gated `skillValue` 0.05.
+  - `DEFAULT_POLICY` = `POLICY_V2` again (production isolation, 2026-12-07); `POLICY_V2` replays run-2 scoring.
   - Other fixes: IMPL verb forms (`quality.ts`), enumeration-safe `compactOf` (`bank.ts`), `rankSkills` catalog aliases, skills shortlist dedupe by content.
   - Lab, 0 calls (from `apps/web`): `node node_modules/tsx/dist/cli.mjs scripts/affirm-lab.ts trace|variant <run> [baseline|v1-heuristic|v2-preserve|v3-professional|v4-skills]`. Needs the `prorez_affirm` DB up.
   - PDFs: `<run>/lab/<preset>/resume.pdf`. v3 and v4 restore the full ATCO runtime metric plus the UKF and static-fire bullets.
-  - Lean writer contract (drop `why`, array ratings): about −74% writer output (estimated). The one-call comparison is proposed in report §6 and NOT approved.
+  - Lean writer contract: see below (executed).
   - Unit 1,067 pass; tsc clean.
+- 2026-12-07 lean writer experiment (1 approved call, uncommitted, production untouched). Report: `apps/web/docs/m17/LEAN_WRITER_EXPERIMENT.md`.
+  - Run dir: `<run2>/lean/2026-12-07T06-45-38-338Z/` (PDFs in `comparison/`). Plan hash `85c4ba30e5e0de37`.
+  - Lean contract `writerContract: "lean"` (default `"full"`): output 9,289 → 3,997 tokens, writer 182 s → 79 s, same input, same rating semantics.
+  - Composed lean page weaker on SOAR (lost UKF) via a near-tie plus a confirmed defect: generic verbs ("developing") as requirement terms earn full direct credit. Not fixed.
+  - Commands (from `apps/web`, 0 calls): `node node_modules/tsx/dist/cli.mjs scripts/affirm-lean.ts plan|replay|compare <run2> [<lean dir>]`.

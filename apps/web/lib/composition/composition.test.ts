@@ -12,7 +12,10 @@ import { localSearch, MeasurementCache, trailingLine } from "./layout";
 import { runComposition } from "./pipeline";
 import { heuristicQuality, qualityScore, writingQuality } from "./quality";
 import { buildMatrix, consolidate, matrixFromInterpretation, requirementWeight, textAlternatives } from "./requirements";
-import { DEFAULT_POLICY, objective, POLICY_V2, preservationFactor, rankSkills, scoreCandidates, withWeights } from "./scoring";
+import { DEFAULT_POLICY, distinctOptions, objective, POLICY_V2, POLICY_V3, preservationFactor, rankSkills, SCORING_POLICIES, scoreCandidates, skillsSectionValue, withWeights } from "./scoring";
+import { capAiQuality } from "./quality";
+import { bankKey } from "./bank";
+import { draftsFromLeanOutput, normalizeLeanWriterOutput, WRITER_LEAN_SYSTEM, WRITER_SYSTEM, writerContractSpec, writerLeanOutputSchema } from "./writer";
 import type { BulletCandidate, JobRequirement, RequirementMatrix } from "./types";
 
 const ev = richBenchmarkEvidence();
@@ -482,13 +485,13 @@ describe("M15 quality remediation (Affirm run 2 traces, 2026-12-07)", () => {
     const m = matrixOf([req("R1")]);
     const deep = cand("p", "emp", {}, 3), shallow = cand("s", "emp", {}, 2), proj = cand("x", "proj", {}, 4);
     const kinds = new Map([["emp", "employment"], ["proj", "project"]]);
-    const s = scoreCandidates([deep, shallow, proj], m, DEFAULT_POLICY, { entryKinds: kinds });
-    expect(s.get("p")!.R).toBe(DEFAULT_POLICY.professionalCredit);
-    expect(s.get("s")!.R).toBeLessThan(DEFAULT_POLICY.professionalCredit);
-    expect(s.get("x")!.R).toBeLessThan(DEFAULT_POLICY.professionalCredit);
+    const s = scoreCandidates([deep, shallow, proj], m, POLICY_V3, { entryKinds: kinds });
+    expect(s.get("p")!.R).toBe(POLICY_V3.professionalCredit);
+    expect(s.get("s")!.R).toBeLessThan(POLICY_V3.professionalCredit);
+    expect(s.get("x")!.R).toBeLessThan(POLICY_V3.professionalCredit);
     expect(s.get("p")!.credits.size).toBe(0);
-    expect(objective({ candidateIds: ["p"], discoverableText: "" }, s, m, DEFAULT_POLICY).Cdemonstrated).toBe(0);
-    expect(scoreCandidates([deep], m, POLICY_V2, { entryKinds: kinds }).get("p")!.R).toBeLessThan(DEFAULT_POLICY.professionalCredit);
+    expect(objective({ candidateIds: ["p"], discoverableText: "" }, s, m, POLICY_V3).Cdemonstrated).toBe(0);
+    expect(scoreCandidates([deep], m, POLICY_V2, { entryKinds: kinds }).get("p")!.R).toBeLessThan(POLICY_V3.professionalCredit);
   });
 
   it("a posting's catalog alias credits a claimed skill (Amazon Web Services = AWS)", () => {
@@ -497,8 +500,111 @@ describe("M15 quality remediation (Affirm run 2 traces, 2026-12-07)", () => {
     expect(ranked.find((s) => s.name === "AWS")!.requirementIds).toEqual(["R1"]);
   });
 
-  it("POLICY_V2 keeps the run-2 behaviour switches off", () => {
+  it("POLICY_V2 keeps the run-2 behaviour switches off and stays the default; V3 is selectable by version", () => {
     expect([POLICY_V2.preservation, POLICY_V2.professionalCredit, POLICY_V2.skillValue]).toEqual([0, 0, 0]);
     expect(POLICY_V2.version).toBe("score-m15-v2");
+    expect(DEFAULT_POLICY).toBe(POLICY_V2);
+    expect(SCORING_POLICIES["score-m15-v3"]).toBe(POLICY_V3);
+    expect([POLICY_V3.preservation, POLICY_V3.professionalCredit, POLICY_V3.skillValue]).toEqual([0.3, 0.35, 0.05]);
+  });
+});
+
+describe("M17 regression coverage (owner acceptance, 2026-12-07)", () => {
+  it("AWS and Amazon Web Services are one skill in both directions", () => {
+    const posting = matrixOf([req("R1", { terms: ["AWS"] })]);
+    const evAlt = { ...ev, skills: [], experiences: [{ ...ev.experiences[0], technologies: ["Amazon Web Services"] }] };
+    const ranked = rankSkills({ evidence: evAlt, matrix: posting, candidates: [], eligibleEntryIds: new Set([evAlt.experiences[0].id]) });
+    expect(ranked.find((s) => s.name === "Amazon Web Services")!.requirementIds).toEqual(["R1"]);
+  });
+
+  it("skills configurations are deduplicated by their actual contents, not by row counts", () => {
+    const o = (ids: string[], items: string[]) => ({ ids, skills: [{ group: "Languages", items }], awards: 0 });
+    const opts = [o(["a"], ["Python", "Go"]), o(["a"], ["Python", "SQL"]), o(["a"], ["Python", "Go"]), o(["b"], ["Python", "Go"])];
+    const kept = distinctOptions(opts, (x) => x);
+    expect(kept).toHaveLength(3);
+    expect(kept.map((k) => k.skills[0].items.join("+"))).toEqual(["Python+Go", "Python+SQL", "Python+Go"]);
+  });
+
+  it("a tie between skills configurations is broken by relevant skills, never by irrelevant ones (v2 keeps the tie)", () => {
+    const ranked = [
+      { name: "PostgreSQL", category: "databases", score: 0.9, requirementIds: ["R1"], basis: "accomplishment" as const },
+      { name: "Docker", category: "devops", score: 0.7, requirementIds: [], basis: "accomplishment" as const, affinity: 1 },
+      { name: "Photoshop", category: "tools", score: 0.6, requirementIds: [], basis: "claimed" as const, affinity: 0 },
+    ];
+    const small = [{ items: ["PostgreSQL"] }], relevant = [{ items: ["PostgreSQL", "Docker"] }], padded = [{ items: ["PostgreSQL", "Photoshop"] }];
+    expect(skillsSectionValue(relevant, ranked, POLICY_V3)).toBeGreaterThan(skillsSectionValue(small, ranked, POLICY_V3));
+    expect(skillsSectionValue(padded, ranked, POLICY_V3)).toBe(skillsSectionValue(small, ranked, POLICY_V3));
+    expect(skillsSectionValue(relevant, ranked, POLICY_V2)).toBe(0);
+  });
+
+  it("compacts keep complete lists and refuse incomplete ones", () => {
+    expect(compactOf("Built ingestion services in Python, Go, and Rust for sensor telemetry, reducing parsing time from 9 s to 2 s")).toBe("Built ingestion services in Python, Go, and Rust for sensor telemetry");
+    expect(compactOf("Built ingestion services that parse raw telemetry, logs, and traces")).toBeNull();
+    expect(endsCleanly("Built ingestion services that parse raw telemetry, logs,")).toBe(true); // endsCleanly alone is not enough: compactOf's enumeration check is
+  });
+
+  it("meaningful metric preservation: the full variant outranks a compact that drops the runtime result (v3 only); unrelated facts are not counted", () => {
+    const m = matrixOf([req("R1")]);
+    const full = { ...cand("full", "atco", { R1: 0.8 }, 3), accomplishmentGroupId: "u", preservedFactIds: ["u#metric:2–3 gb", "u#metric:600 mb", "u#metric:2 minutes", "u#metric:15 seconds"], omittedFactIds: [] };
+    const compact = { ...cand("cmp", "atco", { R1: 0.8 }, 3), accomplishmentGroupId: "u", preservedFactIds: ["u#metric:2–3 gb", "u#metric:600 mb"], omittedFactIds: ["u#metric:2 minutes", "u#metric:15 seconds"] };
+    const techOnly = { ...cand("tech", "atco", { R1: 0.8 }, 3), preservedFactIds: [], omittedFactIds: ["t#tech:power automate"] };
+    const v3 = scoreCandidates([full, compact, techOnly], m, POLICY_V3), v2 = scoreCandidates([full, compact], m, POLICY_V2);
+    expect(v3.get("full")!.U).toBeGreaterThan(v3.get("cmp")!.U);
+    expect(v3.get("cmp")!.U / v3.get("full")!.U).toBeCloseTo(0.85, 6);
+    expect(v3.get("tech")!.U).toBeCloseTo(v3.get("full")!.U, 6);
+    expect(v2.get("full")!.U).toBe(v2.get("cmp")!.U);
+  });
+
+  it("a relevant project stays competitive against unrelated employment under the v3 professional floor", () => {
+    const m = matrixOf([req("R1", { importance: 5 }), req("R2", { importance: 3, category: "preferred" })]);
+    const kinds = new Map([["emp", "employment"], ["proj", "project"]]);
+    const emp = cand("emp1", "emp", {}, 3); // deep but cites no requirement
+    const proj = cand("proj1", "proj", { R1: 0.8 }, 3); // contextual match on an essential requirement
+    const projT = cand("proj2", "proj", { R1: 0.35 }, 3); // transferable match only
+    const s = scoreCandidates([emp, proj, projT], m, POLICY_V3, { entryKinds: kinds });
+    expect(s.get("emp1")!.R).toBe(POLICY_V3.professionalCredit);
+    expect(s.get("proj1")!.U).toBeGreaterThan(s.get("emp1")!.U);
+    expect(s.get("proj2")!.U).toBeGreaterThanOrEqual(s.get("emp1")!.U);
+    const F = (ids: string[]) => objective({ candidateIds: ids, discoverableText: "" }, s, m, POLICY_V3).F;
+    expect(F(["proj1"])).toBeGreaterThan(F(["emp1"]));
+  });
+});
+
+describe("M17 lean writer contract", () => {
+  it("uses the same writing instructions; only the rating format line differs", () => {
+    const strip = (t: string) => t.split("\n").filter((l) => !/^- (ratings|r):/.test(l) && !/^Output keys:/.test(l)).join("\n");
+    expect(strip(WRITER_LEAN_SYSTEM)).toBe(strip(WRITER_SYSTEM));
+    expect(WRITER_LEAN_SYSTEM).not.toMatch(/one-line reason/);
+    expect(WRITER_LEAN_SYSTEM).toMatch(/technicalDepth: generic → tool use/); // anchors kept
+  });
+
+  it("numeric ratings are used (capped) without written reasons; the production contract still requires a reason", () => {
+    const proxy = heuristicQuality("Reworked Power Automate workflows, cutting memory use from 2–3 GB to under 600 MB", { entryKind: "employment", technologies: ["Power Automate"] });
+    const ai = { technicalDepth: { rating: 4 }, impact: { rating: 4 }, ownership: { rating: 3 }, specificity: { rating: 4 }, professionalContext: { rating: 3 } };
+    const lean = capAiQuality(proxy, ai, "numeric");
+    expect(lean.basis).toBe("ai_capped");
+    for (const d of ["technicalDepth", "impact", "ownership", "specificity", "professionalContext"] as const) expect(lean.ratings[d]).toBe(Math.min(ai[d].rating, proxy.ratings[d] + 1));
+    expect(capAiQuality(proxy, ai, "explained")).toEqual(proxy);
+  });
+
+  it("lean output keeps text, sources, variant identity and ratings; a malformed rating array falls back for that candidate only", () => {
+    const raw = { c: [
+      { s: ["U1"], v: "s", a: "performance", t: "Reworked workflows, cutting memory from 2–3 GB to under 600 MB", r: [3, 4, 3, 4, 3] },
+      { s: ["U1", "U2"], v: "d", a: "data", t: "Merged bullet", r: [3, 2, 1] },
+      { s: ["U2"], v: "c", a: "other", t: "Compact", r: [2.6, 1, 1, 0, 9] },
+    ] };
+    const parsed = writerLeanOutputSchema.safeParse(normalizeLeanWriterOutput(structuredClone(raw)));
+    expect(parsed.success).toBe(true);
+    const drafts = draftsFromLeanOutput(parsed.data!, new Map([["U1", "acc-1"], ["U2", "acc-2"]]), { origin: "ai", provider: "codex", model: "m", effort: "medium", promptVersion: "x", bankKey: "k" });
+    expect(drafts.map((d) => [d.variant, d.sources.join("+"), d.ratingContract])).toEqual([["standard", "acc-1", "numeric"], ["detailed", "acc-1+acc-2", "numeric"], ["compact", "acc-2", "numeric"]]);
+    expect(drafts[0].ratings!.impact!.rating).toBe(4);
+    expect(drafts[1].ratings).toBeNull();
+    expect(Object.values(drafts[2].ratings!).map((r) => r!.rating)).toEqual([3, 1, 1, 0, 4]);
+  });
+
+  it("the lean contract has its own cache key", () => {
+    const base = { evidenceHash: "e", matrixKey: "m", unitIds: ["a"], source: "ai", model: "gpt-6.2-sol", effort: "medium" };
+    expect(bankKey({ ...base, promptVersion: writerContractSpec("lean").version })).not.toBe(bankKey({ ...base, promptVersion: writerContractSpec("full").version }));
+    expect(writerContractSpec("full").version).toBe("m15-writer-v1");
   });
 });

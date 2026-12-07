@@ -1,0 +1,41 @@
+{
+ "hash": "85c4ba30e5e0de37",
+ "checks": [],
+ "estimatedInput": 19184,
+ "chars": {
+  "full": 27788,
+  "lean": 27977
+ },
+ "requests": {
+  "full": "11dc1dc06a045127830cdb4bf2aff10ee4bebb553dc933c6d189c4c71bafb7bd",
+  "lean": "2c35f26c5b635d943cebe332aa0819d020ba799e33429dfec389fdd394c5c40c",
+  "run2": "11dc1dc06a045127830cdb4bf2aff10ee4bebb553dc933c6d189c4c71bafb7bd"
+ },
+ "ceilings": {
+  "providerAttempts": 1,
+  "inputTokens": 20000,
+  "outputTokens": 6000
+ },
+ "reserve": 3000,
+ "impl": {
+  "fingerprint": "97c2eb791cd6df0f",
+  "files": {
+   "lib/benchmark/m16j.ts": "d32ac62cd7ab584d",
+   "lib/composition/bank.ts": "176a357928cedb6f",
+   "lib/composition/benchmark-fixtures.ts": "c5f17a562d15fa28",
+   "lib/composition/compose.ts": "504fda94f5a484a0",
+   "lib/composition/evidence.ts": "eb709a9b6f7fa2eb",
+   "lib/composition/layout.ts": "74668c13fee81f2e",
+   "lib/composition/pipeline.ts": "c5260f9c03e37c5b",
+   "lib/composition/quality.ts": "e8dedb6b671f980e",
+   "lib/composition/requirements.ts": "946febbe9d5a7d27",
+   "lib/composition/scoring.ts": "1580c9350cef1f77",
+   "lib/composition/structured-quality.ts": "9fb1a282c6c62e86",
+   "lib/composition/studio.ts": "f34b53cfb2acd3bc",
+   "lib/composition/types.ts": "99a38e6b77b2e46d",
+   "lib/composition/writer.ts": "ff8c0c6772ca3b3e",
+   "scripts/affirm-lean.ts": "ae5753c3a912dab1"
+  },
+  "gitHead": "a8603bd"
+ }
+}

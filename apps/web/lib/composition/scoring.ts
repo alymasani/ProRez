@@ -65,8 +65,9 @@ export interface ScoringPolicy {
   skillValue: number;
 }
 
-export const DEFAULT_POLICY: ScoringPolicy = {
-  version: "score-m15-v3",
+/** The policy M15 shipped with (committed 478cb6a); reproduces Affirm run 2. Production default while the revision is experimental. */
+export const POLICY_V2: ScoringPolicy = {
+  version: "score-m15-v2",
   weights: { coverage: 60, quality: 35, corroboration: 5 },
   credits: DEFAULT_CREDITS,
   proficiency: DEFAULT_PROFICIENCY,
@@ -82,12 +83,18 @@ export const DEFAULT_POLICY: ScoringPolicy = {
   fillShortfall: 20,
   underfillFloor: 0.01,
   generalCredit: 0.045,
-  preservation: 0.3,
-  professionalCredit: 0.35,
-  skillValue: 0.05,
+  preservation: 0,
+  professionalCredit: 0,
+  skillValue: 0,
 };
-/** The policy M15 shipped with until v3 (used to reproduce earlier runs). */
-export const POLICY_V2: ScoringPolicy = { ...DEFAULT_POLICY, version: "score-m15-v2", preservation: 0, professionalCredit: 0, skillValue: 0 };
+/**
+ * EXPERIMENTAL revision (Affirm run-2 remediation; weights tested on one posting only, HYPOTHESIS). Selectable, never the
+ * default: metric preservation, the employment relevance floor and relevance-gated skill value.
+ */
+export const POLICY_V3: ScoringPolicy = { ...POLICY_V2, version: "score-m15-v3", preservation: 0.3, professionalCredit: 0.35, skillValue: 0.05 };
+/** Default for runComposition and the studio: unchanged M15 behaviour until the revision is validated across job families. */
+export const DEFAULT_POLICY: ScoringPolicy = POLICY_V2;
+export const SCORING_POLICIES: Readonly<Record<string, ScoringPolicy>> = { [POLICY_V2.version]: POLICY_V2, [POLICY_V3.version]: POLICY_V3 };
 
 /** Normalize the three positive weights to sum 100 (sweeps change ratios, not scale). */
 export function withWeights(p: ScoringPolicy, c: number, a: number, b: number): ScoringPolicy {
@@ -253,4 +260,27 @@ export function rankSkills(input: { evidence: Evidence; matrix: RequirementMatri
     out.push({ ...it, score: Math.round((0.45 * jd + 0.3 * prof + 0.15 * disc + 0.1 * support) * 1000) / 1000, requirementIds: reqs.map((r) => r.id), evidence, affinity: wantedCategories.includes(it.category.toLowerCase()) ? 1 : 0 });
   }
   return out.sort((a, b) => b.score - a.score || (b.affinity ?? 0) - (a.affinity ?? 0) || (b.evidence ?? 0) - (a.evidence ?? 0) || a.name.localeCompare(b.name));
+}
+
+/**
+ * Value of a skills section for option ranking (v3): Σ rank score of shown skills that the posting names or whose category
+ * belongs to the role family (others add nothing). 0 when policy.skillValue is 0 (v2).
+ */
+export function skillsSectionValue(groups: readonly { items: readonly string[] }[], ranked: readonly RankedSkill[], policy: Pick<ScoringPolicy, "skillValue">): number {
+  if (!policy.skillValue) return 0;
+  const by = new Map(ranked.map((s) => [s.name, s]));
+  let v = 0;
+  for (const g of groups) for (const n of g.items) { const s = by.get(n); if (s && (s.requirementIds.length || s.affinity)) v += s.score; }
+  return policy.skillValue * v;
+}
+
+/** Keep the first of options that are identical in CONTENT (selected ids, every skill group's items, awards), never merely in group count. */
+export function distinctOptions<T>(options: readonly T[], key: (o: T) => { ids: readonly string[]; skills: readonly { group: string; items: readonly string[] }[]; awards: number }): T[] {
+  const seen = new Set<string>();
+  return options.filter((o) => {
+    const k = key(o);
+    const s = JSON.stringify([k.ids, k.skills.map((g) => [g.group, g.items]), k.awards]);
+    if (seen.has(s)) return false;
+    seen.add(s); return true;
+  });
 }
