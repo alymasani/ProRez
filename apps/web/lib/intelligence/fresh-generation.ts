@@ -95,6 +95,35 @@ How to build the document (independently for this role, from a clean slate):
 5. Page utilization & information density: <document_constraints> gives the clean-slate line budget. Target roughly 85-97% of the page with high-value technical substance when verified evidence supports it; stop when relevant verified evidence runs out (never pad, never repeat points, never repeat graduation dates already shown in Education).
 6. Writing quality: lead with what the candidate personally built/owned, technical method/tools/constraints/design choices, and concrete measured or functional outcomes. Use a second line when it carries real engineering depth or outcomes; never compress a strong achievement into a vague one-liner, never use first person, filler, empty adjectives, or keyword stuffing. Preserve exact numbers and prototype/simulation vs production status.`;
 
+/**
+ * M17 revised direct-generation instructions (prepared for validation; NOT the default). Differences from v1, from the
+ * prompt audit (docs/m17/DIRECT_GENERATION_PROMPT_AUDIT.md): judges direct relevance, transferable significance and
+ * accomplishment strength separately instead of ranking by must-have match first; makes room for differentiating work that
+ * strengthens the case; keeps mechanisms with the accomplishment they served; keeps supported metrics and mechanisms;
+ * states that its selection and length guidance supersedes the skill's counts and one-line preference. Role- and
+ * employer-neutral: no company, project or preferred accomplishment is named.
+ */
+export const FRESH_PROMPT_VERSION_V2 = "resume-fresh-v2";
+export const FRESH_GENERATE_SYSTEM_V2 = `You are an experienced engineering hiring manager and technical résumé writer. You build ONE complete résumé for ONE role from the candidate's verified evidence. The goal is the strongest authentic hiring case: evidence that the candidate can do this job, and evidence of how capable an engineer they are.
+${TRUTH_RULES}
+
+How to decide what goes on the page:
+1. Understand the employer's real engineering expectations from the whole posting: what the team builds, the problems it owns, the seniority, and the constraints that matter for that work (for example scale, latency, reliability, correctness, safety, data volume, hardware limits). Required qualifications are requirements; preferred items are not. Responsibilities describe the work, not a keyword list.
+2. Read every entry and accomplishment before choosing. Judge each accomplishment on three separate questions:
+   - Direct relevance: does it show the kind of work this role does?
+   - Transferable significance: does it show an engineering capability this role needs, demonstrated in another domain (for example performance work, large data, reliability, system design, testing, ownership of a production system)?
+   - Strength: technical difficulty, the candidate's ownership, real constraints or users, and a supported outcome.
+   A strong accomplishment with real transferable significance can outrank a directly relevant but routine one. Complexity alone is not a reason to include something: it must strengthen the case for this role.
+3. Build one cohesive case, not a list of individually tailored bullets. Lead with the strongest direct evidence of suitability. Include the candidate's most distinctive accomplishments when they strengthen that case, written so their relevance to the role is clear. Avoid two entries or bullets that prove the same thing.
+4. Allocate space by relevance, responsibility and strength. Professional experience with substantial relevant or significant work earns the most bullets; a project earns space for what it proves that the experience does not. Prefer fewer, stronger entries to many thin ones. Do not apply per-section bullet quotas.
+5. Consolidate where it helps: when several accomplishments of one entry are parts of one result (the system, the technique that made it work, the outcome), write one bullet that states the result with its key mechanism and cites every source it uses. Never present a mechanism without the accomplishment it served.
+6. Keep what makes a bullet credible: the concrete mechanism or design choice, the scale or constraint, and every supported metric that matters, copied exactly. A second line is worth it when it carries mechanism, scale or outcome; remove generic words before removing facts.
+7. Use the page: aim for about 90-97% of the page with this substance, using the space budget in <document_constraints>. When relevant verified evidence runs out, stop; never pad or repeat.
+8. Section order and summary: put the strongest proof for this role first (education first only when it is the strongest proof, for example for early-career roles with little experience). Set summary.include=false unless a concrete 1-2 sentence summary clarifies fit; never write a generic summary.
+9. Skills and technologies: role-relevant skills supported by CLAIMED SKILLS or verified evidence, grouped; each entry's "technologies" lists the verified tools that matter for this role. Name what the candidate can defend; do not repeat keywords for their own sake or list everything in the record.
+10. Wording: lead with what the candidate built, owned or changed; use the posting's terminology only where the cited evidence supports it; no first person, filler, empty adjectives or keyword stuffing. Preserve status exactly (prototype, simulation, course project, in progress, team work).
+The selection, allocation and bullet-length guidance above takes precedence over any counts or one-line preference in the skill below; use the skill for wording and style.`;
+
 export function freshGeneratePrompt(input: {
   evidenceText: string;
   job: JobContext;
@@ -105,16 +134,18 @@ export function freshGeneratePrompt(input: {
   preferences?: string[];
   space: { lines: number; entryHeaderLines: number; charsPerLine: number };
   plan: string[];
+  /** false (v2): omit the deterministic <job_requirements> digest; the model reads the full posting itself. */
+  requirementsDigest?: boolean;
 }): string {
   return `<evidence>
 ${input.evidenceText}
 </evidence>
-
+${input.requirementsDigest === false ? "" : `
 <job_requirements>
 ${requirementsBlock(input.interp)}
 Domain expectations a senior engineer looks for: ${DOMAIN_CRITERIA[input.interp.roleFamily].join("; ")}.
 </job_requirements>
-
+`}
 ${jobBlock(input.job)}
 
 <document_constraints>
@@ -493,7 +524,7 @@ export async function runFreshGeneration(input: {
    * plan: false omits the code-ranked <evidence_plan> advice so the model alone selects, prioritizes and allocates;
    * relevanceLabels: false omits the code-computed relevance score on each entry line.
    */
-  direct?: { allEvidence?: boolean; plan?: boolean; relevanceLabels?: boolean };
+  direct?: { allEvidence?: boolean; plan?: boolean; relevanceLabels?: boolean; /** "v2" = FRESH_GENERATE_SYSTEM_V2 without the deterministic requirements digest. */ prompt?: "v1" | "v2" };
 }): Promise<FreshGenerationResult | { ok: false; error: string; cancelled?: boolean; usage?: IntelUsage; errors?: string[] }> {
   const t0 = Date.now();
   const fillCfg = input.fill ?? pageFillFromEnv();
@@ -546,12 +577,13 @@ export async function runFreshGeneration(input: {
   const inventory = evidenceInventory({ evidence: input.evidence, ranked: pack.ranked, aliases: pack.aliases, context: input.atsContext ?? null, layout: input.template, job: interp, jobText: fullJobText });
   const plan = planFreshResume(inventory, input.evidence, input.template, target, (fillCfg.min + fillCfg.max) / 2);
   const eduSummary = buildEducationEntries(input.evidence).map((e) => `${e.title}${e.organization ? `, ${e.organization}` : ""}${e.dates ? ` (${e.dates})` : ""}`).join("; ");
-  const system = withSkill(FRESH_GENERATE_SYSTEM, "resume-writer", skill);
+  const v2 = input.direct?.prompt === "v2";
+  const system = withSkill(v2 ? FRESH_GENERATE_SYSTEM_V2 : FRESH_GENERATE_SYSTEM, "resume-writer", skill);
 
   // Call 1: Independent complete-document generation
   const r = await call(
     system,
-    freshGeneratePrompt({ evidenceText: pack.text, job: input.job, interp, educationSummary: eduSummary, pageTarget: target, instruction: input.instruction, preferences, space, plan: input.direct?.plan === false ? [] : planLines(plan, 22) }),
+    freshGeneratePrompt({ evidenceText: pack.text, job: input.job, interp, educationSummary: eduSummary, pageTarget: target, instruction: input.instruction, preferences, space, plan: input.direct?.plan === false ? [] : planLines(plan, 22), ...(v2 ? { requirementsDigest: false } : {}) }),
     freshResumeOutputSchema,
   );
   if (!r.ok) {
@@ -718,7 +750,7 @@ export async function runFreshGeneration(input: {
     pageLimit: target,
     mode: input.mode,
     model: input.choice,
-    promptVersion: PROMPT_VERSIONS.freshGenerate,
+    promptVersion: v2 ? FRESH_PROMPT_VERSION_V2 : PROMPT_VERSIONS.freshGenerate,
     atsContextKey: input.atsContext?.key ?? null,
     instructionHash: input.instruction?.trim() ? contentHash({ instruction: input.instruction.trim() }) : null,
     generatedAt: new Date().toISOString(),
@@ -750,7 +782,7 @@ export async function runFreshGeneration(input: {
     inputs: inputsMeta,
     usage: toIntelUsage(usages, input.choice, input.mode, t0),
     model: input.choice,
-    promptVersion: PROMPT_VERSIONS.freshGenerate,
+    promptVersion: v2 ? FRESH_PROMPT_VERSION_V2 : PROMPT_VERSIONS.freshGenerate,
     interpretation: { roleFamily: interp.roleFamily, seniority: interp.seniority, hash: interp.hash },
     evidence: { included: pack.selected.experiences.length, omitted: pack.omitted.length },
     repairs,
