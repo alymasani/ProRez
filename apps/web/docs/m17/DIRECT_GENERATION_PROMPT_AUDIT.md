@@ -95,7 +95,7 @@ A real Studio generation is therefore up to three calls, where the benchmark mad
      `lib/benchmark/m16j.ts`, moved to `lib/intelligence`.
    - Only new inputs pay for a new call.
 3. **Record the prompt version and request hash** in the result row: `promptVersion` is recorded, the hash is not.
-4. **Optional calls become explicit.**
+4. **Optional calls become explicit.** *(Superseded 2026-12-08 for the review: critique runs automatically after generation; see `STUDIO_GENERATE_AND_CRITIQUE_PLAN.md`. The no-ATS-call-before-generation part stands.)*
    - On the direct path, the ATS interpretation runs only when the ATS report is requested.
    - The follow-up review is an owner-visible, budgeted step, not an automatic one.
 5. **Budget enforcement.** The Studio records usage but enforces no per-task ceilings. A per-task attempt and token
