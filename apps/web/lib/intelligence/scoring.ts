@@ -8,7 +8,7 @@
  * Readiness is separate: a high score never hides a failed hard check.
  * None of these numbers is an interview, offer or ATS-pass probability.
  */
-import { OVERALL_WEIGHTS } from "./config";
+import { OVERALL_WEIGHTS, OVERALL_WEIGHTS_V2 } from "./config";
 
 export type AnalysisState = "current" | "stale" | "running" | "failed" | "missing";
 export interface OverallScore {
@@ -32,7 +32,14 @@ export const SCORE_NOTE = "Internal assessment indicators for this document and 
 
 export type ReadinessStatus = "pass" | "fail" | "warn" | "pending";
 export interface ReadinessCheck { id: string; label: string; status: ReadinessStatus; detail: string }
-export interface Readiness { ready: boolean; checks: ReadinessCheck[]; qualificationGaps: string[] }
+export interface Readiness {
+  /** Technical submission validity only: every hard check passes. Never a submission verdict on its own. */
+  ready: boolean;
+  checks: ReadinessCheck[];
+  qualificationGaps: string[];
+  /** The headline shown to the owner: combines the independent states below without letting any one override another. */
+  submission?: SubmissionState;
+}
 
 export interface ReadinessInput {
   structureFailures: string[];
@@ -61,4 +68,133 @@ export function readiness(i: ReadinessInput): Readiness {
   ];
   const ready = checks.every((c) => c.status === "pass" || (c.status === "warn" && c.id === "analysis"));
   return { ready, checks, qualificationGaps: i.mandatoryGaps };
+}
+
+// ---------------------------------------------------------------------------
+// Submission state (M17 closure): independent dimensions, one honest headline
+// ---------------------------------------------------------------------------
+
+export type VerdictStatus = "ready" | "ready_after_fixes" | "not_ready";
+export type SubmissionStatus = "blocked" | "not_assessed" | "assessing" | "stale" | "not_ready" | "ready_after_fixes" | "ready" | "checks_only";
+export interface SubmissionState {
+  status: SubmissionStatus;
+  label: string;
+  detail: string;
+  /** Independent facts, shown beside the headline. None of them changes `status`. */
+  approved: boolean;
+  exported: boolean;
+  technical: "pass" | "fail" | "pending";
+  assessment: AnalysisState;
+  reviewer: VerdictStatus | null;
+  hardBlockers: number;
+  risks: number;
+}
+
+/**
+ * The submission headline. Precedence: hard blockers and failed technical checks, then whether the hiring-manager
+ * assessment is current for THIS version, then the reviewer's own verdict. Approval and export are recorded but never
+ * change the status: approving or exporting a "ready after fixes" document leaves it "ready after fixes". Zero hard
+ * blockers never yields "ready" by itself; without a reviewer verdict the headline only says the checks pass.
+ */
+export function submissionState(i: {
+  technical: Readiness; assessment: AnalysisState; verdict: VerdictStatus | null; hardBlockers: number; risks: number; approved: boolean; exported: boolean;
+}): SubmissionState {
+  const failed = i.technical.checks.filter((c) => c.status === "fail" && c.id !== "analysis");
+  const pending = i.technical.checks.filter((c) => (c.status === "pending" || c.status === "warn") && c.id !== "analysis");
+  const technical = failed.length ? "fail" : pending.length ? "pending" : "pass";
+  const base = { approved: i.approved, exported: i.exported, technical, assessment: i.assessment, reviewer: i.verdict, hardBlockers: i.hardBlockers, risks: i.risks } as const;
+  const open = pending.length ? ` Still to check: ${pending.map((c) => c.label.toLowerCase()).join(", ")}.` : "";
+  const riskNote = i.risks ? ` ${i.risks} qualification risk${i.risks === 1 ? "" : "s"} listed (not blocking).` : "";
+  if (i.hardBlockers > 0 || failed.length) {
+    const what = [i.hardBlockers ? `${i.hardBlockers} blocking condition${i.hardBlockers === 1 ? "" : "s"}` : "", failed.length ? `failed: ${failed.map((c) => c.label.toLowerCase()).join(", ")}` : ""].filter(Boolean).join("; ");
+    return { ...base, status: "blocked", label: "Not ready: blocking issues", detail: `Fix before submitting (${what}).` };
+  }
+  if (i.assessment === "running") return { ...base, status: "assessing", label: "Assessment running", detail: `The hiring-manager review of this version is running; no verdict until it finishes.${open}` };
+  if (i.assessment === "stale") return { ...base, status: "stale", label: "Assessment out of date", detail: `The last review belongs to an earlier version or setup. Re-run the review for a verdict on this version.${open}` };
+  if (i.assessment === "missing" || i.assessment === "failed") {
+    return { ...base, status: "not_assessed", label: "Not assessed", detail: `${i.assessment === "failed" ? "The review of this version failed; retry it" : "This version has not been reviewed"} for a submission verdict.${open}` };
+  }
+  if (!i.verdict) return { ...base, status: "checks_only", label: technical === "pass" ? "Technical checks pass" : "Technical checks in progress", detail: `No hiring-manager verdict for this version; passing checks alone do not mean it is ready.${open}${riskNote}` };
+  if (i.verdict === "not_ready") return { ...base, status: "not_ready", label: "Not ready", detail: `The hiring-manager review judged this version not ready. See its findings.${open}${riskNote}` };
+  if (i.verdict === "ready_after_fixes") return { ...base, status: "ready_after_fixes", label: "Ready after fixes", detail: `The hiring-manager review found issues worth fixing before you submit.${open}${riskNote}` };
+  return { ...base, status: "ready", label: technical === "pass" ? "Ready to submit" : "Ready to submit once checks finish", detail: `The hiring-manager review judged this version ready.${open}${riskNote}` };
+}
+
+// ---------------------------------------------------------------------------
+// overall-v2 (M17 S7, D1)
+// ---------------------------------------------------------------------------
+
+export interface BlockingCondition { id: string; label: string }
+export interface OverallScoreV2 extends OverallScore {
+  /** Conditions that force a not_ready verdict and a red badge on the donut; the number itself is never changed. */
+  blocking: BlockingCondition[];
+  badge: string | null;
+}
+
+/**
+ * Readiness blockers (corrected after Stage 1): only conditions that make submission wrong regardless of judgement —
+ * fact-guard blocking findings (factual integrity), a file parsing failure (document compatibility), and a hard
+ * eligibility requirement CONFIRMED unmet by grounded evidence. A missing mandatory qualification or an unshown duty is
+ * a risk (qualificationRisks), never an automatic blocker; professional behaviours never block.
+ */
+export function blockingConditions(i: { factBlocking: number; eligibility?: readonly { text: string; confirmedUnmet?: { label: string; quote: string } | null }[]; parsingFailure: boolean }): BlockingCondition[] {
+  const out: BlockingCondition[] = [];
+  if (i.factBlocking > 0) out.push({ id: "facts", label: `${i.factBlocking} claim(s) the fact guard blocks` });
+  for (const q of (i.eligibility ?? []).filter((x) => x.confirmedUnmet)) {
+    out.push({ id: `eligibility:${q.text.slice(0, 60)}`, label: `Eligibility requirement your record contradicts: ${q.text.slice(0, 120)} (${q.confirmedUnmet!.label}: “${q.confirmedUnmet!.quote.slice(0, 100)}”)` });
+  }
+  if (i.parsingFailure) out.push({ id: "parsing", label: "The file failed a text-extraction check" });
+  return out;
+}
+
+export interface QualificationRisk { id: string; text: string; category: string; assessment: string; label: string }
+/**
+ * Non-blocking risks: mandatory qualifications and core duties the page does not demonstrate, weighed by what is known —
+ * omitted (the record supports it: fixable), transferable only, or unknown (no evidence found: not proof it is unmet).
+ * Unresolved eligibility is listed for the owner to check. Behaviours are never risks here (interview topics).
+ */
+export function qualificationRisks(reqs: readonly { id: string; text: string; category?: string; assessment?: string; grounded?: boolean; parts?: { shown: string[]; missing: string[] } }[]): QualificationRisk[] {
+  const WHY: Record<string, string> = {
+    omitted: "your record supports it but this page does not show it",
+    transferable: "shown only through transferable experience",
+    unknown: "no supporting evidence found in your record (not proof you lack it)",
+    partial: "only partly shown on this page",
+  };
+  const out: QualificationRisk[] = [];
+  for (const q of reqs) {
+    if ((q.category === "mandatory_qualification" || q.category === "core_responsibility") && q.assessment && WHY[q.assessment]) {
+      // Parts first: "Python shown; SQL proficiency named, no described work" — never "the whole requirement is absent"
+      // when part of it is demonstrated.
+      const p = q.parts, why = WHY[q.assessment];
+      const reason = (part: string) => { const k = part.indexOf(" ("); return k >= 0 && part.endsWith(")") ? part.slice(k + 2, -1) : why; };
+      const detail = !p || p.shown.length + p.missing.length === 0 ? why
+        : !p.missing.length ? `each part is shown (${p.shown.join(", ")}), but no single piece of work shows them together`
+        : p.missing.length === 1 && !p.shown.length ? reason(p.missing[0])
+        : `${p.shown.length ? `shown: ${p.shown.join(", ")}; ` : ""}not established on this page: ${p.missing.join("; ")}`;
+      out.push({ id: q.id, text: q.text, category: q.category, assessment: q.assessment, label: `${q.text.slice(0, 120)}: ${detail}` });
+    } else if (q.category === "eligibility" && q.assessment !== "confirmed_unmet") {
+      out.push({ id: q.id, text: q.text, category: q.category, assessment: "unresolved", label: `${q.text.slice(0, 120)}: unresolved, a résumé cannot show it; confirm it yourself` });
+    }
+  }
+  return out;
+}
+
+/**
+ * overall-v2 = round(0.4 · qualification match + 0.6 · HM v3). Withheld when the qualification match is unavailable or the
+ * HM review is missing, stale or failed. File compatibility is never an input. Blocking conditions never change the number.
+ */
+export function overallScoreV2(qualification: { score: number | null; status: "assessed" | "unavailable"; reason: string | null }, hiring: { score: number | null; state: AnalysisState }, blocking: BlockingCondition[]): OverallScoreV2 {
+  const weights = { id: OVERALL_WEIGHTS_V2.id, ats: OVERALL_WEIGHTS_V2.ats, hiring: OVERALL_WEIGHTS_V2.hiring };
+  const badge = blocking.length ? `${blocking.length} blocking issue${blocking.length === 1 ? "" : "s"}` : null;
+  const missing = [
+    qualification.status !== "assessed" || qualification.score === null ? "qualification alignment could not be assessed" : null,
+    hiring.state !== "current" || hiring.score === null ? `Hiring Manager Review ${hiring.state === "missing" ? "not run for this version" : hiring.state}` : null,
+  ].filter(Boolean);
+  if (missing.length) return { score: null, status: "incomplete", reason: `Overall unavailable: ${missing.join("; ")}.`, weights, blocking, badge };
+  return { score: Math.round(weights.ats * qualification.score! + weights.hiring * hiring.score!), status: "complete", reason: null, weights, blocking, badge };
+}
+
+/** The verdict after the blocking conditions: never "ready" (or "ready after fixes") while one holds. */
+export function forceVerdict<V extends { status: "ready" | "ready_after_fixes" | "not_ready"; reviewerStatus: "ready" | "ready_after_fixes" | "not_ready"; forcedBy: string[] }>(v: V, blocking: BlockingCondition[]): V {
+  return blocking.length ? { ...v, status: "not_ready", forcedBy: blocking.map((b) => b.label) } : { ...v, status: v.reviewerStatus, forcedBy: [] };
 }

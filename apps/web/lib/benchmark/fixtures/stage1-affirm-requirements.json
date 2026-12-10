@@ -1,0 +1,819 @@
+{
+ "NOTE": "Stage 1 (2026-12-09) Affirm requirement lists, sanitized: posting-derived requirement text and code-assigned statuses only. Regression fixture for the critique corrections.",
+ "jobTitle": "Software Engineer I, Backend",
+ "separate": [
+  {
+   "id": "R1",
+   "text": "Software Engineer I, Backend",
+   "importance": "required",
+   "kind": "seniority",
+   "derivedFrom": "qualification",
+   "status": "satisfied",
+   "terms": [
+    "Software Engineer I"
+   ],
+   "alternatives": [],
+   "facets": [],
+   "lostInRewrite": []
+  },
+  {
+   "id": "R2",
+   "text": "Previous work or internship experience designing, developing and launching backend systems at scale.",
+   "importance": "required",
+   "kind": "responsibility",
+   "derivedFrom": "qualification",
+   "status": "partially_satisfied",
+   "terms": [
+    "work or internship experience",
+    "designing, developing and launching",
+    "backend systems",
+    "at scale"
+   ],
+   "alternatives": [],
+   "facets": [
+    "work or internship experience",
+    "designing and developing backend systems",
+    "launching backend systems",
+    "at scale"
+   ],
+   "lostInRewrite": [
+    "designing and developing backend systems"
+   ]
+  },
+  {
+   "id": "R3",
+   "text": "Experience using one of Python or Kotlin.",
+   "importance": "required",
+   "kind": "technology",
+   "derivedFrom": "qualification",
+   "status": "satisfied",
+   "terms": [
+    "Python",
+    "Kotlin"
+   ],
+   "alternatives": [
+    [
+     "Python",
+     "Kotlin"
+    ]
+   ],
+   "facets": [],
+   "lostInRewrite": []
+  },
+  {
+   "id": "R4",
+   "text": "Familiar with the building blocks of distributed systems.",
+   "importance": "required",
+   "kind": "domain",
+   "derivedFrom": "qualification",
+   "status": "not_demonstrated",
+   "terms": [
+    "building blocks of distributed systems",
+    "distributed systems"
+   ],
+   "alternatives": [],
+   "facets": [],
+   "lostInRewrite": []
+  },
+  {
+   "id": "R5",
+   "text": "Familiar with technologies like AWS, MySQL and Kubernetes.",
+   "importance": "required",
+   "kind": "technology",
+   "derivedFrom": "qualification",
+   "status": "satisfied",
+   "terms": [
+    "AWS",
+    "MySQL",
+    "Kubernetes"
+   ],
+   "alternatives": [
+    [
+     "AWS",
+     "MySQL",
+     "Kubernetes"
+    ]
+   ],
+   "facets": [],
+   "lostInRewrite": []
+  },
+  {
+   "id": "R6",
+   "text": "Turn a simple problem or business scenario into a solution that interacts with multiple software components, using clear, easily understood, well tested and extensible code.",
+   "importance": "required",
+   "kind": "responsibility",
+   "derivedFrom": "qualification",
+   "status": "partially_satisfied",
+   "terms": [
+    "business scenario",
+    "multiple software components",
+    "clear",
+    "easily understood",
+    "well tested",
+    "extensible code"
+   ],
+   "alternatives": [],
+   "facets": [
+    "problem or business scenario solved across multiple software components",
+    "clear, easily understood code",
+    "well tested code",
+    "extensible code"
+   ],
+   "lostInRewrite": []
+  },
+  {
+   "id": "R7",
+   "text": "Comfortable navigating a large code base, debugging others' code, and providing feedback to other engineers through code reviews.",
+   "importance": "required",
+   "kind": "responsibility",
+   "derivedFrom": "qualification",
+   "status": "unsupported",
+   "terms": [
+    "large code base",
+    "debugging others' code",
+    "code reviews"
+   ],
+   "alternatives": [],
+   "facets": [
+    "navigating a large code base",
+    "debugging others' code",
+    "providing feedback through code reviews"
+   ],
+   "lostInRewrite": []
+  },
+  {
+   "id": "R8",
+   "text": "Take ownership of your growth and proactively seek feedback from your team, manager and stakeholders.",
+   "importance": "required",
+   "kind": "soft_skill",
+   "derivedFrom": "qualification",
+   "status": "not_demonstrated",
+   "terms": [
+    "ownership of your growth",
+    "proactively seeking feedback",
+    "team",
+    "manager",
+    "stakeholders"
+   ],
+   "alternatives": [],
+   "facets": [
+    "take ownership of your growth",
+    "proactively seek feedback from your team, manager and stakeholders"
+   ],
+   "lostInRewrite": []
+  },
+  {
+   "id": "R9",
+   "text": "Strong verbal and written communication skills that support effective collaboration with our global engineering team.",
+   "importance": "required",
+   "kind": "soft_skill",
+   "derivedFrom": "qualification",
+   "status": "partially_satisfied",
+   "terms": [
+    "verbal and written communication skills",
+    "effective collaboration",
+    "global engineering team"
+   ],
+   "alternatives": [],
+   "facets": [
+    "verbal communication",
+    "written communication",
+    "effective engineering collaboration",
+    "global team context"
+   ],
+   "lostInRewrite": []
+  },
+  {
+   "id": "R10",
+   "text": "With the support of your team, work on tasks that contribute to the team's projects and goals.",
+   "importance": "required",
+   "kind": "responsibility",
+   "derivedFrom": "responsibility",
+   "status": "not_demonstrated",
+   "terms": [
+    "support of your team",
+    "team's projects and goals"
+   ],
+   "alternatives": [],
+   "facets": [
+    "work with the support of a team",
+    "contribute to team projects and goals"
+   ],
+   "lostInRewrite": []
+  },
+  {
+   "id": "R11",
+   "text": "Work collaboratively and proactively with your team and stakeholders, creating visibility and dialogue about risks and trade-offs.",
+   "importance": "required",
+   "kind": "responsibility",
+   "derivedFrom": "responsibility",
+   "status": "not_demonstrated",
+   "terms": [
+    "collaboratively and proactively",
+    "stakeholders",
+    "visibility",
+    "dialog",
+    "risks and trade-offs"
+   ],
+   "alternatives": [],
+   "facets": [
+    "proactive collaboration with team and stakeholders",
+    "visibility into the work",
+    "dialogue about risks and trade-offs"
+   ],
+   "lostInRewrite": []
+  },
+  {
+   "id": "R12",
+   "text": "Balance speed and quality, hit business goals, and protect systems from downtime.",
+   "importance": "required",
+   "kind": "responsibility",
+   "derivedFrom": "responsibility",
+   "status": "partially_satisfied",
+   "terms": [
+    "speed and quality",
+    "business goals",
+    "downtime"
+   ],
+   "alternatives": [],
+   "facets": [
+    "delivery speed",
+    "software quality",
+    "support for business goals",
+    "protection from downtime"
+   ],
+   "lostInRewrite": []
+  },
+  {
+   "id": "R13",
+   "text": "Contribute to team community by engaging in growth and development activities.",
+   "importance": "preferred",
+   "kind": "responsibility",
+   "derivedFrom": "responsibility",
+   "status": "unsupported",
+   "terms": [
+    "sense of community",
+    "growth and development activities"
+   ],
+   "alternatives": [],
+   "facets": [
+    "contribute to team community",
+    "engage in growth and development activities"
+   ],
+   "lostInRewrite": []
+  },
+  {
+   "id": "R14",
+   "text": "Support operations and availability by creating and monitoring metrics, escalating when needed, and supporting keep-the-lights-on and on-call efforts.",
+   "importance": "required",
+   "kind": "responsibility",
+   "derivedFrom": "responsibility",
+   "status": "partially_satisfied",
+   "terms": [
+    "operations and availability",
+    "creating and monitoring metrics",
+    "escalating",
+    "keep the lights on",
+    "on-call"
+   ],
+   "alternatives": [],
+   "facets": [
+    "support operations and availability",
+    "create and monitor metrics",
+    "escalate when needed",
+    "support keep-the-lights-on and on-call efforts"
+   ],
+   "lostInRewrite": []
+  },
+  {
+   "id": "R15",
+   "text": "Reside in Alberta, British Columbia, Manitoba, New Brunswick, Newfoundland and Labrador, Nova Scotia, Ontario, Prince Edward Island, or Saskatchewan.",
+   "importance": "required",
+   "kind": "eligibility",
+   "derivedFrom": "qualification",
+   "status": "unsupported",
+   "terms": [
+    "Remote Canada",
+    "Alberta",
+    "British Columbia",
+    "Manitoba",
+    "New Brunswick",
+    "Newfoundland and Labrador",
+    "Nova Scotia",
+    "Ontario"
+   ],
+   "alternatives": [
+    [
+     "Alberta",
+     "British Columbia",
+     "Manitoba",
+     "New Brunswick",
+     "Newfoundland and Labrador",
+     "Nova Scotia"
+    ],
+    [
+     "Ontario",
+     "Prince Edward Island",
+     "Saskatchewan"
+    ]
+   ],
+   "facets": [],
+   "lostInRewrite": []
+  },
+  {
+   "id": "R16",
+   "text": "Affirm offers clear, predictable pay-over-time products. Engineering builds reliable, performant and scalable systems for payments, platforms and servicing.",
+   "importance": "context",
+   "kind": "background",
+   "derivedFrom": "background",
+   "status": "unsupported",
+   "terms": [
+    "pay over time",
+    "reliable, performant, and scalable solutions",
+    "servicing experiences"
+   ],
+   "alternatives": [],
+   "facets": [],
+   "lostInRewrite": []
+  },
+  {
+   "id": "R17",
+   "text": "Affirm is filling an existing vacancy and matches the hire to a team after the interview evaluation, with recruiter support. Interview accommodations are available.",
+   "importance": "context",
+   "kind": "background",
+   "derivedFrom": "background",
+   "status": "unsupported",
+   "terms": [
+    "existing vacancy",
+    "interview evaluation process",
+    "strongest team fit",
+    "accommodations"
+   ],
+   "alternatives": [],
+   "facets": [],
+   "lostInRewrite": []
+  },
+  {
+   "id": "R18",
+   "text": "Affirm is remote-first and invites new hires to in-person onboarding.",
+   "importance": "context",
+   "kind": "background",
+   "derivedFrom": "background",
+   "status": "unsupported",
+   "terms": [
+    "remote-first",
+    "in-person onboarding experience"
+   ],
+   "alternatives": [],
+   "facets": [],
+   "lostInRewrite": []
+  },
+  {
+   "id": "R19",
+   "text": "Canadian base pay is $101,000 - $151,000 CAD per year, with Base Pay Grade J and Equity Grade 4. Benefits include health coverage, stipends, flexible time off and an employee stock purchase plan.",
+   "importance": "context",
+   "kind": "background",
+   "derivedFrom": "background",
+   "status": "unsupported",
+   "terms": [
+    "$101,000 - $151,000 CAD",
+    "Base Pay Grade - J",
+    "Equity Grade - 4",
+    "monthly stipends",
+    "Flexible time off",
+    "employee stock purchase plan"
+   ],
+   "alternatives": [],
+   "facets": [],
+   "lostInRewrite": []
+  }
+ ],
+ "combined": [
+  {
+   "id": "R1",
+   "text": "Previous work or internship experience designing, developing and launching backend systems at scale.",
+   "importance": "required",
+   "kind": "domain",
+   "derivedFrom": "qualification",
+   "status": "partially_satisfied",
+   "terms": [
+    "work or internship experience",
+    "backend systems",
+    "at scale",
+    "designing, developing and launching"
+   ],
+   "alternatives": [
+    [
+     "work",
+     "internship experience"
+    ]
+   ],
+   "facets": [
+    "work or internship experience",
+    "designing and developing backend systems",
+    "launching backend systems",
+    "at scale"
+   ],
+   "lostInRewrite": [
+    "designing and developing backend systems"
+   ]
+  },
+  {
+   "id": "R2",
+   "text": "Experience using one of Python or Kotlin.",
+   "importance": "required",
+   "kind": "technology",
+   "derivedFrom": "qualification",
+   "status": "satisfied",
+   "terms": [
+    "Python",
+    "Kotlin"
+   ],
+   "alternatives": [
+    [
+     "Python",
+     "Kotlin"
+    ]
+   ],
+   "facets": [],
+   "lostInRewrite": []
+  },
+  {
+   "id": "R3",
+   "text": "Familiarity with the building blocks of distributed systems.",
+   "importance": "required",
+   "kind": "domain",
+   "derivedFrom": "qualification",
+   "status": "not_demonstrated",
+   "terms": [
+    "building blocks of distributed systems",
+    "distributed systems"
+   ],
+   "alternatives": [],
+   "facets": [],
+   "lostInRewrite": []
+  },
+  {
+   "id": "R4",
+   "text": "Familiarity with technologies like AWS, MySQL and Kubernetes.",
+   "importance": "required",
+   "kind": "technology",
+   "derivedFrom": "qualification",
+   "status": "satisfied",
+   "terms": [
+    "AWS",
+    "MySQL",
+    "Kubernetes"
+   ],
+   "alternatives": [
+    [
+     "AWS",
+     "MySQL",
+     "Kubernetes"
+    ]
+   ],
+   "facets": [],
+   "lostInRewrite": []
+  },
+  {
+   "id": "R5",
+   "text": "Turn a simple problem or business scenario into a solution that interacts with multiple software components.",
+   "importance": "required",
+   "kind": "responsibility",
+   "derivedFrom": "qualification",
+   "status": "satisfied",
+   "terms": [
+    "business scenario",
+    "multiple software components"
+   ],
+   "alternatives": [],
+   "facets": [
+    "solve a simple problem or business scenario",
+    "interact with multiple software components"
+   ],
+   "lostInRewrite": [
+    "solve a simple problem or business scenario",
+    "interact with multiple software components"
+   ]
+  },
+  {
+   "id": "R6",
+   "text": "Execute solutions by writing clear, easily understood, well tested and extensible code.",
+   "importance": "required",
+   "kind": "other",
+   "derivedFrom": "qualification",
+   "status": "partially_satisfied",
+   "terms": [
+    "clear",
+    "easily understood",
+    "well tested",
+    "extensible code"
+   ],
+   "alternatives": [],
+   "facets": [
+    "clear, easily understood code",
+    "well tested code",
+    "extensible code"
+   ],
+   "lostInRewrite": []
+  },
+  {
+   "id": "R7",
+   "text": "Comfortable navigating a large code base.",
+   "importance": "required",
+   "kind": "other",
+   "derivedFrom": "qualification",
+   "status": "unsupported",
+   "terms": [
+    "navigating a large code base"
+   ],
+   "alternatives": [],
+   "facets": [],
+   "lostInRewrite": []
+  },
+  {
+   "id": "R8",
+   "text": "Comfortable debugging others' code.",
+   "importance": "required",
+   "kind": "other",
+   "derivedFrom": "qualification",
+   "status": "unsupported",
+   "terms": [
+    "debugging others' code"
+   ],
+   "alternatives": [],
+   "facets": [],
+   "lostInRewrite": []
+  },
+  {
+   "id": "R9",
+   "text": "Provide feedback to other engineers through code reviews.",
+   "importance": "required",
+   "kind": "soft_skill",
+   "derivedFrom": "qualification",
+   "status": "unsupported",
+   "terms": [
+    "providing feedback",
+    "code reviews"
+   ],
+   "alternatives": [],
+   "facets": [
+    "give feedback to other engineers",
+    "through code reviews"
+   ],
+   "lostInRewrite": []
+  },
+  {
+   "id": "R10",
+   "text": "Take ownership of your growth by proactively seeking feedback from your team, manager and stakeholders.",
+   "importance": "required",
+   "kind": "soft_skill",
+   "derivedFrom": "qualification",
+   "status": "partially_satisfied",
+   "terms": [
+    "ownership of your growth",
+    "proactively seeking feedback"
+   ],
+   "alternatives": [],
+   "facets": [
+    "own professional growth",
+    "proactively seek team, manager and stakeholder feedback"
+   ],
+   "lostInRewrite": []
+  },
+  {
+   "id": "R11",
+   "text": "Strong verbal and written communication skills that support effective collaboration with a global engineering team.",
+   "importance": "required",
+   "kind": "soft_skill",
+   "derivedFrom": "qualification",
+   "status": "partially_satisfied",
+   "terms": [
+    "verbal and written communication skills",
+    "global engineering team",
+    "effective collaboration"
+   ],
+   "alternatives": [],
+   "facets": [
+    "verbal communication",
+    "written communication",
+    "effective collaboration with a global engineering team"
+   ],
+   "lostInRewrite": []
+  },
+  {
+   "id": "R12",
+   "text": "With team support, work on tasks that contribute to the team's projects and goals.",
+   "importance": "required",
+   "kind": "responsibility",
+   "derivedFrom": "responsibility",
+   "status": "satisfied",
+   "terms": [
+    "support of your team",
+    "team's projects and goals"
+   ],
+   "alternatives": [],
+   "facets": [],
+   "lostInRewrite": []
+  },
+  {
+   "id": "R13",
+   "text": "Collaborate proactively with teammates and stakeholders, keeping them informed and discussing risks and trade-offs.",
+   "importance": "required",
+   "kind": "responsibility",
+   "derivedFrom": "responsibility",
+   "status": "not_demonstrated",
+   "terms": [
+    "collaboratively and proactively",
+    "stakeholders",
+    "visibility and dialog",
+    "risks and trade-offs"
+   ],
+   "alternatives": [],
+   "facets": [
+    "proactive collaboration with teammates and stakeholders",
+    "keep people informed",
+    "discuss risks and trade-offs"
+   ],
+   "lostInRewrite": []
+  },
+  {
+   "id": "R14",
+   "text": "Balance speed and quality, meet business goals and protect systems from downtime.",
+   "importance": "required",
+   "kind": "responsibility",
+   "derivedFrom": "responsibility",
+   "status": "partially_satisfied",
+   "terms": [
+    "speed and quality",
+    "business goals",
+    "downtime"
+   ],
+   "alternatives": [],
+   "facets": [
+    "deliver quickly",
+    "maintain quality while meeting business goals",
+    "protect systems from downtime"
+   ],
+   "lostInRewrite": []
+  },
+  {
+   "id": "R15",
+   "text": "Contribute to team community by engaging in growth and development activities.",
+   "importance": "preferred",
+   "kind": "responsibility",
+   "derivedFrom": "responsibility",
+   "status": "partially_satisfied",
+   "terms": [
+    "sense of community",
+    "growth and development activities"
+   ],
+   "alternatives": [],
+   "facets": [
+    "engage in growth and development activities",
+    "contribute to team community"
+   ],
+   "lostInRewrite": []
+  },
+  {
+   "id": "R16",
+   "text": "Support artifact operations and availability by creating and monitoring metrics, escalating when needed, and supporting keep-the-lights-on and on-call efforts.",
+   "importance": "required",
+   "kind": "responsibility",
+   "derivedFrom": "responsibility",
+   "status": "unsupported",
+   "terms": [
+    "operations and availability",
+    "creating and monitoring metrics",
+    "escalating when needed",
+    "keep the lights on",
+    "on-call"
+   ],
+   "alternatives": [],
+   "facets": [
+    "ongoing operations and availability",
+    "create and monitor operational metrics",
+    "escalate when needed",
+    "support on-call efforts"
+   ],
+   "lostInRewrite": []
+  },
+  {
+   "id": "R17",
+   "text": "Reside in Alberta, British Columbia, Manitoba, New Brunswick, Newfoundland and Labrador, Nova Scotia, Ontario, Prince Edward Island, or Saskatchewan.",
+   "importance": "required",
+   "kind": "eligibility",
+   "derivedFrom": "qualification",
+   "status": "unsupported",
+   "terms": [
+    "Remote Canada",
+    "residing in",
+    "Alberta",
+    "British Columbia",
+    "Manitoba",
+    "Ontario",
+    "Saskatchewan"
+   ],
+   "alternatives": [],
+   "facets": [],
+   "lostInRewrite": []
+  },
+  {
+   "id": "R18",
+   "text": "Software Engineer I, Backend.",
+   "importance": "preferred",
+   "kind": "seniority",
+   "derivedFrom": "qualification",
+   "status": "satisfied",
+   "terms": [
+    "Software Engineer I",
+    "Backend"
+   ],
+   "alternatives": [],
+   "facets": [],
+   "lostInRewrite": []
+  },
+  {
+   "id": "R19",
+   "text": "Affirm builds reliable, performant and scalable engineering systems that help customers pay over time.",
+   "importance": "context",
+   "kind": "background",
+   "derivedFrom": "background",
+   "status": "unsupported",
+   "terms": [
+    "pay over time",
+    "reliable, performant, and scalable solutions",
+    "servicing experiences"
+   ],
+   "alternatives": [],
+   "facets": [],
+   "lostInRewrite": []
+  },
+  {
+   "id": "R20",
+   "text": "Recruiter-supported team matching follows the interview evaluation process for an existing vacancy.",
+   "importance": "context",
+   "kind": "background",
+   "derivedFrom": "background",
+   "status": "unsupported",
+   "terms": [
+    "matched with a team",
+    "interview evaluation process",
+    "existing vacancy"
+   ],
+   "alternatives": [],
+   "facets": [],
+   "lostInRewrite": []
+  },
+  {
+   "id": "R21",
+   "text": "Remote-first work, with an invitation to attend in-person onboarding.",
+   "importance": "context",
+   "kind": "background",
+   "derivedFrom": "background",
+   "status": "unsupported",
+   "terms": [
+    "remote-first company",
+    "in-person onboarding experience"
+   ],
+   "alternatives": [],
+   "facets": [],
+   "lostInRewrite": []
+  },
+  {
+   "id": "R22",
+   "text": "Canadian base pay is $101,000 - $151,000 CAD. The posting describes equity, stipends, health coverage, time off and an employee stock purchase plan.",
+   "importance": "context",
+   "kind": "background",
+   "derivedFrom": "background",
+   "status": "unsupported",
+   "terms": [
+    "Base Pay Grade",
+    "Equity Grade",
+    "CAN base pay range per year",
+    "monthly stipends",
+    "Flexible time off",
+    "employee stock purchase plan"
+   ],
+   "alternatives": [],
+   "facets": [],
+   "lostInRewrite": []
+  },
+  {
+   "id": "R23",
+   "text": "Affirm offers interview accommodations and describes its candidate privacy notice and jurisdiction-specific hiring disclosures.",
+   "importance": "context",
+   "kind": "background",
+   "derivedFrom": "background",
+   "status": "unsupported",
+   "terms": [
+    "inclusive interview process",
+    "accommodations",
+    "Global Candidate Privacy Notice"
+   ],
+   "alternatives": [],
+   "facets": [],
+   "lostInRewrite": []
+  }
+ ]
+}

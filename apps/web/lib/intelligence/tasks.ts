@@ -7,9 +7,9 @@
  *   alignment       + payload.kind "intel_letter_review" → cover letter critique + recommendations
  * Results are cached in document_checks under a key of every material input (cache.ts).
  */
-import { findAtsContext, runAtsContext, saveAtsContext, type AtsContext } from "./ats-context";
+import { findAtsContext, runAtsContext, saveAtsContext, type AtsContext, type AtsContextVersion } from "./ats-context";
 import { approvedFormat, formatKey, formatSchema, versionFormat, type FormatPreferences, type FormatSettings } from "../studio/format";
-import { currentBuildId, INTEL_LETTER_CONTRACT, INTEL_REVIEW_CONTRACT, STUDIO_TASK_PROTOCOL } from "../studio/protocol";
+import { currentBuildId, INTEL_LETTER_CONTRACT, INTEL_REVIEW_CONTRACT, INTEL_REVIEW_CONTRACT_V3, STUDIO_TASK_PROTOCOL } from "../studio/protocol";
 import type { PrismaClient } from "../generated/prisma/client";
 import { contentHash } from "../studio/content";
 import type { Evidence } from "../studio/master";
@@ -19,10 +19,12 @@ import type { StudioProvider, Usage } from "../studio/providers";
 import { DEFAULT_TEMPLATE, isTemplate, type TemplateId } from "../studio/render";
 import { createLetterVersion, createResumeVersion, letterScaffold, ownedLetter, ownedResume, planFollowUpReview, saveLetterPreferences, scheduleFollowUpReview, setPreparation } from "../studio/service";
 import { cacheKey, providerTag } from "./cache";
-import { INTEL_SCHEMA_VERSION, intelConfigFromEnv, isQualityMode, modelFor, type ModelChoice, type QualityMode } from "./config";
-import { runFreshGeneration, type FreshGenerationResult, type GenerationInputsMeta } from "./fresh-generation";
+import { critiqueModeFromEnv, reviewEngineFromEnv, generatorFromEnv, INTEL_SCHEMA_VERSION, intelConfigFromEnv, isDirectGenerator, isQualityMode, modelFor, TASK_CEILINGS, type ModelChoice, type QualityMode } from "./config";
+import { directSwitches, runFreshGeneration, type FreshGenerationResult, type GenerationInputsMeta } from "./fresh-generation";
+import { eligibilityFromEnv } from "./eligibility";
+import { dbRawStore, markRawConsumed, studioProvider, type CeilingLedger, type PersistLog } from "./raw-journal";
 import { composerFromEnv, dbBankStore, runComposedFresh, type ComposedFresh } from "../composition/studio";
-import { defaultMakeProvider, runGeneration, runLetterGeneration, runLetterReview, runResumeReview, type CorrectionReport, type LayoutSummary, type RetentionSummary, type MakeProvider, type ResumeIntelResult } from "./pipeline";
+import { defaultMakeProvider, runGeneration, runLetterGeneration, runLetterReview, runResumeReview, runResumeReviewV3, type CorrectionReport, type LayoutSummary, type RetentionSummary, type MakeProvider, type ResumeIntelResult } from "./pipeline";
 
 type Outcome = { ok: true; result: Record<string, unknown>; summary: string } | { ok: false; error: string; cancelled?: boolean };
 
@@ -79,12 +81,14 @@ function taskFormat(
  * when present; when only the evidence changed, the stored requirements are reused and the model
  * is asked for relationships only. Failure is not fatal: callers fall back to ats-compat-v1 and say so.
  */
-export async function ensureAtsContext(ctx: IntelTaskContext, mode: QualityMode, makeProvider: MakeProvider): Promise<{ context: AtsContext | null; note: string | null; called: boolean }> {
+export async function ensureAtsContext(ctx: IntelTaskContext, mode: QualityMode, makeProvider: MakeProvider, opts: { ats?: AtsContextVersion; cachedOnly?: boolean } = {}): Promise<{ context: AtsContext | null; note: string | null; called: boolean }> {
   if (process.env.PROREZ_INTEL_CONTEXTUAL_ATS === "0") return { context: null, note: "Contextual ATS is disabled (PROREZ_INTEL_CONTEXTUAL_ATS=0); deterministic ats-compat-v1 used.", called: false };
   const choice = modelFor(mode, intelConfigFromEnv(), "atsContext");
-  const found = await findAtsContext(ctx.db, { userId: ctx.userId, jobHash: ctx.job.hash, evidenceHash: ctx.evidence.hash, model: choice });
+  const ats = opts.ats ?? "v1";
+  const found = await findAtsContext(ctx.db, { userId: ctx.userId, jobHash: ctx.job.hash, evidenceHash: ctx.evidence.hash, model: choice, ats });
   if (found.exact) return { context: found.exact, note: null, called: false };
-  const r = await runAtsContext({ provider: makeProvider(choice), choice, userId: ctx.userId, evidence: ctx.evidence, job: ctx.job, reuse: found.interpretation, signal: ctx.signal, pseudonyms: ctx.pseudonyms });
+  if (opts.cachedOnly) return { context: null, note: null, called: false };
+  const r = await runAtsContext({ provider: makeProvider(choice), choice, userId: ctx.userId, evidence: ctx.evidence, job: ctx.job, reuse: found.interpretation, signal: ctx.signal, pseudonyms: ctx.pseudonyms, ats });
   if (r.usage) await ctx.record(r.usage).catch(() => undefined);
   if (!r.ok) return { context: null, note: `Contextual ATS interpretation failed (${r.error.slice(0, 160)}); deterministic ats-compat-v1 used.`, called: true };
   await saveAtsContext(ctx.db, { userId: ctx.userId, applicationId: ctx.applicationId, jobId: ctx.job.id, jobHash: ctx.job.hash, context: r.context });
@@ -114,17 +118,30 @@ export async function runIntelTask(task: string, ctx: IntelTaskContext): Promise
     const fmtKey = formatKey(fmt);
     const pageLimit: 1 | 2 = ctx.payload.pageLimit === 2 ? 2 : 1;
     const instruction = typeof ctx.payload.instruction === "string" ? ctx.payload.instruction.slice(0, 1500) : "";
-    const atsx = await ensureAtsContext(ctx, mode, makeProvider);
+    // M17 S1: a direct generator reads the posting itself, so no ATS interpretation runs before it (the critique runs it,
+    // once per job and evidence). M15 composition is not offered for new direct generations.
+    const generator = generatorFromEnv();
+    const direct = isDirectGenerator(generator);
+    const atsx = direct ? { context: null, note: null, called: false } : await ensureAtsContext(ctx, mode, makeProvider);
     if (ctx.signal.aborted) return { ok: false, error: "Cancelled.", cancelled: true };
+    // M17 S2/S3 (direct only): raw responses persisted at receipt and replayed by exact request hash until a version is
+    // created from them; per-task ceilings refuse a call before it is sent.
+    const rawLog: PersistLog = { sent: [], replayed: [], hashes: [] };
+    const ledger: CeilingLedger = { calls: 0, inputTokens: 0, outputTokens: 0, refusals: [] };
+    const rawScope = { userId: ctx.userId, applicationId: ctx.applicationId, jobHash: ctx.job.hash };
+    const directProvider: MakeProvider = (c) => studioProvider(makeProvider(c), dbRawStore(ctx.db, { ...rawScope, kind: "generation-raw" }), "generate", { provider: c.provider, model: c.model, effort: c.effort }, { replay: "unconsumed", ceiling: TASK_CEILINGS.generation, ledger, log: rawLog });
     // M15G: composed generation behind PROREZ_INTEL_COMPOSER (m14 default). An owner instruction keeps the M14B writer,
     // which accepts free-text instructions; composition does not interpret them yet.
     const composer = composerFromEnv();
-    const useComposer = composer !== "m14" && !instruction.trim();
-    const r = useComposer
-      ? await runComposedFresh({ ...common, composer, template: fmt, pageLimit, atsContext: atsx.context, renderer, bankStore: dbBankStore(ctx.db, { userId: ctx.userId, applicationId: ctx.applicationId, jobId: ctx.job.id, jobHash: ctx.job.hash }) })
-      : await runFreshGeneration({ ...common, template: fmt, pageLimit, instruction, renderer, atsContext: atsx.context });
-    if (!r.ok) return { ok: false, error: r.error, cancelled: r.cancelled };
+    const useComposer = !direct && composer !== "m14" && !instruction.trim();
+    const r = direct
+      ? await runFreshGeneration({ ...common, makeProvider: directProvider, template: fmt, pageLimit, instruction, renderer, atsContext: null, direct: directSwitches(generator === "direct-v1" ? "v1" : "v2") })
+      : useComposer
+        ? await runComposedFresh({ ...common, composer, template: fmt, pageLimit, atsContext: atsx.context, renderer, bankStore: dbBankStore(ctx.db, { userId: ctx.userId, applicationId: ctx.applicationId, jobId: ctx.job.id, jobHash: ctx.job.hash }) })
+        : await runFreshGeneration({ ...common, template: fmt, pageLimit, instruction, renderer, atsContext: atsx.context });
+    if (!r.ok) return { ok: false, error: `${r.error}${direct && rawLog.sent.length ? " The provider response was saved: retrying makes no new generation call while the inputs are unchanged." : ""}`, cancelled: r.cancelled };
     const composition = useComposer ? (r as ComposedFresh).composition : null;
+    const rawMeta = direct ? { generator, eligibility: eligibilityFromEnv(), requestHashes: [...new Set(rawLog.hashes)], sent: rawLog.sent, replayed: rawLog.replayed, ceiling: { ...TASK_CEILINGS.generation, used: { calls: ledger.calls, inputTokens: ledger.inputTokens, outputTokens: ledger.outputTokens }, refusals: ledger.refusals } } : null;
     const plan = await planFollowUpReview(ctx.db, ctx.userId, { kind: "resume", mode, trigger: "fresh_generation" });
     const persisted = await ctx.db.$transaction(async (tx) => {
       const created = await createResumeVersion(tx, {
@@ -133,7 +150,7 @@ export async function runIntelTask(task: string, ctx: IntelTaskContext): Promise
         jobId: ctx.job.id,
         content: r.content,
         source: "ai_proposal",
-        baseTemplate: composition ? "intel-compose-m15" : "intel-fresh-v1",
+        baseTemplate: composition ? "intel-compose-m15" : direct ? `intel-${generator}` : "intel-fresh-v1",
         parentId: null,
         jobDescriptionHash: ctx.job.hash,
       });
@@ -150,6 +167,9 @@ export async function runIntelTask(task: string, ctx: IntelTaskContext): Promise
           result: {
             operation: "fresh_generate",
             composer: composition ? composer : "m14",
+            generator,
+            direct: rawMeta,
+            promptVersion: r.promptVersion,
             composition,
             strategy: r.strategy,
             gaps: r.gaps,
@@ -170,6 +190,7 @@ export async function runIntelTask(task: string, ctx: IntelTaskContext): Promise
           } as object,
         },
       });
+      if (rawMeta) await markRawConsumed(tx, rawScope, rawMeta.requestHashes, created.id);
       const app = await tx.application.findUnique({ where: { id: ctx.applicationId }, select: { preparationStatus: true } });
       if (app) await setPreparation(tx, ctx.applicationId, app.preparationStatus, "ready_for_review");
       const review = await scheduleFollowUpReview(tx, { userId: ctx.userId, applicationId: ctx.applicationId, artifactId: created.id, plan, format: fmt });
@@ -180,7 +201,7 @@ export async function runIntelTask(task: string, ctx: IntelTaskContext): Promise
     const flagged = r.blockingIssues.length;
     return {
       ok: true,
-      summary: `Generated résumé ${vLabel} independently${composition ? ` (composed, ${composition.status.primary.replace(/_/g, " ")})` : ""}${flagged ? ` (${flagged} fact-guard flag(s))` : ""}; ${r.pages.final} page(s) ${r.pages.basis}, ${Math.round(r.pages.fill * 100)}% used (${r.pages.fillBasis}). ${composition && composer === "m15-master" ? "Composed from verified master sentences (no writer call)." : `Written by ${recordedLabel}.`}${persisted.review.scheduled ? " Automatic review queued." : ""}`,
+      summary: `Generated résumé ${vLabel} independently${composition ? ` (composed, ${composition.status.primary.replace(/_/g, " ")})` : ""}${flagged ? ` (${flagged} fact-guard flag(s))` : ""}; ${r.pages.final} page(s) ${r.pages.basis}, ${Math.round(r.pages.fill * 100)}% used (${r.pages.fillBasis}). ${composition && composer === "m15-master" ? "Composed from verified master sentences (no writer call)." : rawMeta && !rawMeta.sent.length ? "Rebuilt from the saved provider response (no model call)." : `Written by ${recordedLabel}${direct ? ` (${generator})` : ""}.`}${persisted.review.scheduled ? " Automatic review queued." : ""}`,
       result: {
         operation: "fresh_generate",
         versionId: persisted.created.id,
@@ -201,6 +222,8 @@ export async function runIntelTask(task: string, ctx: IntelTaskContext): Promise
           cached: false,
           atsModel: atsx.context?.model ?? null,
         },
+        generator,
+        direct: rawMeta,
         intel: {
           strategy: r.strategy,
           pages: r.pages,
@@ -263,6 +286,7 @@ export async function runIntelTask(task: string, ctx: IntelTaskContext): Promise
     if (superseded) return { ok: true, summary: `Skipped: v${superseded} was saved before this automatic review started (no model call). Review the newest version instead.`, result: { skipped: "superseded", supersededBy: superseded, artifactId: resume.id } };
     const fmt = taskFormat(ctx.evidence, ctx.applicationId, resume, ctx.payload);
     const fmtKey = formatKey(fmt);
+    if (reviewEngineFromEnv() === "v3") return runReviewV3Task(ctx, { resume, fmt, fmtKey, mode, choice, makeProvider, renderer, common });
     const atsx = await ensureAtsContext(ctx, mode, makeProvider);
     if (ctx.signal.aborted) return { ok: false, error: "Cancelled.", cancelled: true };
     const key = cacheKey({ userId: ctx.userId, kind: "review", documentHash: contentHash(resume.parsed), jobHash: ctx.job.hash, evidenceHash: ctx.evidence.hash, template: fmtKey, pageTarget: resume.parsed.pageLimit, model: choice, atsContextKey: atsx.context?.key ?? null });
@@ -326,6 +350,67 @@ export async function runIntelTask(task: string, ctx: IntelTaskContext): Promise
     return { ok: true, summary: `Cover Letter Score ${r.result.review.score}%, ${r.result.recommendations.length} recommendation(s). Reviewed by ${recordedLabel}.`, result: { checkId: row.id, artifactId: letter.id, version: letter.version, formatKey: fmtKey, contract: INTEL_LETTER_CONTRACT, usage: r.result.usage, execution: { provider: r.result.usage.provider, model: r.result.usage.model, effort: r.result.usage.effort, requestedModel: r.result.usage.requestedModel ?? choice.model, modelVerified: r.result.usage.modelVerified ?? false, fallback: r.result.usage.fallback ?? null, cached: r.result.usage.cache === "hit" } } };
   }
   return { ok: false, error: "Unknown intelligence task." };
+}
+
+/**
+ * Review engine v3 (M17 S4–S9). Separate (default): the ats-context-v2 call only when none is cached for (job, evidence,
+ * model), then hiring-review-v3. Combined (PROREZ_INTEL_CRITIQUE=combined): one call, whose ATS block is requested only when
+ * no context is cached. Every critique response is persisted raw at receipt and replayed by exact request hash, so a retry
+ * after a downstream failure makes no new call; the two critique calls share one ceiling. A review is stored under a key
+ * that includes the context it was scored with (the one a combined call produced, when it produced one).
+ */
+async function runReviewV3Task(ctx: IntelTaskContext, o: {
+  resume: NonNullable<Awaited<ReturnType<typeof ownedResume>>>; fmt: FormatSettings; fmtKey: string; mode: QualityMode; choice: ModelChoice; makeProvider: MakeProvider;
+  renderer: () => Promise<PdfRenderer>; common: { evidence: Evidence; job: JobContext; mode: QualityMode; choice: ModelChoice; makeProvider: MakeProvider; signal: AbortSignal; pseudonyms: [string, string][]; record: (u: Usage) => Promise<void> };
+}): Promise<Outcome> {
+  const { resume, fmt, fmtKey, mode, choice } = o;
+  const critique = critiqueModeFromEnv();
+  const contract = INTEL_REVIEW_CONTRACT_V3;
+  const scope = { userId: ctx.userId, applicationId: ctx.applicationId, jobHash: ctx.job.hash };
+  const ledger: CeilingLedger = { calls: 0, inputTokens: 0, outputTokens: 0, refusals: [] };
+  const rawLog: PersistLog = { sent: [], replayed: [], hashes: [] };
+  const wrap = (kind: "critique-raw" | "ats-context-raw", step: string): MakeProvider => (c) => studioProvider(o.makeProvider(c), dbRawStore(ctx.db, { ...scope, kind }), step, { provider: c.provider, model: c.model, effort: c.effort }, { replay: "always", ceiling: TASK_CEILINGS.critique, ledger, log: rawLog });
+  const atsx = await ensureAtsContext(ctx, mode, wrap("ats-context-raw", "ats-context"), { ats: "v2", cachedOnly: critique === "combined" });
+  if (ctx.signal.aborted) return { ok: false, error: "Cancelled.", cancelled: true };
+  const documentHash = contentHash(resume.parsed);
+  const keyFor = (atsContextKey: string | null) => cacheKey({ userId: ctx.userId, kind: "review", documentHash, jobHash: ctx.job.hash, evidenceHash: ctx.evidence.hash, template: o.fmtKey, pageTarget: resume.parsed.pageLimit, model: choice, atsContextKey, engine: "v3", critique });
+  const preKey = keyFor(atsx.context?.key ?? null);
+  const whereFor = (key: string) => ({ artifactId: resume.id, kind: "alignment", provider: providerTag("review", key), jobDescriptionHash: ctx.job.hash, schemaVersion: INTEL_SCHEMA_VERSION });
+  const cached = await ctx.db.documentCheck.findFirst({ where: { ...whereFor(preKey), userId: ctx.userId }, select: { id: true } });
+  if (cached) return { ok: true, summary: "Review unchanged since the last run (cached; no model call).", result: { checkId: cached.id, cached: true, artifactId: resume.id, version: resume.version, formatKey: fmtKey, contract } };
+  const version = Number.parseInt(String(resume.version), 10) || 0;
+  const twin = await ctx.db.documentCheck.findFirst({ where: { userId: ctx.userId, applicationId: ctx.applicationId, kind: "alignment", provider: providerTag("review", preKey), jobDescriptionHash: ctx.job.hash, schemaVersion: INTEL_SCHEMA_VERSION }, select: { result: true } });
+  const reused = twin ? rebindResumeResult(twin.result as unknown as ResumeIntelResult, resume.id, version) : null;
+  const atsChoice = modelFor(mode, intelConfigFromEnv(), "atsContext");
+  const r = reused ? { ok: true as const, result: reused } : await runResumeReviewV3({
+    ...o.common, makeProvider: wrap("critique-raw", critique === "combined" ? "critique" : "hiring-review"), resume: { id: resume.id, version, content: resume.parsed }, template: fmt, renderer: o.renderer,
+    atsContext: atsx.context, critique, userId: ctx.userId, atsChoice,
+    saveContext: (c) => saveAtsContext(ctx.db, { userId: ctx.userId, applicationId: ctx.applicationId, jobId: ctx.job.id, jobHash: ctx.job.hash, context: c }),
+  });
+  if (!r.ok) return { ok: false, error: `${r.error}${rawLog.sent.length ? " Any response received was saved: Retry review replays it without a new call while the inputs are unchanged." : ""}`, cancelled: r.cancelled };
+  const producedKey = (r.result as { atsContextProduced?: string | null }).atsContextProduced ?? null;
+  const key = keyFor(producedKey ?? atsx.context?.key ?? null);
+  const where = whereFor(key);
+  const meta = {
+    mode, cacheKey: key, atsContextKey: producedKey ?? atsx.context?.key ?? null, atsNote: atsx.note, engine: "v3", critique,
+    raw: { requestHashes: [...new Set(rawLog.hashes)], sent: rawLog.sent, replayed: rawLog.replayed, ceiling: { ...TASK_CEILINGS.critique, used: { calls: ledger.calls, inputTokens: ledger.inputTokens, outputTokens: ledger.outputTokens }, refusals: ledger.refusals } },
+    trigger: ctx.payload.auto ? String(ctx.payload.trigger ?? "auto") : "manual",
+    previousCheckId: typeof ctx.payload.previousCheckId === "string" ? ctx.payload.previousCheckId : null,
+    contract, formatKey: fmtKey,
+    workerProtocol: ctx.workerProtocol ?? STUDIO_TASK_PROTOCOL,
+    workerBuild: ctx.workerBuild ?? currentBuildId(),
+    workerOwner: ctx.workerOwner ?? null,
+  };
+  // Stale-review guard: a review is bound to its version id and content hash; a newer version never inherits it (S9).
+  const row = await ctx.db.documentCheck.upsert({ where: { artifactId_kind_provider_jobDescriptionHash_schemaVersion: where }, create: { ...where, userId: ctx.userId, applicationId: ctx.applicationId, artifactKind: "resume", result: { ...r.result, ...meta } as object }, update: {} });
+  const u = r.result.usage;
+  const recordedLabel = u.model ? `${u.model}${u.effort ? ` (${u.effort})` : ""}` : choice.label;
+  const q = (r.result as { qualification?: { score: number | null } }).qualification;
+  return {
+    ok: true,
+    summary: reused ? "Same content as an already reviewed version: its review was reused (no model call)." : `Hiring Manager Review ${r.result.hiring.score}%, qualification match ${q?.score ?? "unavailable"}${q?.score == null ? "" : "%"}, ${r.result.recommendations.length} recommendation(s); verdict ${r.result.hiring.verdict?.status.replace(/_/g, " ") ?? "n/a"}. ${rawLog.sent.length ? `Reviewed by ${recordedLabel} (${critique}, ${rawLog.sent.length} call(s)).` : "Rebuilt from saved responses (no model call)."}`,
+    result: { checkId: row.id, artifactId: resume.id, version: resume.version, formatKey: fmtKey, contract, usage: u, execution: { provider: u.provider, model: u.model, effort: u.effort, requestedModel: u.requestedModel ?? choice.model, modelVerified: u.modelVerified ?? false, fallback: u.fallback ?? null, cached: u.cache === "hit", atsModel: atsx.context?.model ?? null }, calls: { sent: rawLog.sent, replayed: rawLog.replayed }, ...(reused ? { cached: true } : {}) },
+  };
 }
 
 /**

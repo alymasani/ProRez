@@ -26,13 +26,15 @@ import { createLetterVersion, createResumeVersion, loadJobContext, ownedLetter, 
 import { fail, type MutationResult } from "../mutations/result";
 import { atsCompatibility, type AtsCompatibilityReport, type FileMeasurement } from "./ats-engine";
 import { cacheKey, isIntelTag, providerTag } from "./cache";
-import { INTEL_SCHEMA_VERSION, HIRING_RUBRIC, LETTER_RUBRIC, PROMPT_VERSIONS, QUALITY_MODES, intelConfigFromEnv, isQualityMode, modeLabel, modelFor, operationModels, type ModelChoice, type QualityMode } from "./config";
-import { INTEL_LETTER_CONTRACT, INTEL_REVIEW_CONTRACT } from "../studio/protocol";
+import { critiqueModeFromEnv, engineSpec, INTEL_SCHEMA_VERSION, LETTER_RUBRIC, PROMPT_VERSIONS, QUALIFICATION_RUBRIC, QUALITY_MODES, intelConfigFromEnv, isQualityMode, modeLabel, modelFor, operationModels, reviewEngineFromEnv, type CritiqueMode, type ModelChoice, type QualityMode, type ReviewEngine } from "./config";
+import { INTEL_LETTER_CONTRACT, reviewContract } from "../studio/protocol";
 import { applyLetterRecommendations, applyRecommendations } from "./operations";
 import type { LetterIntelResult, ResumeIntelResult } from "./pipeline";
-import { layoutMetrics } from "./review";
+import { layoutMetrics, type LayoutMetrics } from "./review";
 import { compareLetterReviews, compareResumeReviews, type VersionComparison } from "./compare";
-import { overallScore, readiness, type AnalysisState, type OverallScore, type Readiness } from "./scoring";
+import { blockingConditions, forceVerdict, overallScore, overallScoreV2, qualificationRisks, readiness, submissionState, type AnalysisState, type BlockingCondition, type OverallScore, type QualificationRisk, type Readiness } from "./scoring";
+import { atsReportV3, atsVersionFor, type ContextualQualificationV2, type ContextualReportV2, type FileCompatibility, type QualificationMatch } from "./ats-context";
+import type { ReviewVerdict, SkillGap } from "./review";
 import { templateOf } from "./tasks";
 
 interface CheckRow { id: string; artifactId: string; provider: string; schemaVersion: number; createdAt: Date; result: unknown }
@@ -115,12 +117,22 @@ export interface ResumeIntelView {
   /** Per-mode configured labels and models for this view's operations (honors env overrides, LIVE-08). */
   modeLabels: Record<QualityMode, string>;
   configuredModels: Record<QualityMode, ReturnType<typeof operationModels>>;
+  /** Review engine v3 only (M17 S4–S7): qualification match vs file compatibility, blocking conditions, verdict, gaps. */
+  v3?: {
+    critique: CritiqueMode;
+    qualification: QualificationMatch;
+    fileCompatibility: FileCompatibility;
+    blocking: BlockingCondition[];
+    risks: QualificationRisk[];
+    verdict: ReviewVerdict | null;
+    gaps: SkillGap[];
+  };
 }
 
 const sortNewest = <T extends { createdAt: Date }>(rows: readonly T[]) => [...rows].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
 const latest = <T extends { createdAt: Date }>(rows: readonly T[]) => sortNewest(rows)[0] ?? null;
 
-type StoredResumeIntel = ResumeIntelResult & { cacheKey?: string; atsContextKey?: string | null; contract?: string; formatKey?: string; previousCheckId?: string };
+type StoredResumeIntel = ResumeIntelResult & { cacheKey?: string; atsContextKey?: string | null; contract?: string; formatKey?: string; previousCheckId?: string; engine?: ReviewEngine; critique?: CritiqueMode; qualification?: QualificationMatch; fileCompatibility?: FileCompatibility; gaps?: SkillGap[] };
 type StoredLetterIntel = LetterIntelResult & { cacheKey?: string; contract?: string; formatKey?: string; previousCheckId?: string };
 
 function isValidResumeIntel(value: unknown): value is StoredResumeIntel {
@@ -261,11 +273,12 @@ export function diagnoseStaleness(
 ): { code: StaleCode; reason: string; detail: string } {
   if (now.kind === "resume") {
     const rr = r as StoredResumeIntel;
-    const expectedPrompt = PROMPT_VERSIONS.hiringReview;
-    const expectedRubric = HIRING_RUBRIC.id;
+    const spec = engineSpec();
+    const expectedPrompt = spec.hiringPrompt;
+    const expectedRubric = spec.hiring.id;
     const promptMismatch = rr.versions.prompt !== expectedPrompt;
     const rubricMismatch = rr.hiring.rubric.id !== expectedRubric;
-    const contractMismatch = Boolean(rr.contract && rr.contract !== INTEL_REVIEW_CONTRACT);
+    const contractMismatch = Boolean(rr.contract && rr.contract !== reviewContract(spec.engine));
     if (promptMismatch || rubricMismatch || contractMismatch) {
       return {
         code: "incompatible_engine",
@@ -350,8 +363,17 @@ export function diagnoseStaleness(
   };
 }
 
+/** Newest rendered-PDF layout measured for this exact document hash, format and page target (any review row). */
+export function priorMeasuredLayout(checks: CheckRow[], documentHash: string, template: string, pageTarget: number): LayoutMetrics | null {
+  for (const c of sortNewest(checks.filter((x) => isIntelTag(x.provider, "review") && isValidResumeIntel(x.result)))) {
+    const r = c.result as StoredResumeIntel;
+    if (r.versions?.documentHash === documentHash && r.versions.template === template && r.versions.pageTarget === pageTarget && r.layout?.fillBasis === "measured") return r.layout;
+  }
+  return null;
+}
+
 export function resumeIntelView(input: {
-  resume: { id: string; parentId: string | null; parsed: ResumeContent; version?: string }; parentVersion: string | null; evidence: Evidence; job: JobContext; userId: string;
+  resume: { id: string; parentId: string | null; parsed: ResumeContent; version?: string; approvedAt?: Date | string | null }; parentVersion: string | null; evidence: Evidence; job: JobContext; userId: string;
   /** Earlier versions in this version's parent chain, nearest first (for the comparison). */
   ancestors?: { id: string; version: string | null }[];
   /** Format the version is measured with (application format, or its approval snapshot). */
@@ -370,11 +392,13 @@ export function resumeIntelView(input: {
   );
   // LIVE-05: scan all reviews for this version newest-first and pick the newest COMPATIBLE row
   // so an incompatible or different-format row can never obscure a valid cached review.
+  const spec = engineSpec();
+  const critiqueMode = critiqueModeFromEnv();
   const isCompatible = (row: CheckRow): boolean => {
     const stored = row.result as StoredResumeIntel;
-    if (stored.versions.prompt !== PROMPT_VERSIONS.hiringReview) return false;
-    if (stored.hiring.rubric.id !== HIRING_RUBRIC.id) return false;
-    if (stored.contract && stored.contract !== INTEL_REVIEW_CONTRACT) return false;
+    if (stored.versions.prompt !== spec.hiringPrompt) return false;
+    if (stored.hiring.rubric.id !== spec.hiring.id) return false;
+    if (stored.contract && stored.contract !== reviewContract(spec.engine)) return false;
     const expected = cacheKey({
       userId: input.userId,
       kind: "review",
@@ -385,6 +409,7 @@ export function resumeIntelView(input: {
       pageTarget: resume.parsed.pageLimit,
       model: stored.model,
       atsContextKey: stored.atsContextKey ?? null,
+      engine: spec.engine, critique: critiqueMode,
     });
     return stored.cacheKey === expected;
   };
@@ -434,10 +459,27 @@ export function resumeIntelView(input: {
     : input.exportFile?.pdfText ? { basis: "exported_file", text: input.exportFile.pdfText, pages: input.exportFile.pages, checks: input.exportFile.checks } : null;
   // Contextual ATS (M13A) when an interpretation exists for this job and evidence; deterministic otherwise.
   const atsInput = { content: resume.parsed, documentHash, job, evidence, file };
-  const ats = current ? current.ats : input.atsContext ? contextualAts(atsInput, input.atsContext) : atsCompatibility(atsInput);
-  const layout = current?.layout ?? layoutMetrics(resume.parsed, format, file ? file.pages : null);
-  const overall = overallScore({ score: ats.score, state: "current" }, { score: current?.hiring.score ?? null, state: current ? "current" : state === "running" ? "running" : state === "failed" ? "failed" : stale ? "stale" : "missing" });
+  const v3 = spec.engine === "v3";
+  // v3: qualification coverage is recomputed by code for THIS version from the cached interpretation (T6); a stored review
+  // contributes its own report only while it is current for this exact version.
+  const ats = current ? (v3 ? rescoredUnderCurrentRubric(current, atsInput, input.atsContext ?? null) : current.ats) : v3 ? atsReportV3(atsInput, input.atsContext ?? null) : input.atsContext ? contextualAts(atsInput, input.atsContext) : atsCompatibility(atsInput);
+  // A measurement of this exact document and format (from any earlier review, e.g. one now stale for an unrelated reason)
+  // stays a measurement while a reassessment runs; it is never relabelled "estimated".
+  const measuredBefore = current ? null : priorMeasuredLayout(input.checks, documentHash, template, resume.parsed.pageLimit);
+  const layout = current?.layout ?? measuredBefore ?? layoutMetrics(resume.parsed, format, file ? file.pages : null);
   const guard = guardResume(resume.parsed, evidence);
+  const hiringState: AnalysisState = current ? "current" : state === "running" ? "running" : state === "failed" ? "failed" : stale ? "stale" : "missing";
+  const v3ats = v3 ? (ats as ReturnType<typeof atsReportV3>) : null;
+  const qualification: QualificationMatch | null = v3ats?.qualification ?? null;
+  const fileCompatibility: FileCompatibility | null = v3ats?.fileCompatibility ?? null;
+  const v3reqs = v3 && qualification?.status === "assessed" ? ((ats as Partial<ContextualReportV2>).contextual?.requirements ?? []) as ContextualQualificationV2[] : [];
+  const blocking = v3 && qualification && fileCompatibility
+    ? blockingConditions({ factBlocking: guard.filter((i) => i.severity === "blocking").length, eligibility: v3reqs.filter((q) => q.category === "eligibility"), parsingFailure: fileCompatibility.parsingFailure })
+    : [];
+  const risks = v3 ? qualificationRisks(v3reqs) : [];
+  const overall: OverallScore = v3 && qualification
+    ? overallScoreV2(qualification, { score: current?.hiring.score ?? null, state: hiringState }, blocking)
+    : overallScore({ score: ats.score, state: "current" }, { score: current?.hiring.score ?? null, state: hiringState });
   const parsingChecks = ats.checks.filter((c) => c.group === "parsing" && c.status !== "unavailable");
   const exportChecks = input.exportFile?.checks ?? [];
   const ready = readiness({
@@ -451,13 +493,19 @@ export function resumeIntelView(input: {
     analysis: { ats: "current", hiring: overall.status === "complete" ? "current" : state },
     mandatoryGaps: ats.genuineGaps.filter((g) => g.importance === "required").map((g) => g.text),
   });
+  // Verdict re-forced against TODAY's blocking conditions (records may have changed since the review).
+  const verdict = v3 && current?.hiring.verdict ? forceVerdict(current.hiring.verdict, blocking) : null;
+  ready.submission = submissionState({
+    technical: ready, assessment: hiringState, verdict: verdict?.reviewerStatus ?? null, hardBlockers: blocking.length, risks: risks.length,
+    approved: !!resume.approvedAt, exported: !!input.exportFile,
+  });
   const appliedRow = latest(input.checks.filter((c) => c.artifactId === resume.id && isIntelTag(c.provider, "applied")));
   const applied = appliedRow ? (appliedRow.result as ResumeIntelView["applied"]) : null;
   const base = baselineRow(input.checks, "review", ancestors, current?.previousCheckId ?? applied?.reviewCheckId ?? null);
   const comparison = base ? compareResumeReviews({
     baseline: { versionId: base.row.artifactId, version: base.version, checkId: base.row.id, result: base.row.result as ResumeIntelResult },
     current: { versionId: resume.id, version: resume.version ?? null, state, result: current },
-    weights: { ats: overall.weights.ats, hiring: overall.weights.hiring }, applied: applied?.titles ?? [],
+    weights: { ats: overall.weights.ats, hiring: overall.weights.hiring }, applied: applied?.titles ?? [], engine: v3 ? "v3" : "v2",
   }) : null;
   const modeLabels = Object.fromEntries(QUALITY_MODES.map((m) => [m, modeLabel(m, config, "hiringReview")])) as Record<QualityMode, string>;
   const configuredModels = Object.fromEntries(QUALITY_MODES.map((m) => [m, operationModels(m, config)])) as Record<QualityMode, ReturnType<typeof operationModels>>;
@@ -466,7 +514,32 @@ export function resumeIntelView(input: {
     pages: { count: layout.pages, target: resume.parsed.pageLimit, basis: layout.pagesBasis, fill: layout.fillOfLastPage, fillBasis: layout.fillBasis ?? "estimated", fillStatus: layout.fillStatus ?? "" },
     error: run.error, applied, defaultMode: config.defaultMode, comparison, autoReview: state === "running" || state === "failed" ? run.auto : null,
     run: run.summary, runIssue, modeLabels, configuredModels,
+    ...(v3 && qualification && fileCompatibility ? {
+      v3: {
+        critique: current?.critique ?? critiqueMode, qualification, fileCompatibility, blocking, risks,
+        verdict,
+        gaps: current?.gaps ?? [],
+      },
+    } : {}),
   };
+}
+
+/**
+ * A current v3 review stored under an older qualification rubric: the hiring-manager review stays current (the rubric is
+ * deterministic and not part of its key), and the qualification is recomputed by code from the SAME cached interpretation,
+ * labelled with the stored rubric and score. Nothing stored changes; file checks keep the review's measurement.
+ */
+export function rescoredUnderCurrentRubric(current: StoredResumeIntel, atsInput: Parameters<typeof atsReportV3>[0], context: AtsContext | null): StoredResumeIntel["ats"] {
+  const stored = current.ats as Partial<ContextualReportV2>;
+  const q = stored.qualification;
+  if (!q || q.status !== "assessed" || q.rubric === QUALIFICATION_RUBRIC.id || !context || context.key !== current.atsContextKey) return current.ats;
+  const fresh = atsReportV3({ ...atsInput, file: null }, context) as ContextualReportV2;
+  if (fresh.qualification?.status !== "assessed") return current.ats;
+  return {
+    ...current.ats, score: fresh.score, rubric: fresh.rubric, versions: fresh.versions, note: fresh.note, contextual: fresh.contextual, genuineGaps: fresh.genuineGaps,
+    mandatory: fresh.mandatory, preferred: fresh.preferred, missingSupported: fresh.missingSupported, findings: fresh.findings,
+    qualification: { ...fresh.qualification, rescoredFrom: { rubric: q.rubric ?? "qualification-v2", score: q.score } },
+  } as StoredResumeIntel["ats"];
 }
 
 export interface LetterIntelView {
@@ -593,7 +666,7 @@ export async function applyResumeRecommendationsAction(db: PrismaClient, userId:
   const added = blocking(guardResume(parsed.data, evidence)).filter((i) => !before.has(i.id));
   if (added.length) return fail("validation", `This change is no longer supported by your records: ${added.slice(0, 2).map((i) => `${i.location}: ${i.message}`).join(" ")} Nothing was changed.`);
   // M13E: one batched, deterministic check of the whole selection on a temporary copy (no model call).
-  const atsContext = job ? await latestAtsContext(db, { userId, jobHash: job.hash, evidenceHash: evidence.hash }).catch(() => null) : null;
+  const atsContext = job ? await latestAtsContext(db, { userId, jobHash: job.hash, evidenceHash: evidence.hash, ats: atsVersionFor(reviewEngineFromEnv()) }).catch(() => null) : null;
   const impact = job ? assessCandidate({ before: parent.parsed, after: parsed.data, evidence, job, context: atsContext, layout: versionFormat(evidence.letterPreferences as FormatPreferences, parent.applicationId, null), recommendations: recs }) : null;
   const material = impact?.regressions.filter((r) => r.severity === "material") ?? [];
   if (material.length && !input.acceptRegressions) {

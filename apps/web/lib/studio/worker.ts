@@ -81,9 +81,14 @@ export async function processNextStudioTask(db: PrismaClient, owner: string, log
   const run = await db.workflowRun.findUniqueOrThrow({ where: { id } });
   log("studio_task_started", { runId: id, task: run.task, attempt: run.attempts, workerProtocol: protocol, workerBuild: buildId });
   const controller = new AbortController();
+  // Lease loss (this worker stalled past its lease, e.g. a sleeping laptop, and another worker reclaimed the task):
+  // stop at once so the same task never runs, or calls a provider, in two places. The reclaiming worker owns it now.
+  let leaseLost = false, done = false;
   const watch = setInterval(() => {
     void db.workflowRun.findUnique({ where: { id }, select: { cancelRequested: true } }).then((r) => { if (r?.cancelRequested) controller.abort(); }).catch(() => undefined);
-    void db.workflowRun.updateMany({ where: { id, leaseOwner: owner }, data: { leaseExpiresAt: new Date(Date.now() + leaseMs) } }).catch(() => undefined);
+    void db.workflowRun.updateMany({ where: { id, leaseOwner: owner }, data: { leaseExpiresAt: new Date(Date.now() + leaseMs) } }).then((r) => {
+      if (r.count === 0 && !leaseLost && !done) { leaseLost = true; controller.abort(); log("studio_lease_lost", { runId: id, task: run.task, owner }); }
+    }).catch(() => undefined);
   }, deps.pollCancelMs ?? 2000);
   let outcome: Outcome;
   try {
@@ -91,22 +96,25 @@ export async function processNextStudioTask(db: PrismaClient, owner: string, log
   } catch (e) {
     outcome = { ok: false, error: e instanceof Error ? e.message.slice(0, 500) : String(e) };
   } finally {
+    done = true;
     clearInterval(watch);
   }
   const cancelled = !outcome.ok && (outcome.cancelled || controller.signal.aborted);
   const finished = new Date();
   const workerMeta = { workerOwner: owner, workerProtocol: protocol, workerBuild: buildId, completedAt: finished.toISOString() };
   await db.$transaction(async (tx) => {
-    await tx.workflowRun.updateMany({ where: { id, leaseOwner: owner }, data: outcome.ok
+    const mine = await tx.workflowRun.updateMany({ where: { id, leaseOwner: owner }, data: outcome.ok
       ? { status: "succeeded", finishedAt: finished, result: { ...outcome.result, ...workerMeta } as object, summary: outcome.summary.slice(0, 500), errorMessage: null, leaseOwner: null, leaseExpiresAt: null }
       : { status: cancelled ? "cancelled" : "failed", finishedAt: finished, result: { ...workerMeta, cancelled } as object, errorMessage: cancelled ? "Cancelled." : outcome.error.slice(0, 1000), leaseOwner: null, leaseExpiresAt: null } });
+    // Not ours any more (lease lost): the worker that reclaimed the task records its outcome; touch nothing else.
+    if (mine.count === 0) return;
     if (run.task === "tailor_resume" || run.task === "cover_letter") {
       const app = await tx.application.findUnique({ where: { id: run.applicationId }, select: { preparationStatus: true } });
       const open = await tx.workflowRun.count({ where: { applicationId: run.applicationId, task: { in: ["tailor_resume", "cover_letter"] }, status: { in: ["queued", "running"] } } });
       if (app && !open) await setPreparation(tx, run.applicationId, app.preparationStatus, outcome.ok ? "ready_for_review" : cancelled ? "ready_for_review" : "failed");
     }
   });
-  log("studio_task_finished", { runId: id, task: run.task, ok: outcome.ok, cancelled, workerProtocol: protocol, workerBuild: buildId });
+  log("studio_task_finished", { runId: id, task: run.task, ok: outcome.ok, cancelled, leaseLost, workerProtocol: protocol, workerBuild: buildId });
   return true;
 }
 

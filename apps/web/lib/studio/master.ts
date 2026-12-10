@@ -7,6 +7,7 @@
  * Nothing here calls a model. Imports never delete or overwrite existing text:
  * they add missing records and update verification flags.
  */
+import { studioEvidence } from "../intelligence/eligibility";
 import type { PrismaClient } from "../generated/prisma/client";
 import { skillMentions } from "../recommend/engine";
 import { skillCatalog } from "../skills/catalog";
@@ -27,6 +28,8 @@ export interface EvidenceExperience {
   id: string; kind: string; title: string; organization: string | null; role: string | null; location: string | null;
   startDate: Date | null; endDate: Date | null; isCurrent: boolean; description: string; technologies: string[]; source: string;
   accomplishments: EvidenceAccomplishment[];
+  /** Set only by the eligibility policy (lib/intelligence/eligibility.ts): team work whose personal scope is unconfirmed. */
+  attribution?: "team";
 }
 export interface EvidenceSkill { skillId: string; name: string; category: string; verification: string }
 export interface Award { text: string; verification: Verification; note?: string }
@@ -79,8 +82,9 @@ export async function loadEvidence(db: PrismaClient, userId: string): Promise<Ev
   }
   const legacy: Evidence = { ...evidence, hash: contentHash({ ...evidence, letterPreferences: undefined }) };
   // M16: default `legacy` mode never reads the Master Profile tables and returns exactly the pre-M16 evidence and hash.
-  if (evidenceModeFromEnv() !== "structured") return legacy;
-  return applyProjection(legacy, projectStructured(await loadProfileRows(db, userId)));
+  // M17: a direct Studio generator applies the expanded eligibility policy everywhere evidence is loaded (default: unchanged).
+  if (evidenceModeFromEnv() !== "structured") return studioEvidence(legacy);
+  return studioEvidence(applyProjection(legacy, projectStructured(await loadProfileRows(db, userId))));
 }
 
 /** Every factual string in the master record (the fact guard's corpus). */

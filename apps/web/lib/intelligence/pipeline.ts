@@ -19,7 +19,7 @@
 import { assessCandidate, summarizeImpact, type ImpactSummary } from "./impact";
 import { applyRecommendations } from "./operations";
 import { evidenceInventory, planLines, planResume, retentionLedger, type LedgerEntry, type RetentionLedger } from "./plan";
-import { contextualAts, type AtsContext } from "./ats-context";
+import { ATS_CONTEXT_SYSTEM_V2, atsContextSchemaV2, atsReportV3, buildContext, contextualAts, normalizeAtsContextOutput, postingText, type AtsContext, type AtsContextOutputV2, type ContextualQualificationV2, type ContextualReportV2, type FileCompatibility, type QualificationMatch } from "./ats-context";
 import { inspectLayout, layoutHints, templateCapacity, type LayoutInspection } from "../studio/layout-tools";
 import type { DomMeasurement } from "../studio/pdf";
 import { layoutKey, toFormat, type Layout } from "../studio/format";
@@ -38,15 +38,17 @@ import { loadSkill, withSkill } from "../studio/writing-skills";
 import { LETTER_WORD_TARGETS, wordCount } from "../studio/content";
 import { atsCompatibility, type AtsCompatibilityReport, type FileMeasurement } from "./ats-engine";
 import type { IntelUsage } from "./cache";
-import { pageFillFromEnv, PROMPT_VERSIONS, type FillStatus, type ModelChoice, type PageFillConfig, type QualityMode } from "./config";
+import { pageFillFromEnv, PROMPT_VERSIONS, PROMPT_VERSIONS_V3, type CritiqueMode, type FillStatus, type ModelChoice, type PageFillConfig, type QualityMode } from "./config";
 import { evidencePack } from "./evidence";
 import { interpretJob, type JobInterpretation } from "./job";
 import { letterChecks, toLetterReview, type LetterCheck, type LetterRecommendation, type LetterReview } from "./letter";
 import {
   CONDENSE_SYSTEM, EXPAND_SYSTEM, expandPrompt, GENERATE_SYSTEM, LETTER_GENERATE_SYSTEM, LETTER_REVIEW_SYSTEM, REVIEW_SYSTEM, condensePrompt, generateOutputSchema, generatePrompt,
   letterForReview, letterGenerateOutputSchema, letterGeneratePrompt, letterReviewOutputSchema, letterReviewPrompt, resumeForReview, reviewOutputSchema, reviewPrompt, type GenerateOutput,
+  critiquePrompt, critiqueSchema, critiqueSystem, REVIEW_SYSTEM_V3, reviewOutputSchemaV3, reviewPromptV3, type ReviewOutputV3,
 } from "./prompts";
-import { layoutLines, layoutMetrics, toHiringReview, unifyRecommendations, type HiringReview, type LayoutMetrics, type Recommendation } from "./review";
+import { layoutLines, layoutMetrics, toHiringReview, toHiringReviewV3, unifyRecommendations, type HiringReview, type LayoutMetrics, type Recommendation, type SkillGap } from "./review";
+import { blockingConditions, forceVerdict, qualificationRisks, type BlockingCondition, type QualificationRisk } from "./scoring";
 
 export type MakeProvider = (choice: ModelChoice) => StudioProvider;
 
@@ -532,6 +534,120 @@ export async function runLetterReview(input: {
       checks, review: mapped.review, recommendations: mapped.recommendations, dropped: mapped.dropped, pages, words,
       factual: (() => { const g = guardLetter(input.letter.content, input.evidence, { title: input.job.title, company: input.job.company, text: input.job.description }); return { blocking: g.filter((i) => i.severity === "blocking").length, warnings: g.filter((i) => i.severity === "warning").length }; })(),
       usage: toIntelUsage([r.usage], input.choice, input.mode, t0), model: input.choice, createdAt: new Date().toISOString(),
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// M17 review engine v3 (S4–S8): ats-context-v2 + hiring-review-v3 + overall-v2, separate or combined critique
+// ---------------------------------------------------------------------------
+
+export interface ResumeIntelResultV3 extends ResumeIntelResult {
+  engine: "v3";
+  critique: CritiqueMode;
+  qualification: QualificationMatch;
+  fileCompatibility: FileCompatibility;
+  blocking: BlockingCondition[];
+  /** Non-blocking qualification risks (missing mandatory qualifications, unresolved eligibility). */
+  risks: QualificationRisk[];
+  gaps: SkillGap[];
+  /** Combined path: the ATS context this call produced (null when a cached one was used, or on the separate path). */
+  atsContextProduced: string | null;
+}
+
+/**
+ * Deterministic findings handed to the reviewer (both paths): file parsing, integrity and structure findings, a parsing
+ * failure, and the fact guard. Never ATS requirement statuses, scores, keyword lists or readiness (Stage 1 corrections:
+ * the hiring-manager review judges role fit independently; findings are unified afterwards).
+ */
+export function critiqueChecks(ats: AtsCompatibilityReport, factBlocking: number): string[] {
+  // Document-level findings only (never a requirement-specific one), so the request is the same with or without an ATS context.
+  const out = ats.findings.filter((f) => !f.requirementId && (f.area === "parsing" || f.area === "integrity" || f.area === "structure" || f.area === "experienceEducation")).slice(0, 14).map((f) => `- (${f.id}) [${f.severity}] ${f.title}: ${f.detail.slice(0, 220)}`);
+  if (ats.checks.some((c) => c.group === "parsing" && c.status === "fail")) out.push("- A text-extraction check FAILED on the rendered file.");
+  out.push(`- Fact guard: ${factBlocking} blocking finding(s) on this page.`);
+  return out;
+}
+
+export async function runResumeReviewV3(input: {
+  resume: { id: string; version: number; content: ResumeContent }; evidence: Evidence; job: JobContext; mode: QualityMode; choice: ModelChoice; makeProvider: MakeProvider;
+  template: Layout; signal?: AbortSignal; pseudonyms?: readonly (readonly [string, string])[]; renderer?: (() => Promise<PdfRenderer>) | null; record?: (u: Usage) => Promise<void>;
+  /** Validated ats-context-v2 (separate path: ensured before; combined path: cached one, or null to request the ATS block). */
+  atsContext: AtsContext | null;
+  critique: CritiqueMode;
+  userId: string;
+  /** Combined path: persist the ATS context the call produced before anything else uses it. */
+  saveContext?: (c: AtsContext) => Promise<void>;
+  /** Combined path: the ATS model choice the context is keyed by (default: the critic choice). */
+  atsChoice?: ModelChoice;
+}): Promise<{ ok: true; result: ResumeIntelResultV3 } | { ok: false; error: string; cancelled?: boolean }> {
+  const t0 = Date.now();
+  const content = input.resume.content;
+  const documentHash = contentHash(content);
+  const interp = interpretJob(input.job);
+  const measured = await measurePages(content, input.template, input.renderer ?? null, input.job.company);
+  const atsInput = { content, documentHash, job: input.job, evidence: input.evidence, file: measured.rendered?.measurement ?? null };
+  const layout = layoutMetrics(content, input.template, measured.basis === "measured" ? measured.pages : null, measured.layout, undefined, measured.rendered?.dom ?? null);
+  const guard = guardResume(content, input.evidence);
+  const factBlocking = guard.filter((i) => i.severity === "blocking").length;
+  const { text, locators } = resumeForReview(content);
+  const combined = input.critique === "combined";
+  const withAts = combined && !input.atsContext;
+  // One evidence pack (one alias space) for the review and, on the combined path, the ATS block.
+  const pack = combined ? evidencePack(input.evidence, interp, postingText(input.job), { maxProjects: 40, current: content, pageLimit: content.pageLimit }) : evidencePack(input.evidence, interp, jobText(input.job), { current: content, pageLimit: content.pageLimit });
+  let ats = atsReportV3(atsInput, input.atsContext);
+  // Built from the deterministic report (no interpretation): identical whether or not an ATS context exists (HM independence).
+  const checks = critiqueChecks(atsCompatibility(atsInput), factBlocking);
+  const provider = input.makeProvider(input.choice);
+  const promptInput = { resumeText: text, pageTarget: content.pageLimit, job: input.job, interp, evidenceText: pack.text, checks, layout: layoutLines(layout) };
+  const usages: Usage[] = [];
+  let review: ReviewOutputV3;
+  let produced: string | null = null;
+  if (combined) {
+    const schema = critiqueSchema(withAts, atsContextSchemaV2);
+    const r = await provider.generate({ system: critiqueSystem(ATS_CONTEXT_SYSTEM_V2, withAts), prompt: critiquePrompt({ ...promptInput, withAts }), schema, normalize: withAts ? (j) => { const o = j as { ats?: unknown }; if (o && typeof o === "object" && o.ats) o.ats = normalizeAtsContextOutput(o.ats); return o; } : undefined, signal: input.signal, pseudonyms: input.choice.provider === "auto" ? input.pseudonyms : undefined });
+    usages.push(r.usage);
+    await input.record?.(r.usage).catch(() => undefined);
+    if (!r.ok) return { ok: false, error: `${input.choice.label} could not critique this version: ${r.error}`, cancelled: r.cancelled };
+    const value = r.value as ReviewOutputV3 & { ats?: AtsContextOutputV2 };
+    if (withAts && value.ats) {
+      const ctx = buildContext(value.ats, { userId: input.userId, job: input.job, evidence: input.evidence, choice: input.atsChoice ?? input.choice, toId: pack.aliases.toId, ats: "v2" });
+      await input.saveContext?.(ctx);
+      produced = ctx.key;
+      ats = atsReportV3(atsInput, ctx);
+    }
+    const { ats: _drop, ...rest } = value; void _drop;
+    review = rest as ReviewOutputV3;
+  } else {
+    const r = await provider.generate({ system: REVIEW_SYSTEM_V3, prompt: reviewPromptV3(promptInput), schema: reviewOutputSchemaV3, signal: input.signal, pseudonyms: input.choice.provider === "auto" ? input.pseudonyms : undefined });
+    usages.push(r.usage);
+    await input.record?.(r.usage).catch(() => undefined);
+    if (!r.ok) return { ok: false, error: `${input.choice.label} could not review this version: ${r.error}`, cancelled: r.cancelled };
+    review = r.value;
+  }
+  const hiring = toHiringReviewV3(review, pack.aliases, input.evidence, measured.basis === "measured");
+  const unified = unifyRecommendations({ review, ats, layout, content, evidence: input.evidence, aliases: pack.aliases, locators, document: { id: input.resume.id, version: input.resume.version }, jobHash: input.job.hash });
+  // Only confirmed-unmet eligibility, fact-guard blocks and parsing failures block; missing qualifications are risks.
+  const v2reqs = ats.qualification.status === "assessed" ? ((ats as Partial<ContextualReportV2>).contextual?.requirements ?? []) as ContextualQualificationV2[] : [];
+  const blocking = blockingConditions({ factBlocking, eligibility: v2reqs.filter((q) => q.category === "eligibility"), parsingFailure: ats.fileCompatibility.parsingFailure });
+  const risks = qualificationRisks(v2reqs);
+  hiring.verdict = forceVerdict({ ...hiring.verdict!, blockingRecommendationIds: unified.blockingIds ?? [] }, blocking);
+  return {
+    ok: true,
+    result: {
+      versions: { document: input.resume.id, documentHash, job: input.job.hash, evidence: input.evidence.hash, prompt: PROMPT_VERSIONS_V3.hiringReview, template: layoutKey(input.template), pageTarget: content.pageLimit },
+      ats, hiring, layout, recommendations: unified.recommendations, dropped: unified.dropped,
+      impacts: (() => {
+        const out: Record<string, ImpactSummary> = {};
+        for (const rec of unified.recommendations.filter((x) => x.autoApplicable).slice(0, 16)) {
+          const applied = applyRecommendations(content, unified.recommendations, [rec.id], { strict: true });
+          if (applied.ok) out[rec.id] = summarizeImpact(assessCandidate({ before: content, after: applied.content, evidence: input.evidence, job: input.job, context: input.atsContext ?? null, layout: input.template, recommendations: [rec] }));
+        }
+        return out;
+      })(),
+      factual: { blocking: factBlocking, warnings: guard.filter((i) => i.severity === "warning").length },
+      interpretation: { roleFamily: interp.roleFamily, seniority: interp.seniority, hash: interp.hash },
+      usage: toIntelUsage(usages, input.choice, input.mode, t0), model: input.choice, createdAt: new Date().toISOString(),
+      engine: "v3", critique: input.critique, qualification: ats.qualification, fileCompatibility: ats.fileCompatibility, blocking, risks, gaps: unified.gaps ?? [], atsContextProduced: produced,
     },
   };
 }

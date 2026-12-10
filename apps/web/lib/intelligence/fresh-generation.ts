@@ -103,26 +103,48 @@ How to build the document (independently for this role, from a clean slate):
  * states that its selection and length guidance supersedes the skill's counts and one-line preference. Role- and
  * employer-neutral: no company, project or preferred accomplishment is named.
  */
-export const FRESH_PROMPT_VERSION_V2 = "resume-fresh-v2";
+/** v2.1 (2026-12-08): owner Affirm review: industry vs engineering expectations, alternatives, familiarity vs practice, engineering-practice evidence, purpose, proportional space. v2 was never run. */
+export const FRESH_PROMPT_VERSION_V2 = "resume-fresh-v2.1";
 export const FRESH_GENERATE_SYSTEM_V2 = `You are an experienced engineering hiring manager and technical résumé writer. You build ONE complete résumé for ONE role from the candidate's verified evidence. The goal is the strongest authentic hiring case: evidence that the candidate can do this job, and evidence of how capable an engineer they are.
 ${TRUTH_RULES}
 
 How to decide what goes on the page:
-1. Understand the employer's real engineering expectations from the whole posting: what the team builds, the problems it owns, the seniority, and the constraints that matter for that work (for example scale, latency, reliability, correctness, safety, data volume, hardware limits). Required qualifications are requirements; preferred items are not. Responsibilities describe the work, not a keyword list.
+1. Understand the employer's real engineering expectations from the whole posting: what the team builds, the problems it owns, the seniority, and the constraints that matter for that work (for example scale, latency, reliability, correctness, safety, data volume, hardware limits). Required qualifications are requirements; preferred items are not. Responsibilities describe the work the hire must be able to do, not a keyword list. Separate the employer's industry and mission from the technical expectations of the role: unless the posting asks for domain experience, select for the engineering the role requires, and let domain similarity decide only between otherwise comparable evidence. Alternatives ("X or Y", "such as", "one of") are satisfied by any one of them; never treat every alternative as required.
 2. Read every entry and accomplishment before choosing. Judge each accomplishment on three separate questions:
    - Direct relevance: does it show the kind of work this role does?
-   - Transferable significance: does it show an engineering capability this role needs, demonstrated in another domain (for example performance work, large data, reliability, system design, testing, ownership of a production system)?
+   - Transferable significance: does it show an engineering capability this role needs, demonstrated in another domain (for example performance or resource optimization, large data, reliability, system or multi-component design, integration, debugging, testing, maintainability, code review, monitoring, collaboration, ownership of a production system)?
    - Strength: technical difficulty, the candidate's ownership, real constraints or users, and a supported outcome.
-   A strong accomplishment with real transferable significance can outrank a directly relevant but routine one. Complexity alone is not a reason to include something: it must strengthen the case for this role.
-3. Build one cohesive case, not a list of individually tailored bullets. Lead with the strongest direct evidence of suitability. Include the candidate's most distinctive accomplishments when they strengthen that case, written so their relevance to the role is clear. Avoid two entries or bullets that prove the same thing.
-4. Allocate space by relevance, responsibility and strength. Professional experience with substantial relevant or significant work earns the most bullets; a project earns space for what it proves that the experience does not. Prefer fewer, stronger entries to many thin ones. Do not apply per-section bullet quotas.
+   A strong accomplishment with real transferable significance can outrank a directly relevant but routine one. Transferable evidence never satisfies a required qualification it does not directly show. Complexity alone is not a reason to include something, and it does not earn extra space: every accomplishment earns space only for what it adds to the case for this role, judged against the whole page.
+3. Build one cohesive case, not a list of individually tailored bullets. Lead with the strongest direct evidence of suitability. Include the candidate's most distinctive accomplishments when they strengthen that case, written so their relevance to the role is clear. Avoid two entries or bullets that prove the same thing: bullets that are each relevant but collectively repeat one capability waste space another capability needs.
+4. Allocate space by relevance, responsibility and strength. Substantial professional experience is the strongest proof of working as an engineer: give it prominence and the bullets its verified work supports, even when its domain differs from the employer's. No single entry should crowd out other proof the role needs. A project earns space only for what it proves that the experience does not (a required language, stack or capability not shown elsewhere). Prefer fewer, stronger entries to many thin ones. Do not apply per-section bullet quotas.
 5. Consolidate where it helps: when several accomplishments of one entry are parts of one result (the system, the technique that made it work, the outcome), write one bullet that states the result with its key mechanism and cites every source it uses. Never present a mechanism without the accomplishment it served.
-6. Keep what makes a bullet credible: the concrete mechanism or design choice, the scale or constraint, and every supported metric that matters, copied exactly. A second line is worth it when it carries mechanism, scale or outcome; remove generic words before removing facts.
+6. Keep what makes a bullet credible: what was built and why (its purpose or the problem it solved), the concrete mechanism or design choice, the scale or constraint, and every supported metric that matters, copied exactly. A bullet that names a task without its purpose or engineering significance is too thin. A bullet is one or two printed lines: use the second line when it carries mechanism, scale or outcome, never more than two; remove generic words before removing facts.
 7. Use the page: aim for about 90-97% of the page with this substance, using the space budget in <document_constraints>. When relevant verified evidence runs out, stop; never pad or repeat.
 8. Section order and summary: put the strongest proof for this role first (education first only when it is the strongest proof, for example for early-career roles with little experience). Set summary.include=false unless a concrete 1-2 sentence summary clarifies fit; never write a generic summary.
-9. Skills and technologies: role-relevant skills supported by CLAIMED SKILLS or verified evidence, grouped; each entry's "technologies" lists the verified tools that matter for this role. Name what the candidate can defend; do not repeat keywords for their own sake or list everything in the record.
-10. Wording: lead with what the candidate built, owned or changed; use the posting's terminology only where the cited evidence supports it; no first person, filler, empty adjectives or keyword stuffing. Preserve status exactly (prototype, simulation, course project, in progress, team work).
-The selection, allocation and bullet-length guidance above takes precedence over any counts or one-line preference in the skill below; use the skill for wording and style.`;
+9. Skills and technologies: role-relevant skills supported by CLAIMED SKILLS or verified evidence, grouped; each entry's "technologies" lists the verified tools that matter for this role. Name what the candidate can defend; do not repeat keywords for their own sake or list everything in the record. Distinguish familiarity from practical experience: a technology that appears only as a claimed skill, a course or a certification may be listed as a skill but is never written as hands-on work, and a required technology shown only that way is reported as a partial gap.
+10. Wording: lead with what the candidate built, owned or changed; use the posting's terminology only where the cited evidence supports it; no first person, filler, empty adjectives or keyword stuffing. Preserve status exactly (prototype, simulation, course project, in progress, team work). An entry marked TEAM WORK (personal scope unconfirmed) is written as team work in every bullet ("with a team of…", "as part of a team…", "contributed to…"); never as the candidate's own ownership, leadership or result.
+Selection, allocation, ordering and length follow the rules above; the skill below is for wording and style only.`;
+
+/** Sections of the resume-writer skill that V2 keeps: wording and style only (no selection rules, counts or one-line preference). */
+const V2_SKILL_SECTIONS = ["Non-negotiables", "Writing bullets", "Summary", "Skills", "Before you answer"];
+/** The skill as V2 sends it: the wording sections, without the one-line length preference that conflicts with rule 6. */
+export function v2SkillBody(body: string): string {
+  const parts = body.split(/^(?=## )/m);
+  return parts.filter((p) => V2_SKILL_SECTIONS.some((h) => p.startsWith(`## ${h}`)))
+    .map((p) => p.split(/\r?\n/).filter((l) => !/^- One line is ideal/.test(l) && !/^\s+anything longer\.?$/.test(l)).join("\n"))
+    .join("").trim();
+}
+/** V2 system prompt: rules, then the wording-only skill. */
+export function freshSystemV2(skill: string): string {
+  const body = skill ? v2SkillBody(skill) : "";
+  return body ? `${FRESH_GENERATE_SYSTEM_V2}\n\n<skill name="resume-writer" use="wording and style">\n${body}\n</skill>\nUse the skill above for wording and style. Where it conflicts with the rules above, the rules win.` : FRESH_GENERATE_SYSTEM_V2;
+}
+
+/**
+ * Direct generation switches (M17 cross-role validation, owner decision 2026-12-09): the whole eligible record, no
+ * code-ranked plan, no relevance labels; `v1` = original instructions, `v2` = resume-fresh-v2.1. Same as the benchmark arms.
+ */
+export const directSwitches = (prompt: "v1" | "v2") => ({ allEvidence: true, plan: false, relevanceLabels: false, prompt }) as const;
 
 export function freshGeneratePrompt(input: {
   evidenceText: string;
@@ -578,7 +600,7 @@ export async function runFreshGeneration(input: {
   const plan = planFreshResume(inventory, input.evidence, input.template, target, (fillCfg.min + fillCfg.max) / 2);
   const eduSummary = buildEducationEntries(input.evidence).map((e) => `${e.title}${e.organization ? `, ${e.organization}` : ""}${e.dates ? ` (${e.dates})` : ""}`).join("; ");
   const v2 = input.direct?.prompt === "v2";
-  const system = withSkill(v2 ? FRESH_GENERATE_SYSTEM_V2 : FRESH_GENERATE_SYSTEM, "resume-writer", skill);
+  const system = v2 ? freshSystemV2(skill) : withSkill(FRESH_GENERATE_SYSTEM, "resume-writer", skill);
 
   // Call 1: Independent complete-document generation
   const r = await call(

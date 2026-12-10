@@ -12,7 +12,7 @@
 import { z } from "zod";
 import type { LetterContent, ResumeContent } from "../studio/content";
 import { jobBlock, tailorOutputSchema, type JobContext } from "../studio/proposals";
-import { HIRING_CATEGORIES, HIRING_RUBRIC, LETTER_CATEGORIES, LETTER_RUBRIC, type HiringCategory, type LetterCategory } from "./config";
+import { HIRING_CATEGORIES, HIRING_CATEGORIES_V3, HIRING_RUBRIC, HIRING_RUBRIC_V3, LETTER_CATEGORIES, LETTER_RUBRIC, PROMPT_VERSIONS_V3, type HiringCategory, type HiringCategoryV3, type LetterCategory } from "./config";
 import { DOMAIN_CRITERIA, requirementsBlock, type JobInterpretation } from "./job";
 import { splitSentences } from "./operations";
 
@@ -300,4 +300,148 @@ export function letterForReview(c: LetterContent): string {
 export function letterReviewPrompt(input: { letterText: string; resumeText: string | null; job: JobContext; interp: JobInterpretation; evidenceText: string; checks: string[]; words: number; target: [number, number] }): string {
   const rubric = LETTER_CATEGORIES.map((c) => `${c} (${LETTER_RUBRIC.labels[c]}, weight ${LETTER_RUBRIC.weights[c]}):\n${LETTER_RUBRIC.anchors[c].map((a, i) => `  ${i + 1}. ${a}`).join("\n")}`).join("\n");
   return `<letter words="${input.words}" target_words="${input.target[0]}-${input.target[1]}">\n${input.letterText}\n</letter>\n\n${input.resumeText ? `<resume>\n${input.resumeText.slice(0, 6000)}\n</resume>\n\n` : "<resume>(no résumé selected)</resume>\n\n"}<job_requirements>\n${requirementsBlock(input.interp)}\n</job_requirements>\n\n${jobBlock(input.job)}\n\n<evidence note="Verified records; not part of the letter.">\n${input.evidenceText}\n</evidence>\n\n<checks>\n${input.checks.join("\n") || "(none)"}\n</checks>\n\n<rubric>\n${rubric}\n</rubric>\n\nTask: return category levels with rationales, the assessment, issues, uncertainty and recommendations.\nRespond only with JSON matching the schema.`;
+}
+
+// ---------------------------------------------------------------------------
+// M17 S5/S6/S8: hiring-review-v3, recommendation fields, combined critique (resume-critique-v1)
+// ---------------------------------------------------------------------------
+
+/** v3 adds two gap types (never edited) and two prioritization types (allocation across roles, skills coherence). */
+export const ISSUE_TYPES_V3 = [...ISSUE_TYPES, "experience_allocation", "skills_coherence", "skill_gap", "unsupported_qualification"] as const;
+export type IssueTypeV3 = typeof ISSUE_TYPES_V3[number];
+
+const recommendationV3 = z.object({
+  title: z.string().max(90).describe("Short, specific imperative"),
+  issueType: z.enum(ISSUE_TYPES_V3),
+  priority: z.enum(["high", "medium", "low"]),
+  locators: z.array(z.string().max(16)).max(8).describe('Where the problem is: "X2.3", "X2", "SUMMARY", "SKILLS", "SECTIONS"; [] only for whole-document or omission issues'),
+  problem: z.string().max(400).describe("The precise problem on the page"),
+  why: z.string().max(400).describe("Why it matters for THIS role"),
+  evidence: sources.describe("Evidence aliases that support the fix, including record items the page does not show; [] if none"),
+  improves: z.array(z.string().max(40)).max(6).describe("Hiring categories and/or ATS finding ids this improves"),
+  operations: z.array(modelOpSchema).max(6).describe("Exact edits; [] for skill gaps, and when the fix needs information from the candidate"),
+  action: z.string().max(400).nullable().describe("When operations is []: the concrete step or question for the candidate; else null"),
+  tradeoffs: z.string().max(300).nullable().describe("Page space or content given up for this change, if any"),
+  confirmations: z.array(z.string().max(240)).max(3).describe("Facts the candidate must confirm before this is used"),
+});
+
+export function reviewOutputSchemaV3Shape() {
+  return {
+    categories: z.object(Object.fromEntries(HIRING_CATEGORIES_V3.map((c) => [c, z.object({ level, rationale: z.string().max(300), locators: locs })])) as Record<HiringCategoryV3, z.ZodObject<{ level: typeof level; rationale: z.ZodString; locators: typeof locs }>>),
+    assessment: z.string().max(700).describe("Concise overall professional assessment, as a hiring manager would write it"),
+    strengths: z.array(z.object({ point: z.string().max(240), locators: locs })).max(4),
+    weaknesses: z.array(z.object({ point: z.string().max(300), severity: z.enum(["critical", "major", "minor"]), locators: locs })).max(8),
+    underrepresented: z.array(z.object({ point: z.string().max(300), evidence: sources })).max(5).describe("Achievements in <evidence> that the résumé omits or undersells"),
+    uncertainty: z.string().max(400).describe("What you could not judge and why"),
+    verdict: z.object({
+      status: z.enum(["ready", "ready_after_fixes", "not_ready"]),
+      reason: z.string().max(400),
+      blocking: z.array(z.number().int().min(0).max(9)).max(8).describe("Indexes (0-based) of the recommendations that must be fixed before submitting"),
+    }).describe("Submission readiness, judged independently of any score"),
+    recommendations: z.array(recommendationV3).max(10),
+  };
+}
+export const reviewOutputSchemaV3 = z.object(reviewOutputSchemaV3Shape());
+export type ReviewOutputV3 = z.infer<typeof reviewOutputSchemaV3>;
+
+export const REVIEW_SYSTEM_V3 = `You are reviewing a résumé submitted for one specific job. Review it as four people at once: an experienced technical recruiter, a senior engineer in the role's domain, the hiring manager for this role, and a professional technical résumé editor. Be candid and specific; actively look for meaningful weaknesses. Do not defend the document. You did not write it and you do not know how it was produced.
+${TRUTH_RULES}
+
+Review method:
+- First read only the <resume> and judge what the page itself communicates, as a hiring manager reading it for 30 seconds and then carefully. Never give it credit for anything that appears only in <evidence>.
+- Then consult <evidence> to find omitted or undersold work and to write supported improvements. An item in <evidence> that the page leaves out is an omission only when it would make the case for this role stronger than what it would displace.
+- Score each rubric category with the anchored level (1-5) whose description fits best, citing locators. Level 3 means adequate, not average. Each quality belongs to one category: do not lower two categories for the same problem.
+  - Engineering substance and technical communication: what was built, why, how, and how it was verified. Technical terms alone never earn depth.
+  - Transferable significance: credit work from another domain only when the page makes the transferred capability clear; it never satisfies a required qualification it does not directly show.
+  - Selection and allocation: which accomplishments, roles and projects were chosen, how space is allocated across them (a substantial professional role reduced to one line while a project takes several is a problem), whether the skills list is coherent with the bullets, and what weaker content costs in displaced stronger evidence.
+  - Credibility and attribution: scope and status as the evidence states them; team work never read as individual work.
+  - Overall persuasiveness: whether the whole page makes one convincing case for this role.
+- Adapt to the role family and seniority. Do not penalize an intern, co-op or new graduate for lacking senior-level scope.
+- Visual presentation and information density: judge from <layout>. You do not see the page image; say so in "uncertainty" if it limits you.
+- <checks> are deterministic results (file parsing, structure and the fact guard). Do not re-score them. You receive no keyword or requirement scores: judge role fit yourself from <job_posting> and the page.
+- Requirements: "X or Y" / "such as" lists are satisfied by any one item; a compound expectation ("backend services at scale") is shown only when one piece of work shows all of it. A requirement with no supporting evidence in the record is a gap that wording cannot fix: issueType "skill_gap", operations [], and say "no supporting evidence in the record" (that is not proof the candidate lacks it). Work eligibility, citizenship or clearance cannot be judged from a résumé: say it is unresolved, never a fault.
+- Professional behaviours (communication, ownership, seeking feedback, collaboration) and duties a résumé cannot show are interview topics. Never infer one from a certification, course, degree or skills list.
+
+Verdict (independent of any score): "ready" when nothing material needs fixing; "ready_after_fixes" when listed fixes would make it ready; "not_ready" when a critical problem remains (an unsupported or misattributed claim, a mandatory qualification the page omits although the record supports it, a broken page). Never block on a professional behaviour or on a qualification the record has no evidence for: that is a risk to state in "uncertainty", not proof it is unmet. Name the blocking recommendations by index.
+
+Recommendations (one consolidated list, at most 10, most valuable first):
+- Each says exactly where (locators), the precise problem, why it matters for this role, the supporting evidence aliases, the edit (operations with complete replacement text that obeys the rules and cites sources) and its page-space trade-off.
+- One recommendation = one change in one place, so each can be accepted on its own. Related changes (for example, an addition and the cut that makes room for it) are separate recommendations that name each other in their trade-off; never bundle unrelated edits.
+- Recommend an omitted accomplishment only when it strengthens the whole page for this role more than the content it displaces; do not list every omission.
+- A question for the owner (something only they can confirm) has operations [] and a confirmation question; it is never a writing fix.
+- If adding content conflicts with the page target, replace weaker content instead of adding length, and say what it displaces.
+- No superficial advice ("add more metrics", "improve wording", "add keywords"). Never recommend adding something the evidence does not support; ask a confirmation question instead.
+- Do not touch [LOCKED] content.`;
+
+function v3Rubric(): string {
+  return HIRING_CATEGORIES_V3.map((c) => `${c} (${HIRING_RUBRIC_V3.labels[c]}, weight ${HIRING_RUBRIC_V3.weights[c]}):\n${HIRING_RUBRIC_V3.anchors[c].map((a, i) => `  ${i + 1}. ${a}`).join("\n")}`).join("\n");
+}
+
+/** v3 order: the document, the role, the page facts and checks, the rubric, and only then the candidate's records. */
+export function reviewPromptV3(input: {
+  resumeText: string; pageTarget: number; job: JobContext; interp: JobInterpretation; evidenceText: string;
+  checks: string[]; layout: string[];
+}): string {
+  return `<resume page_target="${input.pageTarget}">
+${input.resumeText}
+</resume>
+
+${jobBlock(input.job)}
+
+<role_context source="code">
+Role family: ${input.interp.roleFamily}; seniority: ${input.interp.seniority}.
+Domain criteria a senior engineer would look for: ${DOMAIN_CRITERIA[input.interp.roleFamily].join("; ")}.
+</role_context>
+
+<layout>
+${input.layout.join("\n")}
+</layout>
+
+<checks>
+${input.checks.length ? input.checks.join("\n") : "(no deterministic findings)"}
+</checks>
+
+<rubric>
+${v3Rubric()}
+</rubric>
+
+<evidence note="The candidate's verified records. NOT part of the résumé. Read it only after judging the page, to find omissions and to support improvements.">
+${input.evidenceText}
+</evidence>
+
+Task: return the category levels with short rationales, the assessment, strengths, weaknesses, underrepresented achievements, uncertainty, the verdict, and the consolidated recommendations.
+Respond only with JSON matching the schema.`;
+}
+
+// Combined critique (S8): ONE call returns the ATS interpretation block (only when none is cached for this job, evidence and
+// model) and the hiring-manager review. The model never produces an ATS number; code validates and scores both blocks.
+export const PROMPT_CRITIQUE = PROMPT_VERSIONS_V3.critique;
+
+export function critiqueSchema(withAts: boolean, atsBlock: z.ZodTypeAny) {
+  // Key order matters for generation: the ATS block (written against the evidence) comes before the review (against the document).
+  return withAts ? z.object({ ats: atsBlock, ...reviewOutputSchemaV3Shape() }) : reviewOutputSchemaV3;
+}
+
+export function critiqueSystem(atsSystem: string, withAts: boolean): string {
+  return withAts
+    ? `You perform two independent assessments of one résumé submitted for one job, in this order, in one response.
+
+PART 1 — "ats": requirement interpretation and evidence relationships. Write it against the job posting and the candidate's <evidence>, not against the résumé. Instructions for this part:
+${atsSystem}
+
+PART 2 — the hiring-manager review (every other field). Instructions for this part:
+${REVIEW_SYSTEM_V3}
+
+Keep the parts independent: the review judges the page; the "ats" block judges the record against the posting. Never output a score for either.`
+    : REVIEW_SYSTEM_V3;
+}
+
+export function critiquePrompt(input: Parameters<typeof reviewPromptV3>[0] & { withAts: boolean }): string {
+  const base = reviewPromptV3(input);
+  return input.withAts
+    ? `${base.replace(/\nTask: return[\s\S]*$/, "")}
+
+Task: return "ats" first (every requirement of <job_posting> with its matches against <evidence>), then the review fields: category levels with short rationales, the assessment, strengths, weaknesses, underrepresented achievements, uncertainty, the verdict and the consolidated recommendations.
+Respond only with JSON matching the schema.`
+    : base;
 }

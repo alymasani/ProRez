@@ -21,9 +21,9 @@ import type { Aliases } from "../studio/proposals";
 import type { TemplateId } from "../studio/render";
 import { applySafeMasterSkillFix } from "../studio/service";
 import type { AtsCompatibilityReport } from "./ats-engine";
-import { fillStatus, HIRING_CATEGORIES, HIRING_RUBRIC, levelScore, pageFillFromEnv, type FillStatus, type HiringCategory, type PageFillConfig } from "./config";
+import { fillStatus, HIRING_CATEGORIES, HIRING_CATEGORIES_V3, HIRING_RUBRIC, HIRING_RUBRIC_V3, levelScore, pageFillFromEnv, type FillStatus, type HiringCategory, type PageFillConfig } from "./config";
 import { applyOperations, describeOp, findConflicts, type ResumeOp } from "./operations";
-import type { Locators, ModelOp, ReviewOutput } from "./prompts";
+import type { IssueTypeV3, Locators, ModelOp, ReviewOutput, ReviewOutputV3 } from "./prompts";
 
 // ---------------------------------------------------------------------------
 // Layout metrics (deterministic; measured pages when a rendered file exists)
@@ -91,10 +91,21 @@ export function layoutLines(m: LayoutMetrics): string[] {
 // ---------------------------------------------------------------------------
 
 export interface HiringCategoryResult { level: number; score: number; weight: number; label: string; rationale: string; locators: string[] }
+export type VerdictStatus = "ready" | "ready_after_fixes" | "not_ready";
+export interface ReviewVerdict {
+  status: VerdictStatus;
+  /** The reviewer's own verdict before code applied the blocking conditions (S7). */
+  reviewerStatus: VerdictStatus;
+  reason: string;
+  blockingRecommendationIds: string[];
+  /** Conditions that forced not_ready regardless of any score (fact guard, mandatory gaps, parsing failure). */
+  forcedBy: string[];
+}
 export interface HiringReview {
   rubric: { id: string; version: number };
   score: number;
-  categories: Record<HiringCategory, HiringCategoryResult>;
+  /** v2: HiringCategory keys; v3: HiringCategoryV3 keys (config.ts). */
+  categories: Record<string, HiringCategoryResult>;
   assessment: string;
   strengths: { point: string; locators: string[] }[];
   weaknesses: { point: string; severity: "critical" | "major" | "minor"; locators: string[] }[];
@@ -104,12 +115,31 @@ export interface HiringReview {
   technical: { issue: string; locators: string[] }[];
   uncertainty: string;
   visualBasis: "layout_metrics_measured" | "layout_metrics_estimated";
+  /** v3 only: independent submission verdict (never part of the score). */
+  verdict?: ReviewVerdict;
 }
 
-export function hiringScore(categories: Record<HiringCategory, { level: number }>): number {
-  const W = HIRING_RUBRIC.weights;
-  const total = HIRING_CATEGORIES.reduce((s, c) => s + W[c], 0);
-  return Math.round(HIRING_CATEGORIES.reduce((s, c) => s + levelScore(categories[c].level) * W[c], 0) / total);
+export function hiringScore(categories: Record<string, { level: number }>, rubric: { weights: Record<string, number> } = HIRING_RUBRIC): number {
+  const keys = Object.keys(rubric.weights);
+  const W = rubric.weights;
+  const total = keys.reduce((s, c) => s + W[c], 0);
+  return Math.round(keys.reduce((s, c) => s + levelScore(categories[c].level) * W[c], 0) / total);
+}
+
+/** hiring-review-v3 mapping (S5). The verdict's blocking indexes are resolved to recommendation ids by the caller. */
+export function toHiringReviewV3(out: ReviewOutputV3, aliases: Aliases, evidence: Evidence, measured: boolean): HiringReview {
+  const categories = Object.fromEntries(HIRING_CATEGORIES_V3.map((c) => {
+    const v = out.categories[c];
+    return [c, { level: v.level, score: levelScore(v.level), weight: HIRING_RUBRIC_V3.weights[c], label: HIRING_RUBRIC_V3.labels[c], rationale: v.rationale, locators: v.locators }];
+  })) as Record<string, HiringCategoryResult>;
+  return {
+    rubric: { id: HIRING_RUBRIC_V3.id, version: HIRING_RUBRIC_V3.version }, score: hiringScore(categories, HIRING_RUBRIC_V3), categories,
+    assessment: out.assessment, strengths: out.strengths, weaknesses: out.weaknesses,
+    underrepresented: out.underrepresented.map((u) => ({ point: u.point, evidence: u.evidence.map((a) => aliasToId(a, aliases)).filter((x): x is string => !!x).map((id) => ({ id, text: evidenceText(evidence, id) })) })),
+    prioritization: [], writing: [], technical: [], uncertainty: out.uncertainty,
+    visualBasis: measured ? "layout_metrics_measured" : "layout_metrics_estimated",
+    verdict: { status: out.verdict.status, reviewerStatus: out.verdict.status, reason: out.verdict.reason, blockingRecommendationIds: [], forcedBy: [] },
+  };
 }
 
 export function evidenceText(evidence: Evidence, id: string): string {
@@ -160,8 +190,106 @@ export interface Recommendation {
   autoApplicable: boolean;
   dependsOn: string[];
   conflictsWith: string[];
+  /** v3 (S6): where, the precise problem, why it matters, the class and the evidence status (code-derived). */
+  locations?: string[];
+  problem?: string;
+  why?: string;
+  class?: RecommendationClass;
+  evidenceStatus?: EvidenceStatus;
 }
-export interface UnifiedRecommendations { recommendations: Recommendation[]; dropped: string[] }
+export interface UnifiedRecommendations { recommendations: Recommendation[]; dropped: string[]; gaps?: SkillGap[]; blockingIds?: string[] }
+
+export const RECOMMENDATION_CLASSES = ["unsupported_qualification", "missing_evidence", "prioritization", "writing", "formatting", "needs_clarification", "skill_gap"] as const;
+export type RecommendationClass = typeof RECOMMENDATION_CLASSES[number];
+export const CLASS_LABEL: Record<RecommendationClass, string> = {
+  unsupported_qualification: "Unsupported claim", missing_evidence: "Omitted evidence from your record", prioritization: "Selection and allocation",
+  writing: "Writing", formatting: "Formatting", needs_clarification: "Needs your clarification", skill_gap: "Skill gap: not fixable by résumé wording",
+};
+export type EvidenceStatus = "on_page" | "in_record_not_on_page" | "none";
+/** A requirement the record does not support (S6). Stored for career intelligence; never turned into a résumé edit. */
+export interface SkillGap {
+  requirementId: string | null; text: string; kind: string; importance: "required" | "preferred"; jobHash: string;
+  /** no_record_evidence: nothing in the master record supports it (NOT proof the candidate lacks it); unresolved: cannot be judged from a résumé (eligibility, clearance). */
+  status: "no_record_evidence" | "unresolved";
+  source: "ats" | "reviewer";
+}
+
+const CLASS_OF: Record<IssueTypeV3, RecommendationClass> = {
+  weak_bullet: "writing", missing_context: "writing", repetition: "writing", inauthentic_writing: "writing", ambiguous_contribution: "writing",
+  underrepresented_achievement: "missing_evidence", missing_supported_qualification: "missing_evidence",
+  project_selection: "prioritization", section_order: "prioritization", space_efficiency: "prioritization", strategy: "prioritization", experience_allocation: "prioritization", skills_coherence: "prioritization",
+  formatting: "formatting", skill_gap: "skill_gap", unsupported_statement: "unsupported_qualification", unsupported_qualification: "unsupported_qualification",
+};
+const CLASS_ORDER: Record<RecommendationClass, number> = { unsupported_qualification: 0, missing_evidence: 1, prioritization: 2, writing: 3, formatting: 4, needs_clarification: 5, skill_gap: 6 };
+const REMOVAL_OR_REWORD = new Set(["remove_bullet", "replace_bullet", "merge_bullets", "update_skills", "replace_summary", "remove_entry"]);
+
+/** Cited evidence ids → where they are: on the page, only in the record, or nothing cited. */
+export function evidenceStatusOf(ids: readonly string[], content: ResumeContent): EvidenceStatus {
+  if (!ids.length) return "none";
+  const onPage = new Set(content.entries.flatMap((e) => [...e.bullets.flatMap((b) => b.sourceIds), ...(e.experienceId ? [`exp:${e.experienceId}`] : [])]));
+  return ids.some((id) => !onPage.has(id)) ? "in_record_not_on_page" : "on_page";
+}
+
+/**
+ * S6 classification (T2): class from the issue type, corrected by the evidence status; gaps never carry edits; an
+ * unsupported claim may only be removed or reworded; "missing evidence" requires record evidence the page does not show.
+ */
+export function classifyRecommendation(r: Recommendation, content: ResumeContent, citedIds: readonly string[] = []): Recommendation {
+  const ids = [...new Set([...r.evidence.map((e) => e.id), ...citedIds])];
+  const evidenceStatus = evidenceStatusOf(ids, content);
+  let cls: RecommendationClass = CLASS_OF[r.issueType as IssueTypeV3] ?? "writing";
+  if (cls === "missing_evidence" && evidenceStatus !== "in_record_not_on_page") cls = evidenceStatus === "on_page" ? "writing" : "needs_clarification";
+  // A recommendation with no edit that asks the owner something (confirmations, or an action that is a question or a
+  // request to confirm) is a clarification, never a writing fix (Stage 1: "Clarify the IVR integration" was "writing").
+  if (cls !== "skill_gap" && !r.operations.length && (r.confirmations.length || (r.engines.includes("hiring") && (r.issueType === "missing_context" || CLARIFY_RE.test(`${r.title} ${r.action ?? ""}`))))) cls = "needs_clarification";
+  // A rewrite whose new text cites a record unit the page does not show yet brings omitted evidence onto the page.
+  if (cls === "writing" && evidenceStatus === "in_record_not_on_page" && r.operations.some((o) => "sourceIds" in o && o.sourceIds.some((id) => evidenceStatusOf([id], content) === "in_record_not_on_page"))) cls = "missing_evidence";
+  // Only removals (e.g. the space-freeing half of a split bundle): a selection decision, never omitted evidence or writing.
+  if ((cls === "missing_evidence" || cls === "writing") && r.operations.length && r.operations.every((o) => o.op === "remove_bullet" || o.op === "remove_entry")) cls = "prioritization";
+  let operations = r.operations;
+  if (cls === "skill_gap") operations = [];
+  if (cls === "unsupported_qualification") operations = operations.filter((o) => REMOVAL_OR_REWORD.has(o.op));
+  const stripped = operations.length !== r.operations.length;
+  return {
+    ...r, operations, class: cls, evidenceStatus,
+    ...(stripped ? { preview: r.preview.slice(0, operations.length), autoApplicable: cls === "skill_gap" ? false : r.autoApplicable && operations.length > 0, spaceImpactLines: operations.length ? r.spaceImpactLines : null } : {}),
+    ...(cls === "skill_gap" ? { autoApplicable: false, preview: [], spaceImpactLines: null } : {}),
+  };
+}
+
+const CLARIFY_RE = /\?|\b(?:confirm|clarify|verify|check|identify|ask (?:yourself|the owner)|if you (?:have|did|were|can)|only if (?:true|accurate))\b/i;
+
+/** Target of one operation: the entry, skills, summary or section order it changes (bundles are split on this). */
+export function opTarget(o: ResumeOp, content: ResumeContent): string {
+  const entryOfBullet = (id: string) => content.entries.find((e) => e.bullets.some((b) => b.id === id))?.experienceId ?? `bullet:${id}`;
+  switch (o.op) {
+    case "replace_bullet": case "remove_bullet": return `entry:${entryOfBullet(o.bulletId)}`;
+    case "merge_bullets": return `entry:${entryOfBullet(o.bulletIds[0] ?? "")}`;
+    case "add_bullet": case "reorder_bullets": case "remove_entry": return `entry:${o.experienceId}`;
+    case "include_entry": return `entry:${(o.entry as { experienceId?: string | null }).experienceId ?? "new"}`;
+    case "reorder_entries": return `order:${o.section}`;
+    case "reorder_sections": return "sections";
+    case "update_skills": return "skills";
+    case "replace_summary": return "summary";
+  }
+}
+
+const STOP = new Set(["the", "and", "for", "with", "from", "into", "your", "this", "that", "experience", "knowledge", "ability", "skills", "skill", "using", "years", "year", "strong", "proven", "record", "evidence", "supporting", "demonstrated", "not", "missing", "no"]);
+const stem = (w: string) => w.replace(/(?:ing|ment|ed|es|s)$/, "");
+const stems = (t: string) => new Set(t.toLowerCase().split(/[^a-z0-9+#]+/).filter((w) => w.length > 2 && !STOP.has(w)).map(stem));
+/** Two gap statements describe the same requirement: ≥2 shared stems, or at least half of the shorter one's. */
+export function sameGap(a: string, b: string): boolean {
+  const x = stems(a), y = stems(b);
+  if (!x.size || !y.size) return false;
+  const shared = [...x].filter((w) => y.has(w)).length;
+  return shared >= 2 || shared / Math.min(x.size, y.size) >= 0.5;
+}
+
+/** S6 order: unsupported claim > omitted evidence > selection > writing > formatting > clarification; then priority. Gaps apart. */
+export function orderRecommendations(recs: Recommendation[]): Recommendation[] {
+  const pr = { high: 0, medium: 1, low: 2 };
+  return [...recs].sort((a, b) => CLASS_ORDER[a.class ?? "writing"] - CLASS_ORDER[b.class ?? "writing"] || pr[a.priority] - pr[b.priority]);
+}
 
 const SUPERFICIAL = /^(?:add|include|use) (?:more )?(?:metrics|numbers|keywords)\b|^improve (?:your |the )?(?:writing|experience|résumé|resume|wording)\b|^make (?:it|your (?:résumé|resume)) (?:stronger|better)\b|^(?:be more specific|quantify (?:your )?achievements)\.?$/i;
 
@@ -269,7 +397,8 @@ export function toOperation(m: ModelOp, ctx: { content: ResumeContent; locators:
 const recId = (documentId: string, title: string, ops: readonly unknown[]) => `rec-${createHash("sha256").update(`${documentId}|${title}|${JSON.stringify(ops)}`).digest("hex").slice(0, 14)}`;
 
 export interface UnifyInput {
-  review: ReviewOutput | null;
+  /** v2 review output, or v3 (S6: locators, problem/why, evidence aliases; classified and gaps split out). */
+  review: ReviewOutput | ReviewOutputV3 | null;
   ats: AtsCompatibilityReport;
   layout: LayoutMetrics;
   content: ResumeContent;
@@ -297,7 +426,22 @@ export function unifyRecommendations(input: UnifyInput): UnifiedRecommendations 
       catch (e) { dropped.push(`"${r.title}": could not be applied (${e instanceof Error ? e.message.slice(0, 120) : "error"})`); return null; }
       if (!applied.ok) { dropped.push(`"${r.title}": ${applied.errors.join("; ")}`); return null; }
       spaceImpactLines = Math.round((estimateHeight(applied.content, input.layout.format) - baseHeight) / LINE_PX);
-      guardIssues = blocking(guardResume(applied.content, evidence)).filter((i) => !baseIssues.has(i.id)).map((i) => `${i.location}: ${i.message}`);
+      let added = blocking(guardResume(applied.content, evidence)).filter((i) => !baseIssues.has(i.id));
+      // A Skills update whose only blocked parts are individual unsupported items: keep the supported additions, drop
+      // those items, and re-run the guard on the result (the guard is never bypassed; anything else stays blocked).
+      const skillItem = (i: (typeof added)[number]) => (i.kind === "unsupported_item" || i.kind === "unsupported_skill") && i.location.startsWith("Skills");
+      if (added.length && added.every(skillItem) && r.operations.some((o) => o.op === "update_skills")) {
+        const drop = new Set(added.map((i) => i.text.toLowerCase()));
+        const ops = r.operations.map((o) => (o.op === "update_skills" ? { ...o, skills: o.skills.map((g) => ({ ...g, items: g.items.filter((x) => !drop.has(x.toLowerCase())) })).filter((g) => g.items.length) } : o));
+        const again = applyOperations(content, ops, { idFactory: (() => { let n = 0; return () => `preview-${n++}`; })() });
+        const left = again.ok ? blocking(guardResume(again.content, evidence)).filter((i) => !baseIssues.has(i.id)) : added;
+        if (again.ok && !left.length) {
+          r = { ...r, operations: ops, tradeoffs: [r.tradeoffs, `Left out, not in your records: ${added.map((i) => `"${i.text}"`).join(", ")}.`].filter(Boolean).join(" ") };
+          spaceImpactLines = Math.round((estimateHeight(again.content, input.layout.format) - baseHeight) / LINE_PX);
+        }
+        added = left;
+      }
+      guardIssues = added.map((i) => `${i.location}: ${i.message}`);
       autoApplicable = guardIssues.length === 0 && r.confirmations.length === 0;
     }
     return {
@@ -308,22 +452,53 @@ export function unifyRecommendations(input: UnifyInput): UnifiedRecommendations 
   };
 
   // 1. The reviewer's consolidated recommendations.
-  for (const m of input.review?.recommendations ?? []) {
-    if (!m.operations.length && (!m.action || SUPERFICIAL.test(m.action.trim()) || m.action.trim().length < 25)) { dropped.push(`"${m.title}": no concrete operation or action`); continue; }
-    if (SUPERFICIAL.test(m.title.trim())) { dropped.push(`"${m.title}": superficial`); continue; }
+  const v3 = !!input.review && "verdict" in input.review;
+  const modelIndexToId = new Map<number, string[]>();
+  const reviewerGaps: SkillGap[] = [];
+  (input.review?.recommendations ?? []).forEach((m: ReviewOutput["recommendations"][number] | ReviewOutputV3["recommendations"][number], index: number) => {
+    const isV3 = "problem" in m;
+    const explanation = isV3 ? `${m.problem.trim()} ${m.why.trim()}`.trim() : m.explanation;
+    // v3 skill gaps are records, never edits: kept for career intelligence, listed apart from the recommendations.
+    if (isV3 && m.issueType === "skill_gap") { reviewerGaps.push({ requirementId: null, text: m.title, kind: "skill", importance: m.priority === "high" ? "required" : "preferred", jobHash: input.jobHash, status: /eligib|citizen|clearance|authori[sz]/i.test(`${m.title} ${m.problem}`) ? "unresolved" : "no_record_evidence", source: "reviewer" }); return; }
+    if (!m.operations.length && (!m.action || SUPERFICIAL.test(m.action.trim()) || m.action.trim().length < 25)) { dropped.push(`"${m.title}": no concrete operation or action`); return; }
+    if (SUPERFICIAL.test(m.title.trim())) { dropped.push(`"${m.title}": superficial`); return; }
     const ops: ResumeOp[] = [];
     const errs: string[] = [];
     for (const o of m.operations) { const c = toOperation(o, { content, locators: input.locators, aliases: input.aliases, evidence }); if (typeof c === "string") errs.push(c); else ops.push(c); }
-    if (errs.length && !ops.length && !m.action) { dropped.push(`"${m.title}": ${errs.join("; ")}`); continue; }
+    if (errs.length && !ops.length && !m.action) { dropped.push(`"${m.title}": ${errs.join("; ")}`); return; }
     if (errs.length) dropped.push(`"${m.title}": ${errs.length} operation(s) dropped (${errs.join("; ")})`);
     const atsIds = m.improves.filter((x) => x.startsWith("ats-"));
-    const evIds = [...new Set(ops.flatMap((o) => ("sourceIds" in o ? o.sourceIds : o.op === "include_entry" ? o.bullets.flatMap((b) => b.sourceIds) : [])))];
-    const r = finish({
-      engines: atsIds.length ? ["hiring", "ats"] : ["hiring"], title: m.title, issueType: m.issueType, priority: m.priority, explanation: m.explanation,
-      operations: ops, action: m.action, evidence: evIds.map((id) => ({ id, text: evidenceText(evidence, id) })), improves: m.improves, tradeoffs: m.tradeoffs, confirmations: m.confirmations,
+    const cited = isV3 ? m.evidence.map((a) => aliasToId(a, input.aliases)).filter((x): x is string => !!x) : [];
+    const sourcesOf = (xs: readonly ResumeOp[]) => xs.flatMap((o) => ("sourceIds" in o ? o.sourceIds : o.op === "include_entry" ? o.bullets.flatMap((b) => b.sourceIds) : []));
+    // v3: one recommendation = one change in one place. A bundle touching several targets is split so each part is
+    // selectable alone; the parts name each other in their trade-off (Stage 1: combined bundled unrelated edits).
+    const groups = new Map<string, ResumeOp[]>();
+    for (const o of ops) { const k = isV3 ? opTarget(o, content) : "all"; groups.set(k, [...(groups.get(k) ?? []), o]); }
+    const parts = groups.size > 1 ? [...groups.values()] : [ops];
+    const titles = parts.map((p) => (parts.length > 1 ? `${m.title} — ${sectionLabel(p, content)}` : m.title));
+    const ids: string[] = [];
+    parts.forEach((part, pi) => {
+      const own = sourcesOf(part);
+      const evIds = [...new Set(parts.length > 1 ? (own.length ? own : cited) : [...own, ...cited])];
+      const others = titles.filter((_, j) => j !== pi);
+      const r = finish({
+        engines: atsIds.length ? ["hiring", "ats"] : ["hiring"], title: titles[pi], issueType: m.issueType, priority: m.priority, explanation,
+        operations: part, action: m.action, evidence: evIds.map((id) => ({ id, text: evidenceText(evidence, id) })), improves: m.improves,
+        tradeoffs: others.length ? [m.tradeoffs, `Related change${others.length > 1 ? "s" : ""}: ${others.map((t) => `“${t}”`).join(", ")}.`].filter(Boolean).join(" ") : m.tradeoffs,
+        confirmations: m.confirmations,
+      });
+      if (!r) return;
+      if (isV3) {
+        const where = m.locators.map((l) => l.trim().toUpperCase()).filter(Boolean);
+        r.locations = where.map((l) => { const t = input.locators.toTarget.get(l); if (!t) return l === "SUMMARY" ? "Summary" : l === "SKILLS" ? "Technical skills" : l === "SECTIONS" ? "Section order" : l; const e = content.entries.find((x) => x.experienceId === t.experienceId); return t.kind === "bullet" ? `${e?.title ?? "Entry"}, bullet ${(e?.bullets.findIndex((b) => b.id === t.bulletId) ?? -1) + 1}` : e?.title ?? "Entry"; });
+        if (parts.length > 1) { const label = sectionLabel(part, content); const mine = r.locations.filter((x) => x.startsWith(label) || label.startsWith(x)); if (mine.length) r.locations = mine; }
+        r.problem = m.problem; r.why = m.why;
+      }
+      recs.push(r);
+      ids.push(r.id);
     });
-    if (r) recs.push(r);
-  }
+    if (ids.length) modelIndexToId.set(index, ids);
+  });
 
   // 2. Deterministic: verified skills the posting asks for that the résumé omits (only if the reviewer did not already cover them).
   const skillNames = input.ats.missingSupported.filter((q) => q.kind === "skill").flatMap((q) => evidence.skills.filter((s) => q.text.toLowerCase().includes(s.name.toLowerCase())).map((s) => s.name));
@@ -408,6 +583,24 @@ export function unifyRecommendations(input: UnifyInput): UnifiedRecommendations 
   const unique = recs.filter((r) => { const k = r.operations.length ? JSON.stringify(r.operations) : r.title.toLowerCase(); if (seen.has(k)) { dropped.push(`"${r.title}": duplicate`); return false; } seen.add(k); return true; });
   const conflicts = findConflicts(unique, content);
   for (const r of unique) r.conflictsWith = conflicts.get(r.id) ?? [];
+  // Replacement pairs: an addition whose trade-off names the removal that frees its space depends on it (apply together).
+  const norm = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  for (const a of unique) if ((a.spaceImpactLines ?? 0) > 0 && a.tradeoffs) {
+    a.dependsOn = unique.filter((b) => b !== a && (b.spaceImpactLines ?? 0) < 0 && !a.conflictsWith.includes(b.id) && norm(a.tradeoffs!).includes(norm(b.title))).map((b) => b.id);
+  }
+  if (v3) {
+    const classified = unique.map((r) => classifyRecommendation(r, content));
+    // Requirement-level gaps from the ATS assessment (no record evidence, or unknowable eligibility), then the reviewer's, deduplicated.
+    const norm = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+    const gaps: SkillGap[] = [
+      ...input.ats.genuineGaps.filter((q) => q.importance !== "context").map((q): SkillGap => ({ requirementId: q.id, text: q.text, kind: q.kind, importance: q.importance === "required" ? "required" : "preferred", jobHash: input.jobHash, status: "no_record_evidence", source: "ats" })),
+      ...input.ats.eligibility.filter((q) => q.status !== "satisfied").map((q): SkillGap => ({ requirementId: q.id, text: q.text, kind: q.kind, importance: q.importance === "required" ? "required" : "preferred", jobHash: input.jobHash, status: "unresolved", source: "ats" })),
+    ];
+    // Cross-review dedup: a reviewer gap describing a requirement the ATS already lists is the same gap.
+    for (const g of reviewerGaps) if (!gaps.some((x) => norm(x.text).includes(norm(g.text)) || norm(g.text).includes(norm(x.text)) || sameGap(x.text, g.text))) gaps.push(g);
+    const blocking = ((input.review as ReviewOutputV3).verdict?.blocking ?? []).flatMap((i) => modelIndexToId.get(i) ?? []);
+    return { recommendations: orderRecommendations(classified.filter((r) => r.class !== "skill_gap")), dropped, gaps, blockingIds: blocking } as UnifiedRecommendations & { blockingIds: string[] };
+  }
   const order = { high: 0, medium: 1, low: 2 };
   unique.sort((a, b) => order[a.priority] - order[b.priority]);
   return { recommendations: unique, dropped };

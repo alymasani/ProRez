@@ -218,6 +218,282 @@ export const LETTER_RUBRIC = {
   } satisfies Record<LetterCategory, readonly string[]>,
 } as const;
 
+// ---------------------------------------------------------------------------
+// M17 Studio generate + critique (STUDIO_GENERATE_AND_CRITIQUE_PLAN.md S1–S8). Every new engine is behind a flag whose
+// default keeps today's behaviour; activation is a separate owner approval.
+// ---------------------------------------------------------------------------
+
+/** Studio generator: `m14` (default: ATS interpretation first, then M14B / the composer flag), or direct generation. */
+export const GENERATORS = ["m14", "direct-v1", "direct-v2.1"] as const;
+export type Generator = typeof GENERATORS[number];
+export function generatorFromEnv(env: Readonly<Record<string, string | undefined>> = typeof process === "undefined" ? {} : process.env): Generator {
+  const v = env.PROREZ_INTEL_GENERATOR?.trim();
+  return (GENERATORS as readonly string[]).includes(v ?? "") ? (v as Generator) : "m14";
+}
+export const isDirectGenerator = (g: Generator) => g !== "m14";
+
+/** Review engine: `v2` (default: hiring-review-v2 + ats-context-v1 + overall-v1) or `v3` (hiring-review-v3 + ats-context-v2 + overall-v2). */
+export type ReviewEngine = "v2" | "v3";
+export function reviewEngineFromEnv(env: Readonly<Record<string, string | undefined>> = typeof process === "undefined" ? {} : process.env): ReviewEngine {
+  return env.PROREZ_INTEL_REVIEW_ENGINE?.trim() === "v3" ? "v3" : "v2";
+}
+/** Critique path: `separate` (default: ATS context call when not cached, then the HM review) or `combined` (one call; needs engine v3). */
+export type CritiqueMode = "separate" | "combined";
+export function critiqueModeFromEnv(env: Readonly<Record<string, string | undefined>> = typeof process === "undefined" ? {} : process.env): CritiqueMode {
+  return env.PROREZ_INTEL_CRITIQUE?.trim() === "combined" && reviewEngineFromEnv(env) === "v3" ? "combined" : "separate";
+}
+
+/**
+ * 2026-12-09 Stage 1 corrections: v2.1 interpretation (requirement categories; behaviours and responsibilities never
+ * blockers), an HM prompt without ATS statuses (v3.1), and the combined prompt that embeds both (v1.1). Bumping these ids
+ * invalidates every cached interpretation and review made with the earlier prompts. Rubric weights are unchanged.
+ */
+export const PROMPT_VERSIONS_V3 = {
+  hiringReview: "hiring-review-v3.1",
+  atsContext: "ats-context-v2.1",
+  critique: "resume-critique-v1.1",
+} as const;
+
+/**
+ * Contextual ATS v2 (D2): the same categories and weights as v1, regrouped. Qualification match (mandatory, skills,
+ * preferred, terminology; renormalised within the group) is shown apart from file compatibility (parsing, structure),
+ * which never stands in for suitability. Responsibilities the hire must perform are requirements.
+ */
+export const ATS_CONTEXT_RUBRIC_V2 = {
+  ...ATS_CONTEXT_RUBRIC,
+  id: "ats-context-v2.1",
+  version: 2,
+  groups: {
+    qualification: ["mandatory", "skills", "preferred"] as const,
+    file: ["parsing", "structure"] as const,
+  },
+  /** Credit when a requirement's parts are shown only by different units (never by one): partial at most. */
+  separateContextsCredit: 0.4,
+} as const;
+
+/**
+ * Qualification scoring (qualification-v2.1, 2026-12-10, after cross-role acceptance). Applies to an ats-context-v2.x
+ * interpretation; the interpretation (prompt + its rubric id) is unchanged, so cached interpretations stay valid while
+ * reviews scored by older rules do not.
+ *
+ *   unit   = one distinct capability: a facet of a requirement, an alternative group, or a whole atomic requirement.
+ *            Duplicates count once, in their most important group: units with the same terms (identical term sets), or
+ *            term-less units whose wording is contained, as a phrase, in the other's ("distributed systems" in "building
+ *            blocks of distributed systems"; never "document design" vs "design documents").
+ *   credit = the best evidence the SUBMITTED page shows for the unit, shared by its duplicates (never a sum):
+ *            direct 1 · contextual 0.75 · transferable 0.4 (never "demonstrated") · named on the page without described work 0.35 · none 0.
+ *   weight = by the unit's group: mandatory 3 (qualifications + core duties) · skills 2 (preferred technologies) ·
+ *            preferred 1 (other preferred qualifications + professional behaviours). A group's influence is the weight of
+ *            the units it actually has: one obscure preferred tool can never carry a fixed share of the headline.
+ *   score  = 100 × Σ weight × credit / Σ weight. Keyword discoverability, file compatibility and employer background are
+ *            never inputs. Unknown units count 0 and are reported as unknownShare (weight on units with no evidence anywhere).
+ *   context constraints ("at scale") are met only by a page bullet that cites the same accomplishment (or a record unit of
+ *            the same structured contribution) as the capability's evidence and itself shows the constraint.
+ */
+/**
+ * A qualification rubric: every number the deterministic scorer uses. Historical rubrics stay defined so saved
+ * interpretations can be rescored exactly (replay) and old scores are never silently reinterpreted.
+ */
+export interface QualRubric {
+  id: string;
+  /** Importance weight of a distinct capability by group; `behaviour` = professional behaviours (preferred group). */
+  weights: { mandatory: number; skills: number; preferred: number; behaviour: number };
+  /** Satisfaction credit by best evidence level on the document (see the rubric comments). */
+  credit: { direct: number; contextual: number; transferable: number; mention_only: number; term: number };
+  /** Credit of a requirement-level context ("at scale") shown by linked work. */
+  constraintCredit: number;
+  /** Credit of a degree program shown on the page whose completion is not established (in progress or undated). */
+  degreeInProgressCredit: number;
+  /** A completed degree (end date passed) counts as demonstrated. */
+  degreeCompletedCredit: number;
+  /** Named-on-the-page credit only when the owner's record names the term too (a keyword the record does not support earns 0). */
+  termNeedsRecord: boolean;
+  /** A context ("at scale") counts only when the cited RECORD unit itself states it, not just the page wording. */
+  constraintNeedsRecord: boolean;
+  /**
+   * Evidence routing (v3): an experience reference's text includes its dates and location (an enrolment quote such as
+   * "Expected Jan. 2028" is in the record), and a validated match is routed to a requirement's term unit when the
+   * evidence names that term's words in any inflection ("Designed … data-processing pipeline" → "design", "data
+   * pipelines"), not only the exact posting spelling. Contextual matches by definition do not use the exact term.
+   */
+  routing: 2 | 3;
+}
+
+export const QUALIFICATION_RUBRIC_V2_1: QualRubric = {
+  id: "qualification-v2.1",
+  weights: { mandatory: 3, skills: 2, preferred: 1, behaviour: 1 },
+  credit: { direct: 1, contextual: 0.75, transferable: 0.4, mention_only: 0.35, term: 0.35 },
+  constraintCredit: 0.75, degreeInProgressCredit: 0.75, degreeCompletedCredit: 0.75, termNeedsRecord: false, constraintNeedsRecord: false, routing: 2,
+};
+
+/**
+ * qualification-v3 (M17 closure; docs/m17/QUALIFICATION_V3_RESULTS.md). Changes from v2.1, each tied to an audited defect:
+ * - contextual = direct (1.0): the validator marks a match "contextual" when the posting's exact wording is absent from the
+ *   evidence, so 0.75 was a terminology penalty, not an evidence-quality one. Context ("at scale", "production") is
+ *   scored separately by constraint units.
+ * - transferable 0.5 (was 0.4): related work is half-credit, never equivalent; bounded so it cannot reach "demonstrated".
+ * - named-only 0.25 (was 0.35), and only when the owner's record also names it: unsupported keywords earn nothing.
+ * - a constraint counts only when the cited record unit itself states it (page wording alone cannot add "at scale").
+ * - a completed degree counts in full; one in progress (or undated) keeps 0.75.
+ * - routing 3: experience dates and location are evidence text; matches route to term units by stemmed words.
+ * Weights are unchanged (3/2/1, behaviours 1): sensitivity analysis showed rankings stable under flat weights.
+ * Calibration status: provisional. Validated behaviour (invariants, degradation), not hiring outcomes.
+ */
+export const QUALIFICATION_RUBRIC_V3: QualRubric = {
+  id: "qualification-v3",
+  weights: { mandatory: 3, skills: 2, preferred: 1, behaviour: 1 },
+  credit: { direct: 1, contextual: 1, transferable: 0.5, mention_only: 0.25, term: 0.25 },
+  constraintCredit: 1, degreeInProgressCredit: 0.75, degreeCompletedCredit: 1, termNeedsRecord: true, constraintNeedsRecord: true, routing: 3,
+};
+
+export const QUALIFICATION_RUBRICS: Record<string, QualRubric> = { [QUALIFICATION_RUBRIC_V2_1.id]: QUALIFICATION_RUBRIC_V2_1, [QUALIFICATION_RUBRIC_V3.id]: QUALIFICATION_RUBRIC_V3 };
+
+/** The rubric new assessments use. Deterministic: changing it never invalidates a hiring-manager review (see cache.ts). */
+export const QUALIFICATION_RUBRIC: QualRubric = QUALIFICATION_RUBRIC_V3;
+/** Calibration status shown with every qualification and overall percentage. */
+export const QUALIFICATION_CALIBRATION = "provisional" as const;
+
+export const HIRING_CATEGORIES_V3 = [
+  "direct_relevance", "transferable_significance", "engineering_depth", "accomplishment_strength", "differentiation", "credibility",
+  "writing_quality", "persuasiveness", "ownership_judgment", "content_prioritization", "information_density", "visual_presentation",
+] as const;
+export type HiringCategoryV3 = typeof HIRING_CATEGORIES_V3[number];
+/**
+ * hiring-review-v3 (D3). Weights total 100, set by judgment (not tuned on any benchmark document). Related qualities are
+ * assigned to ONE category each so nothing is counted twice: selection, experience allocation, project choice, skills
+ * coherence and the opportunity cost of weak content are all "content prioritization"; technical communication is
+ * "engineering depth"; attribution is "credibility" (scope) and "ownership" (what the candidate personally did).
+ */
+export const HIRING_RUBRIC_V3 = {
+  id: "hiring-review-v3",
+  version: 3,
+  weights: {
+    direct_relevance: 15, transferable_significance: 8, engineering_depth: 13, accomplishment_strength: 13, differentiation: 7, credibility: 10,
+    writing_quality: 9, persuasiveness: 8, ownership_judgment: 7, content_prioritization: 5, information_density: 3, visual_presentation: 2,
+  } satisfies Record<HiringCategoryV3, number>,
+  labels: {
+    direct_relevance: "Direct relevance", transferable_significance: "Transferable engineering significance", engineering_depth: "Engineering substance and technical communication",
+    accomplishment_strength: "Accomplishment strength", differentiation: "Candidate differentiation", credibility: "Credibility and attribution",
+    writing_quality: "Writing quality", persuasiveness: "Overall persuasiveness", ownership_judgment: "Ownership and judgment",
+    content_prioritization: "Selection and allocation", information_density: "Information density", visual_presentation: "Visual presentation",
+  } satisfies Record<HiringCategoryV3, string>,
+  anchors: {
+    direct_relevance: [
+      "Nothing on the page shows the kind of work this role does.",
+      "Some relevant work appears, but the role's core work is buried or missing.",
+      "The role's core work is shown by at least some prominent content.",
+      "The most prominent content shows the role's mandatory work and responsibilities directly.",
+      "Every section shows directly relevant work at the right level, without stretching the evidence.",
+    ],
+    transferable_significance: [
+      "Work from other domains is present but its relevance to this role is never made clear, or it is presented as if it were direct experience.",
+      "Transferable work appears, but the capability it shows (scale, reliability, performance, integration, testing…) is left for the reader to infer.",
+      "Some transferable work states the capability it demonstrates; it never substitutes for a required qualification.",
+      "Transferable work is written so the capability this role needs is clear and credible, and its domain difference is honest.",
+      "Transferable work is chosen and framed so it materially strengthens the case for this role while staying exactly within the evidence.",
+    ],
+    engineering_depth: [
+      "Technologies are only named; no bullet explains what was engineered or how.",
+      "Bullets describe tasks (\"worked on firmware\") rather than engineering: no mechanism, design choice or constraint.",
+      "Most bullets say what was built and with which tools; design decisions, constraints or validation are rarely visible.",
+      "The strongest work explains mechanism, constraints, trade-offs or validation clearly enough for an engineer to judge it.",
+      "Consistently precise technical communication: what was built, why, how and how it was verified, credible to a senior engineer.",
+    ],
+    accomplishment_strength: [
+      "No outcomes: bullets list duties.",
+      "Outcomes are vague (\"improved performance\") or missing on most bullets.",
+      "Several bullets state concrete functional outcomes or verified numbers.",
+      "Most important bullets end in a concrete, verifiable outcome (measured or functional) with its context and scale.",
+      "Outcomes are concrete, scaled honestly (simulation vs. deployed is clear) and show difficult problems solved.",
+    ],
+    differentiation: [
+      "Indistinguishable from a generic résumé for the role.",
+      "Little that would make a reviewer remember this candidate.",
+      "One or two distinctive accomplishments are visible.",
+      "Distinctive accomplishments are prominent and specific.",
+      "A clear, memorable professional story that sets the candidate apart among peers at this level.",
+    ],
+    credibility: [
+      "Claims look inflated, contradictory or implausible, or team work reads as individual work.",
+      "Several claims overstate ownership, scope, leadership or production status.",
+      "Mostly credible; a few claims are ambiguous about scope, status or who did the work.",
+      "Claims are specific, consistent and accurately attributed (team vs. individual, prototype vs. production is clear).",
+      "Every claim is specific, verifiable, accurately attributed and modestly stated; nothing reads as padding.",
+    ],
+    writing_quality: [
+      "Errors, first person, or unreadable bullets.",
+      "Generic filler, repeated verbs, empty adjectives or awkward phrasing are common.",
+      "Clear and professional with occasional filler, repetition or vague phrasing.",
+      "Specific, varied and professional throughout; bullets read cleanly in one or two lines.",
+      "Reads like a skilled technical editor wrote it in the candidate's own credible voice.",
+    ],
+    persuasiveness: [
+      "Read in 30 seconds, the page makes no case for this role.",
+      "A reader has to work to see why this candidate fits; strong material does not add up to an argument.",
+      "The page makes a reasonable case, but it reads as a list of individually relevant items rather than one argument.",
+      "Read in 30 seconds, the page makes a convincing, coherent case that the candidate can do this job.",
+      "The whole page builds one compelling, evidence-led case; a hiring manager would want to interview.",
+    ],
+    ownership_judgment: [
+      "The candidate's own contribution is unclear: bullets read as team activities or duties.",
+      "Some bullets state what the candidate did, but personal contribution and decisions are mostly ambiguous.",
+      "Most bullets make the candidate's own contribution clear; engineering decisions are rarely visible.",
+      "Ownership is clear and accurately scoped; several bullets show why an approach was chosen, a trade-off, debugging or validation judgment.",
+      "Consistently clear, accurately scoped ownership with visible engineering judgment appropriate to the level.",
+    ],
+    content_prioritization: [
+      "Weak or irrelevant content dominates; the strongest relevant work is missing, buried, or a strong professional role is omitted.",
+      "Strong work exists but sits below weaker material; space allocation, project choice or the skills list works against the role.",
+      "Reasonable selection and order; some weaker content (a thin project, a repetitive bullet, an incoherent skills line) takes space stronger evidence needs.",
+      "The strongest relevant evidence leads; experience, projects and skills are allocated in proportion to what they prove for this role.",
+      "Every line earns its space: selection, allocation across roles and projects, and the skills list make the strongest case, with no opportunity cost.",
+    ],
+    information_density: [
+      "Mostly padding, or a sparse page that leaves out substantial relevant work the evidence supports.",
+      "Noticeable waste: long low-value lines or repetition, or clearly unused space while relevant verified evidence is left out.",
+      "Reasonable density; some lines could be tightened, or some space and relevant evidence go unused.",
+      "Dense with substance: each line carries specific information and the available space is used for relevant work.",
+      "Every line carries relevant, specific information; space is fully and deliberately used without padding.",
+    ],
+    visual_presentation: [
+      "Layout problems (overflowing pages, broken structure) would hurt a human reader.",
+      "Dense or uneven layout; hard to skim.",
+      "Standard, skimmable layout with minor density or balance issues.",
+      "Clean, balanced, skimmable layout within the page target.",
+      "Exemplary layout: balanced density, clear hierarchy, fits the target exactly.",
+    ],
+  } satisfies Record<HiringCategoryV3, readonly string[]>,
+} as const;
+
+/** overall-v2 (D1): 0.4 · qualification match + 0.6 · HM v3. File compatibility is never an input. */
+export const OVERALL_WEIGHTS_V2 = { id: "overall-v2", version: 2, ats: 0.4, hiring: 0.6 } as const;
+
+/** What one engine scores with: everything a cache key, a contract or a comparison needs. */
+export interface EngineSpec {
+  engine: ReviewEngine;
+  hiring: { id: string; version: number; weights: Record<string, number>; labels: Record<string, string>; anchors: Record<string, readonly string[]> };
+  categories: readonly string[];
+  hiringPrompt: string;
+  atsContextPrompt: string;
+  atsContextRubric: string;
+  overall: { id: string; version: number; ats: number; hiring: number };
+}
+export function engineSpec(engine: ReviewEngine = reviewEngineFromEnv()): EngineSpec {
+  return engine === "v3"
+    ? { engine, hiring: HIRING_RUBRIC_V3, categories: HIRING_CATEGORIES_V3, hiringPrompt: PROMPT_VERSIONS_V3.hiringReview, atsContextPrompt: PROMPT_VERSIONS_V3.atsContext, atsContextRubric: ATS_CONTEXT_RUBRIC_V2.id, overall: OVERALL_WEIGHTS_V2 }
+    : { engine, hiring: HIRING_RUBRIC, categories: HIRING_CATEGORIES, hiringPrompt: PROMPT_VERSIONS.hiringReview, atsContextPrompt: PROMPT_VERSIONS.atsContext, atsContextRubric: ATS_CONTEXT_RUBRIC.id, overall: OVERALL_WEIGHTS };
+}
+
+/**
+ * S3: per-task provider ceilings (reuse the benchmark RunLedger rules: refuse before sending, never retry beyond them).
+ * Generation: one call + at most one repair or corrective pass. Critique: ATS context + HM (separate) or one combined call.
+ * Input caps sit well above the measured 63-unit record (generation 20.9–22.3k, ATS 18.8–19.7k, HM 19.9k).
+ */
+export const TASK_CEILINGS = {
+  generation: { calls: 2, inputTokens: 70_000, outputTokens: 30_000 },
+  critique: { calls: 2, inputTokens: 70_000, outputTokens: 30_000 },
+} as const;
+
 /** Anchored level (1-5) → category score (0-100). */
 export const levelScore = (level: number) => Math.max(0, Math.min(100, Math.round(level * 20)));
 

@@ -23,6 +23,7 @@ import { Hidden } from "./bits";
 import { useStudioLiveSync } from "./studio-live-sync";
 import { ReviewFormatInput, useFormatStatus } from "./template-context";
 import { appliedMessage, VersionComparisonView } from "./version-comparison";
+import { V3RecBadges, V3RecDetail, V3ScoreLines, V3Verdict } from "./intelligence-v3";
 
 export const tone = (score: number | null) =>
   score === null ? "text-muted-foreground stroke-muted-foreground/40" : score >= 80 ? "text-emerald-700 dark:text-emerald-400 stroke-emerald-500" : score >= 60 ? "text-amber-700 dark:text-amber-400 stroke-amber-500" : "text-rose-700 dark:text-rose-400 stroke-rose-500";
@@ -77,6 +78,27 @@ export function ModeSelect({ value, onChange, labels }: { value: QualityMode; on
   );
 }
 
+const SUBMISSION_VARIANT = { ready: "success", ready_after_fixes: "warning", not_ready: "danger", blocked: "danger", stale: "warning", assessing: "outline", not_assessed: "outline", checks_only: "outline" } as const;
+
+/** Headline plus the independent states it was built from (approval, export, technical checks, assessment, reviewer). */
+export function SubmissionSummary({ s }: { s: NonNullable<ResumeIntelView["readiness"]["submission"]> }) {
+  return (
+    <div className="space-y-1" data-testid="submission-state" data-status={s.status}>
+      <p><Badge variant={SUBMISSION_VARIANT[s.status]}>{s.label}</Badge> <span className="text-muted-foreground">{s.detail}</span></p>
+      <p className="flex flex-wrap gap-x-3 gap-y-0.5 text-[10.5px] text-muted-foreground" data-testid="submission-facts">
+        <span>Approved: {s.approved ? "yes" : "no"}</span>
+        <span>Exported: {s.exported ? "yes" : "no"}</span>
+        <span>Technical checks: {s.technical}</span>
+        <span>Assessment: {s.assessment}</span>
+        <span>Reviewer: {s.reviewer ? s.reviewer.replace(/_/g, " ") : "none"}</span>
+        <span>Hard blockers: {s.hardBlockers}</span>
+        {s.risks ? <span>Qualification risks: {s.risks}</span> : null}
+      </p>
+      {s.approved || s.exported ? <p className="text-[10.5px] text-muted-foreground">Approving or exporting records your choice; it does not change the assessment.</p> : null}
+    </div>
+  );
+}
+
 export function IntelligencePanel({ intel, content, applicationId, versionId, version, codexUnavailable, runningGenerate }: {
   intel: ResumeIntelView; content: ResumeContent; applicationId: string; versionId: string; version: string; codexUnavailable: string | null; runningGenerate: boolean;
 }) {
@@ -95,6 +117,7 @@ export function IntelligencePanel({ intel, content, applicationId, versionId, ve
   }, [content, recs, selected]);
   const codexBlocked = mode !== "quick" && !!codexUnavailable;
   const ats = intel.ats;
+  const submission = intel.readiness.submission ?? null;
   const liveStatus = intel.run?.id ? (liveStatuses[intel.run.id] ?? intel.run.status) : (intel.run?.status ?? null);
   const badge: { label: string; variant: "success" | "warning" | "outline" | "danger" } =
     intel.state === "running"
@@ -120,7 +143,9 @@ export function IntelligencePanel({ intel, content, applicationId, versionId, ve
       : formatStatus.saving
         ? "Saving format change…"
         : false;
-  const reviewSubmit = intel.state === "current" || intel.state === "stale" || intel.state === "failed" || intel.runIssue ? "Re-run review" : "Run review";
+  const v3 = intel.v3 ?? null;
+  const blockingRecs = new Set(v3?.verdict?.blockingRecommendationIds ?? []);
+  const reviewSubmit = v3 && intel.state === "failed" ? "Retry review" : intel.state === "current" || intel.state === "stale" || intel.state === "failed" || intel.runIssue ? "Re-run review" : "Run review";
 
   return (
     <section aria-label="Resume intelligence" className="min-w-0 space-y-3 rounded-lg border border-border/80 bg-surface-subtle/35 p-3">
@@ -187,7 +212,7 @@ export function IntelligencePanel({ intel, content, applicationId, versionId, ve
             </p>
           ) : null}
           {!intel.autoReview ? <p className="mt-1 text-[10.5px] text-muted-foreground">Reviews run when you ask, and once automatically after each AI change you apply. Never on page load.</p> : null}
-          {intel.state === "failed" && intel.error ? <p role="alert" className="mt-1 text-[11px] text-rose-700 dark:text-rose-300">The review failed: {intel.error} Your document was saved and is unchanged; run the review again when ready.</p> : null}
+          {intel.state === "failed" && intel.error ? <p role="alert" className="mt-1 text-[11px] text-rose-700 dark:text-rose-300">{v3 ? "Review failed — retry review" : "The review failed"}: {intel.error} Your document was saved and is unchanged; {v3 ? "retrying reruns only the review, never the generation." : "run the review again when ready."}</p> : null}
         </div>
         <ActionForm
           action={studioAction}
@@ -205,14 +230,14 @@ export function IntelligencePanel({ intel, content, applicationId, versionId, ve
 
       {/* Scores: one donut (overall), two percentages. */}
       <div className="flex flex-wrap items-center gap-4">
-        <Donut score={intel.overall.score} label="Overall Resume Score" />
+        <div className="relative"><Donut score={intel.overall.score} label="Overall Resume Score" />{v3?.blocking.length ? <span data-testid="v3-blocking-badge" className="absolute -right-1 -top-1 rounded-full bg-rose-600 px-1.5 py-0.5 text-[9.5px] font-semibold text-white">blocking</span> : null}</div>
         <div className="min-w-0 flex-1 space-y-1.5 text-xs">
-          <div className="flex items-baseline justify-between gap-2"><span className="font-medium">ATS Compatibility</span><span className={`font-mono font-semibold tabular-nums ${tone(ats.score)}`}>{ats.score === null ? "—" : `${ats.score}%`}</span></div>
+          {v3 ? <V3ScoreLines v3={v3} /> : <div className="flex items-baseline justify-between gap-2"><span className="font-medium">ATS Compatibility</span><span className={`font-mono font-semibold tabular-nums ${tone(ats.score)}`}>{ats.score === null ? "—" : `${ats.score}%`}</span></div>}
           <div className="flex items-baseline justify-between gap-2"><span className="font-medium">Hiring Manager Review</span><span className={`font-mono font-semibold tabular-nums ${tone(review?.hiring.score ?? null)}`}>{review ? `${review.hiring.score}%` : intel.state === "running" ? (liveStatus === "queued" ? "queued…" : "running…") : "—"}</span></div>
-          <div className="flex items-baseline justify-between gap-2"><span className="font-medium">Pages</span><span className={`font-mono tabular-nums ${intel.pages.count > intel.pages.target ? "text-rose-700 dark:text-rose-300" : ""}`}>{intel.pages.count} / {intel.pages.target} <span className="text-muted-foreground">({intel.pages.basis})</span></span></div>
-          <div className="flex items-baseline justify-between gap-2"><span className="font-medium">Page used</span><span className={`font-mono tabular-nums ${intel.pages.fillStatus === "underfilled" ? "text-amber-700 dark:text-amber-300" : ""}`}>{Math.round(intel.pages.fill * 100)}% <span className="text-muted-foreground">({intel.pages.fillBasis === "measured" ? "measured on the rendered PDF" : "estimate"}{intel.pages.fillStatus === "underfilled" ? "; underfilled" : ""})</span></span></div>
+          <div className="flex items-baseline justify-between gap-2"><span className="font-medium">Pages</span><span className={`font-mono tabular-nums ${intel.pages.count > intel.pages.target ? "text-rose-700 dark:text-rose-300" : ""}`}>{intel.pages.count} / {intel.pages.target} <span className="text-muted-foreground">({intel.pages.basis === "estimated" && intel.state === "running" ? "estimate; the running review measures it" : intel.pages.basis})</span></span></div>
+          <div className="flex items-baseline justify-between gap-2"><span className="font-medium">Page used</span><span className={`font-mono tabular-nums ${intel.pages.fillStatus === "underfilled" ? "text-amber-700 dark:text-amber-300" : ""}`}>{Math.round(intel.pages.fill * 100)}% <span className="text-muted-foreground">({intel.pages.fillBasis === "measured" ? "measured on the rendered PDF" : intel.state === "running" ? "estimate; the running review measures it" : "estimate"}{intel.pages.fillStatus === "underfilled" ? "; underfilled" : ""})</span></span></div>
           {intel.overall.reason ? <p className="text-[11px] text-muted-foreground">Overall score withheld: {intel.overall.reason}</p> : null}
-          <p className="text-[10.5px] text-muted-foreground">{SCORE_NOTE} Overall = {Math.round(intel.overall.weights.ats * 100)}% ATS + {Math.round(intel.overall.weights.hiring * 100)}% Hiring Manager Review.</p>
+          <p className="text-[10.5px] text-muted-foreground">{SCORE_NOTE} Overall = {Math.round(intel.overall.weights.ats * 100)}% {v3 ? "Qualification match" : "ATS"} + {Math.round(intel.overall.weights.hiring * 100)}% Hiring Manager Review.{v3 ? " Qualification match and Overall are provisional (calibration not yet validated); the requirement-level findings and recommendations are the primary output." : ""}</p>
           {intel.configuredModels?.[mode] ? (
             <p className="text-[10.5px] text-muted-foreground">
               Models ({mode}): Review {intel.configuredModels[mode].hiringReview.label} · Contextual ATS {intel.configuredModels[mode].atsContext.label} · Writer {intel.configuredModels[mode].generate.label}
@@ -227,21 +252,24 @@ export function IntelligencePanel({ intel, content, applicationId, versionId, ve
         </Section>
       ) : null}
 
-      {/* Readiness is separate from the score. */}
-      <Section title="Readiness" sub={intel.readiness.ready ? "ready to submit" : "not ready"} open={!intel.readiness.ready}>
+      {v3 ? <V3Verdict v3={v3} /> : null}
+
+      {/* Readiness is separate from the score; approval and export never change the headline. */}
+      <Section title="Readiness" sub={submission ? submission.label.toLowerCase() : intel.readiness.ready ? "technical checks pass" : "not ready"} open={submission ? submission.status !== "ready" : !intel.readiness.ready}>
+        {submission ? <SubmissionSummary s={submission} /> : null}
         <ul className="space-y-1">
           {intel.readiness.checks.map((c) => <li key={c.id} className="flex gap-1.5"><span className="mt-0.5">{STATUS_ICON[c.status]}</span><span><span className="font-medium">{c.label}:</span> <span className="text-muted-foreground">{c.detail}</span></span></li>)}
         </ul>
         {intel.readiness.qualificationGaps.length ? (
           <div className="rounded border border-amber-500/40 bg-amber-500/10 p-2">
-            <p className="font-medium">Mandatory qualifications your records do not support ({intel.readiness.qualificationGaps.length})</p>
-            <p className="text-muted-foreground">These are genuine gaps, not document problems. Never add them without real evidence.</p>
+            <p className="font-medium">Mandatory qualifications with no supporting evidence in your records ({intel.readiness.qualificationGaps.length})</p>
+            <p className="text-muted-foreground">No evidence in your records is not proof you lack them. Add real evidence to your master record if you have it; these never become résumé claims automatically.</p>
             <ul className="mt-1 list-disc pl-4">{intel.readiness.qualificationGaps.map((g) => <li key={g}>{g}</li>)}</ul>
           </div>
         ) : null}
       </Section>
 
-      <Section title="ATS Compatibility" sub={ats.score === null ? "not scored" : `${ats.score}% · ${ats.basis.replace(/_/g, " ")} · confidence ${ats.confidence}`}>
+      <Section title={v3 ? "Qualification and file details" : "ATS Compatibility"} sub={ats.score === null ? "not scored" : `${ats.score}% · ${ats.basis.replace(/_/g, " ")} · confidence ${ats.confidence}`}>
         <p className="text-[11px] text-muted-foreground">{ats.note} <span className="font-mono">({ats.rubric.id})</span></p>
         {"contextual" in ats && ats.contextual ? (
           <p className="text-[11px] text-muted-foreground">
@@ -328,6 +356,7 @@ export function IntelligencePanel({ intel, content, applicationId, versionId, ve
                         <span className="ml-1.5 inline-flex flex-wrap gap-1 align-middle">
                           <Badge variant={rec.priority === "high" ? "danger" : rec.priority === "medium" ? "warning" : "outline"}>{rec.priority}</Badge>
                           <Badge variant="outline">{rec.section}</Badge>
+                          {v3 ? <V3RecBadges rec={rec} blocking={blockingRecs.has(rec.id)} /> : null}
                           {rec.spaceImpactLines ? <Badge variant="outline">{rec.spaceImpactLines > 0 ? "+" : ""}{rec.spaceImpactLines} line(s) est.</Badge> : null}
                           {!rec.autoApplicable ? <Badge variant="warning">{rec.operations.length ? "needs your confirmation" : "manual"}</Badge> : null}
                           {rec.conflictsWith.length ? <Badge variant="outline">conflicts with {rec.conflictsWith.length}</Badge> : null}
@@ -336,7 +365,8 @@ export function IntelligencePanel({ intel, content, applicationId, versionId, ve
                         </span>
                       </summary>
                       <div className="mt-1.5 space-y-1.5">
-                        <p className="text-muted-foreground">{rec.explanation}</p>
+                        {v3 ? <V3RecDetail rec={rec} /> : null}
+                        {!v3 || !rec.problem ? <p className="text-muted-foreground">{rec.explanation}</p> : null}
                         {rec.preview.map((p, i) => (
                           <div key={i} className="rounded border border-border/60 p-1.5">
                             <p className="font-medium">{p.label}</p>
@@ -350,8 +380,9 @@ export function IntelligencePanel({ intel, content, applicationId, versionId, ve
                         {rec.confirmations.length ? <div><p className="font-medium">Confirm first:</p><ul className="list-disc pl-4">{rec.confirmations.map((c) => <li key={c}>{c}</li>)}</ul></div> : null}
                         {rec.guardIssues.length ? <div className="text-rose-800 dark:text-rose-300"><p className="font-medium">Fact guard:</p><ul className="list-disc pl-4">{rec.guardIssues.map((c) => <li key={c}>{c}</li>)}</ul></div> : null}
                         {rec.conflictsWith.length ? <p className="text-muted-foreground">Edits the same content as: {rec.conflictsWith.map((id) => recs.find((r) => r.id === id)?.title ?? id).join("; ")}.</p> : null}
+                        {rec.dependsOn?.length ? <p className="text-muted-foreground">Pairs with: {rec.dependsOn.map((id) => recs.find((r) => r.id === id)?.title ?? id).join("; ")} (select both to apply them as one replacement).</p> : null}
                         {impacts?.[rec.id]?.regressions.length ? <div><p className="font-medium">Predicted effect (structured content, before applying):</p><ul className="list-disc pl-4">{impacts[rec.id].regressions.map((r) => <li key={r.id} className={r.severity === "material" ? "text-rose-800 dark:text-rose-300" : "text-muted-foreground"}>{r.message}</li>)}</ul></div> : null}
-                        <p className="text-[10.5px] text-muted-foreground">From: {rec.engines.map((e) => (e === "hiring" ? "Hiring Manager Review" : e === "ats" ? "ATS Compatibility" : "page length")).join(" + ")}{rec.improves.length ? ` · aims at ${rec.improves.join(", ")}` : ""}. Predicted changes come from structured content; the automatic review after applying measures the rendered file.</p>
+                        <p className="text-[10.5px] text-muted-foreground">From: {rec.engines.map((e) => (e === "hiring" ? "Hiring Manager Review" : e === "ats" ? (v3 ? "Qualification assessment" : "ATS Compatibility") : "page length")).join(" + ")}{rec.improves.length ? ` · aims at ${rec.improves.join(", ")}` : ""}. Predicted changes come from structured content; the automatic review after applying measures the rendered file.</p>
                         {!rec.autoApplicable ? (
                           <ActionForm action={studioAction} submit="Ask the writer to revise this" successText="Queued. A proposal will appear for your review; accepting it creates a new version and queues one review of it." disabled={codexBlocked ? codexUnavailable! : runningGenerate ? "A generation is already running." : false} onSuccess={trackFromActionResult} clearNoticeKey={noticeKey}>
                             <Hidden values={{ intent: "intel_generate", applicationId, baseVersionId: versionId, mode, instruction: `Apply only this recommendation and change nothing else: ${rec.title}. ${rec.explanation} ${rec.action ?? ""}`.slice(0, 1500) }} />
