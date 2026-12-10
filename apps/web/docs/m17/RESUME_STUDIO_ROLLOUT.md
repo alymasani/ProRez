@@ -1,109 +1,172 @@
-# Resume Studio production rollout (prepared 2026-12-10, NOT executed)
+# Resume Studio production rollout package (prepared 2026-12-10, NOT executed)
 
-Nothing here has been run against production. Every step marked **[owner]** needs explicit authorization. Production was only read (read-only session) to prepare this checklist.
+Everything here was prepared offline or verified with read-only access to production. Nothing in production has been written or activated. One consolidated owner authorization covers §8: merge, evidence backfill, configuration and smoke test.
 
-Accepted for rollout: Direct V2.1 generation, structured evidence with expanded eligibility, hiring-review-v3.1 (frozen), qualification-v3 (provisional; `QUALIFICATION_V3_RESULTS.md`), separate critique, automatic review and reassessment, ATS-interpretation caching, raw-response persistence, version comparison, approval and export. Evidence: `STUDIO_LIVE_ACCEPTANCE_RESULTS.md`. M15 stays frozen; combined critique stays deferred.
+**Accepted for rollout:**
+- Direct V2.1 generation (Direct V1 remains selectable).
+- Expanded structured evidence.
+- `hiring-review-v3.1` (frozen).
+- `qualification-v3` (provisional calibration).
+- Separate critique.
+- Automatic review and reassessment.
+- ATS interpretation caching.
+- Raw-response persistence.
+- Version comparison, approval and export.
 
-## 1. Read-only production findings (2026-12-10)
+M15 stays frozen and combined critique stays deferred.
 
-| Check | Result |
-|---|---|
-| Schema migrations | 19 local, 19 applied, none missing, none production-only. **This rollout adds no migration** (`prisma/` is unchanged). |
-| Structured evidence | **Not available.** `contributions` has **0 rows** (58 legacy accomplishments, 20 experiences). The accepted run used `prorez_affirm`: a production snapshot plus the legacy backfill plus your enrichment (`affirm-enrich-snapshot.ts`). In production, `PROREZ_INTEL_EVIDENCE=structured` alone would behave like legacy evidence, because unenriched legacy contributions are skipped by the projection. |
-| Static-fire record | Not present in production in any form (no accomplishment or contribution mentions static fire, a million points or chunk loading). The reconciled wording exists only in the scratch databases. |
-| Existing records | 24 résumé versions, **7 approved**, 14 applications, 16 document checks. Review rows: 3 `hiring-review-v2` and 2 `hiring-review-v1`. |
-| Cache and rubric compatibility | v1/v2 review rows are kept but become "stale (older review engine)" under v3. They are read-only history; nothing deletes or rewrites them. The ATS interpretation cache is keyed by job, evidence hash and engine, so v3 never reads a v1 interpretation. The qualification rubric is deterministic and not part of the review key: a v3 review stored under qualification-v2.1 stays current and is rescored by code in the view, labelled with the stored rubric and score (no provider call, nothing stored changes). Comparisons across rubrics show a caveat instead of a qualification delta. |
-| Approved documents | Flags only change how new versions are generated and assessed. Approved versions, their approval format snapshots and their exports are not rewritten. The new readiness headline never changes because of approval or export. |
-| Worker exclusivity | Tasks are claimed per row (`FOR UPDATE SKIP LOCKED` plus a lease), so two workers never run the same task. **Nothing enforces a single worker process**; the advisory lock exists only in the acceptance worker. Two workers with different flags would mix configurations. |
-| Active runs | 2 legacy seed rows (`run-003` running and `run-005` queued, no task, created 2026-11-12). The worker only claims rows with a task, so they are inert. Optional cleanup is a production write. |
+**Evidence:**
+- `STUDIO_LIVE_ACCEPTANCE_RESULTS.md`
+- `QUALIFICATION_V3_RESULTS.md`
+- `PRODUCTION_EVIDENCE_BACKFILL.md`
 
-## 2. Blockers before the flags can be switched on
+## 1. Code
 
-1. **[owner] Production evidence backfill and enrichment.** Two writes to production records:
-   - The prepared legacy backfill, `PRODUCTION_BACKFILL_PREP.md`: 58 contributions, 58 claims and 58 events, additive and reversible.
-   - Applying your enrichment to production, including the static-fire reconciliation: "Designed a static-fire data-processing and visualization pipeline for approximately one million measurement points, using scale-aware averaging and full-history access to manage large datasets", kept separate from the implementation accomplishment for on-demand retrieval and chunk loading, with the original text kept as provenance.
-   - `affirm-enrich-snapshot.ts` refuses any non-local database by design. A production variant must be written, dry-run against a fresh snapshot and approved separately.
-   - **Alternative:** roll out with `PROREZ_INTEL_EVIDENCE=legacy` first. That configuration was not live-accepted.
-2. **[owner] Merge the branch.** This is the PR in §5.
+- **Branch:** `feat/resume-studio-m17`, at https://github.com/alymasani/ProRez/tree/feat/resume-studio-m17
+- **Open a PR:** https://github.com/alymasani/ProRez/pull/new/feat/resume-studio-m17 (description drafted; `gh` is not installed).
+- **Commits:**
+  - `cd26cb9`: Resume Studio, critique v3 and qualification-v3.
+  - The rollout-preparation commit on top: evidence backfill tool, worker coordination, this package.
+- **Not merged.** No schema migration: production already has all 19 migrations.
+- **Never committed:** private artifacts (`docs/m16/m16j/private/`: raw responses, journals, manifests with record text, scratch stores), the deliverables folder outside the repo, and `.env*`. I checked the commit for credentials, keys, connection strings and personal contact data before pushing. The only matches were test fixtures (`sam@example.com`, `555` numbers).
 
-## 3. Proposed configuration (production `.env.supabase.local`, read by both `web:cloud` and `worker:cloud`)
+## 2. Production evidence backfill
+
+Detail: `PRODUCTION_EVIDENCE_BACKFILL.md`.
+
+- **Manifest approval hash `240e705f19ad795c`:** 311 operations, all additive inserts plus guarded updates, no deletes.
+  - Experiences: 16 updates.
+  - Accomplishments: 10 inserts and 38 updates.
+  - Inserts: 68 contributions, 68 claims, 5 metrics, 68 events, 38 skill links.
+- **Static fire:** the owner-agreed conservative wording is inserted with its original text kept in the note. The implementation accomplishment stays a separate record.
+- **Graduation:** the education entry changes from May 2027 to **Jan. 2028**, the owner's 2026-12-06 answer. The 7 approved production résumés still say May 2027 and are not changed. Regenerate before reusing any of them.
+- **Dry run on a production clone:**
+  - The same hash as production.
+  - Apply, idempotent second run, verify, revert and refusal of a conflicting edit all pass.
+  - The Studio evidence equals the validated inventory except two listed provenance texts.
+
+## 3. Worker coordination (verified; two gaps fixed)
+
+| Property | Finding | Evidence |
+|---|---|---|
+| Exclusive task ownership | Already correct: an atomic claim (`UPDATE … WHERE id = (SELECT … FOR UPDATE SKIP LOCKED LIMIT 1)`) | DB test: 8 concurrent claimers on one task, exactly 1 claim |
+| No duplicate model calls | Correct for concurrent workers | DB test: two worker loops on one task make 1 provider call and record 1 outcome |
+| Lease expiry and recovery | Already correct: 15-minute lease renewed every 2 s; an expired lease is reclaimable; at most 3 attempts | DB test: a crashed worker's task is reclaimed (attempt 2) and succeeds; the crashed worker can no longer write the outcome |
+| Interrupted tasks | Already correct: the 4th attempt is refused and the task is marked failed with a reason | DB test |
+| **Lease loss (gap, fixed)** | A worker that stalled past its lease (for example a sleeping laptop) kept running the task after another worker reclaimed it, so two provider calls were possible. It now detects the loss at its next heartbeat, aborts the provider call, and writes nothing (no status, no preparation state). | `lib/studio/worker.ts`; DB test: the stalled worker's call is aborted, the reclaimer's ownership is untouched, the application is unchanged |
+| **Duplicate worker processes (gap, fixed)** | Nothing prevented two worker processes, possibly with different flags, from running Studio tasks. Studio now runs in **one process per database**, behind a session advisory lock (`lib/studio/singleton.ts`). Other processes keep their board, Telegram and Project Builder lanes and stand by for Studio; one takes over when the holder stops or its connection dies. | DB test: standby, clean handover, and takeover after the holder's backend is terminated |
+| Production pooler | **Verified on production, read-only:** session advisory locks hold through the session pooler (`DIRECT_URL`, port 5432). Through the transaction pooler (6543) a second session acquired a lock already held, so locking there excludes nothing. The worker uses `DIRECT_URL` and logs `studio_lane_lock_unreliable` if only a transaction-pooler URL is available. | Lock probe with a throwaway lock name; no data written |
+| Worker restart | Clean stop releases the lock and the lease; a crash releases the lock when the connection closes, and the lease expires after 15 minutes. | — |
+
+The Studio lane can be switched off for development with `PROREZ_STUDIO_SINGLETON=off`; production keeps the default.
+
+## 4. Production configuration
+
+Add to `.env.supabase.local`, which `web:cloud` and `worker:cloud` both read. None of these keys is set today.
 
 ```
 PROREZ_INTEL_GENERATOR=direct-v2.1      # currently unset → m14
-PROREZ_INTEL_REVIEW_ENGINE=v3           # currently unset → v2
-PROREZ_INTEL_CRITIQUE=separate          # default; set explicitly
-PROREZ_INTEL_EVIDENCE=structured        # currently unset → legacy (requires blocker 1)
-PROREZ_INTEL_ELIGIBILITY=expanded       # default; set explicitly
+PROREZ_INTEL_REVIEW_ENGINE=v3           # currently unset → v2 (v3 uses qualification-v3 and hiring-review-v3.1)
+PROREZ_INTEL_CRITIQUE=separate
+PROREZ_INTEL_EVIDENCE=structured        # currently unset → legacy (requires the backfill, §2)
+PROREZ_INTEL_ELIGIBILITY=expanded
 PROREZ_INTEL_CORRECTIVE_PASSES=0        # currently unset → 1
-PROREZ_INTEL_DEFAULT_MODE=professional
+PROREZ_INTEL_DEFAULT_MODE=professional  # GPT-6.2 Sol, medium reasoning
 PROREZ_INTEL_SOL_MODEL=gpt-6.2-sol
-PROREZ_STUDIO_FALLBACK=none
+PROREZ_STUDIO_FALLBACK=none             # explicit: no provider fallback (unset → codex)
 ```
 
-Put them in `.env.supabase.local`, not `.env.worker.local`: the web process reads only the former, and it needs `REVIEW_ENGINE` and `EVIDENCE` to render the v3 panel and load the right evidence. **Rollback** is to remove these lines and restart both processes. No schema or data change depends on them, and v3 rows stay readable as history under v2 (shown stale).
+- `qualification-v3` and the single Studio lane need no setting.
+- `DIRECT_URL` must stay set to the session pooler (it is today).
+- **Rollback to the current production configuration:** remove these lines and restart both processes. v3 rows remain readable history; they show as stale under v2.
 
-## 4. Rollout checklist
+## 5. Backup and rollback
 
-1. **Readiness label fix:** done on this branch, with unit, view and browser regression tests.
-2. **[owner] Review and merge the PR.**
-3. **[owner] Backup:**
-   - `pg_dump -Fc --schema=public` over the DIRECT URL with `PGSSLROOTCERT`, saved to `D:\Side Projects\ProRez\backups\prorez-pre-studio-<date>.dump`.
-   - Check it with `pg_restore -l` (expect 79 tables) and with a restore into a scratch database.
-4. **[owner] Evidence:**
-   - Run the legacy backfill (expect 58/58/58).
-   - Then run the approved production enrichment, including static fire.
-   - Verify the projection: compute the evidence hash and the counts by ownership.
-5. **Stop the workers:** stop every `worker:cloud` process and confirm that exactly one will be started.
-6. **[owner] Flags:** apply §3 and restart `web:cloud` and a single `worker:cloud`.
-7. **Smoke test** (real calls on a real posting, about 90k input and 27k output tokens):
-   - Generate a résumé, then watch the automatic critique run.
-   - Apply one supported recommendation, then confirm the HM-only reassessment and that the ATS interpretation was reused.
-   - Compare the two versions, approve and export.
-   - Pass criteria: same as the live acceptance run. The readiness headline must keep the reviewer's verdict after approval and export.
-8. **Verify existing records:**
-   - The 7 approved versions open unchanged; old reviews show as stale.
-   - Earlier exports still download.
-   - The legacy-evidence résumé content hashes are unchanged.
-9. **Record:** HANDOFF.md and CONTEXT.md, the backup file name, the smoke-test version ids, and the flags applied.
-10. **Close Resume Studio.** Cover Letter Studio is next.
+1. **Backup before any write:** `pg_dump -Fc --schema=public` over `DIRECT_URL` with `PGSSLROOTCERT`, to `D:\Side Projects\ProRez\backups\prorez-pre-studio-<date>.dump`. Verify that `pg_restore -l` lists 79 tables and that it restores into a scratch database.
+2. **Configuration rollback:** remove the §4 lines and restart.
+3. **Evidence rollback:** `revert --target production` gives an exact inverse that refuses rows changed since the apply. Restoring the dump is the full alternative.
+4. **Code rollback:** check out `main` at `7e2f6d1` and restart. The schema is unchanged, so no migration rollback is needed.
+5. **Rollback triggers:**
+   - Generation or critique failure in the smoke test.
+   - A fact-guard block on content from the owner's record.
+   - Any approved version altered.
+   - An export bound to the wrong version.
+   - Duplicate Studio processing.
 
-**Rollback triggers:**
-- Generation or critique failure on the smoke test.
-- A fact-guard block on content from your record.
-- Any approved version altered.
-- An export bound to the wrong version.
+## 6. Rollout procedure
 
-**Rollback:** remove the flags and restart both processes. The evidence backfill can stay, because it has no effect under legacy evidence; reverse it only if it is itself faulty (`PRODUCTION_BACKFILL_PREP.md` §4).
+1. **[owner]** Review and merge the PR into `main`.
+2. Stop `web:cloud` and every `worker:cloud`.
+3. Take the backup and verify it (§5.1).
+4. Evidence:
+   1. `plan` must print `240e705f19ad795c`.
+   2. Apply with `PROREZ_EVIDENCE_PRODUCTION=apply PROREZ_EVIDENCE_APPROVED=240e705f19ad795c`.
+   3. A re-plan must show 0 operations.
+5. Apply the §4 configuration. Start `web:cloud` and **one** `worker:cloud`, and confirm that `studio_lane_acquired` appears in its log.
+6. Smoke test (§7).
+7. Verify existing records:
+   - The 7 approved versions open unchanged and earlier exports still download.
+   - Old reviews show as stale.
+   - Protected-table fingerprints match those in the manifest.
+8. Record in HANDOFF.md and CONTEXT.md: backup file, commit, manifest hash, smoke-test version ids, flags.
+9. Close Resume Studio intelligence development. Cover Letter Studio is next.
 
-## 5. PR scope
+## 7. Smoke test: the only provider calls
 
-- **Code:**
-  - Direct generation integration and the v3 critique (qualification-v3 with document and record coverage, eligibility, raw journal, readiness separation, recommendation classes, attribution parser).
-  - UI: `intelligence-v3.tsx` and the readiness and labels changes in the panel.
-  - The benchmark and acceptance harnesses under `scripts/` and `lib/benchmark/`.
-  - Unit, DB and e2e tests.
-- **Documentation:** `docs/m17/` plans and results.
-- **Not included (git-ignored or outside the repo):**
-  - `docs/m16/m16j/private/` (raw responses, journals, scratch stores, database dumps, UI captures).
-  - The deliverable copies in `D:\Side Projects\ProRez\deliverables\`.
-  - `.env*`.
+Run on a real posting chosen by the owner, in Professional mode (GPT-6.2 Sol, medium), with no fallback. Expected usage is taken from the live acceptance run:
 
-## 6. Maintenance backlog (ordinary work, not a research milestone)
+| Call | Purpose | Live acceptance (input / output) | Ceiling |
+|---|---|---|---|
+| 1 | Direct V2.1 generation | 21,346 / 4,618 | 30k / 12k |
+| 2 | ATS interpretation (ats-context-v2.1) | 19,947 / 9,743 | 30k / 12k |
+| 3 | Independent hiring-manager review (v3.1) | 24,115 / 6,110 | 34k / 10k |
+| 4 | Hiring-manager reassessment after applying recommendations (ATS interpretation reused) | 24,089 / 5,304 | 34k / 10k |
 
-- **Recommendation selection:**
-  - The v1 critique chose the weaker of two supporting records, the thermocouple bullet over "Led flight-sensor calibration".
-  - The v2 critique then suggests re-adding the bullet that edit removed.
-  - Fix: prefer the stronger record when two support the same point, and remember accepted removals.
-- **Reviewer severity:** severity labels run harsh ("major" on points a human reviewer rates minor). This was seen in cross-role and live runs; recalibrate only with new evidence.
-- **Calibration limits:**
-  - Qualification and overall percentages are provisional, so requirement-level findings and recommendations stay the primary output.
-  - Fixed: the ATS interpretation request now uses a month-stable evaluation time (`atsEvaluationTime`), so its hash no longer changes daily.
-  - Qualification coverage measures which capabilities are shown, not how strong the evidence is: removing a redundant strong accomplishment (the UKF on GDMSI) does not move it. Depth stays the hiring-manager review's job.
-  - Interpretation variance dominates the rubric: the same page scored under two saved interpretations differs by up to 7 points.
-  - There is no measured run-to-run variance for v3 yet.
+- **Total:** about 90k input and 26k output, plus about 4k reasoning, with ceilings of 128k input and 44k output.
+- **Duration:** about 7.5 minutes of model time.
+- **Pass criteria (as in the live acceptance):**
+  - The résumé is shown before the critique completes.
+  - The automatic critique completes.
+  - The selected supported recommendations apply as one new version.
+  - The reassessment is current for that version, and no stale review is shown as current.
+  - The comparison shows the applied changes.
+  - Approve and export PDF and DOCX succeed, bound to the approved version.
+  - Fact guard: no new blocks.
+  - Readiness keeps the reviewer's verdict after approval and export.
+  - Exactly one Studio worker processed the tasks.
+
+## 8. Consolidated authorization requested
+
+One approval covers all four:
+- merge `feat/resume-studio-m17`;
+- the evidence backfill under manifest hash `240e705f19ad795c`;
+- the §4 configuration;
+- the 4-call smoke test.
+
+The rollout approval hash is in the final report.
+
+## 9. Remaining risks
+
+- **Qualification and overall percentages are provisional.** The ATS interpretation varies by up to 7 points between runs, and nothing is calibrated against hiring outcomes.
+- **Approved documents keep the old graduation date.** The 7 approved résumés say May 2027; regenerate before reusing.
+- **Session pooler dependency.** The Supabase session pooler is required for single-Studio-worker enforcement. Without `DIRECT_URL` the worker warns and runs without the lock; task claiming stays exclusive.
+- **Unenriched legacy contributions stay out of the projection.** Three legacy `needs_review` contributions and 40 approved unenriched legacy ones are excluded, as in the accepted run. They are used only after the owner enriches them.
+- **New posting variance.** The smoke-test posting differs from the acceptance posting, so results will vary; the pass criteria are functional, not score targets.
+
+## 10. Maintenance backlog (ordinary work, not research)
+
+- **Calibration:**
+  - Up to 7 points of variation between interpretation runs.
+  - Hiring-outcome calibration once real applications exist.
+- **Semantic matching:** "building blocks of distributed systems" can be over-credited from integration work (the Affirm Fridge-app bullet).
+- **Recommendations:** they oscillate; for example the v2 review re-suggests a bullet the v1 edit removed. Prefer the stronger record and remember accepted removals.
+- **Reviewer severity:** labels run harsh, for example "major" on minor points.
 - **Smaller items:**
-  - The generator omitted the flight-sensor calibration record.
-  - The DOCX extractor joins tab-separated runs (a test artefact).
-  - SPI-driver ownership needs your clarification.
-  - The two legacy seed workflow rows in production need cleaning up.
-  - The production worker should take the same single-process advisory lock as the acceptance worker.
+  - The DOCX extractor joins tab-separated runs.
+  - SPI-driver ownership needs owner clarification.
+  - Two inert legacy seed workflow rows in production.
+  - The importer should call the legacy reconcile after each import.
+- **Unrelated test and lint issues:**
+  - Frozen M15 `m16i` and `composition.test.ts` time out (5 s) under full-suite load and pass alone.
+  - The board-concurrency DB test and `persistence.spec` focus check are intermittent.
+  - Six lint errors in `scripts/affirm-*.cjs`.

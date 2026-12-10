@@ -7,7 +7,9 @@
  *
  * Reads DATABASE_URL and PROREZ_WORKER_* / PROREZ_SYNC_* settings from .env
  * (see .env.example and docs/ats-sync.md). Safe to run several copies: boards
- * are claimed atomically with leases, so each due board is synced once.
+ * are claimed atomically with leases, so each due board is synced once. Studio
+ * tasks run in one process only (advisory lock, lib/studio/singleton.ts); other
+ * copies keep their Studio lane on standby.
  */
 import "dotenv/config";
 import { composerFromEnv } from "../lib/composition/studio";
@@ -22,6 +24,7 @@ import { revalidationConfigFromEnv, runDueRevalidations } from "../lib/careers/r
 import { startCareerAutomation } from "../lib/telegram/worker";
 import { startProjectWorker } from "../lib/projects/runner";
 import { startStudioWorker } from "../lib/studio/worker";
+import { startSingletonLane } from "../lib/studio/singleton";
 import { currentBuildId, INTEL_REVIEW_CONTRACT, STUDIO_TASK_PROTOCOL } from "../lib/studio/protocol";
 import { createSafeSiteFetcher } from "../lib/discovery/net";
 import { startRepositorySyncWorker } from "../lib/repo-index/worker";
@@ -64,7 +67,11 @@ async function main() {
   // Milestone 5 Project Builder lane: planning tasks, sandboxed executions, publication (acts only on queued work).
   const projects = process.env.PROREZ_PROJECT_BUILDER_ENABLED === "false" ? null : startProjectWorker(prisma, owner, consoleLogger);
   // Milestone 6 Application Studio lane: user-initiated tailoring, cover letters, alignment, PDF/DOCX export.
-  const studio = process.env.PROREZ_STUDIO_ENABLED === "false" ? null : startStudioWorker(prisma, owner, consoleLogger);
+  // One Studio lane per database (advisory lock on a session connection: DIRECT_URL, else DATABASE_URL). A second
+  // worker process keeps every other lane and stays on standby for Studio; PROREZ_STUDIO_SINGLETON=off disables this.
+  const studio = process.env.PROREZ_STUDIO_ENABLED === "false" ? null
+    : process.env.PROREZ_STUDIO_SINGLETON === "off" ? startStudioWorker(prisma, owner, consoleLogger)
+    : startSingletonLane({ url: process.env.DIRECT_URL?.trim() || process.env.DATABASE_URL || "", start: () => startStudioWorker(prisma, owner, consoleLogger), log: consoleLogger });
   // M16E repository sync lane: opt-in (PROREZ_REPO_SYNC_ENABLED=true); scheduled polling needs PROREZ_REPO_SYNC_SCHEDULE=on.
   const repoSync = startRepositorySyncWorker(prisma, owner, consoleLogger);
   const repoAi = startRepositoryAnalysisWorker(prisma, owner, consoleLogger);
