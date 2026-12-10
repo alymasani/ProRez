@@ -84,15 +84,21 @@ function categoryChanges(before: Record<string, { level: number; label: string }
   });
 }
 
-const NOISE_NOTE = `Changes within ±${REVIEW_NOISE.hiringPoints} (Hiring Manager), ±${REVIEW_NOISE.overallPoints} (Overall) or ±${REVIEW_NOISE.letterPoints} (Cover Letter) points, and single-level category moves, are within the variation seen when the same document is reviewed twice. ATS Compatibility is deterministic.`;
+const NOISE_BASE = `Changes within ±${REVIEW_NOISE.hiringPoints} (Hiring Manager), ±${REVIEW_NOISE.overallPoints} (Overall) or ±${REVIEW_NOISE.letterPoints} (Cover Letter) points, and single-level category moves, are within the variation seen when the same document is reviewed twice.`;
+const NOISE_NOTE = `${NOISE_BASE} ATS Compatibility is deterministic.`;
+/** Review engine v3: the first score is the qualification match (provisional calibration), not ATS compatibility. */
+const NOISE_NOTE_V3 = `${NOISE_BASE} Qualification match is computed by code from a cached interpretation; it and the Overall score are provisional (calibration not yet validated).`;
 
 export function compareResumeReviews(input: {
   baseline: { versionId: string; version: string | null; checkId: string; result: ResumeReviewLike };
   current: { versionId: string; version: string | null; state: AnalysisState; result: ResumeReviewLike | null };
   weights: { ats: number; hiring: number };
   applied: string[];
+  /** v3: label the first score "Qualification match (provisional)". */
+  engine?: "v2" | "v3";
 }): VersionComparison {
   const b = input.baseline.result, c = input.current.result;
+  const v3 = input.engine === "v3";
   const pending = !c || input.current.state !== "current"
     ? input.current.state === "running" ? "The review of this version is running; the comparison appears when it finishes."
       : input.current.state === "failed" ? "The review of this version failed; run it again to compare."
@@ -106,16 +112,16 @@ export function compareResumeReviews(input: {
   return {
     baseline: { versionId: input.baseline.versionId, version: input.baseline.version, checkId: input.baseline.checkId, createdAt: b.createdAt, model: b.model.label },
     current: { versionId: input.current.versionId, version: input.current.version, state: input.current.state, model: c?.model.label ?? null },
-    caveats: [...caveats, ...(c && b.ats.basis !== c.ats.basis ? [`ATS was measured on a different basis (${b.ats.basis.replace(/_/g, " ")} → ${c.ats.basis.replace(/_/g, " ")})`] : []), ...(c && atsRubricChanged ? [`the ATS rubric changed (${b.ats.rubric?.id ?? "ats-compat-v1"} → ${c.ats.rubric?.id ?? "ats-compat-v1"}); ATS scores are not compared`] : [])],
+    caveats: [...caveats, ...(c && b.ats.basis !== c.ats.basis ? [`${v3 ? "Qualification match" : "ATS"} was measured on a different basis (${b.ats.basis.replace(/_/g, " ")} → ${c.ats.basis.replace(/_/g, " ")})`] : []), ...(c && atsRubricChanged ? [`the ${v3 ? "qualification" : "ATS"} rubric changed (${b.ats.rubric?.id ?? "ats-compat-v1"} → ${c.ats.rubric?.id ?? "ats-compat-v1"}); ${v3 ? "qualification" : "ATS"} scores are not compared`] : [])],
     scores: [
-      { label: "ATS Compatibility", key: "ats", d: scoreDelta(b.ats.score, c?.ats.score ?? null, REVIEW_NOISE.atsPoints, atsComparable, isPending) },
+      { label: v3 ? "Qualification match (provisional)" : "ATS Compatibility", key: "ats", d: scoreDelta(b.ats.score, c?.ats.score ?? null, REVIEW_NOISE.atsPoints, atsComparable, isPending) },
       { label: "Hiring Manager Review", key: "hiring", d: scoreDelta(b.hiring.score, c?.hiring.score ?? null, REVIEW_NOISE.hiringPoints, comparable, isPending) },
-      { label: "Overall Resume Score", key: "overall", d: scoreDelta(overall(b.ats.score, b.hiring.score, input.weights), c ? overall(c.ats.score, c.hiring.score, input.weights) : null, REVIEW_NOISE.overallPoints, comparable && atsComparable, isPending) },
+      { label: v3 ? "Overall Resume Score (provisional)" : "Overall Resume Score", key: "overall", d: scoreDelta(overall(b.ats.score, b.hiring.score, input.weights), c ? overall(c.ats.score, c.hiring.score, input.weights) : null, REVIEW_NOISE.overallPoints, comparable && atsComparable, isPending) },
     ],
     categories: isPending ? [] : categoryChanges(b.hiring.categories, c?.hiring.categories ?? null),
     layout: { pagesBefore: b.layout.pages, pagesAfter: isPending ? null : c?.layout.pages ?? null, fillBefore: b.layout.fillOfLastPage, fillAfter: isPending ? null : c?.layout.fillOfLastPage ?? null, basis: `${b.layout.fillBasis ?? "estimated"} → ${c?.layout.fillBasis ?? "pending"}` },
     factual: { before: b.factual?.blocking ?? null, after: isPending ? null : c?.factual?.blocking ?? null },
-    applied: input.applied, pending, noiseNote: NOISE_NOTE,
+    applied: input.applied, pending, noiseNote: v3 ? NOISE_NOTE_V3 : NOISE_NOTE,
   };
 }
 

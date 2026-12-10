@@ -1,0 +1,494 @@
+{
+ "prepared": "2026-12-10T06:41:14.194Z",
+ "ok": true,
+ "approvalHash": "5999bc116fa03859",
+ "implementation": {
+  "fingerprint": "c28f3008719c442a",
+  "files": {
+   "app/jobs/[jobId]/apply/actions.ts": "e6ec917d79ff8d09",
+   "components/studio/intelligence-panel.tsx": "8530e50d62870d35",
+   "components/studio/intelligence-v3.tsx": "d52a0692e9aff4f7",
+   "components/studio/resume-studio.tsx": "82cb654e0072d25e",
+   "lib/intelligence/ats-context.ts": "a03c5790000770fd",
+   "lib/intelligence/ats-engine.ts": "1bac93c43a133af4",
+   "lib/intelligence/cache.ts": "f7c297be27ebfba7",
+   "lib/intelligence/config.ts": "517548747bd9441b",
+   "lib/intelligence/eligibility.ts": "5e3a5117212e9f68",
+   "lib/intelligence/evidence.ts": "b8e89717e5af429e",
+   "lib/intelligence/fresh-generation.ts": "a7a6e1716de7b81b",
+   "lib/intelligence/job.ts": "b2a77d97925de973",
+   "lib/intelligence/operations.ts": "73f20dc787d40b5c",
+   "lib/intelligence/pipeline.ts": "c41435f56627dac3",
+   "lib/intelligence/prompts.ts": "16d1f467926bba02",
+   "lib/intelligence/qualification.ts": "3ac2bf0962a98fe1",
+   "lib/intelligence/raw-journal.ts": "14158361d56b24de",
+   "lib/intelligence/requirement-terms.ts": "bc0d153881fef44c",
+   "lib/intelligence/review.ts": "270f192cbd942928",
+   "lib/intelligence/scoring.ts": "3f81ef7bdba451cb",
+   "lib/intelligence/service.ts": "4e5561e74131edf3",
+   "lib/intelligence/tasks.ts": "db6a7d915e02000d",
+   "lib/profile/attribution.ts": "e15c0f44df43d7f2",
+   "lib/profile/projection.ts": "4c22f0e1855d592e",
+   "lib/studio/content.ts": "9f69f5fa8a5229d6",
+   "lib/studio/diff.ts": "e4d3081c40ceb7e0",
+   "lib/studio/facts.ts": "7b2a3389e1b3079b",
+   "lib/studio/format.ts": "85fe544ab2c2fe8a",
+   "lib/studio/load.ts": "654e4514822625f0",
+   "lib/studio/master.ts": "3e873aba6943cc69",
+   "lib/studio/pdf.ts": "0696737b3e2eddd1",
+   "lib/studio/protocol.ts": "dfae2006ff290fd1",
+   "lib/studio/providers.ts": "08db5734f8adf91e",
+   "lib/studio/render.ts": "4b4a1927f25377e9",
+   "lib/studio/service.ts": "0d0c4ccb08d067e9",
+   "lib/studio/skills/resume-writer/SKILL.md": "11e5fa10ae7f93d1",
+   "lib/studio/worker.ts": "235f008ad405d247",
+   "scripts/studio-acceptance-env.ts": "4f27c411efceddf9",
+   "scripts/studio-acceptance.ts": "5a358869e7259713"
+  },
+  "gitHead": "7e2f6d1"
+ },
+ "model": {
+  "provider": "codex",
+  "model": "gpt-6.2-sol",
+  "effort": "medium"
+ },
+ "flags": {
+  "PROREZ_INTEL_GENERATOR": "direct-v2.1",
+  "PROREZ_INTEL_REVIEW_ENGINE": "v3",
+  "PROREZ_INTEL_CRITIQUE": "separate",
+  "PROREZ_INTEL_EVIDENCE": "structured",
+  "PROREZ_INTEL_ELIGIBILITY": "expanded",
+  "PROREZ_INTEL_CORRECTIVE_PASSES": "0",
+  "PROREZ_INTEL_DEFAULT_MODE": "professional",
+  "PROREZ_INTEL_SOL_MODEL": "gpt-6.2-sol",
+  "PROREZ_STUDIO_FALLBACK": "none"
+ },
+ "database": "prorez_studio_acc",
+ "applicationId": "app-fd45b8af-74ed-480c-95a4-42958720bf2a",
+ "job": {
+  "id": "job-29c9d070-90d4-482b-8c43-f7fa0f4f4c18",
+  "hash": "f96fc5a3d9fec07236f45918396d8aff",
+  "title": "Junior – Intermediate Embedded Software Developer"
+ },
+ "evidence": {
+  "studioHash": "21c7de27e53217d9de7be6a5f36fc966",
+  "snapshot": "57ecef1a4de8ad341dabb311946874d4f31b4bc4a5e94114ac6f87ceae41c98d",
+  "sourceSnapshot": "3524ed30d29642e91739d5d3a2d685c3435d8ef037c1a78af9e11e48fcb247a8",
+  "eligible": 63,
+  "staticFire": {
+   "accomplishment": "71f5e16f-dedd-4fb4-9e54-3b1f9d02dcde",
+   "contribution": "e47f4801-4a2c-468a-94dd-e6d682c62049",
+   "text": "Designed a static-fire data-processing and visualization pipeline for approximately one million measurement points, using scale-aware averaging and full-history access to manage large datasets.",
+   "implementation": "fd18a9a5-3a4d-4179-a7b1-d547799a1137"
+  }
+ },
+ "steps": [
+  {
+   "id": "gen",
+   "kind": "generate",
+   "cap": {
+    "input": 30000,
+    "output": 12000
+   },
+   "reserve": 7000,
+   "label": "Direct V2.1 generation (Generate résumé)"
+  },
+  {
+   "id": "ats",
+   "kind": "ats",
+   "cap": {
+    "input": 30000,
+    "output": 12000
+   },
+   "reserve": 10000,
+   "label": "ATS interpretation (ats-context-v2.1), automatic critique"
+  },
+  {
+   "id": "hm1",
+   "kind": "hm",
+   "cap": {
+    "input": 34000,
+    "output": 10000
+   },
+   "reserve": 7000,
+   "label": "Independent HM review (hiring-review-v3.1) of v1, automatic critique"
+  },
+  {
+   "id": "hm2",
+   "kind": "hm",
+   "cap": {
+    "input": 34000,
+    "output": 10000
+   },
+   "reserve": 7000,
+   "label": "HM reassessment of the edited version (hiring-review-v3.1), automatic"
+  }
+ ],
+ "ceilings": {
+  "providerAttempts": 4,
+  "inputTokens": 128000,
+  "outputTokens": 44000
+ },
+ "contract": {
+  "gen": [
+   {
+    "from": "2026-12-10T06:00:00.000Z",
+    "to": "2026-12-17T06:00:00.000Z",
+    "hash": "9bb3b172a6c378cabb6900fbb4c73f97c00be10d6dfe70022f028467171640c2"
+   }
+  ],
+  "ats": [
+   {
+    "from": "2026-12-10T06:00:00.000Z",
+    "to": "2026-12-10T12:00:00.000Z",
+    "hash": "31443e76710971b8a127ce4e5a700431944e3a8c08eb898f0e39591343d81ddd"
+   },
+   {
+    "from": "2026-12-10T12:00:00.000Z",
+    "to": "2026-12-12T16:00:00.000Z",
+    "hash": "1c4edb6ea55b4f55edd25162d940387d00233b905e752a84d28ff0cbd3bba4ab"
+   },
+   {
+    "from": "2026-12-12T16:00:00.000Z",
+    "to": "2026-12-13T17:00:00.000Z",
+    "hash": "26170a7c29a383f20451e8ef48c6938bcd4d821b2447106f75c44553e57ec3d4"
+   },
+   {
+    "from": "2026-12-13T17:00:00.000Z",
+    "to": "2026-12-14T07:00:00.000Z",
+    "hash": "eaf70bc14f24b906a6d27d85ba345725fc83c2b14aa0eeaa628a24e48cc9697b"
+   },
+   {
+    "from": "2026-12-14T07:00:00.000Z",
+    "to": "2026-12-15T16:00:00.000Z",
+    "hash": "ff9000416d1e722d6c7590aa4dcfe310af2cf4c18b49d3b09d588aaa82b8477a"
+   },
+   {
+    "from": "2026-12-15T16:00:00.000Z",
+    "to": "2026-12-16T02:00:00.000Z",
+    "hash": "2cfc83727959efb9c43b4951b944429af0cc403422a78d7895aee28cd47681b9"
+   },
+   {
+    "from": "2026-12-16T02:00:00.000Z",
+    "to": "2026-12-17T06:00:00.000Z",
+    "hash": "999c1fddd51b5fc5cd098d3e3b3422f6ee160c4f6060fc63d6165a60a4c5822c"
+   }
+  ],
+  "hm": {
+   "systemHash": "67e654e82392173332a39d450260d5724dc37ca5821beba3aa159110fe84860f",
+   "schemaHash": "0929dd72a4635195118c90fbaf7db474200ae96c148fe68c10b507b2f384d90b"
+  }
+ },
+ "requests": {
+  "gen": {
+   "windows": [
+    {
+     "from": "2026-12-10T06:00:00.000Z",
+     "to": "2026-12-17T06:00:00.000Z",
+     "hash": "9bb3b172a6c378cabb6900fbb4c73f97c00be10d6dfe70022f028467171640c2"
+    }
+   ],
+   "chars": 45281,
+   "est": 25050,
+   "systemHash": "5caf540b42910f641a4a974ade97b2eaeffc447ebdaeee86de152a565964eb0e"
+  },
+  "ats": {
+   "windows": [
+    {
+     "from": "2026-12-10T06:00:00.000Z",
+     "to": "2026-12-10T12:00:00.000Z",
+     "hash": "31443e76710971b8a127ce4e5a700431944e3a8c08eb898f0e39591343d81ddd"
+    },
+    {
+     "from": "2026-12-10T12:00:00.000Z",
+     "to": "2026-12-12T16:00:00.000Z",
+     "hash": "1c4edb6ea55b4f55edd25162d940387d00233b905e752a84d28ff0cbd3bba4ab"
+    },
+    {
+     "from": "2026-12-12T16:00:00.000Z",
+     "to": "2026-12-13T17:00:00.000Z",
+     "hash": "26170a7c29a383f20451e8ef48c6938bcd4d821b2447106f75c44553e57ec3d4"
+    },
+    {
+     "from": "2026-12-13T17:00:00.000Z",
+     "to": "2026-12-14T07:00:00.000Z",
+     "hash": "eaf70bc14f24b906a6d27d85ba345725fc83c2b14aa0eeaa628a24e48cc9697b"
+    },
+    {
+     "from": "2026-12-14T07:00:00.000Z",
+     "to": "2026-12-15T16:00:00.000Z",
+     "hash": "ff9000416d1e722d6c7590aa4dcfe310af2cf4c18b49d3b09d588aaa82b8477a"
+    },
+    {
+     "from": "2026-12-15T16:00:00.000Z",
+     "to": "2026-12-16T02:00:00.000Z",
+     "hash": "2cfc83727959efb9c43b4951b944429af0cc403422a78d7895aee28cd47681b9"
+    },
+    {
+     "from": "2026-12-16T02:00:00.000Z",
+     "to": "2026-12-17T06:00:00.000Z",
+     "hash": "999c1fddd51b5fc5cd098d3e3b3422f6ee160c4f6060fc63d6165a60a4c5822c"
+    }
+   ],
+   "chars": 39307,
+   "est": 23025,
+   "systemHash": "e3d1689e01d2d571525583887512f9a2a657e2f19e42bee0a042a14409fbe8c4"
+  },
+  "hm": {
+   "exact": false,
+   "systemHash": "67e654e82392173332a39d450260d5724dc37ca5821beba3aa159110fe84860f",
+   "schemaHash": "0929dd72a4635195118c90fbaf7db474200ae96c148fe68c10b507b2f384d90b",
+   "rubric": "hiring-review-v3",
+   "rubricHash": "fd24a7aa93775853",
+   "prompt": "hiring-review-v3.1",
+   "dryRunEstimates": [
+    26391,
+    26391,
+    26325
+   ]
+  }
+ },
+ "checks": [
+  {
+   "id": "configuration",
+   "ok": true,
+   "detail": "direct-v2.1, review v3, separate, eligibility expanded, evidence structured, corrective passes 0, fallback none, gpt-6.2-sol (medium) for generation, ATS and HM; Codex CLI found"
+  },
+  {
+   "id": "codex cli",
+   "ok": true,
+   "detail": "Codex CLI present (not invoked)"
+  },
+  {
+   "id": "renderer",
+   "ok": true,
+   "detail": "Chromium rendered a 19,209-byte PDF"
+  },
+  {
+   "id": "isolation",
+   "ok": true,
+   "detail": "acceptance URL is local 127.0.0.1:5433/prorez_studio_acc; production host differs; no Supabase variables in the acceptance environment"
+  },
+  {
+   "id": "posting",
+   "ok": true,
+   "detail": "GDMSI \"Junior – Intermediate Embedded Software Developer\" job hash f96fc5a3d9fec07236f45918396d8aff = the cross-role acceptance posting"
+  },
+  {
+   "id": "clean",
+   "ok": true,
+   "detail": "1 application, 0 résumé versions, 0 runs, 0 checks, 0 AI usage rows"
+  },
+  {
+   "id": "source snapshot",
+   "ok": true,
+   "detail": "prorez_affirm snapshot 3524ed30d296 = the cross-role snapshot"
+  },
+  {
+   "id": "static-fire",
+   "ok": true,
+   "detail": "acceptance snapshot = source snapshot except the static-fire record (agreed wording; original wording kept in its note; ownership basis annotated); ids, source, verification, owner_confirmed/designed and the chunk-loading accomplishment unchanged"
+  },
+  {
+   "id": "evidence policy",
+   "ok": true,
+   "detail": "63 eligible units under the expanded policy (cross-role: 63); Studio evidence hash 21c7de27e53217d9de7be6a5f36fc966"
+  },
+  {
+   "id": "source untouched",
+   "ok": true,
+   "detail": "prorez_affirm keeps the original static-fire wording"
+  },
+  {
+   "id": "single worker",
+   "ok": true,
+   "detail": "0 other connection(s) to prorez_studio_acc; worker lock free; the worker refuses to start without the lock and runs the Studio lane only"
+  },
+  {
+   "id": "dry: enqueue generation",
+   "ok": true,
+   "detail": "queued run-3c150ec6-58f8-4b8d-bd53-f1a39934c501"
+  },
+  {
+   "id": "dry: generation",
+   "ok": true,
+   "detail": "succeeded: res-3a450d81-2ca4-4085-87d4-b78776c0431c"
+  },
+  {
+   "id": "dry: measured PDF layout",
+   "ok": true,
+   "detail": "generation pages 1 (measured) with the Chromium renderer"
+  },
+  {
+   "id": "dry: raw generation persisted",
+   "ok": true,
+   "detail": "1 raw row; sha256 verified; consumed by v1"
+  },
+  {
+   "id": "dry: immediate display",
+   "ok": true,
+   "detail": "workspace shows v1 at once; review running"
+  },
+  {
+   "id": "dry: critique failure reported",
+   "ok": true,
+   "detail": "failed: gpt-6.2-sol (medium) could not review this version: transport failure (scripted) Any response received was saved: Retry "
+  },
+  {
+   "id": "dry: ATS raw + context saved",
+   "ok": true,
+   "detail": "1 raw ATS response, 1 saved interpretation"
+  },
+  {
+   "id": "dry: no review after failure",
+   "ok": true,
+   "detail": "state failed"
+  },
+  {
+   "id": "dry: retry review enqueued",
+   "ok": true,
+   "detail": "run run-97cb3f1b-83ce-448e-b377-8a286a9762d4"
+  },
+  {
+   "id": "dry: raw recovery + retry without regeneration",
+   "ok": true,
+   "detail": "succeeded; sent [\"hiring-review\"], replayed [\"ats-context\"] (ATS rebuilt from the saved response, 0 calls); still 1 version"
+  },
+  {
+   "id": "dry: v1 review current",
+   "ok": true,
+   "detail": "state current; qualification 0"
+  },
+  {
+   "id": "dry: HM independent of ATS",
+   "ok": true,
+   "detail": "HM request with the real interpretation identical to the one without"
+  },
+  {
+   "id": "dry: apply",
+   "ok": true,
+   "detail": "1 recommendation(s) → new version 2"
+  },
+  {
+   "id": "dry: no stale review as current",
+   "ok": true,
+   "detail": "v2 review running (stale: shown as stale); v1 review stays current for v1"
+  },
+  {
+   "id": "dry: reassessment",
+   "ok": true,
+   "detail": "succeeded; sent [\"hiring-review\"]; v2 review current"
+  },
+  {
+   "id": "dry: reviews bound to versions",
+   "ok": true,
+   "detail": "2 reviews on 2 versions"
+  },
+  {
+   "id": "dry: version comparison",
+   "ok": true,
+   "detail": "1 change(s) in projects; panel comparison present"
+  },
+  {
+   "id": "dry: approve",
+   "ok": true,
+   "detail": "v2 approved"
+  },
+  {
+   "id": "dry: export",
+   "ok": true,
+   "detail": "succeeded: pdf + docx of the approved v2; 2 stored files bound to it; 0 provider attempts"
+  },
+  {
+   "id": "dry: no real provider calls",
+   "ok": true,
+   "detail": "5 scripted attempts, all through the guard in the planned order; no Codex binary was reachable in the dry run"
+  },
+  {
+   "id": "acceptance db untouched by preflight",
+   "ok": true,
+   "detail": "1 application, 0 résumé versions, 0 runs, 0 checks, 0 AI usage rows"
+  },
+  {
+   "id": "exact requests = worker path",
+   "ok": true,
+   "detail": "the dry run's generation and ATS requests equal the planned exact hashes for this hour"
+  },
+  {
+   "id": "date dependence",
+   "ok": true,
+   "detail": "over the next 168 h: generation 1 exact request(s); ATS 7 exact request(s) (its evidence pack ranks by recency); the guard accepts only the hash planned for the hour of sending"
+  }
+ ],
+ "dryRun": {
+  "captured": {
+   "generate": {
+    "hash": "9bb3b172a6c378cabb6900fbb4c73f97c00be10d6dfe70022f028467171640c2",
+    "chars": 45281,
+    "est": 25050,
+    "systemHash": "5caf540b42910f641a4a974ade97b2eaeffc447ebdaeee86de152a565964eb0e"
+   },
+   "ats": {
+    "hash": "31443e76710971b8a127ce4e5a700431944e3a8c08eb898f0e39591343d81ddd",
+    "chars": 39307,
+    "est": 23025,
+    "systemHash": "e3d1689e01d2d571525583887512f9a2a657e2f19e42bee0a042a14409fbe8c4"
+   },
+   "hm0": {
+    "hash": "b1e62b22142536151a379d24d3bf7f9e9bdd31209e7f41ab062514d782b584bc",
+    "chars": 49236,
+    "est": 26391,
+    "systemHash": "67e654e82392173332a39d450260d5724dc37ca5821beba3aa159110fe84860f"
+   },
+   "hm1": {
+    "hash": "b1e62b22142536151a379d24d3bf7f9e9bdd31209e7f41ab062514d782b584bc",
+    "chars": 49236,
+    "est": 26391,
+    "systemHash": "67e654e82392173332a39d450260d5724dc37ca5821beba3aa159110fe84860f"
+   },
+   "hm2": {
+    "hash": "223ca19120204a62fb9a04979c2c9971677334f85d47638515f434654a852bd0",
+    "chars": 49042,
+    "est": 26325,
+    "systemHash": "67e654e82392173332a39d450260d5724dc37ca5821beba3aa159110fe84860f"
+   }
+  },
+  "hmSystem": "67e654e82392173332a39d450260d5724dc37ca5821beba3aa159110fe84860f",
+  "v1": "res-3a450d81-2ca4-4085-87d4-b78776c0431c",
+  "v2": "res-6461cad4-f5a7-4ca9-8d2d-795abd9de5e1",
+  "diff": 1,
+  "ledger": [
+   {
+    "n": 1,
+    "step": "gen",
+    "est": 25050,
+    "ok": true
+   },
+   {
+    "n": 2,
+    "step": "ats",
+    "est": 23025,
+    "ok": true
+   },
+   {
+    "n": 3,
+    "step": "hm1-fail",
+    "est": 26391,
+    "ok": false
+   },
+   {
+    "n": 4,
+    "step": "hm1-retry",
+    "est": 26391,
+    "ok": true
+   },
+   {
+    "n": 5,
+    "step": "hm2",
+    "est": 26325,
+    "ok": true
+   }
+  ]
+ },
+ "preflightDir": "docs\\m16\\m16j\\private\\affirm\\studio\\preflight\\2026-12-10T06-40-59-185Z"
+}

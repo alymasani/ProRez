@@ -166,6 +166,28 @@ describe("attribution verbs (owner decision 5)", () => {
     expect(checkAttribution("Built the flight computer", as("implemented", "team")).ok).toBe(false);
     expect(checkAttribution("Contributed to the flight computer", as("implemented", "team")).ok).toBe(true);
   });
+  it("lets each clause of a bullet that cites several contributions speak for its own (cross-role run 2026-12-09, Affirm V2.1)", () => {
+    const two = [{ involvement: "designed", ownership: "owner_confirmed" }, { involvement: "implemented", ownership: "owner_confirmed" }] as const;
+    expect(checkAttribution("Designed static-fire plots for one million points, and built on-demand chunk loading and unloading", two).ok).toBe(true);
+    expect(checkAttribution("Designed static-fire plots for one million points and on-demand chunk loading", two).ok).toBe(false);
+    expect(checkAttribution("Designed static-fire plots, and built chunk loading", [two[1]]).ok).toBe(false); // one source: unchanged
+    expect(checkAttribution("Designed plots and test coverage", two).ok).toBe(false); // a noun after "and" is not a clause verb
+    const team = [{ involvement: "designed", ownership: "team" }, { involvement: "implemented", ownership: "team" }] as const;
+    expect(checkAttribution("Designed the flight computer, and built its drivers", team).ok).toBe(false);
+  });
+  it("recognises a second clause after a full stop, and checks every clause against its own evidence (Stage 1b Fridge recommendation)", () => {
+    const fridge = [{ involvement: "implemented", ownership: "authored" }, { involvement: "tested", ownership: "authored" }] as const;
+    const text = "Built a Python/OpenCV ingredient scanner that fed GPT-4 recipe generation via Node.js. Tested the backend with unit and integration tests.";
+    expect(checkAttribution(text, fridge).ok).toBe(true);
+    // Adversarial: the period must not smuggle in an unsupported claim.
+    expect(checkAttribution("Tested the backend with unit tests. Built the ingredient scanner.", [fridge[1]]).ok).toBe(false);
+    expect(checkAttribution("Tested the backend. Led the scanner team.", fridge).ok).toBe(false);
+    expect(checkAttribution("Tested the backend; built the scanner", [fridge[1]]).ok).toBe(false); // same rule for any clause boundary
+    const teamBuilt = [{ involvement: "implemented", ownership: "team" }, { involvement: "tested", ownership: "authored" }] as const;
+    expect(checkAttribution("Tested the backend. Built the scanner.", teamBuilt).ok).toBe(false); // sole-ownership verb on team work
+    expect(checkAttribution("Tested the backend. Contributed to the scanner.", teamBuilt).ok).toBe(true);
+    expect(checkAttribution("Built the scanner. It ran on a Raspberry Pi.", [fridge[0]]).ok).toBe(true); // a non-verb sentence start is not a clause verb
+  });
   it("gives no verdict for unknown involvement or unrecognised verbs (legacy bullets are unaffected)", () => {
     expect(checkAttribution("Built a thing", as("unknown")).ok).toBe(true);
     expect(checkAttribution("Hardware-in-the-loop checks", as("maintained")).ok).toBe(true);

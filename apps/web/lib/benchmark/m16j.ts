@@ -9,9 +9,9 @@
  * Nothing here optimises the composer or prompts: it only measures what the shipped pipelines produce.
  */
 import { createHash } from "node:crypto";
+import { codexInputTokens, requestHash, sha256 } from "../intelligence/raw-journal";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { cliJsonSchema } from "../projects/providers/planner";
 import { evidenceUnits, preservesFact } from "../composition/evidence";
 import type { EvidenceUnit } from "../composition/types";
 import { contentHash, resumeText, type ResumeContent } from "../studio/content";
@@ -39,9 +39,6 @@ export const PLANNING_CEILINGS = { jobs: 1, variants: 4, providerAttempts: 10, i
 export const FIXED = { provider: "codex", model: "gpt-6.2-sol", effort: "medium", template: "jakes", pageLimit: 1 } as const;
 
 /** Measured Codex overhead (docs/m16/TOKEN_ESTIMATE.md): input ≈ 9,700 + chars / 2.95 per call. */
-export const CODEX_OVERHEAD_TOKENS = 9_700;
-export const CODEX_CHARS_PER_TOKEN = 2.95;
-export const codexInputTokens = (chars: number) => CODEX_OVERHEAD_TOKENS + Math.ceil(chars / CODEX_CHARS_PER_TOKEN);
 
 // ---------------------------------------------------------------------------
 // Evidence per arm (C and D differ only by approved GitHub-derived evidence)
@@ -164,15 +161,13 @@ export function writeAtomic(file: string, data: string | Uint8Array): void {
   const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
   writeFileSync(tmp, data); renameSync(tmp, file);
 }
-export const sha256 = (s: string | Uint8Array) => createHash("sha256").update(s).digest("hex");
 
 /**
  * Identity of one provider request: exact system text, prompt, JSON schema sent, provider, model and effort. A journaled
  * response is reusable only for the identical request; any change to evidence, job, prompt, schema or model changes the hash.
  */
-export function requestHash(req: Pick<GenerateRequest<unknown>, "system" | "prompt" | "schema">, id: { provider: string; model: string; effort?: string | null }): string {
-  return sha256(JSON.stringify({ v: 1, provider: id.provider, model: id.model, effort: id.effort ?? null, system: req.system, prompt: req.prompt, schema: cliJsonSchema(req.schema) }));
-}
+/** Shared with the Studio raw-response journal so plan hashes and Studio replays agree byte for byte. */
+export { CODEX_CHARS_PER_TOKEN, CODEX_OVERHEAD_TOKENS, codexInputTokens, requestHash, sha256 } from "../intelligence/raw-journal";
 
 export interface JournalEntry {
   step: string; requestHash: string; receivedAt: string; ok: boolean; error: string | null; normalized: boolean;

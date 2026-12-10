@@ -64,8 +64,8 @@ const DIRECT = { allEvidence: true, plan: false, relevanceLabels: false } as con
 const FILL = { ...pageFillFromEnv({}), maxCorrectivePasses: 0 };
 const json = <T>(f: string): T => JSON.parse(readFileSync(f, "utf8")) as T;
 
-function loadJob(): JobContext {
-  const j = json<Record<string, any>>(`${PRIV}/job.json`); // eslint-disable-line @typescript-eslint/no-explicit-any
+function loadJob(file = `${PRIV}/job.json`): JobContext {
+  const j = json<Record<string, any>>(file); // eslint-disable-line @typescript-eslint/no-explicit-any
   const description = j.description ?? j.summary ?? "";
   const hash = jobHash({ title: j.title, company: j.company, description, responsibilities: j.responsibilities, qualifications: j.qualifications });
   return { id: j.id, title: j.title, company: j.company, description, responsibilities: j.responsibilities, qualifications: j.qualifications, postingUrl: j.posting_url ?? null, hash,
@@ -101,7 +101,7 @@ function choice(): ModelChoice {
   return { ...c, provider: "codex", model: FIXED.model, effort: FIXED.effort, label: `${FIXED.model} (${FIXED.effort})` };
 }
 function implFingerprint() {
-  const files = ["lib/intelligence/fresh-generation.ts", "lib/intelligence/evidence.ts", "lib/intelligence/prompts.ts", "lib/studio/facts.ts", "scripts/affirm-direct.ts"];
+  const files = ["lib/intelligence/fresh-generation.ts", "lib/intelligence/evidence.ts", "lib/intelligence/eligibility.ts", "lib/intelligence/prompts.ts", "lib/studio/facts.ts", "lib/studio/skills/resume-writer/SKILL.md", "scripts/affirm-direct.ts"];
   const per = Object.fromEntries(files.map((f) => [f, createHash("sha256").update(readFileSync(f, "utf8").split("\r").join("")).digest("hex").slice(0, 16)]));
   let gitHead = "unknown"; try { gitHead = execSync("git rev-parse --short HEAD", { encoding: "utf8" }).trim(); } catch { /* not a checkout */ }
   return { fingerprint: sha256(JSON.stringify(per)).slice(0, 16), files: per, gitHead };
@@ -148,9 +148,9 @@ async function plan() {
   console.log(L.join("\n"));
 }
 
-async function renderPdf(content: ResumeContent, renderer: PdfRenderer): Promise<Uint8Array> {
+async function renderPdf(content: ResumeContent, renderer: PdfRenderer, company = "Affirm"): Promise<Uint8Array> {
   const f = toFormat(layout);
-  return renderer.render(blocksToHtml(resumeBlocks(content, { technologies: f.technologies }), { title: documentTitle(content.header.name, "resume", "Affirm"), kind: "resume", format: f, fonts: await inlineFonts(f.template) }));
+  return renderer.render(blocksToHtml(resumeBlocks(content, { technologies: f.technologies }), { title: documentTitle(content.header.name, "resume", company), kind: "resume", format: f, fonts: await inlineFonts(f.template) }));
 }
 /** Deterministic fit: while over one page, drop the last bullet of the last displayed entry (the model's lowest priority). */
 async function fit(content: ResumeContent, renderer: PdfRenderer, company: string) {

@@ -444,7 +444,7 @@ export function ResumeStudio({ ws, base }: { ws: Workspace; base: string }) {
                 </p>
               ) : null}
               {r.generationMeta.gaps.length ? (
-                <p><span className="font-medium text-foreground">Genuine gaps noted:</span> {r.generationMeta.gaps.map((g) => g.requirement).join(", ")}</p>
+                <p><span className="font-medium text-foreground">No supporting evidence found (not proof you lack it):</span> {r.generationMeta.gaps.map((g) => g.requirement).join(", ")}</p>
               ) : null}
               {r.generationMeta.composition ? <CompositionDetails d={r.generationMeta.composition} /> : null}
             </div>
@@ -863,7 +863,7 @@ function CompositionDetails({ d }: { d: NonNullable<NonNullable<ResumeGeneration
     <div className="space-y-1 border-t border-border/60 pt-1.5">
       <p><span className="font-medium text-foreground">Composition ({d.version}):</span> {d.status.explanation}{d.status.flags.length ? ` [${d.status.flags.join(", ").replace(/_/g, " ")}]` : ""}</p>
       <p><span className="font-medium text-foreground">Selected:</span> {d.selected.entries.map((e) => `${e.title} (${e.bullets})`).join(", ")} · from a bank of {d.bank.candidates} validated candidate(s) ({d.bank.source === "ai" ? "writer" : "verified master sentences"}{d.bank.cached ? ", cached" : ""}; {d.bank.rejected} rejected by validation).</p>
-      <p><span className="font-medium text-foreground">Requirements ({d.matrix.source}):</span> {sat} demonstrated · {part} partial · {gap} not shown{d.retrieval.gaps.length ? ` · ${d.retrieval.gaps.length} essential with no eligible evidence (genuine gap)` : ""}.</p>
+      <p><span className="font-medium text-foreground">Requirements ({d.matrix.source}):</span> {sat} demonstrated · {part} partial · {gap} not shown{d.retrieval.gaps.length ? ` · ${d.retrieval.gaps.length} essential with no eligible evidence (not proof you lack it)` : ""}.</p>
       <p><span className="font-medium text-foreground">Internal composition utility</span> (not an ATS, hiring or overall score): F {d.objective.F} = coverage {d.objective.C} · quality {d.objective.A} · corroboration {d.objective.B} − penalties {d.objective.P}.</p>
       {o ? <p><span className="font-medium text-foreground">Layout:</span> {Math.round(o.utilization * 100)}% of usable height ({o.basis === "dom" ? "measured in Chromium" : "estimated"}), {o.attempts.length} local attempt(s), {o.measurements} measurement(s), font {d.layout.font}.</p> : null}
       {d.omitted.length ? <p><span className="font-medium text-foreground">Left out (first {Math.min(4, d.omitted.length)}):</span> {d.omitted.slice(0, 4).map((x) => `“${x.text.slice(0, 60)}…” — ${x.reason}`).join("; ")}</p> : null}

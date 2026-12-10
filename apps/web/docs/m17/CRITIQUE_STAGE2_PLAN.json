@@ -1,0 +1,96 @@
+{
+ "stage": 2,
+ "approvalHash": "24cc98c56606061f",
+ "implementation": {
+  "fingerprint": "d34714b6a799b099",
+  "files": {
+   "lib/benchmark/critique-compare.ts": "4b45f49e81ac64ba",
+   "lib/benchmark/cross-role.ts": "7733b13761af7a81",
+   "lib/benchmark/m16j.ts": "27c6a7b143862b44",
+   "lib/intelligence/ats-context.ts": "933a9ce46f9cde38",
+   "lib/intelligence/ats-engine.ts": "1bac93c43a133af4",
+   "lib/intelligence/config.ts": "c7fba1d964cda72a",
+   "lib/intelligence/eligibility.ts": "5e3a5117212e9f68",
+   "lib/intelligence/evidence.ts": "b8e89717e5af429e",
+   "lib/intelligence/job.ts": "b2a77d97925de973",
+   "lib/intelligence/pipeline.ts": "a3732cb6182fa120",
+   "lib/intelligence/prompts.ts": "bf873b2835809f2a",
+   "lib/intelligence/raw-journal.ts": "14158361d56b24de",
+   "lib/intelligence/requirement-terms.ts": "bc0d153881fef44c",
+   "lib/intelligence/review.ts": "9d2fddf50e1d8366",
+   "lib/intelligence/scoring.ts": "ceffdc680f845235",
+   "lib/profile/attribution.ts": "760720031a9c3859",
+   "lib/studio/facts.ts": "7b2a3389e1b3079b",
+   "lib/studio/format.ts": "85fe544ab2c2fe8a",
+   "lib/studio/render.ts": "4b4a1927f25377e9",
+   "scripts/critique-compare.ts": "ec7775a001d258e0"
+  },
+  "gitHead": "7e2f6d1"
+ },
+ "model": {
+  "provider": "codex",
+  "model": "gpt-6.2-sol",
+  "effort": "medium"
+ },
+ "policy": "expanded",
+ "steps": [
+  {
+   "id": "s2_embedded",
+   "kind": "combined",
+   "doc": "embedded_lean",
+   "cap": {
+    "input": 35000,
+    "output": 16000
+   },
+   "reserve": 11000,
+   "hash": "0fa0cdb1c2ce9171d8f4c5523738ebd223fd056ad2e31262642bac861d41bc46",
+   "chars": 59023,
+   "est": 29708,
+   "exact": true
+  },
+  {
+   "id": "s2_mldata",
+   "kind": "combined",
+   "doc": "mldata_lean",
+   "cap": {
+    "input": 35000,
+    "output": 16000
+   },
+   "reserve": 11000,
+   "hash": "430e428f719ee99dc82744ade261a70cd51af97c18d2a01cfb58d1cdb70ccda2",
+   "chars": 60196,
+   "est": 30106,
+   "exact": true
+  }
+ ],
+ "ceilings": {
+  "providerAttempts": 2,
+  "inputTokens": 70000,
+  "outputTokens": 32000
+ },
+ "expected": {
+  "inputEstimate": 59814,
+  "inputCalibrated": 53234,
+  "outputReserved": 22000
+ },
+ "latencySeconds": [
+  240,
+  360
+ ],
+ "checks": [],
+ "overCap": [],
+ "documents": {
+  "embedded_lean": {
+   "content": "53ac3aab6d2815d432dad8dbacbcca15bcf326e6d21040b2de7b605112203cee",
+   "job": "f96fc5a3d9fec07236f45918396d8aff",
+   "company": "gdmsi",
+   "title": "Junior – Intermediate Embedded Software Developer"
+  },
+  "mldata_lean": {
+   "content": "f672f203dd90390c9085adc94e8b91b8513e6a3be7df81314ad5348656d8f20e",
+   "job": "3e1e41ec86a61272270bc555a2710963",
+   "company": "Rivianvw",
+   "title": "Data Engineering Intern - AI & Analytics (May - December 2027)"
+  }
+ }
+}

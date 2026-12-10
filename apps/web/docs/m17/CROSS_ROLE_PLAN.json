@@ -1,0 +1,311 @@
+{
+ "approvalHash": "1e84594d9dda14d1",
+ "implementation": {
+  "fingerprint": "acb856cddd620674",
+  "files": {
+   "lib/benchmark/cross-role.ts": "c2055ad7b967aa45",
+   "lib/benchmark/m16j.ts": "0c215763fa339595",
+   "lib/composition/bank.ts": "176a357928cedb6f",
+   "lib/composition/benchmark-fixtures.ts": "c5f17a562d15fa28",
+   "lib/composition/compose.ts": "504fda94f5a484a0",
+   "lib/composition/evidence.ts": "a62753589ee0e6d7",
+   "lib/composition/layout.ts": "74668c13fee81f2e",
+   "lib/composition/pipeline.ts": "cd327ded9098891a",
+   "lib/composition/quality.ts": "e8dedb6b671f980e",
+   "lib/composition/requirements.ts": "eea399d5d6b99084",
+   "lib/composition/scoring.ts": "751af39263d30bab",
+   "lib/composition/structured-quality.ts": "9fb1a282c6c62e86",
+   "lib/composition/studio.ts": "f34b53cfb2acd3bc",
+   "lib/composition/types.ts": "92b0df97aaae4e65",
+   "lib/composition/writer.ts": "d6f36d009675cfc3",
+   "lib/intelligence/ats-context.ts": "b680eff15303d81d",
+   "lib/intelligence/eligibility.ts": "54093e02a0c04fe4",
+   "lib/intelligence/evidence.ts": "b8e89717e5af429e",
+   "lib/intelligence/fresh-generation.ts": "40af52beae7a0aff",
+   "lib/intelligence/prompts.ts": "d5f9a4e3f0f236a9",
+   "lib/studio/facts.ts": "7b2a3389e1b3079b",
+   "lib/studio/skills/resume-writer/SKILL.md": "11e5fa10ae7f93d1",
+   "scripts/cross-role.ts": "d6d763efb8c41e1f"
+  },
+  "gitHead": "7e2f6d1"
+ },
+ "model": {
+  "provider": "codex",
+  "model": "gpt-6.2-sol",
+  "effort": "medium"
+ },
+ "policy": "expanded",
+ "supersedes": "4b4cdf6220aa94b7 (3-call V2-only plan; not executed)",
+ "inventory": {
+  "available": 63,
+  "byClass": {
+   "verified": 41,
+   "datesOnly": 3,
+   "teamAttributed": 19
+  },
+  "excluded": [
+   {
+    "entry": "Eleet",
+    "text": "Designing focus modes built on Windows APIs to keep practice sessions uninterrupted",
+    "reason": "not verified (needs_verification)"
+   },
+   {
+    "entry": "Avionics Software Engineer",
+    "text": "Member of the SOAR team whose 10,000 ft hybrid rocket placed 1st at the 2024 Spaceport America Cup",
+    "reason": "not verified (needs_verification)"
+   },
+   {
+    "entry": "Avionics Software Engineer",
+    "text": "Developed avionics data-analysis tooling with server-based file storage and retrieval, data filterin",
+    "reason": "not verified (needs_verification)"
+   },
+   {
+    "entry": "BSc Software Engineering, Minor in Mechatronics",
+    "text": "Expected May 2027 | GPA: 3.6 | Dean's List",
+    "reason": "record line not verified (needs_verification): superseded or unconfirmed"
+   }
+  ]
+ },
+ "postings": {
+  "affirm": {
+   "id": "job-cdcfa74f-684f-43d3-8fdb-2609d8c5f1c9",
+   "company": "Affirm",
+   "title": "Software Engineer I, Backend",
+   "hash": "8093343acd2205ec64c40ee521aec1d7",
+   "descriptionChars": 4900
+  },
+  "embedded": {
+   "id": "job-29c9d070-90d4-482b-8c43-f7fa0f4f4c18",
+   "company": "gdmsi",
+   "title": "Junior – Intermediate Embedded Software Developer",
+   "hash": "f96fc5a3d9fec07236f45918396d8aff",
+   "descriptionChars": 7556
+  },
+  "mldata": {
+   "id": "job-7b749c76-f04a-4e0b-bd01-5cc01568e5b1",
+   "company": "Rivianvw",
+   "title": "Data Engineering Intern - AI & Analytics (May - December 2027)",
+   "hash": "3e1e41ec86a61272270bc555a2710963",
+   "descriptionChars": 9322
+  }
+ },
+ "steps": [
+  {
+   "id": "affirm:v1",
+   "posting": "affirm",
+   "arm": "v1",
+   "kind": "generate",
+   "cap": {
+    "input": 30000,
+    "output": 10000
+   },
+   "reserve": 7000,
+   "hash": "67ef9f3b1be41cae3f46ce1a4d91ff2342596591883c460d550433979b2de85c",
+   "chars": 41885,
+   "est": 23899,
+   "exact": true,
+   "units": 64
+  },
+  {
+   "id": "affirm:v2",
+   "posting": "affirm",
+   "arm": "v2",
+   "kind": "generate",
+   "cap": {
+    "input": 30000,
+    "output": 10000
+   },
+   "reserve": 7000,
+   "hash": "7cc9d40271d6ed07a7d9697639a10cd4d62c3ceec76913ef203860db48b7e9f6",
+   "chars": 42681,
+   "est": 24169,
+   "exact": true,
+   "units": 64
+  },
+  {
+   "id": "affirm:lean-ats",
+   "posting": "affirm",
+   "arm": "lean",
+   "kind": "ats_context",
+   "cap": {
+    "input": 35000,
+    "output": 12000
+   },
+   "reserve": 7000,
+   "hash": "d1e8e8274bc89d2ec3fd2e091578e477645b99288fd99824751dca182f886ffe",
+   "chars": 34793,
+   "est": 21495,
+   "exact": true,
+   "units": 55
+  },
+  {
+   "id": "affirm:lean-writer",
+   "posting": "affirm",
+   "arm": "lean",
+   "kind": "writer",
+   "cap": {
+    "input": 30000,
+    "output": 10000
+   },
+   "reserve": 6000,
+   "hash": null,
+   "floorHash": "7bdd8e139df81ad08884e33b26d68987d2b39dcdced17eca38344d85f9e795af",
+   "chars": 37080,
+   "est": 22270,
+   "exact": false,
+   "units": 40
+  },
+  {
+   "id": "embedded:v1",
+   "posting": "embedded",
+   "arm": "v1",
+   "kind": "generate",
+   "cap": {
+    "input": 30000,
+    "output": 10000
+   },
+   "reserve": 7000,
+   "hash": "24ead1a9fd8a84924e8ca364599a94e2a97e30e4563290fbbbec9db45a1f90a6",
+   "chars": 47128,
+   "est": 25676,
+   "exact": true,
+   "units": 64
+  },
+  {
+   "id": "embedded:v2",
+   "posting": "embedded",
+   "arm": "v2",
+   "kind": "generate",
+   "cap": {
+    "input": 30000,
+    "output": 10000
+   },
+   "reserve": 7000,
+   "hash": "792a837dfe682aff0817411be21db5368e55d45274949073d6a18ae68162d19a",
+   "chars": 45361,
+   "est": 25077,
+   "exact": true,
+   "units": 64
+  },
+  {
+   "id": "embedded:lean-ats",
+   "posting": "embedded",
+   "arm": "lean",
+   "kind": "ats_context",
+   "cap": {
+    "input": 35000,
+    "output": 12000
+   },
+   "reserve": 7000,
+   "hash": "e4d53ed95b9fcc031c352d6800393407dda1ab738d002118bdbec64e1ef9a689",
+   "chars": 37272,
+   "est": 22335,
+   "exact": true,
+   "units": 55
+  },
+  {
+   "id": "embedded:lean-writer",
+   "posting": "embedded",
+   "arm": "lean",
+   "kind": "writer",
+   "cap": {
+    "input": 30000,
+    "output": 10000
+   },
+   "reserve": 6000,
+   "hash": null,
+   "floorHash": "a4a25048fd182a472be5fc3703831fa1d375210d3635679356c43b3fe344af30",
+   "chars": 41382,
+   "est": 23728,
+   "exact": false,
+   "units": 40
+  },
+  {
+   "id": "mldata:v1",
+   "posting": "mldata",
+   "arm": "v1",
+   "kind": "generate",
+   "cap": {
+    "input": 30000,
+    "output": 10000
+   },
+   "reserve": 7000,
+   "hash": "ff3084739814d168735bd773012a1e779837e71a065e31e2f4b0939fb3d74d49",
+   "chars": 48402,
+   "est": 26108,
+   "exact": true,
+   "units": 64
+  },
+  {
+   "id": "mldata:v2",
+   "posting": "mldata",
+   "arm": "v2",
+   "kind": "generate",
+   "cap": {
+    "input": 30000,
+    "output": 10000
+   },
+   "reserve": 7000,
+   "hash": "879766ee6952e096f62fb9b1db63a56a18ceaec93e72472b642f5ba33467264d",
+   "chars": 47143,
+   "est": 25681,
+   "exact": true,
+   "units": 64
+  },
+  {
+   "id": "mldata:lean-ats",
+   "posting": "mldata",
+   "arm": "lean",
+   "kind": "ats_context",
+   "cap": {
+    "input": 35000,
+    "output": 12000
+   },
+   "reserve": 7000,
+   "hash": "095c21ea46609e0620f6730258923d0c335288b57d527d9983da666e3767be3a",
+   "chars": 39696,
+   "est": 23157,
+   "exact": true,
+   "units": 55
+  },
+  {
+   "id": "mldata:lean-writer",
+   "posting": "mldata",
+   "arm": "lean",
+   "kind": "writer",
+   "cap": {
+    "input": 30000,
+    "output": 10000
+   },
+   "reserve": 6000,
+   "hash": null,
+   "floorHash": "4b7ee85bb32b92e25c95234ab4095c6ae4134e34c80a90e1ba1c1846ef71d828",
+   "chars": 41703,
+   "est": 23837,
+   "exact": false,
+   "units": 40
+  }
+ ],
+ "ceilings": {
+  "providerAttempts": 12,
+  "inputTokens": 375000,
+  "outputTokens": 126000
+ },
+ "expected": {
+  "inputEstimate": 287432,
+  "inputCalibrated": 255814,
+  "outputReserved": 81000
+ },
+ "latencySeconds": {
+  "perPosting": [
+   290,
+   440
+  ],
+  "total": [
+   870,
+   1320
+  ]
+ },
+ "checks": [],
+ "overCap": []
+}

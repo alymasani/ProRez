@@ -1,0 +1,95 @@
+{
+ "stage": "1b",
+ "approvalHash": "fc65b24b3468f02d",
+ "implementation": {
+  "fingerprint": "4669c7cfdcb62a43",
+  "files": {
+   "lib/benchmark/critique-compare.ts": "0c22b5ee2598a277",
+   "lib/benchmark/cross-role.ts": "7733b13761af7a81",
+   "lib/benchmark/m16j.ts": "27c6a7b143862b44",
+   "lib/intelligence/ats-context.ts": "6845f3495e0d5d44",
+   "lib/intelligence/ats-engine.ts": "1bac93c43a133af4",
+   "lib/intelligence/config.ts": "3738769e2e0e0721",
+   "lib/intelligence/eligibility.ts": "5e3a5117212e9f68",
+   "lib/intelligence/evidence.ts": "b8e89717e5af429e",
+   "lib/intelligence/job.ts": "b2a77d97925de973",
+   "lib/intelligence/pipeline.ts": "c41435f56627dac3",
+   "lib/intelligence/prompts.ts": "16d1f467926bba02",
+   "lib/intelligence/raw-journal.ts": "14158361d56b24de",
+   "lib/intelligence/requirement-terms.ts": "bc0d153881fef44c",
+   "lib/intelligence/review.ts": "d4dad60d45c17946",
+   "lib/intelligence/scoring.ts": "50ebfb008ccfcc46",
+   "lib/profile/attribution.ts": "760720031a9c3859",
+   "lib/studio/facts.ts": "7b2a3389e1b3079b",
+   "lib/studio/format.ts": "85fe544ab2c2fe8a",
+   "lib/studio/render.ts": "4b4a1927f25377e9",
+   "scripts/critique-compare.ts": "91f6f05e76e713e9"
+  },
+  "gitHead": "7e2f6d1"
+ },
+ "model": {
+  "provider": "codex",
+  "model": "gpt-6.2-sol",
+  "effort": "medium"
+ },
+ "policy": "expanded",
+ "steps": [
+  {
+   "id": "s1b_ats",
+   "kind": "ats_context",
+   "doc": "affirm_v2",
+   "cap": {
+    "input": 30000,
+    "output": 12000
+   },
+   "reserve": 7000,
+   "hash": "2bd7f2187f1f678351b83694741d8e8459231b4f2b797a512ffde8c0d949ad6b",
+   "chars": 36907,
+   "est": 22211,
+   "exact": true
+  },
+  {
+   "id": "s1b_hm",
+   "kind": "hm_review",
+   "doc": "affirm_v2",
+   "cap": {
+    "input": 34000,
+    "output": 10000
+   },
+   "reserve": 6000,
+   "hash": "99ba6068ac150f71a5842d35b927f0888140c75c69286c55f5d4e28e29110a80",
+   "chars": 49047,
+   "est": 26327,
+   "exact": true
+  }
+ ],
+ "ceilings": {
+  "providerAttempts": 2,
+  "inputTokens": 64000,
+  "outputTokens": 22000
+ },
+ "expected": {
+  "inputEstimate": 48538,
+  "inputCalibrated": 43199,
+  "outputReserved": 13000
+ },
+ "latencySeconds": [
+  170,
+  270
+ ],
+ "checks": [],
+ "overCap": [],
+ "hmIndependence": {
+  "checked": true,
+  "same": true,
+  "source": "2026-12-09T20-54-50-709Z s1_ats (replayed)"
+ },
+ "documents": {
+  "affirm_v2": {
+   "content": "43c0e9b1382a6447c45eae70a9938b0dd62e2590adab091887548b70122cc5c5",
+   "job": "8093343acd2205ec64c40ee521aec1d7",
+   "company": "Affirm",
+   "title": "Software Engineer I, Backend"
+  }
+ }
+}

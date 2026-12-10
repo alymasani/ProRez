@@ -5,7 +5,7 @@
  * from claiming tasks whose contract/rubric/format semantics they do not support.
  * Client-safe: no node:* imports.
  */
-import { ATS_CONTEXT_RUBRIC, ATS_RUBRIC, HIRING_RUBRIC, INTEL_SCHEMA_VERSION, LETTER_RUBRIC, PROMPT_VERSIONS } from "../intelligence/config";
+import { ATS_CONTEXT_RUBRIC, ATS_CONTEXT_RUBRIC_V2, ATS_RUBRIC, HIRING_RUBRIC, HIRING_RUBRIC_V3, INTEL_SCHEMA_VERSION, LETTER_RUBRIC, OVERALL_WEIGHTS_V2, PROMPT_VERSIONS, PROMPT_VERSIONS_V3, reviewEngineFromEnv, type ReviewEngine } from "../intelligence/config";
 import { FORMAT_VERSION } from "./format";
 
 /**
@@ -27,6 +27,19 @@ export const INTEL_REVIEW_CONTRACT = [
   ATS_RUBRIC.id,
   ATS_CONTEXT_RUBRIC.id,
 ].join(":");
+
+/** Contract of the hiring-review-v3 engine (+ ats-context-v2, overall-v2); the critique path is part of it. */
+export const INTEL_REVIEW_CONTRACT_V3 = [
+  `s${INTEL_SCHEMA_VERSION}`,
+  `f${FORMAT_VERSION}`,
+  PROMPT_VERSIONS_V3.hiringReview,
+  HIRING_RUBRIC_V3.id,
+  ATS_RUBRIC.id,
+  ATS_CONTEXT_RUBRIC_V2.id,
+  OVERALL_WEIGHTS_V2.id,
+].join(":");
+/** The review contract the current configuration produces and accepts. */
+export const reviewContract = (engine: ReviewEngine = reviewEngineFromEnv()) => (engine === "v3" ? INTEL_REVIEW_CONTRACT_V3 : INTEL_REVIEW_CONTRACT);
 
 export const INTEL_LETTER_CONTRACT = [
   `s${INTEL_SCHEMA_VERSION}`,
@@ -54,7 +67,7 @@ export function intelTaskContract(kind: "resume" | "cover_letter" = "resume", mi
     minProtocol,
     maxProtocol: STUDIO_TASK_PROTOCOL,
     enqueuedProtocol: STUDIO_TASK_PROTOCOL,
-    reviewContract: kind === "cover_letter" ? INTEL_LETTER_CONTRACT : INTEL_REVIEW_CONTRACT,
+    reviewContract: kind === "cover_letter" ? INTEL_LETTER_CONTRACT : reviewContract(),
   };
 }
 

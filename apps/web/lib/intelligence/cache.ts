@@ -11,10 +11,10 @@
  * changes the key; unchanged inputs hit the cache and no model is called.
  */
 import { createHash } from "node:crypto";
-import { ATS_RUBRIC, HIRING_RUBRIC, INTEL_SCHEMA_VERSION, LETTER_RUBRIC, OVERALL_WEIGHTS, PROMPT_VERSIONS, type ModelChoice } from "./config";
+import { ATS_CONTEXT_RUBRIC_V2, ATS_RUBRIC, critiqueModeFromEnv, HIRING_RUBRIC, HIRING_RUBRIC_V3, INTEL_SCHEMA_VERSION, LETTER_RUBRIC, OVERALL_WEIGHTS, OVERALL_WEIGHTS_V2, PROMPT_VERSIONS, PROMPT_VERSIONS_V3, reviewEngineFromEnv, type CritiqueMode, type ModelChoice, type ReviewEngine } from "./config";
 import { JOB_INTERPRETATION_VERSION } from "./job";
 
-export type IntelKind = "review" | "letter-review" | "applied" | "ats-context" | "generation" | "bank";
+export type IntelKind = "review" | "letter-review" | "applied" | "ats-context" | "generation" | "bank" | "generation-raw" | "critique-raw" | "ats-context-raw";
 export const INTEL_PARSER_VERSION = "pdfjs+native+mammoth-v1";
 
 export interface CacheInputs {
@@ -30,12 +30,26 @@ export interface CacheInputs {
   relatedHash?: string | null;
   /** M13A: key of the contextual ATS interpretation the review was scored with (null: deterministic v1). */
   atsContextKey?: string | null;
+  /** M17: review engine and critique path (default: from the environment). v2 keys are byte-identical to before M17. */
+  engine?: ReviewEngine;
+  critique?: CritiqueMode;
+}
+
+/**
+ * The rubric and prompt ids a résumé review key binds (T4: the key changes with these, and only with these, among versions).
+ * The deterministic qualification rubric is deliberately NOT bound: it is recomputed by code from the cached interpretation,
+ * so a rubric change must never stale a hiring-manager review and force a provider call (the view rescores, labelled).
+ */
+export function reviewVersions(engine: ReviewEngine, critique: CritiqueMode): string[] {
+  return engine === "v3"
+    ? [PROMPT_VERSIONS_V3.hiringReview, HIRING_RUBRIC_V3.id, ATS_RUBRIC.id, ATS_CONTEXT_RUBRIC_V2.id, OVERALL_WEIGHTS_V2.id, critique === "combined" ? PROMPT_VERSIONS_V3.critique : "critique-separate"]
+    : [PROMPT_VERSIONS.hiringReview, HIRING_RUBRIC.id, ATS_RUBRIC.id, OVERALL_WEIGHTS.id];
 }
 
 export function cacheKey(i: CacheInputs): string {
   const versions = i.kind === "letter-review"
     ? [PROMPT_VERSIONS.letterReview, LETTER_RUBRIC.id]
-    : [PROMPT_VERSIONS.hiringReview, HIRING_RUBRIC.id, ATS_RUBRIC.id, OVERALL_WEIGHTS.id];
+    : reviewVersions(i.engine ?? reviewEngineFromEnv(), i.critique ?? critiqueModeFromEnv());
   return createHash("sha256").update(JSON.stringify([
     INTEL_SCHEMA_VERSION, i.userId, i.kind, i.documentHash, i.jobHash, i.evidenceHash, i.template, i.pageTarget,
     i.model.provider, i.model.model, i.model.effort, i.relatedHash ?? null, ...(i.atsContextKey ? [i.atsContextKey] : []), JOB_INTERPRETATION_VERSION, INTEL_PARSER_VERSION, ...versions,

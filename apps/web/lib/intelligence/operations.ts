@@ -32,8 +32,11 @@ export function opTargets(o: ResumeOp, content: ResumeContent): string[] {
     case "merge_bullets": return o.bulletIds.map((b) => `bullet:${b}`);
     case "add_bullet": return [`entry-bullets-add:${o.experienceId}:${o.afterBulletId ?? "end"}`];
     case "reorder_bullets": return [`entry-bullet-order:${o.experienceId}`, ...o.bulletIds.map((b) => `bullet-pos:${b}`)];
-    case "include_entry": return [`entry:${o.entry.experienceId}`, `entry-order:${o.entry.section}`];
-    case "remove_entry": return [`entry:${o.experienceId}`, ...(content.entries.find((e) => e.experienceId === o.experienceId)?.bullets.map((b) => `bullet:${b.id}`) ?? []), `entry-order:${content.entries.find((e) => e.experienceId === o.experienceId)?.section ?? "?"}`];
+    // Adding one entry and removing another in the same section is a coherent replacement, not a conflict: membership
+    // keys clash only with a reorder of that section (which must list the exact members), and an insertion anchored
+    // after an entry clashes with removing that entry.
+    case "include_entry": return [`entry:${o.entry.experienceId}`, `entry-member:${o.entry.section}`, ...(o.afterExperienceId ? [`entry:${o.afterExperienceId}`] : [])];
+    case "remove_entry": return [`entry:${o.experienceId}`, ...(content.entries.find((e) => e.experienceId === o.experienceId)?.bullets.map((b) => `bullet:${b.id}`) ?? []), `entry-member:${content.entries.find((e) => e.experienceId === o.experienceId)?.section ?? "?"}`];
     case "reorder_entries": return [`entry-order:${o.section}`];
     case "reorder_sections": return ["sections"];
     case "update_skills": return ["skills"];
@@ -178,7 +181,8 @@ export function findConflicts(recs: readonly { id: string; operations: readonly 
   const keys = recs.map((r) => ({ id: r.id, keys: new Set(r.operations.flatMap((o) => opTargets(o, content))) }));
   const out = new Map<string, string[]>();
   for (let i = 0; i < keys.length; i++) for (let j = i + 1; j < keys.length; j++) {
-    if ([...keys[i].keys].some((k) => keys[j].keys.has(k))) {
+    const clash = (a: Set<string>, b: Set<string>) => [...a].some((k) => (k.startsWith("entry-member:") ? false : b.has(k)) || (k.startsWith("entry-order:") && b.has(`entry-member:${k.slice(12)}`)));
+    if (clash(keys[i].keys, keys[j].keys) || clash(keys[j].keys, keys[i].keys)) {
       out.set(keys[i].id, [...(out.get(keys[i].id) ?? []), keys[j].id]);
       out.set(keys[j].id, [...(out.get(keys[j].id) ?? []), keys[i].id]);
     }

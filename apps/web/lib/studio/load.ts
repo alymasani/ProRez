@@ -4,7 +4,8 @@
  * metadata only.
  */
 import type { CompositionDiagnostics } from "../composition/pipeline";
-import { latestAtsContext } from "../intelligence/ats-context";
+import { atsVersionFor, latestAtsContext } from "../intelligence/ats-context";
+import { reviewEngineFromEnv } from "../intelligence/config";
 import { describeFormat, resolveFormat, versionFormat, type FormatPreferences, type FormatSettings } from "./format";
 import type { PrismaClient } from "../generated/prisma/client";
 import { projectConfigFromEnv } from "../projects/config";
@@ -99,7 +100,7 @@ export async function loadWorkspace(db: PrismaClient, userId: string, jobId: str
     resumeId ? ownedResume(db, userId, resumeId) : null,
     letterId ? ownedLetter(db, userId, letterId) : null,
     db.documentCheck.findMany({ where: { userId, applicationId: app.id, artifactId: { in: [resumeId, letterId, ...resumeAncestors.map((a) => a.id), ...letterAncestors.map((a) => a.id)].filter((x): x is string => !!x) } } }),
-    latestAtsContext(db, { userId, jobHash: job.hash, evidenceHash: evidence.hash }).catch(() => null),
+    latestAtsContext(db, { userId, jobHash: job.hash, evidenceHash: evidence.hash, ats: atsVersionFor(reviewEngineFromEnv()) }).catch(() => null),
   ]);
   // M13D hierarchy: global default → application format → approved version snapshot.
   const prefs = evidence.letterPreferences as FormatPreferences;
@@ -203,7 +204,7 @@ export async function loadWorkspace(db: PrismaClient, userId: string, jobId: str
       appliedFixKeys,
       generationMeta,
       intel: resumeIntelView({
-        format: resumeFormat, atsContext, resume: { id: resume.id, parentId: resume.parentId, parsed: resume.parsed, version: resume.version }, parentVersion: parentMeta?.version ?? null, evidence, job, userId, checks, runs, ancestors: resumeAncestors,
+        format: resumeFormat, atsContext, resume: { id: resume.id, parentId: resume.parentId, parsed: resume.parsed, version: resume.version, approvedAt: resume.approvedAt }, parentVersion: parentMeta?.version ?? null, evidence, job, userId, checks, runs, ancestors: resumeAncestors,
         exportFile: resumeExport ? { checks: resumeExport.checks, pdfText: resumeExport.pdfText, pages: resumeExport.pages } : null,
       }),
       luna: (() => {

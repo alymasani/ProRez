@@ -6,6 +6,7 @@ import { codexArgs, codexProvider, studioAiConfigFromEnv, type CodexRunner, type
 import { PROVIDER_LABEL, formatModelAttribution } from "../studio/provider-meta";
 import type { LetterIntelResult, ResumeIntelResult } from "./pipeline";
 import { diagnoseStaleness, letterIntelView, resumeIntelView } from "./service";
+import { compareResumeReviews } from "./compare";
 import { atsCompatibility } from "./ats-engine";
 import { layoutMetrics } from "./review";
 import { contentHash, type LetterContent, type ResumeContent } from "../studio/content";
@@ -391,6 +392,66 @@ describe("M14A LIVE-03 / LIVE-05 / LIVE-06: staleness diagnosis, compatible row 
     expect(missingResult.run?.status).toBe("succeeded");
     expect(missingResult.runIssue?.code).toBe("missing_result");
     expect(missingResult.overall.score).toBeNull();
+  });
+});
+
+describe("M17 closure: readiness and layout basis through the real view", () => {
+  const userId = "user-1";
+  const evidence = sampleEvidence();
+  const job = sampleJob();
+  const resume = baseResume(evidence, ["python"], 1);
+  const tpl = formatKey(defaultFormat("jakes"));
+  const reviewRow = (r: ReturnType<typeof makeResumeReview>, id = "chk-1") => ({ id, artifactId: "res-1", provider: providerTag("review", r.cacheKey), schemaVersion: INTEL_SCHEMA_VERSION, createdAt: new Date(r.createdAt), result: r });
+  const exportFile = { checks: [{ id: "pdf", label: "PDF text", status: "pass" as const, detail: "" }], pdfText: "x", pages: 1 };
+
+  it("approval and export are recorded but never turn a current review into 'ready to submit' without a reviewer verdict", () => {
+    const review = makeResumeReview({ userId, resume, resumeId: "res-1", job, evidence, template: tpl, contract: INTEL_REVIEW_CONTRACT });
+    const base = { parentVersion: null, evidence, job, userId, format: defaultFormat("jakes"), checks: [reviewRow(review)], runs: [] };
+    const draft = resumeIntelView({ ...base, resume: { id: "res-1", parentId: null, parsed: resume, version: "1" }, exportFile: null });
+    const exported = resumeIntelView({ ...base, resume: { id: "res-1", parentId: null, parsed: resume, version: "1", approvedAt: new Date("2026-12-10T07:02:00Z") }, exportFile });
+    expect(draft.state).toBe("current");
+    expect(draft.readiness.submission).toMatchObject({ approved: false, exported: false, reviewer: null });
+    expect(exported.readiness.submission).toMatchObject({ approved: true, exported: true, reviewer: null, status: "checks_only" });
+    expect(exported.readiness.submission?.label).not.toMatch(/ready to submit/i);
+  });
+
+  it("a stale review leaves the version unassessed even after approval and export", () => {
+    const old = makeResumeReview({ userId, resume, resumeId: "res-1", job, evidence, template: tpl, contract: INTEL_REVIEW_CONTRACT, forceCacheKey: "old-key" });
+    old.versions.prompt = "hiring-review-v0";
+    const view = resumeIntelView({
+      resume: { id: "res-1", parentId: null, parsed: resume, version: "1", approvedAt: new Date() }, parentVersion: null, evidence, job, userId,
+      format: defaultFormat("jakes"), checks: [reviewRow(old)], runs: [], exportFile,
+    });
+    expect(view.state).toBe("stale");
+    expect(view.readiness.submission).toMatchObject({ status: "stale", approved: true, exported: true });
+  });
+
+  it("the version comparison labels the v3 first score as the provisional qualification match, not ATS Compatibility", () => {
+    const a = makeResumeReview({ userId, resume, resumeId: "res-1", job, evidence, template: tpl });
+    const b = makeResumeReview({ userId, resume, resumeId: "res-2", job, evidence, template: tpl, hiringScore: 82 });
+    const input = { baseline: { versionId: "res-1", version: "1", checkId: "c1", result: a }, current: { versionId: "res-2", version: "2", state: "current" as const, result: b }, weights: { ats: 0.4, hiring: 0.6 }, applied: [] };
+    const v3 = compareResumeReviews({ ...input, engine: "v3" });
+    expect(v3.scores.map((x) => x.label)).toEqual(["Qualification match (provisional)", "Hiring Manager Review", "Overall Resume Score (provisional)"]);
+    expect(v3.noiseNote).not.toMatch(/ATS Compatibility/);
+    expect(v3.noiseNote).toMatch(/provisional/);
+    expect(compareResumeReviews(input).scores[0].label).toBe("ATS Compatibility");
+  });
+
+  it("keeps a previous rendered-PDF measurement of the identical document while a reassessment runs", () => {
+    const measured = makeResumeReview({ userId, resume, resumeId: "res-1", job, evidence, template: tpl, contract: INTEL_REVIEW_CONTRACT, forceCacheKey: "superseded-key" });
+    measured.versions.prompt = "hiring-review-v0"; // incompatible now (e.g. rubric bump), but the same document and format
+    measured.layout = { ...measured.layout, pagesBasis: "measured", fillBasis: "measured", fillOfLastPage: 0.94 };
+    const running = [{ id: "run-r", task: "alignment", status: "running", payload: { kind: "intel_review", artifactId: "res-1" }, errorMessage: null, createdAt: new Date("2026-12-10T07:00:00Z") }];
+    const base = { resume: { id: "res-1", parentId: null, parsed: resume, version: "1" }, parentVersion: null, evidence, job, userId, format: defaultFormat("jakes"), runs: running, exportFile: null };
+    const view = resumeIntelView({ ...base, checks: [reviewRow(measured)] });
+    expect(view.state).toBe("running");
+    expect(view.pages).toMatchObject({ basis: "measured", fillBasis: "measured", fill: 0.94 });
+    expect(view.readiness.submission?.status).toBe("assessing");
+    // A different document (an edit) is not covered by the old measurement: it stays an estimate until measured.
+    const edited = { ...resume, entries: resume.entries.map((e, i) => (i === 0 ? { ...e, bullets: [...e.bullets, { ...e.bullets[0], id: "b-new", text: "Added a new accomplishment after the review." }] } : e)) };
+    expect(contentHash(edited)).not.toBe(contentHash(resume));
+    const other = resumeIntelView({ ...base, resume: { ...base.resume, parsed: edited }, checks: [reviewRow(measured)] });
+    expect(other.pages.fillBasis).toBe("estimated");
   });
 });
 

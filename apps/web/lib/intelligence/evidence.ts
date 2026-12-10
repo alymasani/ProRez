@@ -182,7 +182,7 @@ export function evidencePack(
     const alias = `E${++ei}`;
     toId.set(alias, x.id); toAlias.set(x.id, alias);
     const dates = [yearMonth(x.startDate), x.isCurrent ? "present" : yearMonth(x.endDate)].filter(Boolean).join(" to ");
-    lines.push(`${alias} | ${x.kind} | ${x.role || x.title}${x.role && x.title !== x.role ? ` (${x.title})` : ""}${x.organization ? ` | ${x.organization}` : ""}${dates ? ` | ${dates}` : ""}${x.technologies.length ? ` | technologies: ${x.technologies.join(", ")}` : ""} ${opts.relevanceLabels === false ? "" : `| relevance ${r.score}${r.reasons.length ? ` (${r.reasons.join("; ")})` : ""}`}${active.has(x.id) ? " | in current résumé" : ""}`);
+    lines.push(`${alias} | ${x.kind} | ${x.role || x.title}${x.role && x.title !== x.role ? ` (${x.title})` : ""}${x.organization ? ` | ${x.organization}` : ""}${dates ? ` | ${dates}` : ""}${x.technologies.length ? ` | technologies: ${x.technologies.join(", ")}` : ""}${x.attribution === "team" ? " | TEAM WORK (personal scope unconfirmed)" : ""} ${opts.relevanceLabels === false ? "" : `| relevance ${r.score}${r.reasons.length ? ` (${r.reasons.join("; ")})` : ""}`}${active.has(x.id) ? " | in current résumé" : ""}`);
     if (x.description.trim()) lines.push(`  context: ${x.description.trim().slice(0, 600)}`);
     for (const a of x.accomplishments) {
       if (a.archived || a.verification === "unverified") continue;
