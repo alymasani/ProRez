@@ -124,8 +124,20 @@ export function formatDates(x: Pick<EvidenceExperience, "kind" | "startDate" | "
   return start ? `${start} – ${endText}` : endText;
 }
 
+/**
+ * Resolves the résumé section for an experience without conflating presentation with employment status.
+ * Industry-sponsored engineering capstones (e.g. ParaGuardian, sponsored by Garmin) are eligible under
+ * Engineering Experience while keeping `kind = "project"` (never represented as conventional employment).
+ */
+export function sectionOfExperience(x: Pick<EvidenceExperience, "kind" | "title" | "description">): ResumeEntry["section"] | undefined {
+  if (x.kind === "project" && /\bcapstone\b/i.test(x.title) && /\bsponsored\b/i.test(`${x.title} ${x.description}`)) {
+    return "experience";
+  }
+  return SECTION_OF[x.kind];
+}
+
 export function entryFromExperience(x: EvidenceExperience, accomplishments: EvidenceAccomplishment[]): ResumeEntry | null {
-  const section = SECTION_OF[x.kind];
+  const section = sectionOfExperience(x);
   if (!section) return null;
   const isEducation = section === "education";
   return {

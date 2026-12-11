@@ -523,6 +523,8 @@ export function resumeIntelView(input: {
     run: run.summary, runIssue, modeLabels, configuredModels,
     ...(v3 && qualification && fileCompatibility ? (() => {
       const utilization = qualification.coverage ? evidenceUtilization(qualification.coverage, { pageConstrained: resume.parsed.pageLimit === 1 }) : null;
+      const genCheck = latest(input.checks.filter((c) => c.artifactId === resume.id && isIntelTag(c.provider, "generation")));
+      const genPreservation = (genCheck?.result as { raw?: { evidencePreservation?: { unexplainedMaterialLoss?: boolean } } } | null)?.raw?.evidencePreservation;
       const readinessPolicy = atsReadinessPolicy({
         machineReadable: !fileCompatibility.parsingFailure,
         eligibilityBlocked: blocking.some((b) => b.id.startsWith("eligibility:")),
@@ -531,6 +533,7 @@ export function resumeIntelView(input: {
         supportedTerminologyPct: null,
         evidenceUtilizationRatio: utilization?.utilizationRatio ?? null,
         hiringScore: current?.hiring.score ?? null,
+        unexplainedMaterialLoss: Boolean(genPreservation?.unexplainedMaterialLoss),
       });
       return {
         v3: {

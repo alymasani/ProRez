@@ -213,6 +213,7 @@ export interface AtsReadinessPolicyInput {
   supportedTerminologyPct: number | null;
   evidenceUtilizationRatio: number | null;
   hiringScore: number | null;
+  unexplainedMaterialLoss?: boolean;
 }
 
 export interface AtsReadinessPolicyResult {
@@ -259,9 +260,13 @@ export function atsReadinessPolicy(i: AtsReadinessPolicyInput): AtsReadinessPoli
   if (concealedAtsWeakness) {
     warnings.push("High hiring-manager score is masking weak supported ATS coverage or omitted master evidence.");
   }
+  if (i.unexplainedMaterialLoss) {
+    warnings.push("Unexplained material evidence loss detected relative to the previous version; review dropped accomplishments before submitting.");
+  }
   const meetsAspirationalTarget =
     i.machineReadable &&
     !i.eligibilityBlocked &&
+    !i.unexplainedMaterialLoss &&
     (i.requiredCoveragePct ?? 0) >= 90 &&
     (i.hiringScore ?? 0) >= 90;
   return {

@@ -817,6 +817,18 @@ export function contextualAtsV2(input: AtsInput, context: AtsContext, rubric: Qu
         if (m.ref.type === "accomplishment") u.sources = [...new Set([...(u.sources ?? []), m.ref.id])];
       }
     }
+    // M18 Task 4: Principled broad-competency fallback for general software development (R21) & hands-on technical projects (R18)
+    // when the page clearly demonstrates them via verified entries; never applies to domain-specific or aerospace-only requirements.
+    for (const u of mine) {
+      if (u.level || category === "eligibility" || category === "background" || category === "professional_behaviour") continue;
+      if (/\b(?:software development|full[- ]?stack development)\b/i.test(u.label)) {
+        const sw = content.entries.find((e) => e.section === "experience" && /\b(?:software (?:engineer|developer)|full[- ]?stack)\b/i.test(e.title) && e.bullets.length >= 2);
+        if (sw) { u.credit = Q.contextual; u.level = "contextual"; u.shown.push(`${sw.title} — contextual (broad software engineering experience)`); u.entries.push(sw.title); }
+      } else if (/\bhands[- ]?on technical project\b/i.test(u.label)) {
+        const proj = content.entries.find((e) => (e.section === "projects" || /\b(?:capstone|design team|aerospace|soar)\b/i.test(`${e.title} ${e.organization}`)) && e.bullets.length >= 1);
+        if (proj) { u.credit = Q.contextual; u.level = "contextual"; u.shown.push(`${proj.title} — contextual (hands-on engineering project)`); u.entries.push(proj.title); }
+      }
+    }
     for (const [i, labels] of lostBy) {
       const u = capability(i);
       // Whole-document check: lost only when nothing else on the page shows the unit with validated evidence.

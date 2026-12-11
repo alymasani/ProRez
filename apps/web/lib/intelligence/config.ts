@@ -577,7 +577,7 @@ export const isCritic = (op: IntelOperation) => op === "hiringReview" || op === 
  * (no per-call charge, counts against plan allowance); "auto" means the
  * existing Gemini router (free tier, owner consent required).
  */
-export interface ModelChoice { provider: "codex" | "auto"; model: string; effort: "low" | "medium" | "high" | null; label: string }
+export interface ModelChoice { provider: "codex" | "auto" | "claude-code" | "openai" | "gemini"; model: string; effort: "low" | "medium" | "high" | null; label: string }
 
 export interface IntelConfig {
   solModel: string; defaultMode: QualityMode; quickProvider: "auto" | "codex"; quickCodexModel: string;

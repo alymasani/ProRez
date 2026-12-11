@@ -47,21 +47,31 @@ export interface ClaudeResult {
   model: string;
 }
 
-/** Finds the CLI: PROREZ_CLAUDE_BIN, then the newest VS Code extension binary, then PATH. */
+/** Finds the CLI: PROREZ_CLAUDE_BIN, then VS Code extension binary, then ~/.local/bin, then PATH (Windows .exe aware). */
 export function resolveClaudeBinary(env: Readonly<Record<string, string | undefined>> = process.env): string | null {
   if (env.PROREZ_CLAUDE_BIN) return existsSync(env.PROREZ_CLAUDE_BIN) ? env.PROREZ_CLAUDE_BIN : null;
+  const names = process.platform === "win32" ? ["claude.exe", "claude"] : ["claude"];
   const ext = path.join(homedir(), ".vscode", "extensions");
   try {
     const dirs = readdirSync(ext).filter((d) => d.startsWith("anthropic.claude-code-"))
       .sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));
     for (const d of dirs) {
-      const bin = path.join(ext, d, "resources", "native-binary", "claude");
-      if (existsSync(bin)) return bin;
+      for (const n of names) {
+        const bin = path.join(ext, d, "resources", "native-binary", n);
+        if (existsSync(bin)) return bin;
+      }
     }
   } catch { /* no extensions dir */ }
+  for (const n of names) {
+    const localBin = path.join(homedir(), ".local", "bin", n);
+    if (existsSync(localBin)) return localBin;
+  }
   for (const dir of (env.PATH ?? "").split(path.delimiter)) {
-    const bin = path.join(dir, "claude");
-    if (dir && existsSync(bin)) return bin;
+    if (!dir) continue;
+    for (const n of names) {
+      const bin = path.join(dir, n);
+      if (existsSync(bin)) return bin;
+    }
   }
   return null;
 }

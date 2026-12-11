@@ -203,6 +203,9 @@ describe("attribution verbs (owner decision 5)", () => {
     const mixed = [{ involvement: "tested", ownership: "authored" }, { involvement: "implemented", ownership: "team" }] as const;
     expect(checkAttribution("Tested the telemetry parser while building the flight computer", mixed).ok).toBe(false);
     expect(checkAttribution("Tested the telemetry parser while contributing to the flight computer", mixed).ok).toBe(true);
+    // Technical administration ("managing permissions") on implemented/maintained work passes; leadership ("leading") still blocks.
+    expect(checkAttribution("Created 7-8 SharePoint sites and maintained 11-12 others, managing permissions and document libraries", [{ involvement: "implemented", ownership: "owner_confirmed" }]).ok).toBe(true);
+    expect(checkAttribution("Created 7-8 SharePoint sites, leading the IT organization", [{ involvement: "implemented", ownership: "owner_confirmed" }]).ok).toBe(false);
     // Planned work remains excluded by documentEligibility.
     expect(documentEligibility({ state: "approved", ownership: "owner_confirmed", disclosure: "public", implementationStatus: "planned", origin: "owner_entered", repositoryDisclosure: null }).eligible).toBe(false);
   });

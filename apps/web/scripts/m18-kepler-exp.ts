@@ -36,26 +36,31 @@ async function main() {
   });
   if (!app) throw new Error("Kepler application not found");
   const userId = app.userId;
+  if (!userId) throw new Error("Kepler application has no userId");
   const v1Row = await db.resumeArtifact.findFirst({ where: { applicationId: app.id, version: "1" } });
   if (!v1Row) throw new Error("Kepler V1 not found");
   const v1 = resumeContentSchema.parse(v1Row.content);
 
-  const atsRow = await db.documentCheck.findFirst({
+  const atsRows = await db.documentCheck.findMany({
     where: { applicationId: app.id, provider: { startsWith: "intel:ats-context:" } },
     orderBy: { createdAt: "desc" },
   });
+  const atsRow = atsRows.find((r) => {
+    const res = r.result as { version?: string; context?: { version?: string } } | null;
+    return (res?.version ?? res?.context?.version) === "ats-context-v2.1";
+  }) ?? atsRows[0];
   const cachedAts = (atsRow?.result as { context?: AtsContext } | null)?.context ?? (atsRow?.result as AtsContext | null);
 
   const evidence = await loadEvidence(db, userId);
   const snap = app.job.descriptionSnapshots[0];
   const job: JobContext = {
     id: app.job.id,
-    postingUrl: app.job.canonicalUrl ?? "",
-    hash: snap?.contentHash ?? contentHash({ title: app.job.title, company: app.job.company, desc: app.job.descriptionText }),
+    postingUrl: "",
+    hash: snap?.contentHash ?? contentHash({ title: app.job.title, company: app.job.company, desc: app.job.description }),
     title: app.job.title,
     company: app.job.company,
-    locations: app.job.locations.map((l) => [l.city, l.province, l.country].filter(Boolean).join(", ")).join("; ") || "Toronto, ON",
-    description: snap?.rawText ?? app.job.descriptionText ?? "",
+    locations: app.job.locations.map((l) => [l.city, l.province].filter(Boolean).join(", ")).join("; ") || "Toronto, ON",
+    description: snap?.content ?? app.job.description ?? "",
     qualifications: [],
     responsibilities: [],
   };
@@ -71,7 +76,7 @@ async function main() {
   const renderer = () => createChromiumRenderer();
   const choice = { provider: "codex" as const, model: "gpt-6.2-sol", effort: "medium" as const, label: "Codex gpt-6.2-sol (medium)" };
   const t0 = Date.now();
-  const makeProvider = defaultMakeProvider(db, userId);
+  const makeProvider = defaultMakeProvider();
   const res = await runFreshGeneration({
     evidence,
     job,

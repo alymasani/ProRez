@@ -92,9 +92,9 @@ export function V3Verdict({ v3 }: { v3: V3 }) {
           <ul className="list-disc pl-4">{v3.blocking.map((b) => <li key={b.id}>{b.label}</li>)}</ul>
         </div>
       ) : null}
-      {v3.readinessPolicy?.concealedAtsWeakness ? (
+      {v3.readinessPolicy?.warnings?.length ? (
         <div role="status" className="rounded border border-amber-500/40 bg-amber-500/10 p-2 text-amber-900 dark:text-amber-200" data-testid="v3-ats-policy-warning">
-          <p className="font-medium">ATS coverage warning</p>
+          <p className="font-medium">{v3.readinessPolicy.concealedAtsWeakness ? "ATS coverage warning" : "Readiness notice"}</p>
           <p>{v3.readinessPolicy.warnings.join(" ")}</p>
         </div>
       ) : null}

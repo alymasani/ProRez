@@ -23,7 +23,7 @@ const LEXICON: Record<VerbClass, readonly string[]> = {
   tested: ["tested", "test", "validated", "verified", "benchmarked", "profiled", "measured", "characterized", "characterised", "debugged", "diagnosed", "evaluated"],
   audited: ["audited", "audit", "assessed", "analyzed", "analysed", "investigated", "inspected", "surveyed", "scanned", "reviewed-security"],
   reviewed: ["reviewed", "review", "critiqued", "approved", "triaged", "vetted"],
-  maintained: ["maintained", "maintain", "supported", "sustained", "updated", "upgraded", "patched", "fixed", "operated", "monitored", "administered", "resolved", "serviced"],
+  maintained: ["maintained", "maintain", "supported", "sustained", "updated", "upgraded", "patched", "fixed", "operated", "monitored", "administered", "managed", "resolved", "serviced"],
   collaborated: ["collaborated", "collaborate", "contributed", "contribute", "co-developed", "co-designed", "co-authored", "partnered", "paired", "assisted", "helped", "participated", "worked", "supported"],
 };
 
@@ -50,7 +50,7 @@ const PARTICIPLE_LEXICON: Record<VerbClass, readonly string[]> = {
   tested: ["testing", "validating", "verifying", "benchmarking", "profiling", "measuring", "characterizing", "characterising", "debugging", "diagnosing", "evaluating"],
   audited: ["auditing", "assessing", "analyzing", "analysing", "investigating", "inspecting", "surveying", "scanning"],
   reviewed: ["reviewing", "critiquing", "approving", "triaging", "vetting"],
-  maintained: ["maintaining", "supporting", "sustaining", "updating", "upgrading", "patching", "fixing", "operating", "monitoring", "administering", "resolving", "servicing"],
+  maintained: ["maintaining", "supporting", "sustaining", "updating", "upgrading", "patching", "fixing", "operating", "monitoring", "administering", "managing", "resolving", "servicing"],
   collaborated: ["collaborating", "contributing", "co-developing", "co-designing", "co-authoring", "partnering", "pairing", "assisting", "helping", "participating", "working"],
 };
 

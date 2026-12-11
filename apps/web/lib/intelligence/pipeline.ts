@@ -49,15 +49,20 @@ import {
   critiquePrompt, critiqueSchema, critiqueSystem, REVIEW_SYSTEM_V3, reviewOutputSchemaV3, reviewPromptV3, type ReviewOutputV3,
 } from "./prompts";
 import { layoutLines, layoutMetrics, toHiringReview, toHiringReviewV3, unifyRecommendations, type HiringReview, type LayoutMetrics, type Recommendation, type SkillGap } from "./review";
+import { compareResumeEvidence, type EvidencePreservationReport } from "./evidence-ledger";
+import { buildPreGenAtsContract, formatAtsGuidanceBlock } from "./ats-hint";
 import { blockingConditions, forceVerdict, qualificationRisks, type BlockingCondition, type QualificationRisk } from "./scoring";
 
 export type MakeProvider = (choice: ModelChoice) => StudioProvider;
 
-/** The provider for a model choice: Codex with the chosen model and effort, or the existing Gemini router. */
+/** The provider for a model choice: resolves explicit providers directly without silent fallback to Gemini. */
 export function defaultMakeProvider(deps: ProviderDeps = {}): MakeProvider {
   return (choice) => {
     const config = studioAiConfigFromEnv();
     if (choice.provider === "codex") return codexProvider({ ...config, codexModel: choice.model, codexEffort: choice.effort ?? "medium" });
+    if (choice.provider === "claude-code") return providerFor("claude-code", { ...config, claudeModel: choice.model || config.claudeModel }, deps);
+    if (choice.provider === "openai") return providerFor("openai", { ...config, openaiModel: choice.model || config.openaiModel }, deps);
+    if (choice.provider === "gemini") return providerFor("gemini", config, deps);
     return providerFor("auto", config, deps);
   };
 }
@@ -164,6 +169,7 @@ export interface GenerationResult {
   promptVersion: string;
   interpretation: Pick<JobInterpretation, "roleFamily" | "seniority" | "hash">;
   evidence: { included: number; omitted: number };
+  evidencePreservation?: EvidencePreservationReport;
 }
 
 const citedIds = (c: ResumeContent) => new Set(c.entries.flatMap((e) => e.bullets.flatMap((b) => b.sourceIds)));
@@ -235,10 +241,45 @@ export async function runGeneration(input: {
   // M13B: deterministic plan (inventory → rank → capacity → allocation); advice for the writer, not a quota.
   const inventory = evidenceInventory({ evidence: input.evidence, ranked: pack.ranked, aliases: pack.aliases, context: input.atsContext ?? null, layout: input.template });
   const plan = planResume(inventory, input.base, input.template, (fillCfg.min + fillCfg.max) / 2);
-  const r = await call(system, generatePrompt({ evidenceText: pack.text, job: input.job, interp, current: input.base, pageTarget: target, instruction: input.instruction, preferences, space, plan: planLines(plan) }), generateOutputSchema);
+  const atsGuidance = formatAtsGuidanceBlock(buildPreGenAtsContract({ job: input.job, evidence: input.evidence, cachedContext: input.atsContext ?? null }));
+  const revisionGuardrails = [
+    interp.seniority === "intern" && !input.base.summary.text.trim() && !/\bsummary\b/i.test(input.instruction ?? "")
+      ? "Internship default: keep summary omitted (do NOT add a generic professional summary)."
+      : "",
+    "Targeted-edit preservation: keep unaffected high-value engineering accomplishments intact; do NOT remove strong verified bullets or add unrelated experiences unless explicitly requested.",
+  ].filter(Boolean).join(" ");
+  const effectiveInstruction = [input.instruction?.trim(), revisionGuardrails, atsGuidance].filter(Boolean).join("\n\n");
+  const r = await call(system, generatePrompt({ evidenceText: pack.text, job: input.job, interp, current: input.base, pageTarget: target, instruction: effectiveInstruction, preferences, space, plan: planLines(plan) }), generateOutputSchema);
   if (!r.ok) return { ok: false, error: `${input.choice.label} could not generate the résumé: ${r.error}`, cancelled: r.cancelled, usage: toIntelUsage(usages, input.choice, input.mode, t0) };
   let out: GenerateOutput = r.value;
   let proposal = toProposal(out as TailorOutput, input.base, input.evidence, pack.aliases, "all");
+  // M18: Guard against legacy Operation 2 regression (Kepler V1->V2): never inject an unrequested summary on an internship résumé.
+  if (interp.seniority === "intern" && !input.base.summary.text.trim() && !/\bsummary\b/i.test(input.instruction ?? "")) {
+    proposal = { ...proposal, changes: proposal.changes.filter((c) => c.type !== "summary") };
+  }
+  // M18 Task 5: Active regression prevention — on targeted edits, restore unrequested high-value bullets dropped from existing entries.
+  const preCheck = compareResumeEvidence(input.base, acceptAll(proposal), { targetedEdit: true });
+  if (preCheck.unexplainedMaterialLoss) {
+    const droppedBySource = new Set(preCheck.highValueLosses.filter((l) => !l.justified).map((l) => l.sourceId));
+    const baseByExp = new Map(input.base.entries.map((e) => [e.experienceId, e]));
+    proposal = {
+      ...proposal,
+      changes: proposal.changes.map((c) => {
+        if (c.type !== "bullets" || !c.experienceId || !c.items) return c;
+        const baseEntry = baseByExp.get(c.experienceId);
+        if (!baseEntry) return c;
+        const presentSources = new Set(c.items.flatMap((it) => it.sourceIds));
+        const restored = baseEntry.bullets.filter((b) => b.sourceIds.some((s) => droppedBySource.has(s)) && b.sourceIds.every((s) => !presentSources.has(s)));
+        if (!restored.length) return c;
+        return {
+          ...c,
+          items: [...c.items, ...restored.map((b) => ({ text: b.text, sourceIds: [...b.sourceIds] }))],
+          after: [...c.after, ...restored.map((b) => b.text)],
+          rationale: `${c.rationale} (Preserved ${restored.length} unaffected high-value accomplishment(s) from the previous version.)`.trim(),
+        };
+      }),
+    };
+  }
   const first = await measure(proposal);
   let final = first, condensed = false, unresolved: string | null = null;
   const correction: CorrectionReport = { kind: null, status: "not_needed", reasons: [], before: first.stats, after: null };
@@ -337,6 +378,7 @@ export async function runGeneration(input: {
     usage: toIntelUsage(usages, input.choice, input.mode, t0), model: input.choice, promptVersion: PROMPT_VERSIONS.generate,
     interpretation: { roleFamily: interp.roleFamily, seniority: interp.seniority, hash: interp.hash },
     evidence: { included: pack.selected.experiences.length, omitted: pack.omitted.length },
+    evidencePreservation: compareResumeEvidence(input.base, final.content, { targetedEdit: true }),
   };
 }
 

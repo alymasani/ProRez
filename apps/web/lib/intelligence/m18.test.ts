@@ -4,6 +4,7 @@ import { coverageOf, evidenceUtilization } from "./coverage";
 import { filterOscillatingRecommendations, formatDecisionLedgerForPrompt, recordDecision } from "./decision-ledger";
 import { compareResumeEvidence } from "./evidence-ledger";
 import { directSwitches, runFreshGeneration } from "./fresh-generation";
+import { defaultMakeProvider, runGeneration } from "./pipeline";
 import { fitWithReserves } from "./reserve-fit";
 import { atsReadinessPolicy } from "./scoring";
 import { buildDocx } from "../studio/docx";
@@ -296,6 +297,112 @@ describe("M18 End-to-End Pipeline Integration — runFreshGeneration with ATS gu
       // The fabricated 9999% reserve bullet must have been blocked by guardResume() and never added.
       const allText = res.content.entries.flatMap((e) => e.bullets.map((b) => b.text)).join(" ");
       expect(allText).not.toContain("9999%");
+    }
+  });
+
+  it("routes explicit claude-code choice directly without falling back to Gemini", () => {
+    const make = defaultMakeProvider();
+    const p = make({ provider: "claude-code", model: "sonnet", effort: "medium", label: "Claude Sonnet" });
+    expect(p.name).toBe("claude-code");
+    expect(p.model).toBe("sonnet");
+  });
+
+  it("Kepler V1->V2 regression: Operation 2 suppresses unrequested internship summary and flags unexplained high-value UKF loss", async () => {
+    const base = sampleResume();
+    const ev: Evidence = {
+      userId: "u1",
+      masterVersion: 1,
+      hash: "ev-kepler",
+      header: base.header,
+      summary: "",
+      awards: [],
+      letterPreferences: {},
+      skills: [{ skillId: "sk1", name: "C++", category: "Languages", verification: "user_confirmed" }],
+      experiences: [
+        {
+          id: "exp-soar",
+          kind: "employment",
+          source: "manual",
+          title: "Avionics Software Engineer",
+          role: "Avionics Software Engineer",
+          organization: "SOAR",
+          location: "Calgary, AB",
+          startDate: new Date("2023-10-01"),
+          endDate: null,
+          isCurrent: true,
+          description: "Student aerospace design team",
+          technologies: ["C++", "STM32", "FreeRTOS"],
+          accomplishments: [
+            { id: "acc:ukf", text: "Implemented an Unscented Kalman Filter for altitude, velocity, and apogee estimation on STM32.", verification: "verified", archived: false, note: "", position: 0 },
+            { id: "acc:apogee", text: "Re-architected embedded apogee predictor from 270 KB heap search to fit 64 KB RTOS heap.", verification: "verified", archived: false, note: "", position: 1 },
+          ],
+        },
+      ],
+    };
+    const job: JobContext = {
+      id: "job-kepler",
+      postingUrl: "https://example.com/kepler",
+      hash: "kepler-h",
+      title: "Systems Engineering Intern (May 2027)",
+      company: "Kepler Communications",
+      locations: "Toronto, ON",
+      description: "This 8-16 month internship supports satellite architecture, design, and verification.",
+      qualifications: ["C++ or Python", "Embedded or aerospace systems"],
+      responsibilities: ["Support satellite systems engineering"],
+    };
+    // Simulate legacy Op 2 trying to inject an unrequested generic summary AND dropping UKF.
+    const regressiveProvider = () => ({
+      name: "fixture" as const,
+      model: "mock",
+      async generate<T>(req: { prompt: string }) {
+        const expAlias = req.prompt.match(/\b(E\d+)\b/)?.[1] ?? "E1";
+        const accMatches = [...req.prompt.matchAll(/\b(A\d+)\b/g)].map((m) => m[1]);
+        const apogeeAlias = accMatches[1] ?? accMatches[0] ?? "A1";
+        return {
+          ok: true as const,
+          value: {
+            strategy: { roleFocus: "Systems", lead: [apogeeAlias], excluded: [], spacePlan: "1 pg", risks: [] },
+            summary: { text: "Motivated engineering student seeking an internship.", sources: [apogeeAlias] },
+            order: [expAlias],
+            entries: [{ entry: expAlias, bullets: [{ text: "Re-architected embedded apogee predictor from 270 KB heap search to fit 64 KB RTOS heap.", sources: [apogeeAlias] }] }],
+            skills: [{ group: "Languages", items: ["C++"] }],
+            gaps: [],
+          } as unknown as T,
+          usage: { provider: "fixture", model: "mock", effort: null, inputTokens: 100, outputTokens: 50, cachedInputTokens: 0, reasoningTokens: 0, costUsd: 0, costNote: "mock", durationMs: 10 },
+        };
+      },
+    });
+    const res = await runGeneration({
+      base,
+      evidence: ev,
+      job,
+      mode: "professional",
+      choice: { provider: "codex", model: "gpt-6.2-sol", effort: "medium", label: "Mock" },
+      makeProvider: regressiveProvider,
+      template: "jakes",
+      renderer: null,
+      fill: { id: "m18-op2", min: 0.85, max: 0.97, maxCorrectivePasses: 0 },
+    });
+    expect(res.ok).toBe(true);
+    if (res.ok) {
+      // Unrequested internship summary must be stripped from the proposal!
+      expect(res.proposal.changes.some((c) => c.type === "summary")).toBe(false);
+      // M18 Task 5: Active regression prevention must restore the dropped high-value SOAR UKF bullet into the proposal!
+      const bulletChange = res.proposal.changes.find((c) => c.type === "bullets" && c.experienceId === "exp-soar");
+      expect(bulletChange?.items?.some((it) => it.sourceIds.includes("acc:ukf"))).toBe(true);
+      // And when unexplainedMaterialLoss is passed to atsReadinessPolicy, aspirational readiness is blocked.
+      const policy = atsReadinessPolicy({
+        machineReadable: true,
+        eligibilityBlocked: false,
+        requiredCoveragePct: 92,
+        preferredCoveragePct: 90,
+        supportedTerminologyPct: 90,
+        evidenceUtilizationRatio: 0.9,
+        hiringScore: 92,
+        unexplainedMaterialLoss: true,
+      });
+      expect(policy.meetsAspirationalTarget).toBe(false);
+      expect(policy.warnings.some((w) => w.includes("Unexplained material evidence loss"))).toBe(true);
     }
   });
 });

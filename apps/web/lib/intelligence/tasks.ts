@@ -105,7 +105,7 @@ export async function runIntelTask(task: string, ctx: IntelTaskContext): Promise
   const mode = modeOf(ctx.payload);
   const op = task === "tailor_resume" ? "generate" : task === "cover_letter" ? "letterGenerate" : ctx.payload.kind === "intel_letter_review" ? "letterReview" : "hiringReview";
   const choice: ModelChoice = modelFor(mode, intelConfigFromEnv(), op);
-  const makeProvider: MakeProvider = ctx.makeProvider ?? (ctx.legacyProvider ? (c) => ctx.legacyProvider!(c.provider) : defaultMakeProvider());
+  const makeProvider: MakeProvider = ctx.makeProvider ?? (ctx.legacyProvider ? (c) => ctx.legacyProvider!(c.provider === "codex" ? "codex" : "auto") : defaultMakeProvider());
   const renderer = ctx.renderer ?? (async () => (await import("../studio/pdf")).createChromiumRenderer());
   const template = formatOf(ctx.evidence, ctx.applicationId);
   const common = { evidence: ctx.evidence, job: ctx.job, mode, choice, makeProvider, signal: ctx.signal, pseudonyms: ctx.pseudonyms, record: ctx.record };
