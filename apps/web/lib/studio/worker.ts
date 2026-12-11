@@ -376,7 +376,7 @@ async function exportTask(db: PrismaClient, userId: string, applicationId: strin
   if (existing.length >= 2) return { ok: true, summary: "Already exported.", result: { exports: existing.map((e) => ({ versionId: e.id, format: (e.structuredContent as { format: string }).format })), cached: true } };
 
   const content = artifact.parsed as ResumeContent | LetterContent;
-  const blocks = content.kind === "resume" ? resumeBlocks(content, { technologies: fmt.technologies }) : letterBlocks(content);
+  const blocks = content.kind === "resume" ? resumeBlocks(content, { technologies: fmt.technologies, compactSingleBulletProjects: fmt.compactProjects }) : letterBlocks(content);
   const name = content.header.name;
   const title = documentTitle(name, kind, job.company);
   const pageLimit = content.kind === "resume" ? content.pageLimit : 1;

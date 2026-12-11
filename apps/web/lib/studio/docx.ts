@@ -34,7 +34,7 @@ function paragraph(b: Block, l: Layout): string {
       const line2 = b.subLeft || b.subRight ? `<w:p><w:pPr><w:pStyle w:val="EntrySub"/><w:keepNext/>${tabs}</w:pPr>${run(b.subLeft, "<w:i/>")}${b.subRight ? `<w:r><w:tab/></w:r>${run(b.subRight, "<w:i/>")}` : ""}</w:p>` : "";
       return line1 + line2;
     }
-    case "bullet": return `<w:p><w:pPr><w:pStyle w:val="ListBullet"/><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr>${run(b.text)}</w:p>`;
+    case "bullet": return `<w:p><w:pPr><w:pStyle w:val="ListBullet"/><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr>${b.lead ? `${run(`${b.lead}:`, "<w:b/>")}${run(` ${b.text}`)}` : run(b.text)}</w:p>`;
     case "skill": return `<w:p><w:pPr><w:pStyle w:val="Compact"/></w:pPr>${run(b.label, "<w:b/>")}${run(`: ${b.text}`)}</w:p>`;
     case "para": return `<w:p><w:pPr><w:pStyle w:val="${l.resume ? "Compact" : "Normal"}"/></w:pPr>${run(b.text)}</w:p>`;
     case "gap": return `<w:p><w:pPr><w:pStyle w:val="Compact"/></w:pPr></w:p>`;

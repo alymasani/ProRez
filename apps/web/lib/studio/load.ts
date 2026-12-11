@@ -197,7 +197,7 @@ export async function loadWorkspace(db: PrismaClient, userId: string, jobId: str
       alignment: localAlignment(job, resumeText(resume.parsed), evidence),
       atsAnalysis,
       writingQuality,
-      previews: previewsFor(resumeBlocks(resume.parsed, { technologies: resumeFormat.technologies }), documentTitle(resume.parsed.header.name, "resume", job.company), "resume", resumeFormat),
+      previews: previewsFor(resumeBlocks(resume.parsed, { technologies: resumeFormat.technologies, compactSingleBulletProjects: resumeFormat.compactProjects }), documentTitle(resume.parsed.header.name, "resume", job.company), "resume", resumeFormat),
       stale: !!resume.jobDescriptionHash && resume.jobDescriptionHash !== job.hash,
       parentVersion: parentMeta?.version ?? null,
       recentChanges,

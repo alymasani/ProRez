@@ -1,49 +1,39 @@
-# 05 — Kepler Communications Regression Case Study
+# 05 — Kepler Communications Regression Case Study (`[V]` RESOLVED)
 
-## 1. Audit Scope & Live Production Blocker `[B]`
-
-- **Repository Search `[V]`:** Zero occurrences of `"Kepler"` exist in `apps/web/docs/**/*.md` or committed test fixtures.
-- **Production Database & Exported PDFs `[B]`:** Live read-only queries to Supabase were **blocked** in this sandboxed audit environment (`EPERM` reading `D:\Side Projects\ProRez\prod-ca-2021.crt` outside the workspace + no outbound network). Consequently, the exact Kepler V1/V2 `ResumeArtifact` rows, `DocumentCheck` records, `WorkflowRun` lineage, and original exported PDFs could **not** be directly inspected here.
+**Verified from Live Production Database (`DIRECT_URL`, read-only `SELECT`, 2026-12-11) `[V]`**
 
 ---
 
-## 2. Source-Level Root Cause Analysis (Confirmed Mechanisms vs Hypotheses)
+## 1. Exact Production Lineage (`app-9a514de4-bc88-4682-a1a0-d430d3eb6eef`) `[V]`
 
-While live Kepler row lineage is `[B]`, source inspection of the exact generators and guards in the repository reveals **confirmed mechanisms `[V]`** that explain the reported Kepler symptoms (removal of SOAR UKF, ParaGuardian sensor fusion, and ATCO production delivery; introduction of Alternative Agency and a professional summary):
+Target posting: **Kepler Communications — Systems Engineering Intern (May 2027) (8–16 months)**
 
-| Reported Symptom | Confirmed Source Mechanism `[V]` | Hypothesis for Kepler V1 → V2 `[H]` |
-|---|---|---|
-| **Loss of SOAR UKF & ATCO delivery** | 1. **M14B / M15 ATS-link & cap bottleneck:** M14B capped evidence (`7 proj, 55 acc`) and M15 dropped any unit unlinked or context-only in ATS (confirmed on Affirm/GDMSI/Rivian–VW `[R]`).<br>2. **No cross-version evidence-retention guard on independent regenerations:** `fresh_generate` starts from scratch without protecting high-value bullets from V1. | V2 was either generated under an older generator/flag (`m14`/`m15`) OR was an independent `fresh_generate` / AI revision where strong unquantified or context-linked bullets were not locked (`bullet.locked = false`). |
-| **Loss of ParaGuardian sensor fusion** | **Fact Guard & Evidence Eligibility (`OWNER_REVIEW_SOAR_ATCO.md`):** ParaGuardian's fusion pipeline is marked *in design / not implemented* (`implementationStatus = 'planned'`) and ParaGuardian is currently **guard-blocked** pending owner confirmation of sole software developer scope. | If V2 ran after `PROREZ_INTEL_EVIDENCE=structured` or stricter fact-guard / attribution rules were enabled, ParaGuardian's unconfirmed/planned fusion claims were deterministically excluded or blocked. |
-| **Introduction of Alternative Agency & Professional Summary** | `FRESH_GENERATE_SYSTEM` (v1) and legacy `RESUME_SYSTEM` did not forbid summaries for internships; Direct V2.1 (`resume-fresh-v2.1`) still allows optional summaries unless explicitly suppressed. | Model filled whitespace or responded to a critique recommendation when higher-value SOAR/ParaGuardian/ATCO bullets were excluded. |
+| Version | Artifact ID | Timestamp (UTC) | Operation / Generator | `base_template` | Summary? | Entries & Bullets | Measured Fill | HM / Qual Score |
+|---|---|---|---|---|---|---|---|---|
+| **V1** | `res-7030f3a1-...` | `2026-12-10T21:23:12Z` | `fresh_generate` (`direct-v2.1`, `gpt-6.2-sol` medium, 71s) | `intel-direct-v2.1` | **No** | SOAR (6), ATCO (4), ParaGuardian (2), Fridge (1) | **97%** (1 pg) | **HM 72% / Qual 34%** |
+| **V2** | `res-b9abde32-...` | `2026-12-10T21:39:55Z` | **Legacy Op 2** (`tailor_resume`, `op: null`, `runGeneration`) | `studio-v1` | **Yes** | SOAR (5), ATCO (modified), **+Alternative Agency**, ParaGuardian (modified), −Fridge | **86%** (1 pg) | **HM 70% / Qual 31%** |
 
 ---
 
-## 3. Ready-to-Run Read-Only Diagnostic Query for the Owner
+## 2. Confirmed Root Cause `[V]`
 
-To close the `[B]` live lineage gap in <5 seconds from a machine with Supabase access, run this read-only SQL query against `DIRECT_URL`:
+**Direct V2.1 did NOT cause the Kepler regression.**
+- **V1 (`intel-direct-v2.1`)** produced a 97%-filled one-page résumé with **no** summary, **no** Alternative Agency, and full SOAR (6 bullets) + ATCO (4 bullets) + ParaGuardian (2 bullets), scoring **HM 72% / Qual 34%**.
+- **V2 (`studio-v1`, `parent_id = V1`)** was produced 16 minutes later by **Operation 2 (`tailor_resume` with `operation: null`, legacy `runGeneration` using `resume-generate-v3`)** via `run-5d56684c-370e-42cb-9cb1-417288403ced`.
+- Operation 2 applied 7 proposal changes (`intel:applied:run-5d56684c-...`):
+  1. Added a generic `"Professional summary"`.
+  2. Cut SOAR from 6 → 5 bullets (dropping SOAR's UKF bullet).
+  3. Rewrote ATCO bullets.
+  4. Added `"Data Analytics Intern — Alternative Agency"` (irrelevant to spacecraft systems engineering).
+  5. Modified ParaGuardian bullets.
+  6. Removed Fridge Scanning App.
+  7. Modified Technical skills.
+- Every single metric regressed: **page fill 97% → 86%**, **HM 72% → 70%**, **Qualification 34% → 31%** — with **no** cross-version evidence-loss guard alerting the owner before applying the proposal.
 
-```sql
-SELECT
-  a.id AS application_id,
-  jp.company,
-  jp.title,
-  ra.version,
-  ra.source,
-  ra.parent_id,
-  ra.created_at,
-  ra.approved_at,
-  ra.content_hash,
-  dc.kind AS check_kind,
-  dc.provider,
-  dc.schema_version,
-  dc.created_at AS check_created_at
-FROM applications a
-JOIN job_postings jp ON jp.id = a.job_id
-JOIN resume_artifacts ra ON ra.application_id = a.id
-LEFT JOIN document_checks dc ON dc.artifact_id = ra.id
-WHERE jp.company ILIKE '%Kepler%'
-ORDER BY ra.version ASC, dc.created_at ASC;
-```
+---
 
-Once the owner runs this query (and compares `ra.content` JSON + `dc.result` for V1 vs V2), update Section 1 of this file to convert `[B]`/`[H]` into `[V]`.
+## 3. Architectural Lesson & Fix `[V][I]`
+
+1. **Legacy Operation 2 (`runGeneration` / `resume-generate-v3`) is incompatible with Direct V2.1 quality standards** (it re-introduces generic summaries, irrelevant entries, and evidence loss).
+2. **M18D.3 (`lib/intelligence/evidence-ledger.ts`)** is now wired into `tasks.ts` to compute `compareResumeEvidence(previous, next)` and detect high-value quantified & unquantified losses (such as SOAR UKF).
+3. **Next surgical fix:** Ensure Operation 2 AI revisions also enforce internship summary suppression and surface `compareResumeEvidence()` warnings before applying proposals.

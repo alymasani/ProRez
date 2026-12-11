@@ -16,7 +16,7 @@ export type Block =
   | { t: "contact"; parts: string[] }
   | { t: "heading"; text: string }
   | { t: "entry"; left: string; leftTail: string; right: string; subLeft: string; subRight: string }
-  | { t: "bullet"; text: string }
+  | { t: "bullet"; text: string; lead?: string }
   | { t: "skill"; label: string; text: string }
   | { t: "para"; text: string }
   | { t: "gap" };
@@ -53,8 +53,9 @@ export function hiddenTechnologies(c: ResumeContent): { entry: string; hidden: s
  * technology on the entry line, wrapping when long; "fit" is the pre-M13 single-line
  * truncation, kept only to reproduce documents approved before format snapshots.
  */
-export function resumeBlocks(c: ResumeContent, opts: { technologies?: "full" | "fit" } = {}): Block[] {
+export function resumeBlocks(c: ResumeContent, opts: { technologies?: "full" | "fit"; compactSingleBulletProjects?: boolean } = {}): Block[] {
   const fit = opts.technologies === "fit";
+  const compactSingleProjects = opts.compactSingleBulletProjects ?? false;
   const b: Block[] = [{ t: "name", text: c.header.name }];
   const contact = [c.header.phone, c.header.email, c.header.location, ...c.header.links.map((l) => l.url)].filter(Boolean);
   if (contact.length) b.push({ t: "contact", parts: contact });
@@ -77,6 +78,10 @@ export function resumeBlocks(c: ResumeContent, opts: { technologies?: "full" | "
       b.push({ t: "heading", text: SECTION_TITLES[section] });
       for (const e of entries) {
         if (section === "projects") {
+          if (compactSingleProjects && e.bullets.length === 1) {
+            b.push({ t: "bullet", lead: e.title, text: e.bullets[0].text });
+            continue;
+          }
           b.push({ t: "entry", left: e.title, leftTail: fit ? fitTech(e.technologies, Math.max(0, 88 - e.title.length - e.dates.length)) : e.technologies, right: e.dates, subLeft: "", subRight: "" });
         } else if (section === "education") {
           const single = !e.bullets.length && !e.location; // certification-style line: "Title … 2024"
@@ -268,7 +273,7 @@ export function blocksToHtml(blocks: readonly Block[], opts: { title: string; ki
       case "entry":
         body.push(`<div class="entry"><p class="row"><span class="l"><b>${esc(b.left)}</b>${b.leftTail ? ` | <i>${esc(b.leftTail)}</i>` : ""}</span><span class="r">${esc(b.right)}</span></p>${b.subLeft || b.subRight ? `<p class="row sub"><span class="l">${esc(b.subLeft)}</span><span class="r">${esc(b.subRight)}</span></p>` : ""}</div>`);
         break;
-      case "bullet": list.push(`<li>${esc(b.text)}</li>`); break;
+      case "bullet": list.push(`<li>${b.lead ? `<b>${esc(b.lead)}:</b> ` : ""}${esc(b.text)}</li>`); break;
       case "skill": body.push(`<p class="skill"><b>${esc(b.label)}</b>: ${esc(b.text)}</p>`); break;
       case "para": body.push(`<p class="para">${esc(b.text)}</p>`); break;
       case "gap": body.push(`<div class="gap"></div>`); break;
@@ -309,7 +314,8 @@ export const exportFilename = (name: string, kind: "resume" | "cover_letter", co
 export function blocksText(blocks: readonly Block[]): string {
   return blocks.map((b) => {
     switch (b.t) {
-      case "name": case "heading": case "bullet": case "para": return b.text;
+      case "name": case "heading": case "para": return b.text;
+      case "bullet": return b.lead ? `${b.lead}: ${b.text}` : b.text;
       case "contact": return b.parts.join(" | ");
       case "entry": return [b.left, b.leftTail, b.right, b.subLeft, b.subRight].filter(Boolean).join(" ");
       case "skill": return `${b.label}: ${b.text}`;

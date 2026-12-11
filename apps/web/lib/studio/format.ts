@@ -64,11 +64,13 @@ export const formatSchema = z.object({
   marginScale: bounded(0.8, 1.2).default(1),
   /** "full": every technology on an entry line (wraps if long). "fit": legacy single-line truncation (pre-M13 approvals). */
   technologies: z.enum(["full", "fit"]).default("full"),
+  /** M18D.5: render single-bullet projects inline ("**Boardly:** ..."). */
+  compactProjects: z.boolean().default(false),
 });
 export type FormatSettings = z.infer<typeof formatSchema>;
 
 export const defaultFormat = (template: TemplateId = DEFAULT_TEMPLATE): FormatSettings =>
-  ({ template, density: "standard", fontScale: 1, lineSpacing: 1, sectionSpacing: 1, bulletSpacing: 1, marginScale: 1, technologies: "full" });
+  ({ template, density: "standard", fontScale: 1, lineSpacing: 1, sectionSpacing: 1, bulletSpacing: 1, marginScale: 1, technologies: "full", compactProjects: false });
 
 /** Validated settings, or the default for the template when the value is missing or invalid. */
 export function parseFormat(v: unknown, fallbackTemplate: TemplateId = DEFAULT_TEMPLATE): FormatSettings {
@@ -85,6 +87,7 @@ export function formatKey(f: FormatSettings): string {
   if (f.density !== d.density) parts.push(`dense`);
   for (const k of ["fontScale", "lineSpacing", "sectionSpacing", "bulletSpacing", "marginScale"] as const) if (f[k] !== d[k]) parts.push(`${k}=${f[k]}`);
   if (f.technologies !== d.technologies) parts.push(`tech=${f.technologies}`);
+  if (f.compactProjects) parts.push("compactProjects");
   return parts.join("|");
 }
 /** A template id (standard settings) or full format settings. */
@@ -105,6 +108,7 @@ export function describeFormat(f: FormatSettings): string {
   if (f.bulletSpacing !== 1) bits.push(`bullet spacing ×${f.bulletSpacing}`);
   if (f.marginScale !== 1) bits.push(`margins ×${f.marginScale}`);
   if (f.technologies === "fit") bits.push("technologies truncated to one line (legacy)");
+  if (f.compactProjects) bits.push("compact single-bullet projects");
   return bits.join(", ");
 }
 

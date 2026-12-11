@@ -58,3 +58,6 @@ next-env.d.ts
 
 # M16J benchmark outputs that contain the owner contact details (rehearsal packets, live run packets)
 /docs/m16/m16j/private/
+
+# Chromium/Playwright runtime debug log (M18A)
+debug.log

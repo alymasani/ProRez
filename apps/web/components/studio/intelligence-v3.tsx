@@ -38,6 +38,12 @@ export function V3ScoreLines({ v3 }: { v3: V3 }) {
         <span className="font-mono font-semibold tabular-nums">{q.status === "assessed" ? pct(q.score) : "not assessed"}</span>
       </div>
       {q.status !== "assessed" ? <p className="text-[11px] text-muted-foreground">{notAssessedText(q.reason)}</p> : <CoverageLines q={q} />}
+      {v3.utilization && v3.utilization.utilizationRatio !== null ? (
+        <p className="text-[11px] text-muted-foreground" data-testid="v3-utilization">
+          Evidence utilization: <span className="font-mono tabular-nums text-foreground">{Math.round(v3.utilization.utilizationRatio * 100)}%</span> of estimated record ceiling
+          {v3.utilization.omittedSupportedUnits.length ? <> · {v3.utilization.omittedSupportedUnits.length} supported unit(s) omitted</> : null}
+        </p>
+      ) : null}
       <div className="flex items-baseline justify-between gap-2" data-testid="v3-file">
         <span className="font-medium">File compatibility <span className="text-muted-foreground">(not part of suitability)</span></span>
         <span className={`font-mono tabular-nums ${v3.fileCompatibility.parsingFailure ? "text-rose-700 dark:text-rose-300" : ""}`}>{pct(v3.fileCompatibility.score)}</span>
@@ -84,6 +90,12 @@ export function V3Verdict({ v3 }: { v3: V3 }) {
         <div role="alert" className="rounded border border-rose-500/40 bg-rose-500/10 p-2 text-rose-900 dark:text-rose-200">
           <p className="font-medium">Blocking: not ready to submit</p>
           <ul className="list-disc pl-4">{v3.blocking.map((b) => <li key={b.id}>{b.label}</li>)}</ul>
+        </div>
+      ) : null}
+      {v3.readinessPolicy?.concealedAtsWeakness ? (
+        <div role="status" className="rounded border border-amber-500/40 bg-amber-500/10 p-2 text-amber-900 dark:text-amber-200" data-testid="v3-ats-policy-warning">
+          <p className="font-medium">ATS coverage warning</p>
+          <p>{v3.readinessPolicy.warnings.join(" ")}</p>
         </div>
       ) : null}
       {v3.risks?.length ? (

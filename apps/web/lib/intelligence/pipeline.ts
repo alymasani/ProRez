@@ -107,7 +107,7 @@ export interface Rendered { pages: number; measurement: FileMeasurement; layout:
 
 export async function renderAndMeasure(content: ResumeContent | LetterContent, template: Layout, renderer: PdfRenderer, company: string): Promise<Rendered> {
   const kind = content.kind === "resume" ? "resume" : "cover_letter";
-  const blocks = content.kind === "resume" ? resumeBlocks(content, { technologies: toFormat(template).technologies }) : letterBlocks(content);
+  const blocks = content.kind === "resume" ? resumeBlocks(content, { technologies: toFormat(template).technologies, compactSingleBulletProjects: toFormat(template).compactProjects }) : letterBlocks(content);
   const title = documentTitle(content.header.name, kind, company);
   const fonts = await inlineFonts(toFormat(template).template);
   const pdf = await renderer.render(blocksToHtml(blocks, { title, kind, format: toFormat(template), fonts }));

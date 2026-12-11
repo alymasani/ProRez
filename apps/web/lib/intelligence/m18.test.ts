@@ -1,0 +1,301 @@
+import { describe, expect, it } from "vitest";
+import { buildPreGenAtsContract, formatAtsGuidanceBlock } from "./ats-hint";
+import { coverageOf, evidenceUtilization } from "./coverage";
+import { filterOscillatingRecommendations, formatDecisionLedgerForPrompt, recordDecision } from "./decision-ledger";
+import { compareResumeEvidence } from "./evidence-ledger";
+import { directSwitches, runFreshGeneration } from "./fresh-generation";
+import { fitWithReserves } from "./reserve-fit";
+import { atsReadinessPolicy } from "./scoring";
+import { buildDocx } from "../studio/docx";
+import { blocksText, blocksToHtml, resumeBlocks } from "../studio/render";
+import type { ResumeContent } from "../studio/content";
+import type { Evidence } from "../studio/master";
+import type { JobContext } from "../studio/proposals";
+
+const sampleResume = (over: Partial<ResumeContent> = {}): ResumeContent => ({
+  kind: "resume",
+  header: { name: "Alex Engineer", headline: "Computer Engineering Student", phone: "555-0100", email: "alex@example.com", location: "Calgary, AB", links: [] },
+  summary: { text: "", sourceIds: [], origin: "master" },
+  skills: [{ group: "Languages", items: ["C++", "Python", "TypeScript"] }],
+  entries: [
+    {
+      experienceId: "exp-soar",
+      section: "experience",
+      title: "Avionics Software Engineer",
+      organization: "SOAR",
+      location: "Calgary, AB",
+      dates: "Oct. 2023 – Present",
+      technologies: "C++, STM32, FreeRTOS",
+      bullets: [
+        { id: "b1", text: "Implemented an Unscented Kalman Filter for altitude, velocity, and apogee estimation on STM32.", sourceIds: ["acc:ukf"], origin: "ai" },
+        { id: "b2", text: "Re-architected embedded apogee predictor from 270 KB heap search to fit 64 KB RTOS heap.", sourceIds: ["acc:apogee"], origin: "ai" },
+      ],
+    },
+    {
+      experienceId: "exp-boardly",
+      section: "projects",
+      title: "Boardly",
+      organization: "",
+      location: "",
+      dates: "2025",
+      technologies: "TypeScript, PostgreSQL",
+      bullets: [
+        { id: "b3", text: "Built a collaborative Kanban workspace with real-time PostgreSQL persistence and optimistic UI updates.", sourceIds: ["acc:boardly"], origin: "ai" },
+      ],
+    },
+  ],
+  awards: [],
+  sectionOrder: ["education", "experience", "projects", "skills"],
+  pageLimit: 1,
+  ...over,
+});
+
+describe("M18C — ATS pre-gen contract, utilization diagnostic, and readiness policy", () => {
+  it("builds a zero-call deterministic pre-gen contract and formats guidance-only prompt block", () => {
+    const job: JobContext = {
+      id: "j1",
+      postingUrl: "https://example.com/jobs/1",
+      hash: "h1",
+      title: "Embedded Software Intern",
+      company: "Kepler",
+      locations: "Toronto, ON",
+      description: "Required: C++, FreeRTOS, STM32. Preferred: Python, Rust.",
+      qualifications: ["Experience with C++ and FreeRTOS on STM32", "Preferred: Rust or Python"],
+      responsibilities: ["Develop embedded telemetry software"],
+    };
+    const evidence = {
+      hash: "ev1",
+      skills: [{ name: "C++", verification: "user_confirmed" }, { name: "Python", verification: "user_confirmed" }],
+      experiences: [
+        {
+          id: "exp-soar",
+          source: "manual",
+          title: "SOAR",
+          organization: "SOAR",
+          description: "Avionics",
+          technologies: ["C++", "STM32", "FreeRTOS"],
+          accomplishments: [{ id: "ukf", text: "Implemented STM32 FreeRTOS sensor pipeline", archived: false, verification: "verified" }],
+        },
+      ],
+    } as unknown as Evidence;
+    const contract = buildPreGenAtsContract({ job, evidence });
+    expect(contract.source).toBe("deterministic_preliminary");
+    const block = formatAtsGuidanceBlock(contract);
+    expect(block).toContain('<ats_guidance source="deterministic_preliminary" role="guidance_only">');
+    expect(block).toContain("NEVER treat this as a hard filter");
+  });
+
+  it("computes evidenceUtilization directly from QualificationCoverage and handles 0 record coverage safely", () => {
+    const row = (requirementId: string, unit: string, category: string, weight: number, credit: number, level: "direct" | null) => ({
+      requirementId, requirement: unit, category, group: "mandatory" as const, unit, constraint: false, weight, credit, level,
+      shown: credit > 0 ? [unit] : [], recordOnly: [] as string[], lost: [] as string[], sources: [] as string[], terms: [unit], duplicateOf: null, points: weight * credit, note: "",
+    });
+    const cov = coverageOf(
+      [row("r1", "C++", "mandatory_qualification", 3, 1, "direct"), row("r2", "RTOS", "mandatory_qualification", 3, 0, null), row("r3", "Rust", "preferred", 1, 0, null)],
+      [row("r1", "C++", "mandatory_qualification", 3, 1, "direct"), row("r2", "RTOS", "mandatory_qualification", 3, 1, "direct"), row("r3", "Rust", "preferred", 1, 0, null)],
+    );
+    const diag = evidenceUtilization(cov, { pageConstrained: true });
+    expect(diag.omittedSupportedUnits).toHaveLength(1);
+    expect(diag.omittedSupportedUnits[0].unit).toBe("RTOS");
+    expect(diag.genuineOrUnverifiedGaps).toHaveLength(1);
+    expect(diag.utilizationRatio).toBeGreaterThan(0);
+    expect(diag.ceilingKind).toBe("estimated_record_ceiling");
+
+    const emptyCov = coverageOf([row("r1", "Rust", "mandatory_qualification", 3, 0, null)], [row("r1", "Rust", "mandatory_qualification", 3, 0, null)]);
+    expect(evidenceUtilization(emptyCov).utilizationRatio).toBeNull();
+  });
+
+  it("flags concealedAtsWeakness when HM score is strong but required ATS coverage is weak", () => {
+    const res = atsReadinessPolicy({
+      machineReadable: true,
+      eligibilityBlocked: false,
+      requiredCoveragePct: 55,
+      preferredCoveragePct: 60,
+      supportedTerminologyPct: 70,
+      evidenceUtilizationRatio: 0.65,
+      hiringScore: 86,
+    });
+    expect(res.concealedAtsWeakness).toBe(true);
+    expect(res.meetsAspirationalTarget).toBe(false);
+    expect(res.warnings.length).toBeGreaterThan(0);
+  });
+});
+
+describe("M18D — Compact projects, cross-version evidence ledger, and deterministic reserve fitting", () => {
+  it("renders single-bullet projects in compact inline format across HTML, text, and DOCX", () => {
+    const doc = sampleResume();
+    const blocks = resumeBlocks(doc, { compactSingleBulletProjects: true });
+    const projectBullet = blocks.find((b) => b.t === "bullet" && b.lead === "Boardly");
+    expect(projectBullet).toBeDefined();
+
+    const html = blocksToHtml(blocks, { title: "Resume", kind: "resume" });
+    expect(html).toContain("<li><b>Boardly:</b> Built a collaborative Kanban workspace");
+
+    const plain = blocksText(blocks);
+    expect(plain).toContain("Boardly: Built a collaborative Kanban workspace");
+
+    const docx = buildDocx(blocks, { title: "Resume", author: "Alex", kind: "resume" });
+    expect(docx.byteLength).toBeGreaterThan(500);
+  });
+
+  it("detects high-value quantified and unquantified evidence losses across versions", () => {
+    const v1 = sampleResume();
+    const v2 = sampleResume({
+      entries: [
+        {
+          ...v1.entries[0],
+          bullets: [v1.entries[0].bullets[1]], // dropped unquantified SOAR UKF bullet!
+        },
+        v1.entries[1],
+      ],
+    });
+    const report = compareResumeEvidence(v1, v2);
+    expect(report.materialLoss).toBe(true);
+    expect(report.removedSources).toEqual(["acc:ukf"]);
+    expect(report.highValueLosses[0].hadTechnicalDepth).toBe(true);
+  });
+
+  it("deterministically fits overflow and underfill using reserves with 0 model calls", async () => {
+    const doc = sampleResume();
+    const res = await fitWithReserves(
+      doc,
+      [
+        { entryId: "exp-soar", text: "Calibrated IMU sensors in Python using regression fits.", sources: ["acc:cal"], priority: 1 },
+      ],
+      (d) => {
+        const count = d.entries.reduce((s, e) => s + e.bullets.length, 0);
+        return { pages: count > 4 ? 2 : 1, fill: count * 0.25 };
+      },
+      { targetPages: 1, minFill: 0.9, maxFill: 1.0 },
+    );
+    expect(res.modelCalls).toBe(0);
+    expect(res.actions.length).toBe(1);
+    expect(res.resume.entries[0].bullets.some((b) => b.sourceIds.includes("acc:cal"))).toBe(true);
+  });
+});
+
+describe("M18E — Accepted-decision ledger prevents critique oscillation", () => {
+  it("suppresses oscillating recommendations unless substantiveOverride is true", () => {
+    const ledger = recordDecision([], {
+      recommendationId: "rec-1",
+      versionId: "v2",
+      affectedSources: ["acc:apogee"],
+      action: "accepted",
+      tradeOff: "Kept apogee predictor over generic project bullet",
+      coverageDelta: 4,
+    });
+    const { kept, suppressed } = filterOscillatingRecommendations(
+      [
+        { id: "rec-2", title: "Remove apogee predictor", rationale: "Minor space", affectedSources: ["acc:apogee"] },
+        { id: "rec-3", title: "Fix factual contradiction", rationale: "Critical", affectedSources: ["acc:apogee"], substantiveOverride: true },
+      ],
+      ledger,
+    );
+    expect(suppressed).toHaveLength(1);
+    expect(kept).toHaveLength(1);
+    expect(kept[0].id).toBe("rec-3");
+    expect(formatDecisionLedgerForPrompt(ledger)).toContain("<accepted_decisions>");
+  });
+});
+
+describe("M18 End-to-End Pipeline Integration — runFreshGeneration with ATS guidance & fact-guarded reserves", () => {
+  it("injects <ats_guidance> into Direct V2.1 prompt, filters hallucinated reserves via fact guard, and fits verified reserves with 0 extra calls", async () => {
+    const ev: Evidence = {
+      userId: "u1",
+      masterVersion: 1,
+      hash: "ev-int-hash",
+      header: { name: "Alex Engineer", headline: "Computer Engineering Student", email: "alex@example.com", phone: "555-0100", location: "Calgary, AB", links: [] },
+      summary: "",
+      awards: [],
+      letterPreferences: {},
+      skills: [{ skillId: "sk1", name: "TypeScript", category: "Languages", verification: "user_confirmed" }],
+      experiences: [
+        {
+          id: "exp-1",
+          kind: "employment",
+          source: "manual",
+          title: "Software Developer Intern",
+          role: "Software Developer Intern",
+          organization: "Acme Corp",
+          location: "Calgary, AB",
+          startDate: new Date("2025-05-01"),
+          endDate: new Date("2025-08-31"),
+          isCurrent: false,
+          description: "Backend services",
+          technologies: ["TypeScript", "PostgreSQL"],
+          accomplishments: [
+            { id: "acc-1", text: "Built backend services in TypeScript with PostgreSQL persistence.", verification: "verified", archived: false, note: "", position: 0 },
+            { id: "acc-2", text: "Added automated integration tests covering API routes and migrations.", verification: "verified", archived: false, note: "", position: 1 },
+          ],
+        },
+      ],
+    };
+    const job: JobContext = {
+      id: "job-int",
+      postingUrl: "https://example.com/jobs/intern",
+      hash: "job-int-hash",
+      title: "Software Engineering Intern",
+      company: "Kepler",
+      locations: "Toronto, ON",
+      description: "This 4-month summer internship develops backend TypeScript and PostgreSQL systems.",
+      qualifications: ["TypeScript and PostgreSQL experience", "REST APIs"],
+      responsibilities: ["Build reliable backend services"],
+    };
+    const capturedPrompts: string[] = [];
+    const mockProvider = () => ({
+      name: "fixture" as const,
+      model: "mock",
+      async generate<T>(req: { prompt: string }) {
+        capturedPrompts.push(req.prompt);
+        const firstExp = req.prompt.match(/\b(E\d+)\b/)?.[1] ?? "E1";
+        const accMatches = [...req.prompt.matchAll(/\b(A\d+)\b/g)].map((m) => m[1]);
+        const a1 = accMatches[0] ?? "A1";
+        const a2 = accMatches[1] ?? a1;
+        return {
+          ok: true as const,
+          value: {
+            strategy: { roleFocus: "Backend TypeScript & Postgres", lead: [a1], excluded: [], spacePlan: "1 page", risks: [] },
+            summary: { include: false, text: null, sources: [], reason: "Internship default: omit summary" },
+            sectionOrder: ["education", "experience", "projects", "skills"],
+            entries: [
+              {
+                entry: firstExp,
+                reason: "Direct backend experience",
+                technologies: ["TypeScript", "PostgreSQL"],
+                bullets: [{ text: "Built backend services in TypeScript with PostgreSQL persistence.", sources: [a1] }],
+              },
+            ],
+            skills: [{ group: "Languages", items: ["TypeScript"] }],
+            awards: [],
+            gaps: [],
+            reserves: [
+              { entry: firstExp, text: "Implemented automated tests with 9999% fabricated speedup.", sources: [a2], priority: 1 },
+            ],
+          } as unknown as T,
+          usage: { provider: "fixture", model: "mock", effort: null, inputTokens: 100, outputTokens: 50, cachedInputTokens: 0, reasoningTokens: 0, costUsd: 0, costNote: "mock", durationMs: 10 },
+        };
+      },
+    });
+    const res = await runFreshGeneration({
+      evidence: ev,
+      job,
+      mode: "professional",
+      choice: { provider: "codex", model: "gpt-6.2-sol", effort: "medium", label: "Mock" },
+      makeProvider: mockProvider,
+      template: "jakes",
+      pageLimit: 1,
+      renderer: null,
+      fill: { id: "m18-test", min: 0.85, max: 0.97, maxCorrectivePasses: 0 },
+      direct: directSwitches("v2", { atsGuidance: true }),
+    });
+    expect(res.ok).toBe(true);
+    expect(capturedPrompts).toHaveLength(1);
+    expect(capturedPrompts[0]).toContain('<ats_guidance source="deterministic_preliminary" role="guidance_only">');
+    expect(capturedPrompts[0]).toContain("Internship/co-op default: set summary.include=false");
+    if (res.ok) {
+      // The fabricated 9999% reserve bullet must have been blocked by guardResume() and never added.
+      const allText = res.content.entries.flatMap((e) => e.bullets.map((b) => b.text)).join(" ");
+      expect(allText).not.toContain("9999%");
+    }
+  });
+});

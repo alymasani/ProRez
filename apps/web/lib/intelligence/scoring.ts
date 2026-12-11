@@ -198,3 +198,77 @@ export function overallScoreV2(qualification: { score: number | null; status: "a
 export function forceVerdict<V extends { status: "ready" | "ready_after_fixes" | "not_ready"; reviewerStatus: "ready" | "ready_after_fixes" | "not_ready"; forcedBy: string[] }>(v: V, blocking: BlockingCondition[]): V {
   return blocking.length ? { ...v, status: "not_ready", forcedBy: blocking.map((b) => b.label) } : { ...v, status: v.reviewerStatus, forcedBy: [] };
 }
+
+// ---------------------------------------------------------------------------
+// M18C.4 — Independent ATS Readiness Policy (never replaces 0.4/0.6 overall)
+// ---------------------------------------------------------------------------
+
+export type PolicyDimensionStatus = "strong" | "acceptable" | "weak" | "blocked" | "unknown";
+
+export interface AtsReadinessPolicyInput {
+  machineReadable: boolean;
+  eligibilityBlocked: boolean;
+  requiredCoveragePct: number | null;
+  preferredCoveragePct: number | null;
+  supportedTerminologyPct: number | null;
+  evidenceUtilizationRatio: number | null;
+  hiringScore: number | null;
+}
+
+export interface AtsReadinessPolicyResult {
+  dimensions: {
+    machineReadability: PolicyDimensionStatus;
+    confirmedEligibility: PolicyDimensionStatus;
+    requiredCoverage: PolicyDimensionStatus;
+    preferredCoverage: PolicyDimensionStatus;
+    supportedTerminology: PolicyDimensionStatus;
+    evidenceStrength: PolicyDimensionStatus;
+    hiringQuality: PolicyDimensionStatus;
+  };
+  /** True when hiring quality is strong (>=80) while required ATS coverage or utilization is weak (<65 / <0.7). */
+  concealedAtsWeakness: boolean;
+  /** Internal aspirational quality target (~90%+ on both ATS and HM for strong matches), not an employer threshold. */
+  meetsAspirationalTarget: boolean;
+  warnings: string[];
+  note: string;
+}
+
+const band = (v: number | null, strongAt = 90, okAt = 70): PolicyDimensionStatus =>
+  v === null ? "unknown" : v >= strongAt ? "strong" : v >= okAt ? "acceptable" : "weak";
+
+/**
+ * Evaluates ATS and hiring-manager readiness independently so a high HM score
+ * can never conceal weak ATS coverage. Does not modify `overallScoreV2`.
+ */
+export function atsReadinessPolicy(i: AtsReadinessPolicyInput): AtsReadinessPolicyResult {
+  const dimensions = {
+    machineReadability: i.machineReadable ? ("strong" as const) : ("blocked" as const),
+    confirmedEligibility: i.eligibilityBlocked ? ("blocked" as const) : ("strong" as const),
+    requiredCoverage: band(i.requiredCoveragePct, 90, 65),
+    preferredCoverage: band(i.preferredCoveragePct, 80, 50),
+    supportedTerminology: band(i.supportedTerminologyPct, 85, 60),
+    evidenceStrength: i.evidenceUtilizationRatio === null ? ("unknown" as const) : i.evidenceUtilizationRatio >= 0.85 ? ("strong" as const) : i.evidenceUtilizationRatio >= 0.7 ? ("acceptable" as const) : ("weak" as const),
+    hiringQuality: band(i.hiringScore, 90, 75),
+  };
+  const warnings: string[] = [];
+  if (!i.machineReadable) warnings.push("Machine readability failed: fix PDF/DOCX extraction before submitting.");
+  if (i.eligibilityBlocked) warnings.push("Confirmed eligibility blocker: review posting requirements.");
+  const concealedAtsWeakness =
+    (i.hiringScore ?? 0) >= 80 &&
+    (dimensions.requiredCoverage === "weak" || dimensions.evidenceStrength === "weak");
+  if (concealedAtsWeakness) {
+    warnings.push("High hiring-manager score is masking weak supported ATS coverage or omitted master evidence.");
+  }
+  const meetsAspirationalTarget =
+    i.machineReadable &&
+    !i.eligibilityBlocked &&
+    (i.requiredCoveragePct ?? 0) >= 90 &&
+    (i.hiringScore ?? 0) >= 90;
+  return {
+    dimensions,
+    concealedAtsWeakness,
+    meetsAspirationalTarget,
+    warnings,
+    note: "Aspirational ~90%+ targets are internal quality benchmarks for strong matches, not guaranteed employer ATS thresholds.",
+  };
+}

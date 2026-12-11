@@ -26,7 +26,9 @@ import { jobBlock, type Aliases, type JobContext } from "../studio/proposals";
 import type { GenerateResult, Usage } from "../studio/providers";
 import { loadSkill, withSkill } from "../studio/writing-skills";
 import { contextualAts, type AtsContext } from "./ats-context";
+import { buildPreGenAtsContract, formatAtsGuidanceBlock } from "./ats-hint";
 import { atsCompatibility } from "./ats-engine";
+import { fitWithReserves, type ReserveBullet } from "./reserve-fit";
 import type { IntelUsage } from "./cache";
 import { pageFillFromEnv, PROMPT_VERSIONS, type FillStatus, type ModelChoice, type PageFillConfig, type QualityMode } from "./config";
 import { independentEvidencePack } from "./evidence";
@@ -80,6 +82,13 @@ export const freshResumeOutputSchema = z.object({
     importance: z.enum(["required", "preferred"]),
     note: z.string().max(240),
   })).max(15).describe("Mandatory or preferred qualifications the candidate's evidence does not support"),
+  reserves: z.array(z.object({
+    entry: ALIAS.describe("Experience or project alias (E…)"),
+    text: z.string().min(10).max(550).describe("Fact-guarded reserve accomplishment for 0-call deterministic fitting"),
+    sources: z.array(ALIAS).min(1).max(10),
+    priority: z.number().int().min(1).max(10).describe("1 = highest priority reserve"),
+    compactText: z.string().min(10).max(260).nullable().optional(),
+  })).max(6).optional().describe("Optional bounded pool of reserve accomplishments for deterministic page fitting"),
 });
 
 export type FreshResumeOutput = z.infer<typeof freshResumeOutputSchema>;
@@ -144,7 +153,13 @@ export function freshSystemV2(skill: string): string {
  * Direct generation switches (M17 cross-role validation, owner decision 2026-12-09): the whole eligible record, no
  * code-ranked plan, no relevance labels; `v1` = original instructions, `v2` = resume-fresh-v2.1. Same as the benchmark arms.
  */
-export const directSwitches = (prompt: "v1" | "v2") => ({ allEvidence: true, plan: false, relevanceLabels: false, prompt }) as const;
+export const directSwitches = (prompt: "v1" | "v2", opts: { atsGuidance?: boolean } = {}) => ({
+  allEvidence: true,
+  plan: false,
+  relevanceLabels: false,
+  prompt,
+  ...(opts.atsGuidance ? { atsGuidance: true } : {}),
+}) as const;
 
 export function freshGeneratePrompt(input: {
   evidenceText: string;
@@ -158,11 +173,16 @@ export function freshGeneratePrompt(input: {
   plan: string[];
   /** false (v2): omit the deterministic <job_requirements> digest; the model reads the full posting itself. */
   requirementsDigest?: boolean;
+  /** M18C.2: optional pre-generation ATS guidance block (guidance only, never a hard filter). */
+  atsGuidanceBlock?: string | null;
 }): string {
+  const internGuidance = input.interp.seniority === "intern"
+    ? "\nInternship/co-op default: set summary.include=false unless a tight 1–2 sentence summary adds distinct value not already clear from Education and Experience. Prefer adaptive allocation (~4–5 bullets for a flagship experience, 3–4 for highly relevant, 2–3 for supporting, 1 inline accomplishment for a compact project, 2–3 for a featured project) based on evidence strength rather than fixed quotas. Sponsored engineering capstones and student engineering design teams are eligible under Engineering Experience when clearly attributed (never misrepresented as conventional employment)."
+    : "";
   return `<evidence>
 ${input.evidenceText}
 </evidence>
-${input.requirementsDigest === false ? "" : `
+${input.atsGuidanceBlock ? `\n${input.atsGuidanceBlock}\n` : ""}${input.requirementsDigest === false ? "" : `
 <job_requirements>
 ${requirementsBlock(input.interp)}
 Domain expectations a senior engineer looks for: ${DOMAIN_CRITERIA[input.interp.roleFamily].join("; ")}.
@@ -173,7 +193,7 @@ ${jobBlock(input.job)}
 <document_constraints>
 Page target: ${input.pageTarget} page${input.pageTarget === 1 ? "" : "s"} (US Letter, measured after rendering).
 Clean-slate space budget (calibrated for this template, excluding header and education): about ${input.space.lines} bullet lines total (about ${input.space.charsPerLine} characters per line); each experience/project entry header costs about ${input.space.entryHeaderLines} lines.
-Education (assembled deterministically from verified records — do not include E# education records in "entries" and do not repeat graduation dates elsewhere): ${input.educationSummary || "(none)"}
+Education (assembled deterministically from verified records — do not include E# education records in "entries" and do not repeat graduation dates elsewhere): ${input.educationSummary || "(none)"}${internGuidance}
 </document_constraints>${input.plan.length ? `\n\n<evidence_plan source="code: clean-slate marginal value ranking, validated requirement support, estimated line cost">\n${input.plan.join("\n")}\n</evidence_plan>` : ""}${input.preferences?.length ? `\n\n<style_preferences>\n${input.preferences.join("\n")}\nStyle preferences guide phrasing only and never authorize unverified claims.\n</style_preferences>` : ""}${input.instruction?.trim() ? `\n\n<owner_request>\n${input.instruction.trim().slice(0, 1500)}\n</owner_request>\nApply the owner's request within the truth rules; if any part is unsupported by <evidence>, omit it and add a gap.` : ""}
 
 Task: construct the complete, independent résumé JSON for this role from scratch:
@@ -184,6 +204,7 @@ Task: construct the complete, independent résumé JSON for this role from scrat
 - "skills": up to 5 focused, role-prioritized groups drawn strictly from CLAIMED SKILLS or verified entry technologies (no irrelevant bloat; [] to omit).
 - "awards": exact verified strings from AWARDS that add value for this role ([] to omit).
 - "gaps": mandatory or preferred requirements unsupported by <evidence>.
+- "reserves" (optional, up to 6): strong omitted accomplishments (with entry alias, text, sources, priority 1..10, optional compactText) that deterministic page fitting may add without another model call if space remains.
 Respond only with JSON matching the schema.`;
 }
 
@@ -546,7 +567,7 @@ export async function runFreshGeneration(input: {
    * plan: false omits the code-ranked <evidence_plan> advice so the model alone selects, prioritizes and allocates;
    * relevanceLabels: false omits the code-computed relevance score on each entry line.
    */
-  direct?: { allEvidence?: boolean; plan?: boolean; relevanceLabels?: boolean; /** "v2" = FRESH_GENERATE_SYSTEM_V2 without the deterministic requirements digest. */ prompt?: "v1" | "v2" };
+  direct?: { allEvidence?: boolean; plan?: boolean; relevanceLabels?: boolean; /** "v2" = FRESH_GENERATE_SYSTEM_V2 without the deterministic requirements digest. */ prompt?: "v1" | "v2"; /** M18C.2: inject pre-generation ATS guidance (0 extra model calls). */ atsGuidance?: boolean };
 }): Promise<FreshGenerationResult | { ok: false; error: string; cancelled?: boolean; usage?: IntelUsage; errors?: string[] }> {
   const t0 = Date.now();
   const fillCfg = input.fill ?? pageFillFromEnv();
@@ -601,11 +622,14 @@ export async function runFreshGeneration(input: {
   const eduSummary = buildEducationEntries(input.evidence).map((e) => `${e.title}${e.organization ? `, ${e.organization}` : ""}${e.dates ? ` (${e.dates})` : ""}`).join("; ");
   const v2 = input.direct?.prompt === "v2";
   const system = v2 ? freshSystemV2(skill) : withSkill(FRESH_GENERATE_SYSTEM, "resume-writer", skill);
+  const atsGuidanceBlock = input.direct?.atsGuidance
+    ? formatAtsGuidanceBlock(buildPreGenAtsContract({ job: input.job, evidence: input.evidence, cachedContext: input.atsContext ?? null }))
+    : null;
 
   // Call 1: Independent complete-document generation
   const r = await call(
     system,
-    freshGeneratePrompt({ evidenceText: pack.text, job: input.job, interp, educationSummary: eduSummary, pageTarget: target, instruction: input.instruction, preferences, space, plan: input.direct?.plan === false ? [] : planLines(plan, 22), ...(v2 ? { requirementsDigest: false } : {}) }),
+    freshGeneratePrompt({ evidenceText: pack.text, job: input.job, interp, educationSummary: eduSummary, pageTarget: target, instruction: input.instruction, preferences, space, plan: input.direct?.plan === false ? [] : planLines(plan, 22), ...(v2 ? { requirementsDigest: false } : {}), atsGuidanceBlock }),
     freshResumeOutputSchema,
   );
   if (!r.ok) {
@@ -652,9 +676,56 @@ export async function runFreshGeneration(input: {
   const correction: CorrectionReport = { kind: null, status: "not_needed", reasons: [], before: first.stats, after: null };
   const budget = Math.max(0, fillCfg.maxCorrectivePasses - repairs);
 
+  // M18D.4: Zero-call deterministic page fitting using fact-guarded reserve accomplishments when present.
+  const initialNeedsExpand = first.stats.pages <= target && (first.stats.fillStatus === "underfilled" || (first.stats.fillBasis === "measured" && (first.inspection.freeLines ?? 0) >= 4 && first.stats.fill < fillCfg.max - 0.04));
+  if (out.reserves?.length && (first.stats.pages > target || initialNeedsExpand)) {
+    const cleanReserves: ReserveBullet[] = [];
+    const baseBlocking = new Set(blocking(first.guardIssues).map((i) => i.id));
+    for (const rv of out.reserves) {
+      const expId = pack.aliases.toId.get(rv.entry.trim().toUpperCase());
+      if (!expId) continue;
+      const src = resolveSources(rv.sources, pack.aliases, expId, input.evidence);
+      if (!src.ids.length) continue;
+      // Fact-guard each reserve bullet individually before allowing it into deterministic fitting.
+      const trial = structuredClone(first.content);
+      const targetEntry = trial.entries.find((e) => e.experienceId === expId);
+      if (!targetEntry) continue;
+      targetEntry.bullets.push({ id: `rv-check-${cleanReserves.length}`, text: rv.text.trim(), sourceIds: src.ids, origin: "ai" });
+      const newBlocks = blocking(guardResume(trial, input.evidence)).filter((i) => !baseBlocking.has(i.id));
+      if (newBlocks.length) continue;
+      cleanReserves.push({
+        entryId: expId,
+        text: rv.text.trim(),
+        sources: src.ids,
+        priority: rv.priority,
+        ...(rv.compactText ? { compactText: rv.compactText.trim() } : {}),
+      });
+    }
+    if (cleanReserves.length || first.stats.pages > target) {
+      const fitted = await fitWithReserves(
+        first.content,
+        cleanReserves,
+        async (doc) => {
+          const meas = await measure(doc);
+          return { pages: meas.stats.pages, fill: meas.stats.fill };
+        },
+        { targetPages: target, minFill: fillCfg.min, maxFill: fillCfg.max },
+      );
+      if (fitted.actions.length) {
+        final = await measure(fitted.resume);
+        finalAssembled = { ...assembled, content: fitted.resume };
+        correction.kind = first.stats.pages > target ? "condense" : "expand";
+        correction.status = "accepted";
+        correction.after = final.stats;
+        correction.reasons.push(...fitted.actions);
+        if (first.stats.pages > target && final.stats.pages <= target) condensed = true;
+      }
+    }
+  }
+
   // Bounded layout corrective pass (measured results take precedence over estimates)
-  const needsExpand = first.stats.pages <= target && (first.stats.fillStatus === "underfilled" || (first.stats.fillBasis === "measured" && (first.inspection.freeLines ?? 0) >= 4 && first.stats.fill < fillCfg.max - 0.04));
-  if (first.stats.pages > target) {
+  const needsExpand = final.stats.pages <= target && (final.stats.fillStatus === "underfilled" || (final.stats.fillBasis === "measured" && (final.inspection.freeLines ?? 0) >= 4 && final.stats.fill < fillCfg.max - 0.04));
+  if (final.stats.pages > target) {
     correction.kind = "condense";
     if (budget < 1) {
       correction.status = "skipped";

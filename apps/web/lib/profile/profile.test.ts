@@ -188,6 +188,24 @@ describe("attribution verbs (owner decision 5)", () => {
     expect(checkAttribution("Tested the backend. Contributed to the scanner.", teamBuilt).ok).toBe(true);
     expect(checkAttribution("Built the scanner. It ran on a Raspberry Pi.", [fridge[0]]).ok).toBe(true); // a non-verb sentence start is not a clause verb
   });
+  it("supports participial clauses on multi-source bullets while blocking unsupported or team sole-ownership participles (M18B)", () => {
+    const two = [{ involvement: "designed", ownership: "owner_confirmed" }, { involvement: "implemented", ownership: "owner_confirmed" }] as const;
+    // Production smoke-test regression: "Designed … and building …"
+    expect(checkAttribution("Designed static-fire plots for one million points and building on-demand chunk loading", two).ok).toBe(true);
+    expect(checkAttribution("Designed static-fire plots for one million points, implementing on-demand chunk loading", two).ok).toBe(true);
+    expect(checkAttribution("Designed static-fire plots by building on-demand chunk loading", two).ok).toBe(true);
+    // Bare trailing gerund without a complement is not treated as an action clause.
+    expect(checkAttribution("Designed static-fire plots and building", two).ok).toBe(false);
+    // Unsupported participial action must stay blocked.
+    expect(checkAttribution("Tested the backend, building the scanner", [{ involvement: "tested", ownership: "owner_confirmed" }]).ok).toBe(false);
+    expect(checkAttribution("Designed static-fire plots, leading the avionics team", two).ok).toBe(false);
+    // Mixed personal + team ownership: sole-ownership participle on team work stays blocked; collaborative participle passes.
+    const mixed = [{ involvement: "tested", ownership: "authored" }, { involvement: "implemented", ownership: "team" }] as const;
+    expect(checkAttribution("Tested the telemetry parser while building the flight computer", mixed).ok).toBe(false);
+    expect(checkAttribution("Tested the telemetry parser while contributing to the flight computer", mixed).ok).toBe(true);
+    // Planned work remains excluded by documentEligibility.
+    expect(documentEligibility({ state: "approved", ownership: "owner_confirmed", disclosure: "public", implementationStatus: "planned", origin: "owner_entered", repositoryDisclosure: null }).eligible).toBe(false);
+  });
   it("gives no verdict for unknown involvement or unrecognised verbs (legacy bullets are unaffected)", () => {
     expect(checkAttribution("Built a thing", as("unknown")).ok).toBe(true);
     expect(checkAttribution("Hardware-in-the-loop checks", as("maintained")).ok).toBe(true);

@@ -80,7 +80,7 @@ export function inspectLayout(content: ResumeContent, layout: Layout, measured: 
   const usablePx = pageBudget(target, fmt);
   const bulletBlocks: { entry: string; text: string; index: number }[] = [];
   let entry = "", idx = 0;
-  for (const b of resumeBlocks(content, { technologies: fmt.technologies })) {
+  for (const b of resumeBlocks(content, { technologies: fmt.technologies, compactSingleBulletProjects: fmt.compactProjects })) {
     if (b.t === "entry") { entry = b.left; idx = 0; }
     if (b.t === "bullet") bulletBlocks.push({ entry, text: b.text, index: idx++ });
   }

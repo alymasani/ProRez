@@ -78,7 +78,7 @@ export function estimateHeight(content: ResumeContent, layout: Layout = DEFAULT_
   const m = metricsFor(layout);
   let h = 0;
   let inList = false;
-  for (const b of resumeBlocks(content, { technologies: fmtOf(layout).technologies })) {
+  for (const b of resumeBlocks(content, { technologies: fmtOf(layout).technologies, compactSingleBulletProjects: fmtOf(layout).compactProjects })) {
     if (b.t !== "bullet") inList = false;
     switch (b.t) {
       case "name": h += m.h1; break;

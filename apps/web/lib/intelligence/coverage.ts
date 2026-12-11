@@ -146,3 +146,64 @@ export function qualificationCoverage(input: AtsInput, context: AtsContext, rubr
   const recDec = recordDecomposition(input as AtsInput & { evidence: Evidence }, context, rubric);
   return { report, coverage: coverageOf(dec, recDec, rubric) };
 }
+
+// ---------------------------------------------------------------------------
+// M18C.3 — Evidence Utilization Diagnostic (reuses QualificationCoverage)
+// ---------------------------------------------------------------------------
+
+export interface EvidenceUtilizationDiagnostic {
+  /** Supported coverage in the master record (0-100); estimated ceiling, not proven 1-page maximum. */
+  supportedRecordCoverage: number | null;
+  /** Coverage demonstrated by the actual résumé (0-100). */
+  demonstratedDocumentCoverage: number | null;
+  /**
+   * Document / Record utilization ratio (0-1), or null when supportedRecordCoverage is 0 or unavailable.
+   * Under one-page constraints, values < 1.0 can be legitimate when low-value evidence is intentionally omitted.
+   */
+  utilizationRatio: number | null;
+  ceilingKind: "estimated_record_ceiling";
+  pageConstrained: boolean;
+  /** Supported units completely absent from the résumé (documentCredit === 0, recordCredit > 0). */
+  omittedSupportedUnits: CoverageUnit[];
+  /** Units present on the résumé but weaker than the record or only claimed/partial. */
+  weaklyExpressedUnits: CoverageUnit[];
+  /** Units with no evidence anywhere in the record (knowledge gap, not proof of absence). */
+  genuineOrUnverifiedGaps: CoverageUnit[];
+  note: string;
+}
+
+/**
+ * Derives the M18C.3 evidence utilization diagnostic directly from `QualificationCoverage`
+ * without introducing a separate scoring engine.
+ */
+export function evidenceUtilization(
+  coverage: QualificationCoverage,
+  opts: { pageConstrained?: boolean } = {},
+): EvidenceUtilizationDiagnostic {
+  const pageConstrained = opts.pageConstrained ?? true;
+  const active = coverage.units.filter((u) => !u.duplicateOf && u.weight > 0);
+  const omittedSupportedUnits = active.filter((u) => u.class === "document_gap" && u.documentCredit <= 0);
+  const weaklyExpressedUnits = active.filter(
+    (u) => (u.class === "document_gap" && u.documentCredit > 0) || u.class === "claimed_only" || u.class === "partial",
+  );
+  const genuineOrUnverifiedGaps = active.filter((u) => u.class === "unknown");
+  const rec = coverage.record;
+  const doc = coverage.document;
+  const utilizationRatio = rec !== null && doc !== null && rec > 0 ? Math.min(1, Math.round((doc / rec) * 1000) / 1000) : null;
+  const note = rec === null || rec <= 0
+    ? "No supported record coverage was measured for this posting; utilization ratio is not applicable."
+    : pageConstrained
+      ? "Record coverage is an estimated theoretical ceiling across all eligible evidence, not a proven one-page maximum; omitting low-value evidence is legitimate."
+      : "Compares demonstrated document coverage against estimated record coverage across all eligible evidence.";
+  return {
+    supportedRecordCoverage: rec,
+    demonstratedDocumentCoverage: doc,
+    utilizationRatio,
+    ceilingKind: "estimated_record_ceiling",
+    pageConstrained,
+    omittedSupportedUnits,
+    weaklyExpressedUnits,
+    genuineOrUnverifiedGaps,
+    note,
+  };
+}

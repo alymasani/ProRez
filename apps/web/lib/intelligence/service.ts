@@ -33,7 +33,8 @@ import { applyLetterRecommendations, applyRecommendations } from "./operations";
 import type { LetterIntelResult, ResumeIntelResult } from "./pipeline";
 import { layoutMetrics, type LayoutMetrics } from "./review";
 import { compareLetterReviews, compareResumeReviews, type VersionComparison } from "./compare";
-import { blockingConditions, forceVerdict, overallScore, overallScoreV2, qualificationRisks, readiness, submissionState, type AnalysisState, type BlockingCondition, type OverallScore, type QualificationRisk, type Readiness } from "./scoring";
+import { evidenceUtilization, type EvidenceUtilizationDiagnostic } from "./coverage";
+import { atsReadinessPolicy, blockingConditions, forceVerdict, overallScore, overallScoreV2, qualificationRisks, readiness, submissionState, type AnalysisState, type AtsReadinessPolicyResult, type BlockingCondition, type OverallScore, type QualificationRisk, type Readiness } from "./scoring";
 import { atsReportV3, atsVersionFor, type ContextualQualificationV2, type ContextualReportV2, type FileCompatibility, type QualificationMatch } from "./ats-context";
 import type { ReviewVerdict, SkillGap } from "./review";
 import { templateOf } from "./tasks";
@@ -127,6 +128,8 @@ export interface ResumeIntelView {
     risks: QualificationRisk[];
     verdict: ReviewVerdict | null;
     gaps: SkillGap[];
+    utilization?: EvidenceUtilizationDiagnostic | null;
+    readinessPolicy?: AtsReadinessPolicyResult | null;
   };
 }
 
@@ -518,13 +521,27 @@ export function resumeIntelView(input: {
     pages: { count: layout.pages, target: resume.parsed.pageLimit, basis: layout.pagesBasis, fill: layout.fillOfLastPage, fillBasis: layout.fillBasis ?? "estimated", fillStatus: layout.fillStatus ?? "" },
     error: run.error, applied, defaultMode: config.defaultMode, comparison, autoReview: state === "running" || state === "failed" ? run.auto : null,
     run: run.summary, runIssue, modeLabels, configuredModels,
-    ...(v3 && qualification && fileCompatibility ? {
-      v3: {
-        critique: current?.critique ?? critiqueMode, qualification, fileCompatibility, blocking, risks,
-        verdict,
-        gaps: current?.gaps ?? [],
-      },
-    } : {}),
+    ...(v3 && qualification && fileCompatibility ? (() => {
+      const utilization = qualification.coverage ? evidenceUtilization(qualification.coverage, { pageConstrained: resume.parsed.pageLimit === 1 }) : null;
+      const readinessPolicy = atsReadinessPolicy({
+        machineReadable: !fileCompatibility.parsingFailure,
+        eligibilityBlocked: blocking.some((b) => b.id.startsWith("eligibility:")),
+        requiredCoveragePct: qualification.status === "assessed" ? qualification.score : null,
+        preferredCoveragePct: null,
+        supportedTerminologyPct: null,
+        evidenceUtilizationRatio: utilization?.utilizationRatio ?? null,
+        hiringScore: current?.hiring.score ?? null,
+      });
+      return {
+        v3: {
+          critique: current?.critique ?? critiqueMode, qualification, fileCompatibility, blocking, risks,
+          verdict,
+          gaps: current?.gaps ?? [],
+          utilization,
+          readinessPolicy,
+        },
+      };
+    })() : {}),
   };
 }
 

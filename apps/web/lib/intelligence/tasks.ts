@@ -22,9 +22,11 @@ import { cacheKey, providerTag } from "./cache";
 import { letterSettings } from "../studio/letter-settings";
 import { filterQuestions } from "../studio/voice-profile";
 import type { OtherLetter } from "./letter-style";
-import { letterContentSchema } from "../studio/content";
+import { letterContentSchema, resumeContentSchema } from "../studio/content";
 import { critiqueModeFromEnv, letterReviewFromEnv, letterWriterFromEnv, reviewEngineFromEnv, generatorFromEnv, INTEL_SCHEMA_VERSION, intelConfigFromEnv, isDirectGenerator, isQualityMode, modelFor, TASK_CEILINGS, type ModelChoice, type QualityMode } from "./config";
 import { directSwitches, runFreshGeneration, type FreshGenerationResult, type GenerationInputsMeta } from "./fresh-generation";
+import { compareResumeEvidence } from "./evidence-ledger";
+import { filterOscillatingRecommendations, recordDecision, type AcceptedDecision } from "./decision-ledger";
 import { eligibilityFromEnv } from "./eligibility";
 import { dbRawStore, markRawConsumed, studioProvider, type CeilingLedger, type PersistLog } from "./raw-journal";
 import { composerFromEnv, dbBankStore, runComposedFresh, type ComposedFresh } from "../composition/studio";
@@ -126,7 +128,10 @@ export async function runIntelTask(task: string, ctx: IntelTaskContext): Promise
     // once per job and evidence). M15 composition is not offered for new direct generations.
     const generator = generatorFromEnv();
     const direct = isDirectGenerator(generator);
-    const atsx = direct ? { context: null, note: null, called: false } : await ensureAtsContext(ctx, mode, makeProvider);
+    // M18C.2: For direct generation, reuse any cached ats-context-v2.1 (0 extra model calls) to inform generation.
+    const atsx = direct
+      ? await ensureAtsContext(ctx, mode, makeProvider, { ats: "v2", cachedOnly: true })
+      : await ensureAtsContext(ctx, mode, makeProvider);
     if (ctx.signal.aborted) return { ok: false, error: "Cancelled.", cancelled: true };
     // M17 S2/S3 (direct only): raw responses persisted at receipt and replayed by exact request hash until a version is
     // created from them; per-task ceilings refuse a call before it is sent.
@@ -139,13 +144,17 @@ export async function runIntelTask(task: string, ctx: IntelTaskContext): Promise
     const composer = composerFromEnv();
     const useComposer = !direct && composer !== "m14" && !instruction.trim();
     const r = direct
-      ? await runFreshGeneration({ ...common, makeProvider: directProvider, template: fmt, pageLimit, instruction, renderer, atsContext: null, direct: directSwitches(generator === "direct-v1" ? "v1" : "v2") })
+      ? await runFreshGeneration({ ...common, makeProvider: directProvider, template: fmt, pageLimit, instruction, renderer, atsContext: atsx.context, direct: directSwitches(generator === "direct-v1" ? "v1" : "v2", { atsGuidance: generator === "direct-v2.1" }) })
       : useComposer
         ? await runComposedFresh({ ...common, composer, template: fmt, pageLimit, atsContext: atsx.context, renderer, bankStore: dbBankStore(ctx.db, { userId: ctx.userId, applicationId: ctx.applicationId, jobId: ctx.job.id, jobHash: ctx.job.hash }) })
         : await runFreshGeneration({ ...common, template: fmt, pageLimit, instruction, renderer, atsContext: atsx.context });
     if (!r.ok) return { ok: false, error: `${r.error}${direct && rawLog.sent.length ? " The provider response was saved: retrying makes no new generation call while the inputs are unchanged." : ""}`, cancelled: r.cancelled };
+    // M18D.3: Cross-version evidence preservation check against previous latest résumé (if any).
+    const priorArtifact = await ctx.db.resumeArtifact.findFirst({ where: { userId: ctx.userId, applicationId: ctx.applicationId }, orderBy: { createdAt: "desc" }, select: { id: true, content: true } });
+    const priorParsed = priorArtifact ? resumeContentSchema.safeParse(priorArtifact.content) : null;
+    const evidencePreservation = priorParsed?.success ? compareResumeEvidence(priorParsed.data, r.content) : null;
     const composition = useComposer ? (r as ComposedFresh).composition : null;
-    const rawMeta = direct ? { generator, eligibility: eligibilityFromEnv(), requestHashes: [...new Set(rawLog.hashes)], sent: rawLog.sent, replayed: rawLog.replayed, ceiling: { ...TASK_CEILINGS.generation, used: { calls: ledger.calls, inputTokens: ledger.inputTokens, outputTokens: ledger.outputTokens }, refusals: ledger.refusals } } : null;
+    const rawMeta = direct ? { generator, eligibility: eligibilityFromEnv(), requestHashes: [...new Set(rawLog.hashes)], sent: rawLog.sent, replayed: rawLog.replayed, ceiling: { ...TASK_CEILINGS.generation, used: { calls: ledger.calls, inputTokens: ledger.inputTokens, outputTokens: ledger.outputTokens }, refusals: ledger.refusals }, evidencePreservation } : null;
     const plan = await planFollowUpReview(ctx.db, ctx.userId, { kind: "resume", mode, trigger: "fresh_generation" });
     const persisted = await ctx.db.$transaction(async (tx) => {
       const created = await createResumeVersion(tx, {
@@ -415,6 +424,34 @@ async function runReviewV3Task(ctx: IntelTaskContext, o: {
     saveContext: (c) => saveAtsContext(ctx.db, { userId: ctx.userId, applicationId: ctx.applicationId, jobId: ctx.job.id, jobHash: ctx.job.hash, context: c }),
   });
   if (!r.ok) return { ok: false, error: `${r.error}${rawLog.sent.length ? " Any response received was saved: Retry review replays it without a new call while the inputs are unchanged." : ""}`, cancelled: r.cancelled };
+  // M18E.1: Suppress oscillating recommendations that directly reverse recent accepted owner decisions.
+  const appliedHistory = await ctx.db.documentCheck.findMany({ where: { userId: ctx.userId, applicationId: ctx.applicationId, kind: "alignment", provider: { startsWith: "intel:applied:" } }, orderBy: { createdAt: "desc" }, take: 8, select: { artifactId: true, result: true, createdAt: true } });
+  let decisionLedger: AcceptedDecision[] = [];
+  for (const row of appliedHistory.reverse()) {
+    const res = row.result as { recommendationIds?: string[]; titles?: string[]; affectedSources?: string[] } | null;
+    if (!res?.recommendationIds?.length || !res.affectedSources?.length) continue;
+    for (let i = 0; i < res.recommendationIds.length; i++) {
+      decisionLedger = recordDecision(decisionLedger, {
+        recommendationId: res.recommendationIds[i],
+        versionId: row.artifactId,
+        affectedSources: res.affectedSources,
+        action: "accepted",
+        tradeOff: res.titles?.[i] ?? "Accepted edit",
+        recordedAt: row.createdAt.toISOString(),
+      });
+    }
+  }
+  if (decisionLedger.length && r.result.recommendations.length) {
+    const { kept } = filterOscillatingRecommendations(
+      r.result.recommendations.map((rec) => ({
+        ...rec,
+        rationale: rec.explanation,
+        affectedSources: rec.evidence.map((e) => e.id),
+      })),
+      decisionLedger,
+    );
+    r.result.recommendations = kept;
+  }
   const producedKey = (r.result as { atsContextProduced?: string | null }).atsContextProduced ?? null;
   const key = keyFor(producedKey ?? atsx.context?.key ?? null);
   const where = whereFor(key);
