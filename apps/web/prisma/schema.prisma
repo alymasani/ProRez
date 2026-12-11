@@ -1740,6 +1740,8 @@ model NotificationPreferences {
   transferableAlerts Boolean  @default(true) @map("transferable_alerts")
   growthDigest       Boolean  @default(true) @map("growth_digest")
   stretchAlerts      Boolean  @default(false) @map("stretch_alerts")
+  /// Canadian software and computing internships alert regardless of recommendation score or category.
+  technicalInternships Boolean @default(false) @map("technical_internships")
   /// Minutes after local midnight; both null = no quiet hours.
   quietStart         Int?     @map("quiet_start")
   quietEnd           Int?     @map("quiet_end")

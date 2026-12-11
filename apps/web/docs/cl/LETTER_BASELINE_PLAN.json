@@ -1,0 +1,124 @@
+{
+ "stage": "cl-baseline",
+ "approvalHash": "8ec81433678a7866",
+ "implementation": {
+  "fingerprint": "64cb66c2e45ba6a6",
+  "files": {
+   "lib/benchmark/cross-role.ts": "7733b13761af7a81",
+   "lib/benchmark/m16j.ts": "27c6a7b143862b44",
+   "lib/intelligence/config.ts": "e11371a233f97677",
+   "lib/intelligence/eligibility.ts": "5e3a5117212e9f68",
+   "lib/intelligence/evidence.ts": "b8e89717e5af429e",
+   "lib/intelligence/job.ts": "b2a77d97925de973",
+   "lib/intelligence/letter.ts": "e112ce1e0704802c",
+   "lib/intelligence/pipeline.ts": "c41435f56627dac3",
+   "lib/intelligence/prompts.ts": "16d1f467926bba02",
+   "lib/intelligence/raw-journal.ts": "14158361d56b24de",
+   "lib/studio/content.ts": "9f69f5fa8a5229d6",
+   "lib/studio/facts.ts": "7b2a3389e1b3079b",
+   "lib/studio/format.ts": "85fe544ab2c2fe8a",
+   "lib/studio/proposals.ts": "eb8a5ef15f8da738",
+   "lib/studio/render.ts": "4b4a1927f25377e9",
+   "lib/studio/service.ts": "0d0c4ccb08d067e9",
+   "lib/studio/skills/cover-letter-writer/SKILL.md": "6de9c040351f01d0",
+   "scripts/letter-baseline.ts": "c1c8c89b1fb9095e"
+  },
+  "gitHead": "1a2a326"
+ },
+ "model": {
+  "provider": "codex",
+  "model": "gpt-6.2-sol",
+  "effort": "medium"
+ },
+ "options": {
+  "tone": "formal",
+  "length": "standard",
+  "instructions": ""
+ },
+ "prompt": "letter-generate-v1",
+ "steps": [
+  {
+   "id": "cl_base_affirm",
+   "doc": "affirm",
+   "hash": "437ca31c5ad7fa45effc6aa6e94a7d25ee9a2ed51d54357c613fd3db90b3dcd1",
+   "chars": 41403,
+   "est": 23735,
+   "cap": {
+    "input": 30000,
+    "output": 10000
+   },
+   "reserve": 6000,
+   "unitsInRequest": 56
+  },
+  {
+   "id": "cl_base_embedded",
+   "doc": "embedded",
+   "hash": "83d2f885532e5bebe8e89a2134c9273447af2f204edc8696d0a60b54ed7e2bb5",
+   "chars": 44389,
+   "est": 24748,
+   "cap": {
+    "input": 30000,
+    "output": 10000
+   },
+   "reserve": 6000,
+   "unitsInRequest": 48
+  },
+  {
+   "id": "cl_base_mldata",
+   "doc": "mldata",
+   "hash": "941b5790b977560e1eaad5928fc1a60f1866ff104077a15ac929fbd7aede2f4e",
+   "chars": 46526,
+   "est": 25472,
+   "cap": {
+    "input": 30000,
+    "output": 10000
+   },
+   "reserve": 6000,
+   "unitsInRequest": 52
+  }
+ ],
+ "ceilings": {
+  "providerAttempts": 3,
+  "inputTokens": 90000,
+  "outputTokens": 30000
+ },
+ "expected": {
+  "inputEstimate": 73955,
+  "inputCalibrated": 65820,
+  "outputReserved": 18000
+ },
+ "latencySeconds": [
+  135,
+  270
+ ],
+ "checks": [],
+ "overCap": [],
+ "evidence": {
+  "snapshot": "3524ed30d29642e91739d5d3a2d685c3435d8ef037c1a78af9e11e48fcb247a8",
+  "eligible": "21fd17fbf799a2bc3eaaafcd99aed6741fd0fbae901f39f6c29a495496e46841",
+  "eligibleAccomplishments": 64
+ },
+ "documents": {
+  "affirm": {
+   "company": "Affirm",
+   "title": "Software Engineer I, Backend",
+   "job": "8093343acd2205ec64c40ee521aec1d7",
+   "resume": "43c0e9b1382a6447c45eae70a9938b0dd62e2590adab091887548b70122cc5c5",
+   "resumeFile": "docs/m16/m16j/private/affirm/cross/2026-12-09T08-44-32-166Z/affirm/v2/content.json"
+  },
+  "embedded": {
+   "company": "gdmsi",
+   "title": "Junior – Intermediate Embedded Software Developer",
+   "job": "f96fc5a3d9fec07236f45918396d8aff",
+   "resume": "d8b06e7d44a5a695313e8ad2fe548e2b6921e95243760cb2490e58ddc5a1ac13",
+   "resumeFile": "docs/m16/m16j/private/affirm/cross/2026-12-09T08-44-32-166Z/embedded/v2/content.json"
+  },
+  "mldata": {
+   "company": "Rivianvw",
+   "title": "Data Engineering Intern - AI & Analytics (May - December 2027)",
+   "job": "3e1e41ec86a61272270bc555a2710963",
+   "resume": "15ba8bd18fd24c7e79fea79c05dd2e329954d9dd0c039464f15c7917456b176b",
+   "resumeFile": "docs/m16/m16j/private/affirm/cross/2026-12-09T08-44-32-166Z/mldata/v2/content.json"
+  }
+ }
+}

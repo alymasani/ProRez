@@ -7,7 +7,7 @@ export const projectNotificationTypes = [
   "project_proposed", "project_awaiting_approval", "project_implementation_started", "project_milestone_completed",
   "project_tests_passed", "project_tests_failed", "project_manual_review_required", "project_publication_approval_required", "project_published",
 ] as const;
-export type NotificationType = typeof projectNotificationTypes[number] | "job_alert_best" | "job_alert_transferable" | "job_alert_stretch" | "digest_daily" | "digest_weekly" | "test" | "command_reply";
+export type NotificationType = typeof projectNotificationTypes[number] | "job_alert_best" | "job_alert_transferable" | "job_alert_stretch" | "job_alert_internship" | "digest_daily" | "digest_weekly" | "test" | "command_reply";
 type Db = PrismaClient | Prisma.TransactionClient;
 const attemptsLimit = 6;
 

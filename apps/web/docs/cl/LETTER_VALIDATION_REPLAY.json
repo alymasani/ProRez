@@ -1,0 +1,149 @@
+{
+ "affirm": {
+  "before": {
+   "blocking": [],
+   "warnings": []
+  },
+  "after": {
+   "blocking": [],
+   "semantic": [],
+   "warnings": []
+  },
+  "style": [
+   {
+    "kind": "recurring_phrase",
+    "location": "Letter",
+    "other": "General Dynamics Mission Systems–Canada",
+    "message": "Shares stock phrasing with your General Dynamics Mission Systems–Canada letter: \"i bring experience\", \"i would bring that\"."
+   },
+   {
+    "kind": "similar_opening",
+    "location": "Paragraph 1",
+    "other": "Rivian and Volkswagen Group Technologies",
+    "message": "The opening follows the same frame as your Rivian and Volkswagen Group Technologies letter (\"For the Data Engineering Intern – AI & Analytics role at Rivian and Vo…\"). Open with what is specific to th"
+   },
+   {
+    "kind": "similar_closing",
+    "location": "Paragraph 4",
+    "other": "Rivian and Volkswagen Group Technologies",
+    "message": "The closing sentence closely matches your Rivian and Volkswagen Group Technologies letter. A plain, specific close reads better than a repeated formula."
+   },
+   {
+    "kind": "recurring_phrase",
+    "location": "Letter",
+    "other": "Rivian and Volkswagen Group Technologies",
+    "message": "Shares stock phrasing with your Rivian and Volkswagen Group Technologies letter: \"i bring experience\", \"i would welcome a conversation\"."
+   }
+  ],
+  "recipient": {
+   "before": "Affirm",
+   "after": "Affirm",
+   "fileTitle": "Aly Mohammed Masani - Cover Letter - Affirm"
+  }
+ },
+ "embedded": {
+  "before": {
+   "blocking": [
+    {
+     "kind": "unsupported_skill",
+     "severity": "blocking",
+     "location": "Paragraph 5",
+     "text": "I would welcome the opportunity to discuss how my embedded development and validation experience could support your team’s work on communication and networking ",
+     "message": "Networking is not in your skills or experience records."
+    }
+   ],
+   "warnings": []
+  },
+  "after": {
+   "blocking": [],
+   "semantic": [],
+   "warnings": []
+  },
+  "style": [
+   {
+    "kind": "recurring_phrase",
+    "location": "Letter",
+    "other": "Affirm",
+    "message": "Shares stock phrasing with your Affirm letter: \"i bring experience\", \"i would bring that\"."
+   },
+   {
+    "kind": "recurring_phrase",
+    "location": "Letter",
+    "other": "Rivian and Volkswagen Group Technologies",
+    "message": "Shares stock phrasing with your Rivian and Volkswagen Group Technologies letter: \"i bring experience\", \"gave me experience with\"."
+   }
+  ],
+  "recipient": {
+   "before": "gdmsi",
+   "after": "General Dynamics Mission Systems–Canada",
+   "fileTitle": "Aly Mohammed Masani - Cover Letter - General Dynamics Mission Systems–Canada"
+  }
+ },
+ "mldata": {
+  "before": {
+   "blocking": [
+    {
+     "kind": "unsupported_skill",
+     "severity": "blocking",
+     "location": "Paragraph 1",
+     "text": "For the Data Engineering Intern – AI & Analytics role at Rivian and Volkswagen Group Technologies, I bring experience building a Python-based pipeline that made",
+     "message": "Data engineering is not in your skills or experience records."
+    }
+   ],
+   "warnings": []
+  },
+  "after": {
+   "blocking": [],
+   "semantic": [
+    {
+     "kind": "scope_mismatch",
+     "severity": "warning",
+     "review": "semantic",
+     "location": "Paragraph 1",
+     "text": "For the Data Engineering Intern - AI & Analytics (May - December 2027) role at Rivian and Volkswagen Group Technologies, I bring experience building a Python-ba",
+     "message": "\"two student rocketry teams\" is not how the cited evidence counts or describes them (the evidence says \"propulsion and simulation teams\"). Check the number and scope."
+    },
+    {
+     "kind": "technology_scope",
+     "severity": "warning",
+     "review": "semantic",
+     "location": "Paragraph 1",
+     "text": "For the Data Engineering Intern - AI & Analytics (May - December 2027) role at Rivian and Volkswagen Group Technologies, I bring experience building a Python-ba",
+     "message": "\"Python-based\" describes work the evidence records with Python, Go, Svelte. Name the stack accurately, or drop the qualifier."
+    }
+   ],
+   "warnings": []
+  },
+  "style": [
+   {
+    "kind": "similar_opening",
+    "location": "Paragraph 1",
+    "other": "Affirm",
+    "message": "The opening follows the same frame as your Affirm letter (\"For the Software Engineer I, Backend role at Affirm, I bring experienc…\"). Open with what is specific to this role."
+   },
+   {
+    "kind": "similar_closing",
+    "location": "Paragraph 5",
+    "other": "Affirm",
+    "message": "The closing sentence closely matches your Affirm letter. A plain, specific close reads better than a repeated formula."
+   },
+   {
+    "kind": "recurring_phrase",
+    "location": "Letter",
+    "other": "Affirm",
+    "message": "Shares stock phrasing with your Affirm letter: \"i bring experience\", \"i would welcome a conversation\"."
+   },
+   {
+    "kind": "recurring_phrase",
+    "location": "Letter",
+    "other": "General Dynamics Mission Systems–Canada",
+    "message": "Shares stock phrasing with your General Dynamics Mission Systems–Canada letter: \"i bring experience\", \"gave me experience with\"."
+   }
+  ],
+  "recipient": {
+   "before": "Rivianvw",
+   "after": "Rivian and Volkswagen Group Technologies",
+   "fileTitle": "Aly Mohammed Masani - Cover Letter - Rivian and Volkswagen Group Technologies"
+  }
+ }
+}

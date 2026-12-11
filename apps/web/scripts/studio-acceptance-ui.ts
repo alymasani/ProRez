@@ -7,8 +7,8 @@ import { chromium, type Page } from "@playwright/test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-const BASE = "http://127.0.0.1:3310", JOB = "job-29c9d070-90d4-482b-8c43-f7fa0f4f4c18";
-const OUT = "docs/m16/m16j/private/affirm/studio/live/ui";
+const BASE = process.env.PROREZ_UI_BASE || "http://127.0.0.1:3310", JOB = process.env.PROREZ_UI_JOB || "job-29c9d070-90d4-482b-8c43-f7fa0f4f4c18";
+const OUT = process.env.PROREZ_UI_OUT || "docs/m16/m16j/private/affirm/studio/live/ui";
 const [cmd, arg, flag] = process.argv.slice(2);
 mkdirSync(OUT, { recursive: true });
 const stamp = () => new Date().toISOString().replace(/[:.]/g, "-");
@@ -34,12 +34,15 @@ async function snap(page: Page, name: string) {
 
 (async () => {
   const browser = await chromium.launch();
-  const page = await browser.newPage();
+  // PROREZ_UI_STATE: a Playwright storage state (session cookies) from a manual sign-in, for an instance that uses accounts.
+  const context = await browser.newContext(process.env.PROREZ_UI_STATE ? { storageState: process.env.PROREZ_UI_STATE } : {});
+  const page = await context.newPage();
   try {
     const panel = await open(page);
     const intel = panel.getByRole("region", { name: "Resume intelligence" });
     if (cmd === "generate") {
-      await panel.getByRole("button", { name: "Generate résumé", exact: true }).click();
+      // "Generate résumé" on a first version; "Generate fresh résumé" once the application has versions.
+      await panel.getByRole("button", { name: /^Generate (fresh )?résumé$/ }).first().click();
       await page.waitForTimeout(3000);
       await snap(page, "generate-queued");
     } else if (cmd === "snap") {
@@ -49,7 +52,7 @@ async function snap(page: Page, name: string) {
       if (flag === "--accept-regressions") await intel.getByLabel(/Apply despite these regressions/).check();
       await snap(page, "apply-selected");
       await intel.getByRole("button", { name: /Apply \d+ change\(s\) as a new version/ }).click();
-      await panel.getByRole("heading", { name: /Résumé v2/ }).waitFor({ timeout: 60_000 });
+      await panel.getByRole("heading", { name: new RegExp(`Résumé v${process.env.PROREZ_UI_NEXT || 2}`) }).waitFor({ timeout: 60_000 });
       await snap(page, "applied");
     } else if (cmd === "approve") {
       const approve = panel.getByRole("button", { name: "Approve this version", exact: true });

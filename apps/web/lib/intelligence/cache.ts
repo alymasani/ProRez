@@ -11,7 +11,7 @@
  * changes the key; unchanged inputs hit the cache and no model is called.
  */
 import { createHash } from "node:crypto";
-import { ATS_CONTEXT_RUBRIC_V2, ATS_RUBRIC, critiqueModeFromEnv, HIRING_RUBRIC, HIRING_RUBRIC_V3, INTEL_SCHEMA_VERSION, LETTER_RUBRIC, OVERALL_WEIGHTS, OVERALL_WEIGHTS_V2, PROMPT_VERSIONS, PROMPT_VERSIONS_V3, reviewEngineFromEnv, type CritiqueMode, type ModelChoice, type ReviewEngine } from "./config";
+import { ATS_CONTEXT_RUBRIC_V2, ATS_RUBRIC, critiqueModeFromEnv, HIRING_RUBRIC, HIRING_RUBRIC_V3, INTEL_SCHEMA_VERSION, LETTER_RUBRIC, LETTER_RUBRIC_V2, LETTER_VERSIONS, OVERALL_WEIGHTS, OVERALL_WEIGHTS_V2, PROMPT_VERSIONS, PROMPT_VERSIONS_V3, reviewEngineFromEnv, type CritiqueMode, type ModelChoice, type ReviewEngine } from "./config";
 import { JOB_INTERPRETATION_VERSION } from "./job";
 
 export type IntelKind = "review" | "letter-review" | "applied" | "ats-context" | "generation" | "bank" | "generation-raw" | "critique-raw" | "ats-context-raw";
@@ -33,6 +33,10 @@ export interface CacheInputs {
   /** M17: review engine and critique path (default: from the environment). v2 keys are byte-identical to before M17. */
   engine?: ReviewEngine;
   critique?: CritiqueMode;
+  /** CL3: letter review version. v1 keys are byte-identical to before CL3. */
+  letterReview?: "v1" | "v2";
+  /** CL3 (v2 only): hash of the confirmed Voice Profile, application notes and employer notes the review saw. */
+  profileHash?: string | null;
 }
 
 /**
@@ -48,7 +52,7 @@ export function reviewVersions(engine: ReviewEngine, critique: CritiqueMode): st
 
 export function cacheKey(i: CacheInputs): string {
   const versions = i.kind === "letter-review"
-    ? [PROMPT_VERSIONS.letterReview, LETTER_RUBRIC.id]
+    ? (i.letterReview === "v2" ? [LETTER_VERSIONS.v2.review, LETTER_RUBRIC_V2.id, i.profileHash ?? null] : [PROMPT_VERSIONS.letterReview, LETTER_RUBRIC.id])
     : reviewVersions(i.engine ?? reviewEngineFromEnv(), i.critique ?? critiqueModeFromEnv());
   return createHash("sha256").update(JSON.stringify([
     INTEL_SCHEMA_VERSION, i.userId, i.kind, i.documentHash, i.jobHash, i.evidenceHash, i.template, i.pageTarget,

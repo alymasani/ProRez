@@ -26,7 +26,8 @@ import { createLetterVersion, createResumeVersion, loadJobContext, ownedLetter, 
 import { fail, type MutationResult } from "../mutations/result";
 import { atsCompatibility, type AtsCompatibilityReport, type FileMeasurement } from "./ats-engine";
 import { cacheKey, isIntelTag, providerTag } from "./cache";
-import { critiqueModeFromEnv, engineSpec, INTEL_SCHEMA_VERSION, LETTER_RUBRIC, PROMPT_VERSIONS, QUALIFICATION_RUBRIC, QUALITY_MODES, intelConfigFromEnv, isQualityMode, modeLabel, modelFor, operationModels, reviewEngineFromEnv, type CritiqueMode, type ModelChoice, type QualityMode, type ReviewEngine } from "./config";
+import { letterSettings } from "../studio/letter-settings";
+import { critiqueModeFromEnv, engineSpec, LETTER_VERSIONS, letterReviewFromEnv, letterRubric, INTEL_SCHEMA_VERSION, LETTER_RUBRIC, PROMPT_VERSIONS, QUALIFICATION_RUBRIC, QUALITY_MODES, intelConfigFromEnv, isQualityMode, modeLabel, modelFor, operationModels, reviewEngineFromEnv, type CritiqueMode, type ModelChoice, type QualityMode, type ReviewEngine } from "./config";
 import { INTEL_LETTER_CONTRACT, reviewContract } from "../studio/protocol";
 import { applyLetterRecommendations, applyRecommendations } from "./operations";
 import type { LetterIntelResult, ResumeIntelResult } from "./pipeline";
@@ -268,6 +269,8 @@ export function diagnoseStaleness(
     template?: string;
     pageTarget?: number;
     resumeId?: string | null;
+    /** CL4: when both sides know the résumé content hash, an identical résumé under another version id is not a change. */
+    resumeHash?: string | null;
     atsContextKey?: string | null;
   },
 ): { code: StaleCode; reason: string; detail: string } {
@@ -322,7 +325,8 @@ export function diagnoseStaleness(
       detail: "Your verified master records were updated after this review completed. Re-run the review to refresh factual and gap checks.",
     };
   }
-  if (now.kind === "cover_letter" && "resume" in r.versions && now.resumeId !== undefined && r.versions.resume !== now.resumeId) {
+  const sameResumeContent = "resumeHash" in r.versions && r.versions.resumeHash !== undefined && now.resumeHash !== undefined && r.versions.resumeHash === now.resumeHash;
+  if (now.kind === "cover_letter" && "resume" in r.versions && now.resumeId !== undefined && r.versions.resume !== now.resumeId && !sameResumeContent) {
     return {
       code: "resume_changed",
       reason: "a different résumé version is selected",
@@ -543,6 +547,8 @@ export function rescoredUnderCurrentRubric(current: StoredResumeIntel, atsInput:
 }
 
 export interface LetterIntelView {
+  /** CL4: live deterministic fact-guard counts for this exact letter (blocking; "needs confirming" semantic warnings). */
+  factual: { blocking: number; semantic: number };
   checkId: string | null;
   state: AnalysisState;
   review: LetterIntelResult | null;
@@ -557,18 +563,25 @@ export interface LetterIntelView {
   modeLabels: Record<QualityMode, string>;
 }
 
-export function letterIntelView(input: { format?: FormatSettings; letter: { id: string; parsed: LetterContent; version?: string }; resumeId: string | null; resumeHash: string | null; evidence: Evidence; job: JobContext; userId: string; checks: CheckRow[]; runs: RunRow[]; ancestors?: { id: string; version: string | null }[] }): LetterIntelView {
+export function letterIntelView(input: { applicationId?: string | null; format?: FormatSettings; letter: { id: string; parsed: LetterContent; version?: string }; resumeId: string | null; resumeHash: string | null; evidence: Evidence; job: JobContext; userId: string; checks: CheckRow[]; runs: RunRow[]; ancestors?: { id: string; version: string | null }[] }): LetterIntelView {
   const template = formatKey(input.format ?? defaultFormat(templateOf(input.evidence)));
   const documentHash = contentHash(input.letter.parsed);
+  const reviewVersion = letterReviewFromEnv();
+  const settings = letterSettings(input.evidence, input.applicationId ?? null, input.job);
+  // CL4: factual validity is recomputed live from the letter (deterministic), independent of whether the critique is fresh.
+  const issues = guardLetter(input.letter.parsed, input.evidence, { title: input.job.title, company: input.job.company, text: input.job.description }, settings.guard);
+  const factual = { blocking: issues.filter((i) => i.severity === "blocking").length, semantic: issues.filter((i) => i.severity !== "blocking" && i.review === "semantic").length };
   const own = sortNewest(
     input.checks.filter((c) => c.artifactId === input.letter.id && isIntelTag(c.provider, "letter-review") && c.schemaVersion === INTEL_SCHEMA_VERSION && isValidLetterIntel(c.result)),
   );
   const isCompatible = (row: CheckRow): boolean => {
     const stored = row.result as StoredLetterIntel;
-    if (stored.versions.prompt !== PROMPT_VERSIONS.letterReview) return false;
-    if (stored.review.rubric.id !== LETTER_RUBRIC.id) return false;
+    // The configured review version decides which prompt and rubric count as current (v1 unless PROREZ_LETTER_REVIEW=v2).
+    if (stored.versions.prompt !== LETTER_VERSIONS[reviewVersion].review) return false;
+    if (stored.review.rubric.id !== letterRubric(reviewVersion).id) return false;
     if (stored.contract && stored.contract !== INTEL_LETTER_CONTRACT) return false;
-    if (stored.versions.resume !== input.resumeId) return false;
+    // CL4: the résumé binding is by content (relatedHash in the key below); an id check is kept only for pre-CL4 reviews.
+    if (stored.versions.resumeHash === undefined && stored.versions.resume !== input.resumeId) return false;
     const expected = cacheKey({
       userId: input.userId,
       kind: "letter-review",
@@ -579,6 +592,7 @@ export function letterIntelView(input: { format?: FormatSettings; letter: { id: 
       pageTarget: 1,
       model: stored.model,
       relatedHash: input.resumeHash,
+      ...(reviewVersion === "v2" ? { letterReview: reviewVersion, profileHash: settings.profileHash } : {}),
     });
     return stored.cacheKey === expected;
   };
@@ -596,6 +610,7 @@ export function letterIntelView(input: { format?: FormatSettings; letter: { id: 
         evidence: input.evidence.hash,
         template,
         resumeId: input.resumeId,
+        resumeHash: input.resumeHash,
       });
       return { result: stored, reason: diag.reason, code: diag.code, detail: diag.detail };
     })()
@@ -620,7 +635,7 @@ export function letterIntelView(input: { format?: FormatSettings; letter: { id: 
     checkId: compatibleRow ? compatibleRow.id : null, state, review: current, stale, error: run.error,
     defaultMode: letterConfig.defaultMode, applied, comparison,
     autoReview: state === "running" || state === "failed" ? run.auto : null,
-    run: run.summary, runIssue, modeLabels,
+    run: run.summary, runIssue, modeLabels, factual,
   };
 }
 

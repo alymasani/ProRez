@@ -20,16 +20,25 @@ import { CLAIMED_SKILL_STATES, TO_CONFIRM, accomplishmentIndex, evidenceCorpus, 
 import { LETTER_WORD_TARGETS, wordCount, type LetterContent, type ResumeContent } from "./content";
 import { checkAttribution } from "../profile/attribution";
 import { structuredText, type StructuredEvidence } from "../profile/types";
+import { classifyParagraph, isApplicantClaim, stripRoleAndEmployer } from "./letter-claims";
 
 export type IssueKind =
   | "unsupported_number" | "unsupported_skill" | "no_evidence" | "wrong_evidence" | "unverified_evidence" | "needs_verification"
   | "unknown_entry" | "unsupported_item" | "branding" | "generic_language" | "length" | "header_mismatch" | "protected_field" | "uncertain_claim"
-  | "attribution_mismatch" | "qualifier_dropped" | "unattributed_technology";
-export interface GuardIssue { id: string; severity: "blocking" | "warning"; kind: IssueKind; location: string; text: string; message: string }
+  | "attribution_mismatch" | "qualifier_dropped" | "unattributed_technology"
+  // CL2 letter checks
+  | "scope_mismatch" | "technology_scope" | "status_mismatch" | "bound_mismatch" | "scope_inflation" | "unsupported_motivation" | "employer_claim";
+/**
+ * `review: "semantic"` = the guard could not settle it deterministically: the wording may misstate the evidence, and the owner
+ * (or the independent critique) must confirm or fix it. Such issues are warnings, but an unresolved one keeps a letter that
+ * will be submitted from counting as factually ready.
+ */
+export interface GuardIssue { id: string; severity: "blocking" | "warning"; kind: IssueKind; location: string; text: string; message: string; review?: "semantic" }
 
 const issueId = (kind: string, location: string, token: string) => createHash("sha256").update(`${kind}|${location}|${token}`).digest("hex").slice(0, 16);
 const make = (severity: GuardIssue["severity"], kind: IssueKind, location: string, text: string, message: string, token = text): GuardIssue =>
   ({ id: issueId(kind, location, token), severity, kind, location, text: text.slice(0, 300), message });
+const review = (kind: IssueKind, location: string, text: string, message: string, token = text): GuardIssue => ({ ...make("warning", kind, location, text, message, token), review: "semantic" });
 
 /** Numbers as written ("2–3", "600", "1.5", "10,000" → "10000"). */
 export function numbersIn(text: string): string[] {
@@ -159,11 +168,12 @@ function checkStructured(ctx: Ctx, location: string, text: string, ids: readonly
  * `listed` = the text is a skills-section item: listing a broad discipline as a skill needs the records to
  * name it; prose may abstract accurately ("pytest suites" → "automated testing") without confirmation.
  */
-function checkText(ctx: Ctx, location: string, text: string, allowedNumbers: Set<string>, out: GuardIssue[], listed = false) {
+function checkText(ctx: Ctx, location: string, text: string, allowedNumbers: Set<string>, out: GuardIssue[], listed = false, skip?: (conceptId: string) => boolean) {
   for (const n of new Set(numbersIn(text))) {
     if (!allowedNumbers.has(n) && !allowedNumbers.has(String(Number(n)))) out.push(make("blocking", "unsupported_number", location, text, `"${n}" does not appear in the supporting evidence.`, n));
   }
   for (const m of conceptsIn(text)) {
+    if (skip?.(m.id)) continue;
     const state = ctx.claimed.get(m.id);
     if (state && !CLAIMED_SKILL_STATES.includes(state) && !ctx.corpusSkills.has(m.id) && !ctx.corpusConcepts.has(m.id)) {
       out.push(make("blocking", "unsupported_skill", location, text, `${m.name} is marked "${state}" in Master Skills and has no supporting experience.`, m.id));
@@ -284,25 +294,202 @@ export function guardResume(content: ResumeContent, evidence: Evidence): GuardIs
   return dedupe(out);
 }
 
-export function guardLetter(content: LetterContent, evidence: Evidence, job: { title: string; company: string; text: string }): GuardIssue[] {
-  const jobText = `${job.title}\n${job.company}\n${job.text}`;
-  // Naming the role or employer ("the Data Engineering Intern role") is not a skill claim.
-  const names = [job.title, job.company].filter((n) => n.trim().length > 2).map((n) => new RegExp(n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"));
-  const withoutNames = (t: string) => names.reduce((acc, re) => acc.replace(re, " "), t);
+export interface LetterGuardOptions {
+  /** Owner-confirmed motivations and interests that apply to this application (Voice Profile + application notes). */
+  motivations?: readonly string[];
+  /** Sourced employer facts beyond the posting (owner-entered notes). */
+  employerFacts?: string;
+  /** Other names the employer goes by in this application (display name, legal name). */
+  companyNames?: readonly string[];
+}
+
+/**
+ * CL2 letter guard. Each clause is classified first (letter-claims.ts): only claims about the applicant need record
+ * evidence; employer and role statements need the posting; motivation needs the owner's confirmation. Clauses that
+ * restate a cited accomplishment are then checked against that accomplishment for counts and scope, technologies,
+ * attribution, implementation status, numeric bounds and personal-versus-team scope.
+ */
+export function guardLetter(content: LetterContent, evidence: Evidence, job: { title: string; company: string; text: string }, opts: LetterGuardOptions = {}): GuardIssue[] {
+  const names = [...(opts.companyNames ?? [])];
+  const employerText = `${job.title}\n${job.company}\n${names.join("\n")}\n${job.text}\n${opts.employerFacts ?? ""}`;
+  const strip = (t: string) => stripRoleAndEmployer(t, job.title, job.company, names);
   const ctx = context(evidence);
   const out: GuardIssue[] = [];
-  const allowedNumbers = new Set([...ctx.corpusNumbers, ...numberSet(jobText), ...numberSet(content.date)]);
+  const allowedNumbers = new Set([...ctx.corpusNumbers, ...numberSet(employerText), ...numberSet(content.date)]);
+  const employerConcepts = { corpusConcepts: new Set(conceptIds(employerText)), corpusSkills: new Set(skillMentions(employerText).map((m) => m.skillId)), claimed: new Map<string, string>() };
   content.paragraphs.forEach((p, i) => {
     const loc = `Paragraph ${i + 1}`;
-    checkText(ctx, loc, withoutNames(p.text), allowedNumbers, out);
+    // Role and employer names become neutral placeholders first, so a title never splits a clause or reads as a skill.
+    const parts = classifyParagraph(stripRoleAndEmployer(p.text, job.title, job.company, names, { role: "the-role", employer: "the-employer" }), job.company);
+    const inPosting = (id: string) => { const lv = conceptSupport(employerConcepts, id).level; return lv === "direct" || lv === "semantic"; };
+    for (const c of parts) {
+      if (isApplicantClaim(c.kind)) {
+        // "how my experience could support your team's work on networking": what follows the employer reference is about them.
+        const cut = c.text.search(EMPLOYER_REF);
+        const mine = cut > 0 && /\b(?:I|my|me)\b/.test(c.text.slice(0, cut)) ? c.text.slice(0, cut) : c.text;
+        checkText(ctx, loc, strip(mine), allowedNumbers, out);
+        if (mine !== c.text) checkEmployer(loc, c.text.slice(cut), employerConcepts, out);
+        continue;
+      }
+      if (c.kind === "applicant_motivation" || c.kind === "learning_objective") {
+        // Interest in the employer's own technologies is not a skill claim; any other technology still needs the record.
+        checkText(ctx, loc, strip(c.text), allowedNumbers, out, false, inPosting);
+      } else {
+        // Not a claim about the record: numbers must still be real, and named technologies must come from the posting.
+        for (const n of new Set(numbersIn(strip(c.text)))) if (!allowedNumbers.has(n) && !allowedNumbers.has(String(Number(n)))) out.push(make("blocking", "unsupported_number", loc, c.text, `"${n}" does not appear in the supporting evidence or the posting.`, n));
+        if (c.kind === "employer_activity" || c.kind === "job_requirement" || c.kind === "future_contribution") checkEmployer(loc, strip(c.text), employerConcepts, out);
+        if (BRANDING.test(c.text)) out.push(make("blocking", "branding", loc, c.text, "Employer-facing text mentions an AI tool or ProRez."));
+      }
+      if (c.kind === "applicant_motivation") checkMotivation(loc, c.text, opts.motivations ?? [], out);
+    }
     // Letter paragraphs without citations (openings, closings) are warnings; their numbers and skills are still checked above.
     checkSources(ctx, loc, p.text, p.sourceIds, p.sourceIds.length ? p.origin : "manual", null, out, true);
+    const claims = parts.filter((c) => c.kind === "applicant_accomplishment" || c.kind === "applicant_qualification" || c.kind === "other");
+    if (p.sourceIds.length) for (const c of claims) checkAgainstSource(ctx, loc, c.text, p.sourceIds, out);
     for (const g of GENERIC) if (g.test(p.text)) out.push(make("warning", "generic_language", loc, p.text, `Generic phrasing: "${(g.exec(p.text)?.[0] ?? "").trim()}".`, g.source));
   });
   const words = wordCount(content.paragraphs.map((p) => p.text).join(" "));
   const [lo, hi] = LETTER_WORD_TARGETS[content.length];
   if (words < lo * 0.8 || words > hi * 1.15) out.push(make("warning", "length", "Letter", `${words} words`, `About ${words} words; the ${content.length} target is ${lo}–${hi}.`, content.length));
-  return dedupe(out);
+  // Show the owner their own wording: the internal placeholders go back to the role and employer names (ids unchanged).
+  const employer = names[0] ?? job.company;
+  const restore = (t: string) => t.replace(/\bthe-role\b/g, job.title).replace(/\bthe-employer\b/g, employer).replace(/\bthe the\b/gi, "the");
+  return dedupe(out).map((i) => ({ ...i, text: restore(i.text), message: restore(i.message) }));
+}
+
+const EMPLOYER_REF = /\b(?:your|the-employer(?:'s)?|the team's|this team's|the-role)\b/i;
+function checkEmployer(loc: string, text: string, employer: Pick<Ctx, "corpusConcepts" | "corpusSkills" | "claimed">, out: GuardIssue[]) {
+  for (const m of conceptsIn(text)) {
+    const lv = conceptSupport(employer, m.id).level;
+    if (lv !== "direct" && lv !== "semantic") out.push(review("employer_claim", loc, text, `${m.name} is attributed to the employer or the role, but the posting does not mention it. Check it, or remove it.`, `emp:${m.id}`));
+  }
+}
+
+const STOP = new Set("the and that with this from into for over under about their them they have been were was which while where when what your you our its also then than more most some such each other these those using used use built work working team teams".split(" "));
+const contentWords = (t: string) => new Set((t.toLowerCase().match(/[a-z][a-z0-9+#.-]{3,}/g) ?? []).map((w) => w.replace(/(?:ing|ed|es|s)$/, "")).filter((w) => !STOP.has(w)));
+
+const STRONG_MOTIVATION = /\b(?:always (?:wanted|dreamed|been)|lifelong|since (?:I was|childhood|high school)|dream(?:ed)? of|personally use|favou?rite|admire|grew up|my whole life|has long inspired)\b/i;
+function checkMotivation(loc: string, text: string, motivations: readonly string[], out: GuardIssue[]) {
+  const w = contentWords(text);
+  const supported = motivations.some((m) => { const mw = contentWords(m); let k = 0; for (const x of w) if (mw.has(x)) k++; return k >= 2; });
+  if (supported) return;
+  if (STRONG_MOTIVATION.test(text)) out.push(make("blocking", "unsupported_motivation", loc, text, "States a personal motivation or history that is not in your confirmed Voice Profile or this application's notes. Remove it, or confirm it in your profile."));
+  else out.push(review("unsupported_motivation", loc, text, "Expresses a motivation that is not in your confirmed Voice Profile or this application's notes. Confirm it is true for you, or remove it."));
+}
+
+/** The cited accomplishment a clause restates (most shared content words), with its experience. */
+function bestSource(ctx: Ctx, text: string, ids: readonly string[]) {
+  const cands = ids.flatMap((id) => id.startsWith("exp:")
+    ? (ctx.evidence.experiences.find((e) => e.id === id.slice(4))?.accomplishments ?? []).filter((a) => !a.archived).map((a) => ctx.index.get(a.id)).filter((h): h is NonNullable<typeof h> => !!h)
+    : [ctx.index.get(id)].filter((h): h is NonNullable<typeof h> => !!h));
+  const w = contentWords(text);
+  let best: { hit: (typeof cands)[number]; score: number } | null = null;
+  for (const h of cands) {
+    const hw = contentWords(`${h.accomplishment.text} ${structuredText(h.accomplishment.structured)}`);
+    let k = 0; for (const x of w) if (hw.has(x)) k++;
+    if (k >= 3 && (!best || k > best.score)) best = { hit: h, score: k };
+  }
+  return best?.hit ?? null;
+}
+
+const NUM_WORDS: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, both: 2, pair: 2 };
+const GROUP_NOUN = "(?:sub-?)?teams?|groups?|squads?|organi[sz]ations?|compan(?:y|ies)|clients?|departments?|universit(?:y|ies)|schools?";
+const canonNoun = (n: string) => (/^(?:sub-?)?teams?$|^groups?$|^squads?$/i.test(n) ? "team" : n.toLowerCase().replace(/(?:ies)$/, "y").replace(/s$/, ""));
+const SCOPE_WORDS = /^(?:separate|distinct|different|independent|multiple|several|other|external|partner|student|rocketry|engineering|software|client|national|international|cross-functional)$/i;
+
+/** Counted groups ("two student rocketry teams") must match how the cited evidence counts and qualifies them. */
+function checkCounts(location: string, text: string, src: string, out: GuardIssue[]) {
+  const re = new RegExp(`\\b(two|three|four|five|six|seven|eight|nine|ten|both|several|multiple|\\d+)\\s+((?:[\\w-]+\\s+){0,3}?)(${GROUP_NOUN})\\b`, "gi");
+  for (const m of text.matchAll(re)) {
+    const n = NUM_WORDS[m[1].toLowerCase()] ?? (/^\d+$/.test(m[1]) ? Number(m[1]) : null); // null = several/multiple
+    const mods = m[2].trim().split(/\s+/).filter(Boolean).filter((x) => SCOPE_WORDS.test(x) || /^[a-z]+$/i.test(x)).map((x) => x.toLowerCase());
+    const noun = canonNoun(m[3]);
+    // Source phrases with the same noun: "<count> [mods] noun" or an enumeration "A and B noun" / "A, B and C noun".
+    const phrases: { count: number; words: string }[] = [];
+    for (const s of src.matchAll(new RegExp(`\\b((?:[\\w-]+,\\s+)*[\\w-]+,?\\s+(?:and|&)\\s+[\\w-]+|two|three|four|five|six|seven|eight|nine|ten|both|\\d+)\\s+((?:[\\w-]+\\s+){0,3}?)(${GROUP_NOUN})\\b`, "gi"))) {
+      if (canonNoun(s[3]) !== noun) continue;
+      const head = s[1].toLowerCase();
+      const count = NUM_WORDS[head] ?? (/^\d+$/.test(head) ? Number(head) : head.split(/,\s*|\s+(?:and|&)\s+/).filter(Boolean).length);
+      phrases.push({ count, words: `${s[1]} ${s[2]}`.toLowerCase() });
+    }
+    const ok = phrases.some((ph) => (n === null ? ph.count >= 2 : ph.count === n) && mods.every((x) => ph.words.includes(x)));
+    if (!ok) {
+      const seen = phrases.length ? ` (the evidence says "${[...new Set(phrases.map((p) => `${p.words.trim()} ${m[3].replace(/s$/, "")}s`))].join('", "')}")` : "";
+      out.push(review("scope_mismatch", location, text, `"${m[0]}" is not how the cited evidence counts or describes them${seen}. Check the number and scope.`, `count:${m[0].toLowerCase()}`));
+    }
+  }
+}
+
+/** "a Python-based pipeline" for work the evidence records in Go, Python and Svelte. */
+function checkTechScope(location: string, text: string, src: string, out: GuardIssue[]) {
+  const named = new Set(skillMentions(text).map((s) => s.skillId));
+  const used = skillMentions(src);
+  const pats = [/\b([A-Z][\w.+#]*)-based\b/g, /\b(?:written|built|implemented|developed|coded)\s+(?:entirely |only |purely |solely )?in\s+([A-Z][\w.+#]*)\b(?!\s*(?:,|and|\/|or))/g, /\b(?:pure|purely|solely|only|entirely)\s+([A-Z][\w.+#]*)\b/g];
+  for (const re of pats) for (const m of text.matchAll(re)) {
+    const t = skillMentions(m[1])[0];
+    if (!t || !used.some((u) => u.skillId === t.skillId)) continue;
+    const others = [...new Map(used.filter((u) => u.skillId !== t.skillId && !named.has(u.skillId)).map((u) => [u.skillId, u.name])).values()];
+    if (others.length) out.push(review("technology_scope", location, text, `"${m[0]}" describes work the evidence records with ${[t.name, ...others].join(", ")}. Name the stack accurately, or drop the qualifier.`, `tech:${t.skillId}`));
+  }
+}
+
+const IN_PROGRESS_SOURCE = /^\s*(?:designing|developing|building|planning|prototyping|working on|researching|exploring|implementing|creating)\b/i;
+const COMPLETED_VERB = /\b(?:built|implemented|developed|completed|delivered|deployed|shipped|launched|created|finished|wrote|engineered|integrated)\b/i;
+const HARDWARE_CLAIM = /\b(?:on (?:the )?(?:hardware|device|pcb|board)|in flight|flight[- ]tested|field[- ]tested|in production|on real (?:hardware|devices))\b/i;
+const ORG_SCOPE = /\b(?:team's|teams'|the team|our team|(?:the|my) (?:organi[sz]ation|company|department|division)|organi[sz]ation-wide|company-wide|department-wide|across (?:the )?(?:team|organi[sz]ation|company|department)|for everyone|for all users|for the business)\b/i;
+const PERSONAL_SCOPE = /\b(?:my own|personal(?:ly)?|individual|for me|my (?:bug|debug|fix)\w*)\b/i;
+const BOUND: [RegExp, "upper" | "lower" | "approx"][] = [
+  [/(?:under|below|less than|fewer than|at most|up to|no more than|<)\s*$/i, "upper"],
+  [/(?:over|above|more than|at least|exceeding|>)\s*$/i, "lower"],
+  [/(?:about|approximately|approx\.?|roughly|around|nearly|almost|~|≈)\s*$/i, "approx"],
+];
+function boundBefore(text: string, idx: number): "upper" | "lower" | "approx" | null {
+  const pre = text.slice(Math.max(0, idx - 24), idx);
+  if (/[–—-]\s*$|\bto\s*$/.test(pre) && /\d\s*(?:[–—-]|to)\s*$/.test(pre)) return null; // the high end of a range
+  for (const [re, k] of BOUND) if (re.test(pre)) return k;
+  return null;
+}
+
+/** A clause that restates a cited accomplishment must not change its scope, stack, attribution, status or bounds. */
+function checkAgainstSource(ctx: Ctx, location: string, text: string, ids: readonly string[], out: GuardIssue[]) {
+  const all = sourceText(ctx, ids);
+  checkCounts(location, text, all, out);
+  const hit = bestSource(ctx, text, ids);
+  if (!hit) return;
+  const a = hit.accomplishment, s = a.structured;
+  const src = `${a.text}\n${structuredText(s)}`;
+  checkTechScope(location, text, src, out);
+
+  // Attribution: the clause's own verb, as the résumé rules apply to a bullet.
+  // "wrote … tests" / "created a test plan" is testing work, whatever the verb.
+  const fromVerb = text.replace(/^.*?\b(?:I|we)\s+(?:also\s+|then\s+|personally\s+|independently\s+)?/i, "")
+    .replace(/^(?:wrote|built|created|developed|authored|added)(?=\s+(?:[\w-]+\s+){0,4}?(?:tests?|test (?:plans?|suites?|cases?|harness(?:es)?)|testing)\b)/i, "tested");
+  if (s) {
+    const v = checkAttribution(fromVerb, [{ involvement: s.involvement, ownership: s.ownership }]);
+    if (!v.ok && v.message) out.push(make("blocking", "attribution_mismatch", location, text, v.message, `attr:${a.id}`));
+  }
+  if (hit.experience.attribution === "team" && /\bI\b/.test(text) && !TEAM_FRAMING.test(text) && (INDIVIDUAL_CLAIM.test(text) || /^(?:built|designed|developed|implemented|created|wrote|architected)\b/i.test(fromVerb))) {
+    out.push(make("blocking", "attribution_mismatch", location, text, `"${hit.experience.title}" is team work with unconfirmed personal scope: say what you did as part of the team.`, `team:${a.id}`));
+  }
+
+  // Implementation status: in-progress or simulated work stated as finished or field-proven.
+  const inProgress = IN_PROGRESS_SOURCE.test(a.text) || (s && (s.implementationStatus === "planned" || s.implementationStatus === "experimental"));
+  if (inProgress && COMPLETED_VERB.test(fromVerb.split(/\s+/).slice(0, 2).join(" "))) out.push(make("blocking", "status_mismatch", location, text, `The cited evidence records this as in progress ("${a.text.slice(0, 80)}…"); the letter states it as finished.`, `status:${a.id}`));
+  if (SIMULATED_SOURCE.test(src) && HARDWARE_CLAIM.test(text) && !SIMULATED_SOURCE.test(text)) out.push(make("blocking", "status_mismatch", location, text, "Describes hardware or real-world results; the cited evidence records simulation or bench testing only.", `hw:${a.id}`));
+
+  // Numbers: a bound in the evidence ("under 600 MB") must survive; personal results must stay personal.
+  for (const m of text.matchAll(/(?<![\p{L}\d.])\d+(?:[.,]\d+)*/gu)) {
+    const num = m[0].replace(/,(?=\d{3}\b)/g, "");
+    const at = src.search(new RegExp(`(?<![\\d.])${num.replace(".", "\\.")}(?![\\d])`));
+    if (at < 0) continue;
+    const want = boundBefore(src, at), got = boundBefore(text, m.index ?? 0);
+    if ((want === "upper" || want === "lower") && got !== want) {
+      out.push(make("blocking", "bound_mismatch", location, text, got && got !== "approx" ? `"${num}" is ${want === "upper" ? "an upper" : "a lower"} bound in the evidence; the letter reverses it.` : `"${num}" is ${want === "upper" ? "an upper bound (\"under\")" : "a lower bound (\"over\")"} in the evidence; the letter states it as exact.`, `bound:${num}`));
+    }
+    const window = src.slice(Math.max(0, at - 120), at + 60);
+    const personal = (s?.metrics ?? []).some((mt) => mt.attribution === "personal" && numbersIn(mt.originalText).includes(num)) || PERSONAL_SCOPE.test(window);
+    if (personal && ORG_SCOPE.test(text)) out.push(make("blocking", "scope_inflation", location, text, `"${num}" is a personal result in the evidence; the letter presents it as a team or organization result.`, `scope:${num}`));
+  }
 }
 
 function dedupe(issues: GuardIssue[]): GuardIssue[] {

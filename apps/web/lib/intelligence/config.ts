@@ -27,6 +27,18 @@ export const PROMPT_VERSIONS = {
   atsContext: "ats-context-v1",
 } as const;
 
+/**
+ * Cover Letter Studio writer and reviewer versions (CL2/CL3). v1 = CL-A, the pre-CL behaviour, and stays the default
+ * until the CL-B comparison is accepted: PROREZ_LETTER_WRITER=v2 / PROREZ_LETTER_REVIEW=v2 select the new ones.
+ */
+export const LETTER_VERSIONS = {
+  v1: { writer: "letter-generate-v1", skill: "cover-letter-writer", review: "letter-review-v1" },
+  v2: { writer: "letter-generate-v2", skill: "cover-letter-writer-v2", review: "letter-review-v2" },
+} as const;
+export type LetterVersion = keyof typeof LETTER_VERSIONS;
+export const letterWriterFromEnv = (env: Record<string, string | undefined> = process.env): LetterVersion => (env.PROREZ_LETTER_WRITER === "v2" ? "v2" : "v1");
+export const letterReviewFromEnv = (env: Record<string, string | undefined> = process.env): LetterVersion => (env.PROREZ_LETTER_REVIEW === "v2" ? "v2" : "v1");
+
 // ---------------------------------------------------------------------------
 // ATS Compatibility rubric (deterministic)
 // ---------------------------------------------------------------------------
@@ -217,6 +229,52 @@ export const LETTER_RUBRIC = {
     ],
   } satisfies Record<LetterCategory, readonly string[]>,
 } as const;
+
+/**
+ * letter-review-v2 (CL3): the same seven categories and weights as v1; only the anchors change (CL1_AUDIT.md §5).
+ * Company knowledge is credited only when sourced, motivation is never required, authenticity does not presume a voice
+ * the reviewer cannot know, brevity that makes the case is not penalised, and factual problems are reported as issues,
+ * not folded into style scores. Not directly comparable with v1 scores.
+ */
+export const LETTER_RUBRIC_V2 = {
+  id: "letter-review-v2",
+  version: 2,
+  weights: LETTER_RUBRIC.weights,
+  labels: {
+    alignment: "Role relevance", persuasiveness: "Persuasiveness", evidence: "Evidence selection", authenticity: "Authenticity and motivation",
+    writing_quality: "Writing quality", complements_resume: "Complements the résumé", structure: "Structure and economy",
+  } satisfies Record<LetterCategory, string>,
+  anchors: {
+    alignment: [
+      "Could be sent for any role unchanged.", "Names the role but connects little of the candidate's work to it.", "Connects some experience to the posting's stated work.",
+      "Connects the candidate's most relevant work to this role's main responsibilities.", "Specific, accurate connection to this role's work throughout; any employer detail beyond the posting is sourced. Not knowing the employer personally is never a deficiency.",
+    ],
+    persuasiveness: [
+      "No argument for the candidate.", "Asserts suitability without showing it.", "A reasonable case weakened by generic or unsupported claims.",
+      "A clear case: the reader can see why this person would do this work well.", "A compelling, specific case a hiring manager would remember, built from demonstrated judgment and results.",
+    ],
+    evidence: [
+      "No concrete evidence.", "Vague references to experience.", "Specific accomplishments, but not the most relevant ones.",
+      "Well-chosen, accurately described evidence for this role.", "The strongest relevant evidence from the whole record, described with its real scope and context.",
+    ],
+    authenticity: [
+      "Template-like or clichéd throughout, or invents personal motivation.", "Stock phrasing and generic enthusiasm dominate.", "Mostly natural; some stock framing or unspecific interest.",
+      "Natural and specific; any motivation stated is concrete and plausible for this candidate.", "Reads as a specific person; motivation, when present, is concrete and consistent with what the candidate has confirmed. A letter that states no motivation can still reach this level.",
+    ],
+    writing_quality: [
+      "Errors or hard to read.", "Wordy or awkward.", "Clear and correct.", "Concise and polished.", "Exceptional clarity and economy.",
+    ],
+    complements_resume: [
+      "Restates the résumé line by line.", "Mostly repeats résumé bullets.", "Some context beyond the résumé.",
+      "Adds reasoning, constraints or connections the résumé cannot show.", "Fully complementary: explains the why and how behind the résumé's what, or brings in relevant evidence the résumé omits.",
+    ],
+    structure: [
+      "No discernible structure, or far too long.", "Weak opening or closing; redundant paragraphs.", "Standard structure; some redundancy or formulaic framing.",
+      "Purposeful opening, distinct paragraphs, brief close.", "Every paragraph has one clear job; the length suits the content (a short letter that makes its case is not penalised).",
+    ],
+  } satisfies Record<LetterCategory, readonly string[]>,
+} as const;
+export const letterRubric = (v: "v1" | "v2") => (v === "v2" ? LETTER_RUBRIC_V2 : LETTER_RUBRIC);
 
 // ---------------------------------------------------------------------------
 // M17 Studio generate + critique (STUDIO_GENERATE_AND_CRITIQUE_PLAN.md S1–S8). Every new engine is behind a flag whose

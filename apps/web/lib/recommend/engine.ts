@@ -1,7 +1,8 @@
 import { skillCatalog, normalizeSkill, skillRelationships } from "../skills/catalog";
 
-/** Bumped when requirement extraction changes (3: catalogue extended 2026-11-24), so cached analyses refresh. */
-export const ANALYSIS_VERSION = 3;
+/** Bumped when requirement extraction or role inference changes (3: catalogue extended 2026-11-24; 4: software-field
+ * titles widened and early-career technical roles recognised from their work, 2026-12-10), so cached analyses refresh. */
+export const ANALYSIS_VERSION = 4;
 export const recommendationCategories = ["best", "transferable", "growth", "stretch"] as const;
 export const recommendationLabels = { best: "Best Matches", transferable: "Transferable Opportunities", growth: "Growth Opportunities", stretch: "Stretch Opportunities", not_relevant: "Outside your focus" };
 export const roleCategories = ["software", "embedded", "data_ai", "infrastructure", "qa_automation"] as const;
@@ -32,8 +33,15 @@ type Status = "direct" | "strong_transfer" | "partial_transfer" | "missing" | "g
 
 const meter = /\b(?:years?|yrs?)\b/i;
 const seniorTitle = /\b(?:senior|sr\.?|staff|principal|director|architect|lead)\b/i;
-const technicalTitle = /\b(?:software|developer|programmer|firmware|embedded|qa automation|devops|site reliability|machine learning|data engineer|cloud engineer|security automation|platform engineer|robotics|data analyst|sdet)\b/i;
-const technologyWork = /\b(?:code|programming|software development|scripts?|automation|api|firmware|build.*pipelines)\b/i;
+const technicalTitle = new RegExp(String.raw`\b(?:software|developer|programmer|programming|coding|firmware|embedded|qa automation|devops|site reliability|sre|machine learning|deep learning|artificial intelligence|ai|ml|computer vision|data (?:engineer(?:ing)?|scien(?:ce|tist)|analytics|analyst|platform|infrastructure)|analytics engineer(?:ing)?|cloud (?:engineer(?:ing)?|developer|infrastructure|platform|computing)|security automation|cyber ?security|security engineer(?:ing)?|platform engineer(?:ing)?|robotics|fpga|asic|digital design|hardware (?:design|engineer(?:ing)?)|systems? engineer(?:ing)?|computer (?:engineer(?:ing)?|science)|web (?:developer|development|engineer(?:ing)?|applications?)|front[- ]?end|back[- ]?end|full[- ]?stack|mobile (?:developer|development|engineer(?:ing)?|applications?|apps?)|ios|android|game (?:developer|development|programmer|engineer(?:ing)?)|automation engineer(?:ing)?|test (?:automation|engineer(?:ing)?)|quality engineer(?:ing)?|sdet|application developer|applications? engineer(?:ing)?|it developer)\b`, "i");
+const technologyWork = /\b(?:code|coding|programming|software development|software engineering|scripts?|automation|api|firmware|build.*pipelines|python|java(?:script)?|typescript|c\+\+|c#|sql|verilog|vhdl)\b/i;
+/** Internship, co-op and new-grad postings with a generic title ("Engineering Intern", "Technology Co-op"). */
+const earlyTitle = /\b(?:intern(?:ship)?|co[- ]?op|new grad(?:uate)?|graduate|student)\b/i;
+/** Hands-on software work stated in the description: two different signals, so one passing mention of "API" is not enough. */
+function softwareWork(text: string): boolean {
+  const hits = new Set((text.match(new RegExp(technologyWork.source, "gi")) ?? []).map((m) => m.toLowerCase()));
+  return hits.size >= 2;
+}
 
 const aliases = skillCatalog.flatMap((skill) => skill.aliases.map((alias) => {
   const escaped = alias.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -45,11 +53,13 @@ const aliases = skillCatalog.flatMap((skill) => skill.aliases.map((alias) => {
 }));
 
 function inferredRole(title: string, text: string): Role | null {
-  if (!technicalTitle.test(title) || (/\bdata analyst\b/i.test(title) && !technologyWork.test(text))) return null;
-  if (/\b(firmware|embedded|robotics|real.time|systems software)\b/i.test(title)) return "embedded";
-  if (/\b(data|machine learning|AI|ML)\b/i.test(title)) return "data_ai";
-  if (/\b(cloud|devops|site reliability|security|platform|infrastructure)\b/i.test(title)) return "infrastructure";
-  if (/\b(qa|sdet|test automation)\b/i.test(title)) return "qa_automation";
+  if (/\bdata analyst\b/i.test(title) && !technologyWork.test(text)) return null;
+  // A technical title, or an early-career posting (internship, co-op, new grad) whose description is hands-on software work.
+  if (!technicalTitle.test(title) && !(earlyTitle.test(title) && softwareWork(text))) return null;
+  if (/\b(firmware|embedded|robotics|real.time|systems software|fpga|asic|digital design|hardware|systems? engineer(ing)?|computer engineer(ing)?)\b/i.test(title)) return "embedded";
+  if (/\b(data|machine learning|deep learning|artificial intelligence|computer vision|AI|ML|analytics)\b/i.test(title)) return "data_ai";
+  if (/\b(cloud|devops|site reliability|SRE|security|platform|infrastructure)\b/i.test(title)) return "infrastructure";
+  if (/\b(qa|sdet|test automation|test engineer(ing)?|quality engineer(ing)?)\b/i.test(title)) return "qa_automation";
   return "software";
 }
 

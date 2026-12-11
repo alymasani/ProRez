@@ -56,4 +56,25 @@ describe("skills and the recommendation engine", () => {
     expect(tier("Remote (Canada)", null, "remote", false)).toBe(8);
     expect(rankJob({ ...job, locations: [], description: `${job.description}\nLocation: Remote (Canada)` }, profile).geoTier).toBe(6);
   });
+
+  it("recognises software-field internship titles and keeps non-software roles outside the focus", () => {
+    const role = (title: string, description = "") => analyzeRequirements({ ...job, title, description, jobType: "internship" }).role;
+    expect(role("Intern, Data Scientist - Summer 2027")).toBe("data_ai");
+    expect(role("Intern, Data Analytics Engineering - Summer 2027")).toBe("data_ai");
+    expect(role("Data Engineering Intern - AI & Analytics (May - December 2027)")).toBe("data_ai");
+    expect(role("FPGA Digital Design Engineering Intern (May 2027) (4 months)")).toBe("embedded");
+    expect(role("Systems Engineering Intern (May 2027) (8-16 months)")).toBe("embedded");
+    expect(role("Web Developer Co-op")).toBe("software");
+    expect(role("Full Stack Developer Intern")).toBe("software");
+    expect(role("Cloud Engineering Intern")).toBe("infrastructure");
+    expect(role("Test Engineering Intern")).toBe("qa_automation");
+    // A generic early-career title counts when the description is hands-on software work (two distinct signals).
+    expect(role("Engineering Intern - Fall 2027", "Write Python and SQL to automate reporting pipelines.")).toBe("software");
+    expect(role("Engineering Intern - Environment & Sustainability", "Support environmental site assessments and sustainability reporting.")).toBeNull();
+    expect(role("Technology Co-op", "Occasionally document API changes.")).toBeNull();
+    expect(role("Part time- Co-Op Process Coordinator", "Coordinate process documentation.")).toBeNull();
+    expect(role("Web Content Coordinator")).toBeNull();
+    expect(role("Cloud Sales Intern")).toBeNull();
+    expect(role("Marketing Data Analyst", "Build marketing reports.")).toBeNull();
+  });
 });

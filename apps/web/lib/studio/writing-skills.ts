@@ -8,7 +8,7 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 
-export const SKILLS = ["resume-writer", "cover-letter-writer"] as const;
+export const SKILLS = ["resume-writer", "cover-letter-writer", "cover-letter-writer-v2"] as const;
 export type SkillName = typeof SKILLS[number];
 
 export const skillPath = (name: SkillName, root = path.join(/*turbopackIgnore: true*/ process.cwd(), "lib", "studio", "skills")) => path.join(root, name, "SKILL.md");

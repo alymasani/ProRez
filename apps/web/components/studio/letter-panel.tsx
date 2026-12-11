@@ -13,6 +13,7 @@ import { Field, Hidden, IssueList, ProviderSelect } from "./bits";
 import { TemplateName, TemplatedPreview } from "./template-context";
 import { ExportSection, RailSection, Workbench } from "./resume-panel";
 import { LetterIntelligencePanel } from "./letter-intelligence-panel";
+import { LetterSettingsSection } from "./letter-settings-section";
 import { QUALITY_MODES, QUALITY_MODE_LABEL } from "@/lib/intelligence/config";
 
 const SOURCE_LABEL: Record<string, string> = {
@@ -78,6 +79,7 @@ export function LetterPanel({ ws, base }: { ws: Workspace; base: string }) {
         rail={
           <div className="surface-card space-y-3 rounded-xl border border-border bg-card p-4">
             <AiProviderCard ws={ws} />
+            <LetterSettingsSection ws={ws} />
             {generate}
           </div>
         }
@@ -105,6 +107,9 @@ export function LetterPanel({ ws, base }: { ws: Workspace; base: string }) {
           <span className="font-mono">Cover letter v{l.row.version}</span>
           {l.row.approvedAt ? <Badge variant="success">Approved</Badge> : <Badge variant="warning">Draft</Badge>}
         </h2>
+        <p className="text-xs text-muted-foreground" data-testid="letter-readiness">
+          <span className="font-medium text-foreground">Package:</span> {ws.letterPackage.message}
+        </p>
         <p className="text-xs text-muted-foreground">
           {SOURCE_LABEL[l.row.source ?? ""] ?? l.row.source}, {formatDateTime(l.row.createdAt.toISOString())}.{" "}
           <span className="font-mono tabular-nums">{l.row.wordCount}</span> words.
@@ -200,6 +205,7 @@ export function LetterPanel({ ws, base }: { ws: Workspace; base: string }) {
       </RailSection>
 
       <div className="py-2"><AiProviderCard ws={ws} /></div>
+      <LetterSettingsSection ws={ws} />
       {generate}
 
       {l.row.approvedAt ? (

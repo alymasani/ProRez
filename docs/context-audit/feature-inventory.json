@@ -1,0 +1,237 @@
+{
+  "auditDate": "2026-12-10",
+  "branch": "main",
+  "commit": "1a2a326",
+  "workingTreeDirty": true,
+  "liveDbVerified": false,
+  "unitTestSummary": {
+    "totalFiles": 96,
+    "passedFiles": 93,
+    "totalTests": 1285,
+    "passedTests": 1281,
+    "failedTests": 4,
+    "notes": "3 frozen-M15 5s timeouts under parallel load; 1 sandbox socket error in lib/careers/security.test.ts"
+  },
+  "features": [
+    {
+      "id": "resume-studio-direct-v2.1",
+      "subsystem": "resume-studio",
+      "implementationStatus": "complete",
+      "runtimeStatus": "active",
+      "sources": ["apps/web/lib/intelligence/fresh-generation.ts", "apps/web/lib/intelligence/tasks.ts"],
+      "tests": ["apps/web/lib/intelligence/m14b.test.ts", "apps/web/lib/benchmark/cross-role.test.ts"],
+      "dependencies": ["m16-structured-evidence", "provider-codex"],
+      "blockers": ["participle-attribution-guard-false-positive"],
+      "recommendedAction": "Fix participle clause parsing in lib/profile/attribution.ts and add deterministic reserve-bullet fitting"
+    },
+    {
+      "id": "resume-studio-qualification-v3",
+      "subsystem": "resume-studio",
+      "implementationStatus": "complete",
+      "runtimeStatus": "active",
+      "sources": ["apps/web/lib/intelligence/qualification.ts", "apps/web/lib/intelligence/coverage.ts", "apps/web/lib/intelligence/ats-context.ts"],
+      "tests": ["apps/web/lib/intelligence/qualification-v3.test.ts", "apps/web/lib/intelligence/qualification.test.ts"],
+      "dependencies": ["provider-codex"],
+      "blockers": [],
+      "recommendedAction": "Keep provisional; optionally test 0-call pre-gen keyword hint"
+    },
+    {
+      "id": "resume-studio-hm-critique-v3.1",
+      "subsystem": "resume-studio",
+      "implementationStatus": "complete",
+      "runtimeStatus": "active",
+      "sources": ["apps/web/lib/intelligence/prompts.ts", "apps/web/lib/intelligence/review.ts"],
+      "tests": ["apps/web/lib/intelligence/critique-v3.test.ts", "apps/web/lib/intelligence/critique-corrections.test.ts"],
+      "dependencies": ["provider-codex"],
+      "blockers": ["recommendation-oscillation"],
+      "recommendedAction": "Track accepted trade-offs across reassessments and allow partial Skills apply"
+    },
+    {
+      "id": "resume-studio-renderer-pdf-docx",
+      "subsystem": "resume-studio",
+      "implementationStatus": "complete",
+      "runtimeStatus": "active",
+      "sources": ["apps/web/lib/studio/render.ts", "apps/web/lib/studio/format.ts", "apps/web/lib/studio/pdf.ts", "apps/web/lib/studio/docx.ts"],
+      "tests": ["apps/web/lib/studio/pdf-layout.test.ts", "apps/web/lib/studio/format.test.ts"],
+      "dependencies": ["playwright-chromium"],
+      "blockers": [],
+      "recommendedAction": "Add compact single-bullet project formatting branch in render.ts and docx.ts"
+    },
+    {
+      "id": "m15-composition",
+      "subsystem": "resume-studio",
+      "implementationStatus": "deprecated",
+      "runtimeStatus": "inactive",
+      "sources": ["apps/web/lib/composition/"],
+      "tests": ["apps/web/lib/composition/composition.test.ts"],
+      "dependencies": [],
+      "blockers": [],
+      "recommendedAction": "Keep frozen and retired; do not build new optimizer"
+    },
+    {
+      "id": "m16-structured-evidence",
+      "subsystem": "database-evidence",
+      "implementationStatus": "complete",
+      "runtimeStatus": "active",
+      "sources": ["apps/web/lib/profile/load.ts", "apps/web/lib/profile/projection.ts", "apps/web/lib/profile/attribution.ts"],
+      "tests": ["apps/web/lib/profile/profile.test.ts"],
+      "dependencies": ["prisma-m16-migration"],
+      "blockers": ["paraguardian-atco-reconciliation-pending"],
+      "recommendedAction": "Apply 7-op manifest f559438a03b4609d after owner confirmation"
+    },
+    {
+      "id": "m16-github-intelligence",
+      "subsystem": "database-evidence",
+      "implementationStatus": "implemented-unverified",
+      "runtimeStatus": "inactive",
+      "sources": ["apps/web/lib/github/", "apps/web/lib/repo-index/", "apps/web/lib/repo-ai/"],
+      "tests": ["apps/web/lib/repo-index/repo-index.test.ts", "apps/web/lib/repo-ai/analyze.test.ts"],
+      "dependencies": ["github-readonly-pat"],
+      "blockers": ["zero-linked-prod-repos"],
+      "recommendedAction": "Enable PROREZ_REPO_SYNC_ENABLED and link owner repositories"
+    },
+    {
+      "id": "cover-letter-cl-a",
+      "subsystem": "cover-letter-studio",
+      "implementationStatus": "complete",
+      "runtimeStatus": "active",
+      "sources": ["apps/web/lib/intelligence/letter.ts"],
+      "tests": [],
+      "dependencies": ["provider-codex"],
+      "blockers": ["drops-eligible-units", "false-guard-blocks"],
+      "recommendedAction": "Replace with CL-B after live validation"
+    },
+    {
+      "id": "cover-letter-cl-b",
+      "subsystem": "cover-letter-studio",
+      "implementationStatus": "implemented-unverified",
+      "runtimeStatus": "inactive",
+      "sources": ["apps/web/lib/studio/letter-claims.ts", "apps/web/lib/studio/voice-profile.ts", "apps/web/lib/studio/package-readiness.ts", "apps/web/lib/intelligence/letter-style.ts"],
+      "tests": ["apps/web/lib/studio/letter-cl4.test.ts", "apps/web/lib/studio/letter-guard.test.ts"],
+      "dependencies": ["owner-voice-profile"],
+      "blockers": ["uncommitted-code", "cl-b-live-validation-pending"],
+      "recommendedAction": "Commit, populate Voice Profile, run 9-call validation, enable v2 flags"
+    },
+    {
+      "id": "job-discovery-ats-sync",
+      "subsystem": "discovery",
+      "implementationStatus": "complete",
+      "runtimeStatus": "active",
+      "sources": ["apps/web/lib/ats/", "apps/web/lib/boards/", "apps/web/lib/discovery/"],
+      "tests": ["apps/web/lib/discovery/discovery.test.ts", "apps/web/lib/ats/providers/completeness.test.ts"],
+      "dependencies": ["sync-worker"],
+      "blockers": [],
+      "recommendedAction": "Keep stable; discovery lane remains off in cloud .env"
+    },
+    {
+      "id": "recommendation-engine-v4",
+      "subsystem": "recommendations",
+      "implementationStatus": "complete",
+      "runtimeStatus": "active",
+      "sources": ["apps/web/lib/recommend/engine.ts", "apps/web/lib/recommend/service.ts"],
+      "tests": ["apps/web/lib/recommend/engine.test.ts"],
+      "dependencies": ["master-skills"],
+      "blockers": ["uncommitted-v4-changes"],
+      "recommendedAction": "Commit v4 changes; connect to M16 competencies in Phase 6"
+    },
+    {
+      "id": "telegram-bot-alerts",
+      "subsystem": "telegram",
+      "implementationStatus": "complete",
+      "runtimeStatus": "active",
+      "sources": ["apps/web/lib/telegram/worker.ts", "apps/web/lib/telegram/commands.ts", "apps/web/lib/telegram/alerts.ts", "apps/web/lib/telegram/technical.ts"],
+      "tests": ["apps/web/lib/telegram/telegram.test.ts", "apps/web/lib/telegram/technical.test.ts"],
+      "dependencies": ["sync-worker"],
+      "blockers": ["uncommitted-technical-internship-patch"],
+      "recommendedAction": "Commit technical-internship patch and migration 20270110000000"
+    },
+    {
+      "id": "telegram-quick-apply",
+      "subsystem": "telegram",
+      "implementationStatus": "missing",
+      "runtimeStatus": "not-applicable",
+      "sources": [],
+      "tests": [],
+      "dependencies": ["resume-studio-direct-v2.1", "cover-letter-cl-b"],
+      "blockers": [],
+      "recommendedAction": "Defer to Phase 2"
+    },
+    {
+      "id": "auto-apply-answer-bank",
+      "subsystem": "auto-apply",
+      "implementationStatus": "missing",
+      "runtimeStatus": "not-applicable",
+      "sources": [],
+      "tests": [],
+      "dependencies": ["resume-studio-direct-v2.1"],
+      "blockers": [],
+      "recommendedAction": "Defer to Phase 2"
+    },
+    {
+      "id": "application-tracking",
+      "subsystem": "applications",
+      "implementationStatus": "complete",
+      "runtimeStatus": "active",
+      "sources": ["apps/web/lib/applications/transitions.ts", "apps/web/lib/applications/service.ts"],
+      "tests": [],
+      "dependencies": ["prisma-m6-migration"],
+      "blockers": [],
+      "recommendedAction": "Reuse immutable submitted-document lineage in Phases 3-5"
+    },
+    {
+      "id": "gmail-integration",
+      "subsystem": "gmail-interviews",
+      "implementationStatus": "planned",
+      "runtimeStatus": "not-applicable",
+      "sources": ["apps/web/prisma/schema.prisma"],
+      "tests": [],
+      "dependencies": ["application-tracking", "provider-gemini"],
+      "blockers": [],
+      "recommendedAction": "Defer to Phase 3"
+    },
+    {
+      "id": "provider-gemini",
+      "subsystem": "providers",
+      "implementationStatus": "complete",
+      "runtimeStatus": "active",
+      "sources": ["apps/web/lib/studio/gemini.ts", "apps/web/lib/studio/router.ts"],
+      "tests": [],
+      "dependencies": ["owner-gemini-consent"],
+      "blockers": [],
+      "recommendedAction": "Reuse for Phase 3 Gmail classification and Phase 4 interview research"
+    },
+    {
+      "id": "interview-intelligence",
+      "subsystem": "gmail-interviews",
+      "implementationStatus": "planned",
+      "runtimeStatus": "not-applicable",
+      "sources": ["apps/web/lib/applications/service.ts"],
+      "tests": [],
+      "dependencies": ["gmail-integration", "application-tracking"],
+      "blockers": [],
+      "recommendedAction": "Defer to Phase 4"
+    },
+    {
+      "id": "analytics-and-master-skills",
+      "subsystem": "analytics",
+      "implementationStatus": "partial",
+      "runtimeStatus": "active",
+      "sources": ["apps/web/lib/skills/service.ts", "apps/web/app/skills/", "apps/web/app/page.tsx"],
+      "tests": ["apps/web/lib/skills/catalog.test.ts"],
+      "dependencies": ["application-tracking", "gmail-integration"],
+      "blockers": [],
+      "recommendedAction": "Defer funnel analytics and market convergence to Phases 5-6"
+    },
+    {
+      "id": "m5-project-builder",
+      "subsystem": "project-builder",
+      "implementationStatus": "complete",
+      "runtimeStatus": "inactive",
+      "sources": ["apps/web/lib/projects/runner.ts", "apps/web/lib/projects/sandbox.ts", "apps/web/lib/projects/publish.ts"],
+      "tests": ["apps/web/lib/projects/gap.test.ts"],
+      "dependencies": ["docker", "claude-code-cli", "gh-cli"],
+      "blockers": ["scanner-security-defects"],
+      "recommendedAction": "Defer to Phase 8; repair scanner security defects before any publication"
+    }
+  ]
+}

@@ -27,7 +27,8 @@ import { resumeText, SECTION_TITLES, contentHash, type LetterContent, type Resum
 import { exportChecks, type AtsCheck } from "../studio/ats";
 import { buildDocx, crossValidateDocx, docxText } from "../studio/docx";
 import { bulletLineCapacity, estimatePages } from "../studio/fit";
-import { blocking, guardLetter, guardResume } from "../studio/facts";
+import { blocking, guardLetter, guardResume, type LetterGuardOptions } from "../studio/facts";
+import type { OtherLetter } from "./letter-style";
 import { measurePdfLayout, type PdfLayout } from "../studio/pdf-layout";
 import type { Evidence } from "../studio/master";
 import { crossValidatePdf, extractPdf, inlineFonts, type PdfRenderer } from "../studio/pdf";
@@ -38,12 +39,12 @@ import { loadSkill, withSkill } from "../studio/writing-skills";
 import { LETTER_WORD_TARGETS, wordCount } from "../studio/content";
 import { atsCompatibility, type AtsCompatibilityReport, type FileMeasurement } from "./ats-engine";
 import type { IntelUsage } from "./cache";
-import { pageFillFromEnv, PROMPT_VERSIONS, PROMPT_VERSIONS_V3, type CritiqueMode, type FillStatus, type ModelChoice, type PageFillConfig, type QualityMode } from "./config";
+import { LETTER_VERSIONS, pageFillFromEnv, PROMPT_VERSIONS, PROMPT_VERSIONS_V3, type LetterVersion, type CritiqueMode, type FillStatus, type ModelChoice, type PageFillConfig, type QualityMode } from "./config";
 import { evidencePack } from "./evidence";
 import { interpretJob, type JobInterpretation } from "./job";
 import { letterChecks, toLetterReview, type LetterCheck, type LetterRecommendation, type LetterReview } from "./letter";
 import {
-  CONDENSE_SYSTEM, EXPAND_SYSTEM, expandPrompt, GENERATE_SYSTEM, LETTER_GENERATE_SYSTEM, LETTER_REVIEW_SYSTEM, REVIEW_SYSTEM, condensePrompt, generateOutputSchema, generatePrompt,
+  CONDENSE_SYSTEM, EXPAND_SYSTEM, expandPrompt, GENERATE_SYSTEM, LETTER_GENERATE_SYSTEM, LETTER_GENERATE_SYSTEM_V2, letterGeneratePromptV2, LETTER_REVIEW_SYSTEM, LETTER_REVIEW_SYSTEM_V2, letterReviewPromptV2, letterReviewOutputSchemaV2, type LetterReviewOutput, REVIEW_SYSTEM, condensePrompt, generateOutputSchema, generatePrompt,
   letterForReview, letterGenerateOutputSchema, letterGeneratePrompt, letterReviewOutputSchema, letterReviewPrompt, resumeForReview, reviewOutputSchema, reviewPrompt, type GenerateOutput,
   critiquePrompt, critiqueSchema, critiqueSystem, REVIEW_SYSTEM_V3, reviewOutputSchemaV3, reviewPromptV3, type ReviewOutputV3,
 } from "./prompts";
@@ -473,32 +474,42 @@ export async function runResumeReview(input: {
 export async function runLetterGeneration(input: {
   evidence: Evidence; job: JobContext; resume: ResumeContent | null; options: { tone: LetterContent["tone"]; length: LetterContent["length"]; instructions: string };
   mode: QualityMode; choice: ModelChoice; makeProvider: MakeProvider; signal?: AbortSignal; pseudonyms?: readonly (readonly [string, string])[]; record?: (u: Usage) => Promise<void>;
+  /** CL2: "v2" = full eligible evidence, Voice Profile and employer notes (letter-generate-v2). Default v1 (CL-A, unchanged). */
+  writer?: LetterVersion; voice?: string; employerNotes?: string; companyDisplay?: string | null; now?: Date;
 }) {
   const t0 = Date.now();
+  const writer = input.writer ?? "v1";
   const interp = interpretJob(input.job);
-  const pack = evidencePack(input.evidence, interp, jobText(input.job), { current: input.resume, pageLimit: 1 });
   const tone = { formal: "formal and precise", conversational: "warm, plain and conversational (still professional)", concise: "brief and direct" }[input.options.tone];
-  const skill = await loadSkill("cover-letter-writer");
   const resumeTextForLetter = input.resume ? resumeText({ ...input.resume, header: { ...input.resume.header, email: "", phone: "", links: [] } }) : null;
-  const r = await input.makeProvider(input.choice).generate({
-    system: withSkill(LETTER_GENERATE_SYSTEM, "cover-letter-writer", skill),
-    prompt: letterGeneratePrompt({ evidenceText: pack.text, job: input.job, interp, resumeText: resumeTextForLetter, tone, words: LETTER_WORD_TARGETS[input.options.length], instructions: input.options.instructions }),
-    schema: letterGenerateOutputSchema, signal: input.signal, pseudonyms: input.choice.provider === "auto" ? input.pseudonyms : undefined,
-  });
+  let pack: ReturnType<typeof evidencePack>, system: string, prompt: string;
+  if (writer === "v2") {
+    // Every eligible item, unlabelled: the writer judges relevance from the whole record (no code-side pre-selection).
+    pack = evidencePack(input.evidence, interp, jobText(input.job), { current: input.resume, pageLimit: 1, maxProjects: 1_000, maxAccomplishments: 10_000, relevanceLabels: false, now: input.now });
+    system = withSkill(LETTER_GENERATE_SYSTEM_V2, "cover-letter-writer-v2", await loadSkill("cover-letter-writer-v2"));
+    prompt = letterGeneratePromptV2({ evidenceText: pack.text, job: input.job, companyDisplay: input.companyDisplay ?? null, resumeText: resumeTextForLetter, voice: input.voice ?? "", employerNotes: input.employerNotes ?? "", tone, words: LETTER_WORD_TARGETS[input.options.length], instructions: input.options.instructions });
+  } else {
+    pack = evidencePack(input.evidence, interp, jobText(input.job), { current: input.resume, pageLimit: 1 });
+    system = withSkill(LETTER_GENERATE_SYSTEM, "cover-letter-writer", await loadSkill("cover-letter-writer"));
+    prompt = letterGeneratePrompt({ evidenceText: pack.text, job: input.job, interp, resumeText: resumeTextForLetter, tone, words: LETTER_WORD_TARGETS[input.options.length], instructions: input.options.instructions });
+  }
+  const r = await input.makeProvider(input.choice).generate({ system, prompt, schema: letterGenerateOutputSchema, signal: input.signal, pseudonyms: input.choice.provider === "auto" ? input.pseudonyms : undefined });
   await input.record?.(r.usage).catch(() => undefined);
   if (!r.ok) return { ok: false as const, error: `${input.choice.label} could not write the letter: ${r.error}`, cancelled: r.cancelled };
-  return { ok: true as const, value: r.value, aliases: pack.aliases, usage: toIntelUsage([r.usage], input.choice, input.mode, t0), promptVersion: PROMPT_VERSIONS.letterGenerate };
+  return { ok: true as const, value: r.value, aliases: pack.aliases, usage: toIntelUsage([r.usage], input.choice, input.mode, t0), promptVersion: LETTER_VERSIONS[writer].writer };
 }
 
 export interface LetterIntelResult {
-  versions: { document: string; documentHash: string; resume: string | null; job: string; evidence: string; prompt: string };
+  versions: { document: string; documentHash: string; resume: string | null; /** CL4: résumé content identity (absent on older reviews). */ resumeHash?: string | null; job: string; evidence: string; prompt: string };
   checks: LetterCheck[];
   review: LetterReview;
   recommendations: LetterRecommendation[];
   dropped: string[];
   pages: { count: number; basis: "measured" | "estimated" };
   words: number;
-  factual?: { blocking: number; warnings: number };
+  factual?: { blocking: number; warnings: number; semantic?: number };
+  /** letter-review-v2: the reviewer's verdict on each "needs review" guard item (issueId = the guard issue). */
+  factualReview?: { check: string; verdict: "accurate" | "inaccurate" | "unclear"; note: string; issueId: string | null }[];
   usage: IntelUsage;
   model: ModelChoice;
   createdAt: string;
@@ -507,32 +518,50 @@ export interface LetterIntelResult {
 export async function runLetterReview(input: {
   letter: { id: string; version: number; content: LetterContent }; resume: { id: string; content: ResumeContent } | null; evidence: Evidence; job: JobContext;
   mode: QualityMode; choice: ModelChoice; makeProvider: MakeProvider; template: Layout; signal?: AbortSignal; pseudonyms?: readonly (readonly [string, string])[]; renderer?: (() => Promise<PdfRenderer>) | null; record?: (u: Usage) => Promise<void>;
+  /** CL3: "v2" = letter-review-v2 (anchors, recommendation classes, factual review of "needs review" wording). Default v1. */
+  review?: LetterVersion; voice?: string; guard?: LetterGuardOptions; others?: readonly OtherLetter[]; now?: Date;
 }): Promise<{ ok: true; result: LetterIntelResult } | { ok: false; error: string; cancelled?: boolean }> {
   const t0 = Date.now();
+  const version = input.review ?? "v1";
   const interp = interpretJob(input.job);
   const target = LETTER_WORD_TARGETS[input.letter.content.length];
-  const checks = letterChecks(input.letter.content, input.resume?.content ?? null, input.evidence, { title: input.job.title, company: input.job.company, text: input.job.description }, target);
+  const jobT = { title: input.job.title, company: input.job.company, text: input.job.description };
+  const guard = guardLetter(input.letter.content, input.evidence, jobT, input.guard);
+  const checks = letterChecks(input.letter.content, input.resume?.content ?? null, input.evidence, jobT, target, { guard: input.guard, others: input.others, issues: guard });
   let pages = { count: 1, basis: "estimated" as "measured" | "estimated" };
   if (input.renderer) {
     let rr: PdfRenderer | null = null;
     try { rr = await input.renderer(); const m = await renderAndMeasure(input.letter.content, input.template, rr, input.job.company); pages = { count: m.pages, basis: "measured" }; } catch { /* estimate */ } finally { await rr?.close().catch(() => undefined); }
   }
-  const pack = evidencePack(input.evidence, interp, jobText(input.job), { current: input.resume?.content ?? null, pageLimit: 1 });
   const words = wordCount(input.letter.content.paragraphs.map((p) => p.text).join(" "));
-  const r = await input.makeProvider(input.choice).generate({
-    system: LETTER_REVIEW_SYSTEM,
-    prompt: letterReviewPrompt({ letterText: letterForReview(input.letter.content), resumeText: input.resume ? resumeText({ ...input.resume.content, header: { ...input.resume.content.header, email: "", phone: "", links: [] } }) : null, job: input.job, interp, evidenceText: pack.text, checks: [...checks.filter((c) => c.status !== "pass").map((c) => `- [${c.status}] ${c.label}: ${c.detail}`), `- Rendered pages: ${pages.count} (${pages.basis})`], words, target }),
-    schema: letterReviewOutputSchema, signal: input.signal, pseudonyms: input.choice.provider === "auto" ? input.pseudonyms : undefined,
-  });
+  const resumeTextForReview = input.resume ? resumeText({ ...input.resume.content, header: { ...input.resume.content.header, email: "", phone: "", links: [] } }) : null;
+  // Cross-letter repetition is shown to the owner but not sent to the reviewer: the review of this letter must not change
+  // (or miss the cache) because another letter changed.
+  const checkLines = [...checks.filter((c) => c.status !== "pass" && c.id !== "repetition").map((c) => `- [${c.status}] ${c.label}: ${c.detail}`), `- Rendered pages: ${pages.count} (${pages.basis})`];
+  const reviewItems = guard.filter((g) => g.review === "semantic").map((g, i) => ({ id: `R${i + 1}`, issueId: g.id, text: `${g.location}: "${g.text.slice(0, 220)}" — ${g.message}` }));
+  let pack: ReturnType<typeof evidencePack>, system: string, prompt: string;
+  if (version === "v2") {
+    pack = evidencePack(input.evidence, interp, jobText(input.job), { current: input.resume?.content ?? null, pageLimit: 1, maxProjects: 1_000, maxAccomplishments: 10_000, relevanceLabels: false, now: input.now });
+    system = LETTER_REVIEW_SYSTEM_V2;
+    prompt = letterReviewPromptV2({ letterText: letterForReview(input.letter.content), resumeText: resumeTextForReview, job: input.job, voice: input.voice ?? "", evidenceText: pack.text, checks: checkLines, reviewItems, words, target });
+  } else {
+    pack = evidencePack(input.evidence, interp, jobText(input.job), { current: input.resume?.content ?? null, pageLimit: 1 });
+    system = LETTER_REVIEW_SYSTEM;
+    prompt = letterReviewPrompt({ letterText: letterForReview(input.letter.content), resumeText: resumeTextForReview, job: input.job, interp, evidenceText: pack.text, checks: checkLines, words, target });
+  }
+  const r = await input.makeProvider(input.choice).generate({ system, prompt, schema: version === "v2" ? letterReviewOutputSchemaV2 : letterReviewOutputSchema, signal: input.signal, pseudonyms: input.choice.provider === "auto" ? input.pseudonyms : undefined });
   await input.record?.(r.usage).catch(() => undefined);
   if (!r.ok) return { ok: false, error: `${input.choice.label} could not review the letter: ${r.error}`, cancelled: r.cancelled };
-  const mapped = toLetterReview(r.value, input.letter.content, input.evidence, pack.aliases, { id: input.letter.id, version: input.letter.version, jobHash: input.job.hash });
+  const out = r.value as LetterReviewOutput;
+  const mapped = toLetterReview(out, input.letter.content, input.evidence, pack.aliases, { id: input.letter.id, version: input.letter.version, jobHash: input.job.hash }, { rubric: version });
+  const factualReview = (out.factualReview ?? []).map((f) => ({ ...f, issueId: reviewItems.find((x) => x.id === f.check.trim().toUpperCase())?.issueId ?? null })).filter((f) => f.issueId);
   return {
     ok: true,
     result: {
-      versions: { document: input.letter.id, documentHash: contentHash(input.letter.content), resume: input.resume?.id ?? null, job: input.job.hash, evidence: input.evidence.hash, prompt: PROMPT_VERSIONS.letterReview },
+      versions: { document: input.letter.id, documentHash: contentHash(input.letter.content), resume: input.resume?.id ?? null, resumeHash: input.resume ? contentHash(input.resume.content) : null, job: input.job.hash, evidence: input.evidence.hash, prompt: LETTER_VERSIONS[version].review },
       checks, review: mapped.review, recommendations: mapped.recommendations, dropped: mapped.dropped, pages, words,
-      factual: (() => { const g = guardLetter(input.letter.content, input.evidence, { title: input.job.title, company: input.job.company, text: input.job.description }); return { blocking: g.filter((i) => i.severity === "blocking").length, warnings: g.filter((i) => i.severity === "warning").length }; })(),
+      factual: { blocking: guard.filter((i) => i.severity === "blocking").length, warnings: guard.filter((i) => i.severity === "warning").length, semantic: reviewItems.length },
+      ...(version === "v2" ? { factualReview } : {}),
       usage: toIntelUsage([r.usage], input.choice, input.mode, t0), model: input.choice, createdAt: new Date().toISOString(),
     },
   };

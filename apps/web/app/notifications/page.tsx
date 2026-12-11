@@ -18,6 +18,7 @@ import { ConnectTelegram } from "./connect-button";
 const switches = {
   enabled: "Enable notifications", instantAlerts: "Instant alerts", dailyDigest: "Daily digest", weeklyDigest: "Weekly digest",
   bestAlerts: "Best Match alerts", transferableAlerts: "Transferable Opportunity alerts", growthDigest: "Growth Opportunity digests", stretchAlerts: "Stretch Opportunity alerts",
+  technicalInternships: "All Canadian software and computing internships (ignore relevance score and category)",
 } as const;
 const time = (minute: number | null) => minute === null ? "" : `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
 

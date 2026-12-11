@@ -26,6 +26,8 @@ import { studioAiConfigFromEnv } from "./providers";
 import { TEMPLATE_IDS, TEMPLATES, blocksToHtml, documentTitle, letterBlocks, resumeBlocks, type Block, type TemplateId } from "./render";
 import { letterReview, loadJobContext, ownedLetter, ownedResume, resumeReview } from "./service";
 import { letterIntelView, resumeIntelView } from "../intelligence/service";
+import { letterSettings } from "./letter-settings";
+import { letterPackageState } from "./package-readiness";
 import type { GenerationIntelMeta } from "../intelligence/tasks";
 import { isIntelTag } from "../intelligence/cache";
 import { intelConfigFromEnv, modeLabel, QUALITY_MODES, type QualityMode } from "../intelligence/config";
@@ -219,11 +221,20 @@ export async function loadWorkspace(db: PrismaClient, userId: string, jobId: str
     };
   })() : null;
   const candidateFit = assessCandidateFit(evidence, { description: job.description, qualifications: job.qualifications });
-  const letterView = letter ? {
-    row: letter, content: letter.parsed as LetterContent, review: letterReview(letter.parsed, evidence, jobForLetter),
-    intel: letterIntelView({ format: letterFormat, letter: { id: letter.id, parsed: letter.parsed, version: letter.version }, resumeId: resume?.id ?? null, resumeHash: resume ? contentHash(resume.parsed) : null, evidence, job, userId, checks, runs, ancestors: letterAncestors }),
-    previews: previewsFor(letterBlocks(letter.parsed), documentTitle(letter.parsed.header.name, "cover_letter", job.company), "cover_letter", letterFormat),
-  } : null;
+  // CL4: owner-set display name, letter requirement, voice profile and confirmed motivations for this application.
+  const letterCfg = letterSettings(evidence, app.id, job);
+  const letterView = letter ? (() => {
+    const intel = letterIntelView({ applicationId: app.id, format: letterFormat, letter: { id: letter.id, parsed: letter.parsed, version: letter.version }, resumeId: resume?.id ?? null, resumeHash: resume ? contentHash(resume.parsed) : null, evidence, job, userId, checks, runs, ancestors: letterAncestors });
+    const approval = (letter.approval ?? null) as { semanticConfirmed?: string[] } | null;
+    return {
+      row: letter, content: letter.parsed as LetterContent, review: letterReview(letter.parsed, evidence, jobForLetter, letterCfg.guard),
+      intel,
+      readiness: letterPackageState({ requirement: letterCfg.requirement, letter: { approved: !!letter.approvedAt, factual: intel.factual, semanticConfirmed: approval?.semanticConfirmed?.length ?? 0, review: { state: intel.state === "current" || intel.state === "stale" || intel.state === "running" || intel.state === "failed" ? intel.state : "missing", recommendations: intel.review?.recommendations.length ?? 0 } } }),
+      previews: previewsFor(letterBlocks(letter.parsed), documentTitle(letter.parsed.header.name, "cover_letter", letterCfg.display ?? job.company), "cover_letter", letterFormat),
+    };
+  })() : null;
+  const letterPackage = letterView?.readiness ?? letterPackageState({ requirement: letterCfg.requirement, letter: null });
+  const letterSettingsView = { requirement: letterCfg.requirement, displayName: letterCfg.display, company: job.company, notes: letterCfg.notes, employerNotes: letterCfg.employerNotes, profileItems: letterCfg.profile.items.length };
 
   const aiAlignment = checks.filter((c) => c.kind === "alignment" && c.provider !== REVIEW_PROVIDER && !isIntelTag(c.provider, "generation") && c.artifactId === resumeId && c.jobDescriptionHash === job.hash && c.schemaVersion === ALIGNMENT_SCHEMA_VERSION)
     .map((c) => ({ provider: c.provider, createdAt: c.createdAt, result: (c.result as unknown as { ai: AlignmentOutput }).ai }));
@@ -252,7 +263,7 @@ export async function loadWorkspace(db: PrismaClient, userId: string, jobId: str
     job, posting, app, providers, template,
     format: { application: appFormat, resume: resumeFormat, letter: letterFormat, describe: { application: describeFormat(appFormat), resume: describeFormat(resumeFormat), letter: describeFormat(letterFormat) } },
     templates: TEMPLATE_IDS.map((t) => ({ id: t, label: TEMPLATES[t].label, description: TEMPLATES[t].description })), resumes, letters, runs, events, exports: exportFiles, spend, budget: { daily: project.dailyBudgetUsd, monthly: project.monthlyBudgetUsd },
-    resume: resumeView, letter: letterView, candidateFit, aiAlignment, resumeExport, letterExport, proposal, freshGenerateRun, gaps: lastGaps,
+    resume: resumeView, letter: letterView, letterPackage, letterSettings: letterSettingsView, candidateFit, aiAlignment, resumeExport, letterExport, proposal, freshGenerateRun, gaps: lastGaps,
     evidence, activeRuns: runs.filter((r) => r.status === "queued" || r.status === "running"), latestCheckId,
     ai: { gemini: geminiSettings(config), consent, usageToday: await aiUsageToday(db, userId), intelModeLabels, defaultMode: intelCfg.defaultMode },
   } as const;

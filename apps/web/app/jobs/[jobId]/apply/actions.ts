@@ -14,6 +14,7 @@ import { changeSubmissionStatus } from "@/lib/applications/service";
 import { fail, type MutationResult } from "@/lib/mutations/result";
 import { SUBMISSION_STATUSES } from "@/lib/types";
 import { contentHash, letterTones, letterLengths } from "@/lib/studio/content";
+import { LETTER_REQUIREMENTS } from "@/lib/studio/letter-settings";
 import { decisionsFromForm, letterFromForm, resumeFromForm } from "@/lib/studio/forms";
 import { fitResumeToPages } from "@/lib/studio/fit";
 import { loadEvidence } from "@/lib/studio/master";
@@ -24,7 +25,7 @@ import { intelConfigFromEnv, isQualityMode, modeLabel, modelFor, type QualityMod
 import { applyLetterRecommendationsAction, applyResumeRecommendationsAction, revertResumeRecommendationAction } from "@/lib/intelligence/service";
 import {
   applyProposal, applySafeMasterSkillFix, approveVersion, cancelTask, createStarterDraft, dismissProposal, enqueueTask, followUpDedupeKey, loadJobContext, markSubmitted, ownedApplication, ownedLetter, ownedResume, restoreVersion,
-  saveApplicationFormat, saveGeminiConsent, saveLetterEdit, saveResumeEdit, saveTemplatePreference, startWorkspace, supplementDescription, updateApplicationLinks,
+  saveApplicationFormat, saveGeminiConsent, saveLetterEdit, saveLetterSettings, saveResumeEdit, saveTemplatePreference, startWorkspace, supplementDescription, updateApplicationLinks,
 } from "@/lib/studio/service";
 
 const id = z.string().min(1).max(200);
@@ -324,6 +325,20 @@ async function dispatch(intent: string, form: FormData, userId: string, db: Retu
       if (!(await ownedApplication(db, userId, p.data.applicationId))) return fail("not_found", "This application workspace no longer exists.");
       const r = await changeSubmissionStatus(db, { ...p.data, submittedOn: p.data.submittedOn || null, note: p.data.note || null });
       return r.ok ? { ok: true, value: { id: r.value.id } } : r;
+    }
+    case "letter_settings": {
+      const p = z.object({
+        applicationId: id, requirement: z.enum(LETTER_REQUIREMENTS).optional(), displayName: z.string().max(200).optional(),
+        notes: z.string().max(2000).optional(), employerNotes: z.string().max(3000).optional(),
+        question: z.string().max(600).optional(), answer: z.string().max(2000).optional(), saveFor: z.enum(["application", "reusable", "company", "role"]).optional(),
+      }).safeParse(Object.fromEntries(form));
+      if (!p.success) return fail("validation", "Invalid letter settings.");
+      const d = p.data;
+      return saveLetterSettings(db, userId, {
+        applicationId: d.applicationId, requirement: d.requirement, notes: d.notes, employerNotes: d.employerNotes,
+        displayName: d.displayName === undefined ? undefined : d.displayName.trim() || null,
+        answer: d.question && d.answer?.trim() ? { question: d.question, answer: d.answer, scope: d.saveFor ?? "application" } : undefined,
+      });
     }
     default: return fail("validation", "Unknown action.");
   }

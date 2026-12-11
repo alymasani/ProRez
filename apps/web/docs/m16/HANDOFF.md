@@ -176,3 +176,12 @@ Read `docs/m16/m16j/M16J_FIXES.md` (what changed), `docs/m16/m16j/OWNER_REVIEW.m
 - Local scratch PostgreSQL 19 for `prorez_m16j` / `prorez_pilot` runs from the scratchpad data dir on port 5433 (may be gone after cleanup).
 
 ## M17 audit (2026-12-06): see `docs/m17/` and CONTEXT.md. Production: M16 migration applied (backup D:/Side Projects/ProRez/backups, restore verified), 320 board candidates approved, backfill NOT run. Web (3000) and worker were started with `npm run web:cloud` / `worker:cloud` (`with-env.mjs` fixed for Windows; CA path in `.env.supabase.local` fixed).
+
+## M17 production rollout (2026-12-10): PASSED, Resume Studio closed
+Read `docs/m17/PRODUCTION_ROLLOUT_RESULTS.md`.
+- Merge: PR #2, merge commit `1a2a326` (`cd26cb9`, `ff22e7d`).
+- Backup: `D:/Side Projects/ProRez/backups/prorez-pre-studio-20261210-114645.dump`, sha256 `dfcfefc6…b578c1740`, restore verified.
+- Evidence: manifest `240e705f19ad795c` applied (311 ops); re-plan 0.
+- Flags: the nine M17 settings in `.env.supabase.local` (rollback: delete that block and restart).
+- Smoke test: job `job-7b749c76…`, versions v3 `res-e6c6acaf…` (generated) and v4 `res-de1074ea…` (approved, exported); 4 calls, 91,870 in / 25,278 out.
+- Next: Cover Letter Studio.

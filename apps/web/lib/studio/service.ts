@@ -21,7 +21,9 @@ import { checkBudget } from "../projects/usage";
 import { analyzeRequirements } from "../recommend/engine";
 import { letterContentChecks, resumeContentChecks } from "./ats";
 import { contentHash, letterContentSchema, resumeContentSchema, type LetterContent, type ResumeContent } from "./content";
-import { blocking, guardLetter, guardResume, type GuardIssue } from "./facts";
+import { blocking, guardLetter, guardResume, type GuardIssue, type LetterGuardOptions } from "./facts";
+import { letterSettings, withApplicationLetter, withDisplayName, withEmployerNotes, type LetterRequirement } from "./letter-settings";
+import { addAnswer, readVoiceProfile, type VoiceScope } from "./voice-profile";
 import { baseResume, CLAIMED_SKILL_STATES, loadEvidence, type Evidence, type ResumePreferences } from "./master";
 import { applyDecisions, type Decision, type JobContext, type LetterOptions, type Proposal } from "./proposals";
 import { providerUnavailable, studioAiConfigFromEnv, type ProviderName } from "./providers";
@@ -190,12 +192,12 @@ export async function createResumeVersion(tx: Db, input: { userId: string; appli
 }
 
 export async function createLetterVersion(tx: Db, input: { userId: string; applicationId: string; jobId: string; content: LetterContent; source: "ai" | "ai_paragraph" | "manual" | "restore"; parentId: string | null; jobDescriptionHash: string }) {
-  const content = letterContentSchema.parse(input.content);
+  let content = letterContentSchema.parse(input.content);
+  const parent = input.parentId ? await tx.coverLetterArtifact.findFirst({ where: { id: input.parentId, userId: input.userId }, select: { id: true, contentHash: true, content: true } }) : null;
+  // An edit keeps the résumé binding of the version it came from unless it states its own.
+  if (!content.basis && parent?.content) { const pb = letterContentSchema.safeParse(parent.content); if (pb.success && pb.data.basis) content = { ...content, basis: pb.data.basis }; }
   const hash = contentHash(content);
-  if (input.parentId) {
-    const parent = await tx.coverLetterArtifact.findFirst({ where: { id: input.parentId, userId: input.userId }, select: { id: true, contentHash: true } });
-    if (parent?.contentHash === hash) return { id: parent.id, unchanged: true };
-  }
+  if (parent?.contentHash === hash) return { id: parent.id, unchanged: true };
   const version = await nextVersion(tx, "letter", input.applicationId);
   const id = `cl-${randomUUID()}`;
   await tx.coverLetterArtifact.create({ data: {
@@ -344,8 +346,8 @@ export function resumeReview(content: ResumeContent, evidence: Evidence) {
     integrity: { pass: blockingIssues.length === 0, blockingCount: blockingIssues.length },
   };
 }
-export function letterReview(content: LetterContent, evidence: Evidence, job: { title: string; company: string; text: string }) {
-  const issues = guardLetter(content, evidence, job);
+export function letterReview(content: LetterContent, evidence: Evidence, job: { title: string; company: string; text: string }, opts: LetterGuardOptions = {}) {
+  const issues = guardLetter(content, evidence, job, opts);
   const ats = letterContentChecks(content);
   const blockingIssues = blocking(issues);
   return {
@@ -376,15 +378,18 @@ export async function approveVersion(db: PrismaClient, userId: string, input: { 
     if (!l?.applicationId || !l.jobId) return fail("not_found", "This version no longer exists.");
     if (l.approvedAt) return fail("duplicate", "This version is already approved.");
     const job = await loadJobContext(db, l.jobId);
-    review = letterReview(l.parsed, evidence, { title: job?.title ?? "", company: job?.company ?? "", text: job?.description ?? "" }); applicationId = l.applicationId;
+    const settings = letterSettings(evidence, l.applicationId, { company: job?.company ?? "" });
+    review = letterReview(l.parsed, evidence, { title: job?.title ?? "", company: job?.company ?? "", text: job?.description ?? "" }, settings.guard); applicationId = l.applicationId;
   }
+  // CL4: "needs confirming" wording the owner confirmed at approval (package readiness treats the rest as unresolved).
+  const semanticConfirmed = review.issues.filter((i) => i.severity !== "blocking" && i.review === "semantic" && input.acknowledged.includes(i.id)).map((i) => i.id);
   if (review.atsFailures.length) return fail("validation", `Fix before approving: ${review.atsFailures.map((c) => `${c.label} (${c.detail})`).join("; ")}`);
   const acked = new Set(input.acknowledged);
   const unconfirmed = review.blockingIssues.filter((i) => !acked.has(i.id));
   if (unconfirmed.length) return fail("validation", `${unconfirmed.length} unsupported or unverified claim(s) must be fixed or confirmed first.`, { fieldErrors: Object.fromEntries(unconfirmed.map((i) => [i.id, i.message])) });
   const approval = {
     confirmed: review.blockingIssues.map((i: GuardIssue) => ({ id: i.id, kind: i.kind, location: i.location, text: i.text, message: i.message })),
-    warnings: review.issues.filter((i) => i.severity === "warning").length, evidenceHash: evidence.hash, approvedAt: new Date().toISOString(),
+    warnings: review.issues.filter((i) => i.severity === "warning").length, semanticConfirmed, evidenceHash: evidence.hash, approvedAt: new Date().toISOString(),
     // M13D: the formatting the owner approved; exports reproduce it unless the owner explicitly exports with another format.
     format: applicationFormat(evidence.letterPreferences as FormatPreferences, applicationId), formatVersion: FORMAT_VERSION,
   };
@@ -557,13 +562,15 @@ export async function cancelTask(db: PrismaClient, userId: string, runId: string
 // Cover letter scaffolding and preferences
 // ---------------------------------------------------------------------------
 
-export function letterScaffold(evidence: Evidence, job: JobContext, options: LetterOptions, paragraphs: LetterContent["paragraphs"], today = new Date()): LetterContent {
+export function letterScaffold(evidence: Evidence, job: JobContext, options: LetterOptions, paragraphs: LetterContent["paragraphs"], today = new Date(), extra: { displayName?: string | null; basis?: LetterContent["basis"] } = {}): LetterContent {
   return {
     kind: "cover_letter", header: evidence.header,
     date: today.toLocaleDateString("en-CA", { year: "numeric", month: "long", day: "numeric", timeZone: "America/Edmonton" }),
-    recipient: { company: job.company.slice(0, 200), lines: [] },
+    // CL4: the owner's display name for the employer ("General Dynamics Mission Systems–Canada", not the board's "gdmsi").
+    recipient: { company: (extra.displayName?.trim() || job.company).slice(0, 200), lines: [] },
     greeting: "Dear Hiring Team,", paragraphs, closing: "Sincerely,", signature: evidence.header.name || "",
     tone: options.tone, length: options.length,
+    ...(extra.basis ? { basis: extra.basis } : {}),
   };
 }
 
@@ -611,6 +618,31 @@ export async function saveGeminiConsent(db: Db, userId: string, grant: boolean, 
     void _previous;
     return { ...base, aiConsent: grant ? { ...rest, gemini: { grantedAt: now.toISOString(), version: GEMINI_CONSENT_VERSION } } : rest };
   });
+}
+
+/**
+ * CL4: per-application letter settings (requirement, notes), the employer's display name, and owner answers to motivation
+ * questions. All in letter_preferences (no schema change; excluded from the evidence hash, so résumé caches are unaffected).
+ * An answer is saved only when the owner submits it; "save for future letters" picks its reuse scope, otherwise it
+ * stays with this application.
+ */
+export async function saveLetterSettings(db: Db, userId: string, input: {
+  applicationId: string; requirement?: LetterRequirement; displayName?: string | null; notes?: string; employerNotes?: string;
+  answer?: { question: string; answer: string; scope: VoiceScope };
+}): Promise<MutationResult<{ id: string }>> {
+  const app = await db.application.findFirst({ where: { id: input.applicationId, userId }, select: { id: true, jobId: true } });
+  if (!app) return fail("not_found", "This application workspace no longer exists.");
+  const job = app.jobId ? await db.jobPosting.findUnique({ where: { id: app.jobId }, select: { company: true } }) : null;
+  if (!job) return fail("not_found", "The job for this application no longer exists.");
+  await updatePreferences(db, userId, (base) => {
+    let next = base;
+    if (input.requirement || input.notes !== undefined) next = withApplicationLetter(next, app.id, { ...(input.requirement ? { requirement: input.requirement } : {}), ...(input.notes !== undefined ? { notes: input.notes } : {}) });
+    if (input.displayName !== undefined) next = withDisplayName(next, job.company, input.displayName);
+    if (input.employerNotes !== undefined) next = withEmployerNotes(next, job.company, input.employerNotes);
+    if (input.answer) next = { ...next, voiceProfile: addAnswer(readVoiceProfile(next), { ...input.answer, company: job.company, applicationId: app.id }) };
+    return next;
+  });
+  return { ok: true, value: { id: app.id } };
 }
 
 export async function saveTemplatePreference(db: Db, userId: string, template: TemplateId) {

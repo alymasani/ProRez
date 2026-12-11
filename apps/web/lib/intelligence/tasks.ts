@@ -19,7 +19,11 @@ import type { StudioProvider, Usage } from "../studio/providers";
 import { DEFAULT_TEMPLATE, isTemplate, type TemplateId } from "../studio/render";
 import { createLetterVersion, createResumeVersion, letterScaffold, ownedLetter, ownedResume, planFollowUpReview, saveLetterPreferences, scheduleFollowUpReview, setPreparation } from "../studio/service";
 import { cacheKey, providerTag } from "./cache";
-import { critiqueModeFromEnv, reviewEngineFromEnv, generatorFromEnv, INTEL_SCHEMA_VERSION, intelConfigFromEnv, isDirectGenerator, isQualityMode, modelFor, TASK_CEILINGS, type ModelChoice, type QualityMode } from "./config";
+import { letterSettings } from "../studio/letter-settings";
+import { filterQuestions } from "../studio/voice-profile";
+import type { OtherLetter } from "./letter-style";
+import { letterContentSchema } from "../studio/content";
+import { critiqueModeFromEnv, letterReviewFromEnv, letterWriterFromEnv, reviewEngineFromEnv, generatorFromEnv, INTEL_SCHEMA_VERSION, intelConfigFromEnv, isDirectGenerator, isQualityMode, modelFor, TASK_CEILINGS, type ModelChoice, type QualityMode } from "./config";
 import { directSwitches, runFreshGeneration, type FreshGenerationResult, type GenerationInputsMeta } from "./fresh-generation";
 import { eligibilityFromEnv } from "./eligibility";
 import { dbRawStore, markRawConsumed, studioProvider, type CeilingLedger, type PersistLog } from "./raw-journal";
@@ -265,10 +269,14 @@ export async function runIntelTask(task: string, ctx: IntelTaskContext): Promise
   if (task === "cover_letter") {
     const options = ctx.payload.options as LetterOptions;
     const resume = ctx.payload.resumeVersionId ? await ownedResume(ctx.db, ctx.userId, String(ctx.payload.resumeVersionId)) : null;
-    const r = await runLetterGeneration({ ...common, resume: resume?.parsed ?? null, options });
+    const writer = letterWriterFromEnv();
+    const ls = letterSettings(ctx.evidence, ctx.applicationId, ctx.job);
+    const r = await runLetterGeneration({ ...common, resume: resume?.parsed ?? null, options, writer, voice: ls.voice, employerNotes: ls.employerNotes, companyDisplay: ls.display });
     if (!r.ok) return { ok: false, error: r.error, cancelled: r.cancelled };
     const { paragraphs, dropped } = toParagraphs(r.value.paragraphs, r.aliases);
-    const content = letterScaffold(ctx.evidence, ctx.job, options, paragraphs);
+    const content = letterScaffold(ctx.evidence, ctx.job, options, paragraphs, new Date(), { displayName: ls.display, basis: { resumeVersionId: resume?.id ?? null, resumeContentHash: resume ? contentHash(resume.parsed) : null } });
+    // CL2: only questions the confirmed profile does not already answer, scoped (reusable / company / role); never blocking.
+    const questions = writer === "v2" ? filterQuestions(r.value.motivationQuestions, ls.profile, ls.target, ls.display ? [ls.display] : []) : r.value.motivationQuestions.map((text) => ({ text, scope: "company" as const, why: "" }));
     const plan = await planFollowUpReview(ctx.db, ctx.userId, { kind: "cover_letter", mode, trigger: "letter_generation", resumeVersionId: resume?.id ?? null });
     const { v, review } = await ctx.db.$transaction(async (tx) => {
       await saveLetterPreferences(tx, ctx.userId, options);
@@ -276,7 +284,7 @@ export async function runIntelTask(task: string, ctx: IntelTaskContext): Promise
       return { v, review: v.unchanged ? null : await scheduleFollowUpReview(tx, { userId: ctx.userId, applicationId: ctx.applicationId, artifactId: v.id, plan }) };
     });
     const recordedLabel = r.usage.model ? `${r.usage.model}${r.usage.effort ? ` (${r.usage.effort})` : ""}` : choice.label;
-    return { ok: true, summary: `Cover letter version created by ${recordedLabel}${dropped ? ` (${dropped} paragraph(s) cited unknown evidence; review them)` : ""}${r.value.motivationQuestions.length ? `; ${r.value.motivationQuestions.length} question(s) about your motivation` : ""}.${review?.scheduled ? " Its review is queued." : review ? ` Not reviewed automatically: ${review.reason}.` : ""}`, result: { versionId: v.id, usage: r.usage, execution: { provider: r.usage.provider, model: r.usage.model, effort: r.usage.effort, requestedModel: r.usage.requestedModel ?? choice.model, modelVerified: r.usage.modelVerified ?? false, fallback: r.usage.fallback ?? null, cached: false }, motivationQuestions: r.value.motivationQuestions, model: choice, mode, review } };
+    return { ok: true, summary: `Cover letter version created by ${recordedLabel}${dropped ? ` (${dropped} paragraph(s) cited unknown evidence; review them)` : ""}${questions.length ? `; ${questions.length} optional question(s) about your motivation` : ""}.${review?.scheduled ? " Its review is queued." : review ? ` Not reviewed automatically: ${review.reason}.` : ""}`, result: { versionId: v.id, usage: r.usage, execution: { provider: r.usage.provider, model: r.usage.model, effort: r.usage.effort, requestedModel: r.usage.requestedModel ?? choice.model, modelVerified: r.usage.modelVerified ?? false, fallback: r.usage.fallback ?? null, cached: false }, motivationQuestions: questions.map((q) => q.text), questions, writer: r.promptVersion, model: choice, mode, review } };
   }
 
   if (ctx.payload.kind === "intel_review") {
@@ -330,11 +338,14 @@ export async function runIntelTask(task: string, ctx: IntelTaskContext): Promise
     const resume = ctx.payload.resumeVersionId ? await ownedResume(ctx.db, ctx.userId, String(ctx.payload.resumeVersionId)) : null;
     const fmt = taskFormat(ctx.evidence, ctx.applicationId, letter, ctx.payload);
     const fmtKey = formatKey(fmt);
-    const key = cacheKey({ userId: ctx.userId, kind: "letter-review", documentHash: contentHash(letter.parsed), jobHash: ctx.job.hash, evidenceHash: ctx.evidence.hash, template: fmtKey, pageTarget: 1, model: choice, relatedHash: resume ? contentHash(resume.parsed) : null });
+    const reviewVersion = letterReviewFromEnv();
+    const ls = letterSettings(ctx.evidence, ctx.applicationId, ctx.job);
+    const key = cacheKey({ userId: ctx.userId, kind: "letter-review", documentHash: contentHash(letter.parsed), jobHash: ctx.job.hash, evidenceHash: ctx.evidence.hash, template: fmtKey, pageTarget: 1, model: choice, relatedHash: resume ? contentHash(resume.parsed) : null, letterReview: reviewVersion, profileHash: ls.profileHash });
     const where = { artifactId: letter.id, kind: "alignment", provider: providerTag("letter-review", key), jobDescriptionHash: ctx.job.hash, schemaVersion: INTEL_SCHEMA_VERSION };
     const cached = await ctx.db.documentCheck.findFirst({ where: { ...where, userId: ctx.userId }, select: { id: true } });
     if (cached) return { ok: true, summary: "Letter review unchanged since the last run (cached; no model call).", result: { checkId: cached.id, cached: true, artifactId: letter.id, version: letter.version, formatKey: fmtKey, contract: INTEL_LETTER_CONTRACT } };
-    const r = await runLetterReview({ ...common, letter: { id: letter.id, version: Number.parseInt(String(letter.version), 10) || 0, content: letter.parsed }, resume: resume ? { id: resume.id, content: resume.parsed } : null, template: fmt, renderer });
+    const others = reviewVersion === "v2" ? await otherLetters(ctx.db, ctx.userId, ctx.applicationId, ctx.evidence) : [];
+    const r = await runLetterReview({ ...common, letter: { id: letter.id, version: Number.parseInt(String(letter.version), 10) || 0, content: letter.parsed }, resume: resume ? { id: resume.id, content: resume.parsed } : null, template: fmt, renderer, review: reviewVersion, voice: ls.voice, guard: ls.guard, others });
     if (!r.ok) return { ok: false, error: r.error, cancelled: r.cancelled };
     const meta = {
       mode, cacheKey: key,
@@ -350,6 +361,22 @@ export async function runIntelTask(task: string, ctx: IntelTaskContext): Promise
     return { ok: true, summary: `Cover Letter Score ${r.result.review.score}%, ${r.result.recommendations.length} recommendation(s). Reviewed by ${recordedLabel}.`, result: { checkId: row.id, artifactId: letter.id, version: letter.version, formatKey: fmtKey, contract: INTEL_LETTER_CONTRACT, usage: r.result.usage, execution: { provider: r.result.usage.provider, model: r.result.usage.model, effort: r.result.usage.effort, requestedModel: r.result.usage.requestedModel ?? choice.model, modelVerified: r.result.usage.modelVerified ?? false, fallback: r.result.usage.fallback ?? null, cached: r.result.usage.cache === "hit" } } };
   }
   return { ok: false, error: "Unknown intelligence task." };
+}
+
+/** CL3: the newest letter of up to 6 other applications, for the cross-letter repetition warnings (deterministic, no call). */
+async function otherLetters(db: PrismaClient, userId: string, applicationId: string, evidence: Evidence): Promise<OtherLetter[]> {
+  const rows = await db.coverLetterArtifact.findMany({ where: { userId, applicationId: { not: applicationId } }, orderBy: { createdAt: "desc" }, take: 60, select: { applicationId: true, jobId: true, content: true } });
+  const seen = new Set<string>(); const picked: typeof rows = [];
+  for (const r of rows) { if (!r.applicationId || seen.has(r.applicationId) || !r.content) continue; seen.add(r.applicationId); picked.push(r); if (picked.length >= 6) break; }
+  const jobs = await db.jobPosting.findMany({ where: { id: { in: picked.map((r) => r.jobId).filter((x): x is string => !!x) } }, select: { id: true, title: true, company: true } });
+  const out: OtherLetter[] = [];
+  for (const r of picked) {
+    const c = letterContentSchema.safeParse(r.content); const j = jobs.find((x) => x.id === r.jobId);
+    if (!c.success || !j) continue;
+    const display = letterSettings(evidence, r.applicationId, j).display;
+    out.push({ label: display ?? j.company, content: c.data, job: { title: j.title, company: j.company, names: display ? [display] : [] } });
+  }
+  return out;
 }
 
 /**

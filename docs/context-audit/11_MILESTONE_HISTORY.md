@@ -1,0 +1,17 @@
+# 11 — Historical Milestone Reconstruction (M1–M17, CL & Telegram)
+
+| Milestone | Intended Objective | Implementation Status | Production Status | Superseded / Disabled / Remaining Notes |
+|---|---|---|---|---|
+| **M1–M2** | Dashboard, Postgres persistence, search profiles, matching (`2c.1`), applications | Complete `[V]` | **Live** `[R]` | `JobMatch` partially superseded by M4 `JobRecommendation`. |
+| **M3A–3E** | 11+ ATS adapters, generic career scraper, leased worker, Tavily discovery, job revalidation | Complete `[V]` | **Live** (`DISCOVERY_ENABLED=false` in cloud `.env` `[V]`) | Discovery lane off by default in cloud `.env`. |
+| **M4A–4C** | Supabase Auth, private document vault, Master Skills (102 catalog), recommendations, Telegram bot | Complete `[V]` | **Live** (cutover 2026-11-24 `[R]`) | Local `prorez_dev` frozen as rollback-only. |
+| **M5A–5F** | Autonomous Project Builder (gap → ideation → blueprint → Claude Code + Docker sandbox → QA → GitHub publish) | Complete `[V]` | **Live-accepted, 0 published** `[R]` | All 4/4 scanner milestones built (142 tests); stopped at publish approval due to security defects found in independent review. |
+| **M6A–6C** | Application Studio: master résumé, fact guard, 5 templates, Chromium PDF + DOCX, Codex/Gemini/Claude/OpenAI | Complete `[V]` | **Live** `[R]` | Legacy ATS donut & Luna fixes superseded in UI by Intelligence panel. |
+| **M12** | Quality loop: auto version-bound follow-up review, compare, revert, PDF fill (85–97%), bidirectional corrective pass | Complete `[V]` | **Partial** (`CORRECTIVE_PASSES=0` in prod `[V]`) | `hiring-review-v2` superseded in prod by `v3.1`. |
+| **M13** | Contextual ATS (`ats-context-v1`), deterministic planner, DOM layout measurement, format snapshots, impact prediction | Complete `[V]` | **Partial** | `ats-context-v1` superseded in prod by `ats-context-v2.1`; DOM measurement & format snapshots actively reused. |
+| **M14A–B** | Reliable review loop (protocol handshake), independent fresh generation (`fresh_generate`) | Complete `[V]` | **Evolved into M17** | Code default `PROREZ_INTEL_GENERATOR=m14`; overridden in prod by `direct-v2.1`. |
+| **M15** | Resume Composition Intelligence (`lib/composition/`: candidate bank, deterministic scoring, beam search) | Complete `[V]` | **[D] Frozen & Retired** (2026-12-09) | Lost cross-role blind eval (6.80 vs 8.40) at ~2.5× latency. Kept behind `PROREZ_INTEL_COMPOSER`. |
+| **M16** | Master Profile & GitHub Evidence: 14 tables, deterministic repo indexer, opt-in AI extractor, structured projection | Complete `[V]` | **Migrated & Active via Backfill** (`EVIDENCE=structured` `[V]`) | Repo sync/AI lanes opt-in/inactive; 0 linked prod repos reported `[R]`. |
+| **M17** | Direct V2.1 generation, expanded eligibility, Engine v3 (`ats-context-v2.1` + `hiring-review-v3.1` + `qualification-v3`), Studio singleton lock, 311-op backfill | Complete `[V]` | **Live & Closed** (2026-12-10, `1a2a326` `[R]`) | Combined critique deferred after Stage 1 failure. |
+| **Telegram Patch** | Recommender `ANALYSIS_VERSION=4` + `technicalInternships` alert mode (`20270110000000`) | Complete (uncommitted `[V]`) | **Live** `[R]` | Needs git commit on `main`. |
+| **CL1–CL4** | Cover Letter audit, CL-A baseline, CL-B offline (`letter-generate-v2`, `letter-review-v2`, Voice Profile, clause guard, package readiness) | CL-B complete offline (uncommitted `[V]`) | **CL-A Active; CL-B Flag-Gated Off** `[V]` | Awaits 9-call CL-B validation (`41fbc7bb86609a7e`) & owner Voice Profile. |

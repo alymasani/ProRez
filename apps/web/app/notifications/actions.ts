@@ -31,7 +31,7 @@ export async function notificationAction(form: FormData): Promise<MutationResult
   const db = getPrisma();
   const intent = form.get("intent");
   if (intent === "preferences") {
-    const booleanFields = ["enabled", "instantAlerts", "dailyDigest", "weeklyDigest", "bestAlerts", "transferableAlerts", "growthDigest", "stretchAlerts"];
+    const booleanFields = ["enabled", "instantAlerts", "dailyDigest", "weeklyDigest", "bestAlerts", "transferableAlerts", "growthDigest", "stretchAlerts", "technicalInternships"];
     const result = await saveNotificationPreferences(db, userId, {
       ...Object.fromEntries(booleanFields.map((key) => [key, form.get(key) === "on"])),
       regions: form.getAll("regions"), roleCategories: form.getAll("roles"),

@@ -6,12 +6,13 @@
  */
 import { createHash } from "node:crypto";
 import { wordCount, type LetterContent, type ResumeContent } from "../studio/content";
-import { blocking, guardLetter, numbersIn } from "../studio/facts";
+import { blocking, guardLetter, numbersIn, type GuardIssue, type LetterGuardOptions } from "../studio/facts";
+import { letterStyleChecks, type OtherLetter } from "./letter-style";
 import type { Evidence } from "../studio/master";
 import type { Aliases } from "../studio/proposals";
-import { LETTER_CATEGORIES, LETTER_RUBRIC, levelScore, type LetterCategory } from "./config";
+import { LETTER_CATEGORIES, LETTER_RUBRIC, letterRubric, levelScore, type LetterCategory } from "./config";
 import { letterOpTargets, splitSentences, type LetterOp } from "./operations";
-import type { LetterReviewOutput } from "./prompts";
+import type { LetterRecClass, LetterReviewOutput } from "./prompts";
 import { evidenceText } from "./review";
 
 const tokens = (s: string) => new Set(s.toLowerCase().match(/[a-z0-9+#]{3,}/g) ?? []);
@@ -22,15 +23,21 @@ export interface LetterCheck { id: string; label: string; status: "pass" | "warn
 const COMPANY_CLAIM = /\b(?:your (?:mission|commitment|culture|values|vision|reputation|recent|latest|innovative|industry-leading)|(?:is|are) (?:known for|a leader in|leading the|renowned)|award-winning|world-class|cutting-edge)\b/i;
 
 /** Deterministic cross-document checks: repetition, unsupported numbers and company claims, contradictions, length. */
-export function letterChecks(letter: LetterContent, resume: ResumeContent | null, evidence: Evidence, job: { title: string; company: string; text: string }, target: [number, number]): LetterCheck[] {
+export interface LetterCheckOptions { guard?: LetterGuardOptions; others?: readonly OtherLetter[]; issues?: GuardIssue[] }
+export function letterChecks(letter: LetterContent, resume: ResumeContent | null, evidence: Evidence, job: { title: string; company: string; text: string }, target: [number, number], opts: LetterCheckOptions = {}): LetterCheck[] {
   const out: LetterCheck[] = [];
   const sentences = letter.paragraphs.flatMap((p) => splitSentences(p.text));
   const bullets = resume ? resume.entries.flatMap((e) => e.bullets.map((b) => b.text)) : [];
   const repeated = sentences.filter((s) => bullets.some((b) => jaccard(tokens(s), tokens(b)) >= 0.55));
   out.push({ id: "repeats_resume", label: "Complements the résumé", status: !resume ? "warn" : repeated.length >= 2 ? "fail" : repeated.length ? "warn" : "pass", detail: !resume ? "No résumé selected to compare against." : repeated.length ? `${repeated.length} sentence(s) restate résumé bullets almost word for word: "${repeated[0].slice(0, 90)}…"` : "No sentence restates a résumé bullet." });
-  const issues = guardLetter(letter, evidence, job);
+  const issues = opts.issues ?? guardLetter(letter, evidence, job, opts.guard);
   const block = blocking(issues);
   out.push({ id: "unsupported", label: "Claims backed by your records", status: block.length ? "fail" : "pass", detail: block.length ? block.slice(0, 3).map((i) => i.message).join(" ") : "Every number and skill traces to your records." });
+  // Wording the guard could not settle: the owner confirms or fixes it before the letter counts as factually ready.
+  const semantic = issues.filter((i) => i.review === "semantic");
+  out.push({ id: "semantic_review", label: "Wording to confirm", status: semantic.length ? "warn" : "pass", detail: semantic.length ? semantic.slice(0, 3).map((i) => i.message).join(" ") : "Nothing needs a closer look." });
+  const style = letterStyleChecks(letter, { title: job.title, company: job.company, names: opts.guard?.companyNames ?? [] }, opts.others ?? []);
+  out.push({ id: "repetition", label: "Fresh wording", status: style.length ? "warn" : "pass", detail: style.length ? style.slice(0, 3).map((f) => f.message).join(" ") : opts.others?.length ? `Distinct from your ${opts.others.length} other letter(s).` : "No repeated framing in this letter." });
   const postingLower = job.text.toLowerCase();
   const companyClaims = sentences.filter((s) => COMPANY_CLAIM.test(s) && !postingLower.includes((s.match(COMPANY_CLAIM)?.[0] ?? "").toLowerCase()));
   out.push({ id: "company_claims", label: "Claims about the employer", status: companyClaims.length ? "warn" : "pass", detail: companyClaims.length ? `Not supported by the posting: "${companyClaims[0].slice(0, 100)}"` : "Only what the posting says." });
@@ -56,6 +63,8 @@ export interface LetterRecommendation {
   explanation: string; operations: LetterOp[]; preview: { label: string; before: string[]; after: string[] }[];
   action: string | null; confirmations: string[]; evidence: { id: string; text: string }[];
   autoApplicable: boolean; conflictsWith: string[];
+  /** CL3 (letter-review-v2): what kind of problem it fixes. "motivation_clarification" is a question, never an applicable edit. */
+  class?: LetterRecClass;
 }
 export interface LetterReview {
   rubric: { id: string; version: number };
@@ -71,9 +80,10 @@ export function letterScore(categories: Record<LetterCategory, { level: number }
   return Math.round(LETTER_CATEGORIES.reduce((s, c) => s + levelScore(categories[c].level) * W[c], 0) / LETTER_CATEGORIES.reduce((s, c) => s + W[c], 0));
 }
 
-export function toLetterReview(out: LetterReviewOutput, letter: LetterContent, evidence: Evidence, aliases: Aliases, doc: { id: string; version: number; jobHash: string }): { review: LetterReview; recommendations: LetterRecommendation[]; dropped: string[] } {
-  const categories = Object.fromEntries(LETTER_CATEGORIES.map((c) => [c, { level: out.categories[c].level, score: levelScore(out.categories[c].level), weight: LETTER_RUBRIC.weights[c], label: LETTER_RUBRIC.labels[c], rationale: out.categories[c].rationale }])) as LetterReview["categories"];
-  const review: LetterReview = { rubric: { id: LETTER_RUBRIC.id, version: LETTER_RUBRIC.version }, score: letterScore(categories), categories, assessment: out.assessment, issues: out.issues, uncertainty: out.uncertainty };
+export function toLetterReview(out: LetterReviewOutput, letter: LetterContent, evidence: Evidence, aliases: Aliases, doc: { id: string; version: number; jobHash: string }, opts: { rubric?: "v1" | "v2" } = {}): { review: LetterReview; recommendations: LetterRecommendation[]; dropped: string[] } {
+  const R = letterRubric(opts.rubric ?? "v1");
+  const categories = Object.fromEntries(LETTER_CATEGORIES.map((c) => [c, { level: out.categories[c].level, score: levelScore(out.categories[c].level), weight: R.weights[c], label: R.labels[c], rationale: out.categories[c].rationale }])) as LetterReview["categories"];
+  const review: LetterReview = { rubric: { id: R.id, version: R.version }, score: letterScore(categories), categories, assessment: out.assessment, issues: out.issues, uncertainty: out.uncertainty };
   const dropped: string[] = [];
   const para = (loc: string) => { const m = /^P(\d+)(?:\.S(\d+))?$/i.exec(loc.trim()); if (!m) return null; const p = letter.paragraphs[Number(m[1]) - 1]; return p ? { p, s: m[2] ? Number(m[2]) - 1 : null } : null; };
   const toId = (a: string) => { const k = a.trim().toUpperCase(); const id = aliases.toId.get(k); return id ? (k.startsWith("E") ? `exp:${id}` : id) : null; };
@@ -98,7 +108,9 @@ export function toLetterReview(out: LetterReviewOutput, letter: LetterContent, e
         ops.push({ op: "replace_sentence", paragraphId: t.p.id, sentenceIndex: t.s, expected: parts[t.s], text: o.text.trim(), sourceIds: src as string[] });
       } else ops.push({ op: "replace_paragraph", paragraphId: t.p.id, text: o.text.trim(), sourceIds: src as string[] });
     }
-    if (!ops.length && (!r.action || r.action.trim().length < 25)) { dropped.push(`"${r.title}": ${errs.join("; ") || "no concrete edit"}`); continue; }
+    // A question only the owner can answer is kept as a clarification (not applicable), whatever the reviewer labelled it.
+    const cls: LetterRecClass | undefined = !ops.length && r.confirmations.length ? "motivation_clarification" : r.class;
+    if (!ops.length && cls !== "motivation_clarification" && (!r.action || r.action.trim().length < 25)) { dropped.push(`"${r.title}": ${errs.join("; ") || "no concrete edit"}`); continue; }
     if (errs.length) dropped.push(`"${r.title}": ${errs.join("; ")}`);
     const preview = ops.map((o) => {
       const p = "paragraphId" in o ? letter.paragraphs.find((x) => x.id === o.paragraphId) : null;
@@ -111,7 +123,8 @@ export function toLetterReview(out: LetterReviewOutput, letter: LetterContent, e
     recs.push({
       id: `lrec-${createHash("sha256").update(`${doc.id}|${r.title}|${JSON.stringify(ops)}`).digest("hex").slice(0, 14)}`, documentId: doc.id, documentVersion: doc.version, jobHash: doc.jobHash,
       title: r.title, priority: r.priority, level: r.level, explanation: r.explanation, operations: ops, preview, action: r.action, confirmations: r.confirmations,
-      evidence: evIds.map((id) => ({ id, text: evidenceText(evidence, id) })), autoApplicable: ops.length > 0 && r.confirmations.length === 0, conflictsWith: [],
+      evidence: evIds.map((id) => ({ id, text: evidenceText(evidence, id) })), autoApplicable: ops.length > 0 && r.confirmations.length === 0 && cls !== "motivation_clarification", conflictsWith: [],
+      ...(cls ? { class: cls } : {}),
     });
   }
   for (let i = 0; i < recs.length; i++) for (let j = i + 1; j < recs.length; j++) {

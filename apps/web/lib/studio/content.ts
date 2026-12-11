@@ -82,6 +82,11 @@ export const letterContentSchema = z.strictObject({
   signature: text(120),
   tone: z.enum(letterTones),
   length: z.enum(letterLengths),
+  /**
+   * CL4: the résumé this letter was written against (immutable with the version). Absent on letters from before CL4.
+   * Freshness compares résumé CONTENT hashes, so restoring or re-selecting an identical résumé does not stale a review.
+   */
+  basis: z.strictObject({ resumeVersionId: z.string().max(80).nullable(), resumeContentHash: z.string().max(80).nullable() }).optional(),
 });
 export type LetterContent = z.infer<typeof letterContentSchema>;
 

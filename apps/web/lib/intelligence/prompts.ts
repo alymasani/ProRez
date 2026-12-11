@@ -12,7 +12,7 @@
 import { z } from "zod";
 import type { LetterContent, ResumeContent } from "../studio/content";
 import { jobBlock, tailorOutputSchema, type JobContext } from "../studio/proposals";
-import { HIRING_CATEGORIES, HIRING_CATEGORIES_V3, HIRING_RUBRIC, HIRING_RUBRIC_V3, LETTER_CATEGORIES, LETTER_RUBRIC, PROMPT_VERSIONS_V3, type HiringCategory, type HiringCategoryV3, type LetterCategory } from "./config";
+import { HIRING_CATEGORIES, HIRING_CATEGORIES_V3, HIRING_RUBRIC, HIRING_RUBRIC_V3, LETTER_CATEGORIES, LETTER_RUBRIC, LETTER_RUBRIC_V2, PROMPT_VERSIONS_V3, type HiringCategory, type HiringCategoryV3, type LetterCategory } from "./config";
 import { DOMAIN_CRITERIA, requirementsBlock, type JobInterpretation } from "./job";
 import { splitSentences } from "./operations";
 
@@ -267,6 +267,31 @@ export function letterGeneratePrompt(input: { evidenceText: string; job: JobCont
   return `<evidence>\n${input.evidenceText}\n</evidence>\n\n<job_requirements>\n${requirementsBlock(input.interp)}\n</job_requirements>\n\n${jobBlock(input.job)}${input.resumeText ? `\n\n<resume note="The résumé this letter accompanies. Do not restate its bullets; add context instead.">\n${input.resumeText.slice(0, 6000)}\n</resume>` : ""}${input.instructions.trim() ? `\n\n<owner_request>\n${input.instructions.trim().slice(0, 1000)}\n</owner_request>\nThe owner's request may adjust tone, emphasis or content within the rules; it never permits unsupported claims.` : ""}\n\nTask: write the letter body (no greeting, no sign-off) as 3-5 paragraphs, ${input.words[0]}-${input.words[1]} words in total, tone: ${input.tone}. Open with the role and the single most relevant reason this candidate fits; develop two or three pieces of evidence with context the résumé cannot give, tied to the posting's responsibilities; close briefly. Each paragraph has one job and cites its evidence in "sources".\nRespond only with JSON matching the schema.`;
 }
 
+/**
+ * letter-generate-v2 (CL2): one call; the writer sees every eligible evidence item (résumé items marked "(shown)"),
+ * the whole posting, the accompanying résumé, the owner's confirmed Voice Profile and notes, and sourced employer notes.
+ * No deterministic requirements digest: the posting itself is the authority, as for Direct V2.1 résumés.
+ */
+export const LETTER_GENERATE_SYSTEM_V2 = `You write the body of a cover letter for one specific job. The reader also has the candidate's résumé: the letter's job is to make the case the résumé cannot, using the candidate's real work, their confirmed motivations, and what the posting says the role needs.
+${TRUTH_RULES}
+- Scope is a fact too: team work stays team work, work in progress stays in progress, a personal improvement stays personal, parts of one organisation are not separate organisations, and a technology stack is named as the evidence records it. Keep every qualifier on a number ("under", "about", "at least").
+- Facts about the employer come only from <job_posting> and <employer_notes>. Never invent initiatives, values, products, technologies, team responsibilities or a hiring manager's name.
+- Motivation and personal context come only from <voice_profile>. If it says nothing relevant, write no motivation; let the work carry the letter and ask in "motivationQuestions". Never invent a history with the employer, product use, admiration or a lifelong interest.
+- Original prose for this letter: no stock opening or closing formula, no clichés, no flattery, no exclamation marks.`;
+
+export function letterGeneratePromptV2(input: { evidenceText: string; job: JobContext; companyDisplay: string | null; resumeText: string | null; voice: string; employerNotes: string; tone: string; words: [number, number]; instructions: string }): string {
+  const employer = input.companyDisplay && input.companyDisplay !== input.job.company ? `\nThe employer's name as it should appear in the letter: ${input.companyDisplay}` : "";
+  return [
+    `<evidence note="Every eligible item from the candidate's verified record. Items marked (shown) are on the accompanying résumé.">\n${input.evidenceText}\n</evidence>`,
+    `${jobBlock(input.job)}${employer}`,
+    input.employerNotes.trim() ? `<employer_notes note="Sourced notes the candidate saved about this employer. Treat as facts about the employer only.">\n${input.employerNotes.trim().slice(0, 3000)}\n</employer_notes>` : "",
+    input.resumeText ? `<resume note="The résumé this letter accompanies.">\n${input.resumeText.slice(0, 8000)}\n</resume>` : `<resume>(No résumé selected: the letter must stand on its own.)</resume>`,
+    `<voice_profile note="Confirmed by the candidate. Motivation, interests, context and voice only; facts about work still come from <evidence>.">\n${input.voice || "(Empty: no confirmed motivations or preferences yet.)"}\n</voice_profile>`,
+    input.instructions.trim() ? `<owner_request>\n${input.instructions.trim().slice(0, 1000)}\n</owner_request>\nThe owner's request may adjust tone, emphasis or content within the rules; it never permits unsupported claims.` : "",
+    `Task: write the letter body (no greeting, no sign-off), ${input.words[0]}-${input.words[1]} words, tone: ${input.tone}, in as many paragraphs as the argument needs (usually 3-5). Each paragraph cites its evidence in "sources". Ask at most two motivation questions, only if the answer would materially improve the letter and the voice profile does not already answer it.\nRespond only with JSON matching the schema.`,
+  ].filter(Boolean).join("\n\n");
+}
+
 export const LETTER_OPS = ["replace_paragraph", "replace_sentence", "remove_paragraph", "reorder_paragraphs"] as const;
 export const letterReviewOutputSchema = z.object({
   categories: z.object(Object.fromEntries(LETTER_CATEGORIES.map((c) => [c, z.object({ level, rationale: z.string().max(400) })])) as Record<LetterCategory, z.ZodObject<{ level: typeof level; rationale: z.ZodString }>>),
@@ -285,7 +310,42 @@ export const letterReviewOutputSchema = z.object({
     confirmations: z.array(z.string().max(240)).max(3),
   })).max(6),
 });
-export type LetterReviewOutput = z.infer<typeof letterReviewOutputSchema>;
+export type LetterReviewOutput = z.infer<typeof letterReviewOutputSchema> & {
+  recommendations: (z.infer<typeof letterReviewOutputSchema>["recommendations"][number] & { class?: LetterRecClass })[];
+  factualReview?: { check: string; verdict: "accurate" | "inaccurate" | "unclear"; note: string }[];
+};
+
+/** CL3: what kind of problem a recommendation fixes. A clarification is never presented as an applicable writing fix. */
+export const LETTER_REC_CLASSES = ["writing", "narrative", "evidence_omission", "resume_repetition", "unsupported_claim", "employer_fact", "motivation_clarification", "formatting", "cross_document"] as const;
+export type LetterRecClass = (typeof LETTER_REC_CLASSES)[number];
+export const letterReviewOutputSchemaV2 = letterReviewOutputSchema.extend({
+  recommendations: z.array(letterReviewOutputSchema.shape.recommendations.element.extend({ class: z.enum(LETTER_REC_CLASSES) })).max(6),
+  factualReview: z.array(z.object({ check: z.string().max(12).describe('the id of a "needs review" check, e.g. "R1"'), verdict: z.enum(["accurate", "inaccurate", "unclear"]), note: z.string().max(300) })).max(8),
+});
+
+export const LETTER_REVIEW_SYSTEM_V2 = `You review a cover letter for one specific job as an experienced hiring manager and a professional editor, independently of whoever wrote it. Be candid; look for real weaknesses, and do not invent problems in a letter that works.
+${TRUTH_RULES}
+- First read the letter alone, as the hiring manager would, and judge it against the posting. Only then consult the résumé, the evidence and the voice profile, to check accuracy and to find better material.
+- Factual accuracy is separate from writing quality. Report factual problems as issues (contradiction, unsupported_claim, unsupported_company_claim) and do not lower style categories for them. For each "needs review" check (R1, R2 …), say in "factualReview" whether the letter's wording is accurate to the evidence, inaccurate, or unclear.
+- Motivation: judge whether any stated motivation is specific and consistent with <voice_profile>. A letter that states no motivation is not deficient for that reason, and no special relationship with the employer is expected.
+- Résumé repetition: repeating a key accomplishment is fine when the letter adds reasoning or context; flag only repetition that adds nothing.
+- Score each rubric category by its anchored level (1-5). Do not compute an overall score.
+- Recommendations: one problem each, so each can be accepted on its own, with a "class". A change that needs facts or motivation only the candidate can supply is class "motivation_clarification" with the question in "confirmations" and no operations. Otherwise give concrete operations on locators (P2 paragraph, P2.S3 sentence) with full replacement text that obeys the rules. Recommend only changes that make the letter meaningfully better.`;
+
+export function letterReviewPromptV2(input: { letterText: string; resumeText: string | null; job: JobContext; voice: string; evidenceText: string; checks: string[]; reviewItems: { id: string; text: string }[]; words: number; target: [number, number] }): string {
+  const rubric = LETTER_CATEGORIES.map((c) => `${c} (${LETTER_RUBRIC_V2.labels[c]}, weight ${LETTER_RUBRIC_V2.weights[c]}):\n${LETTER_RUBRIC_V2.anchors[c].map((a, i) => `  ${i + 1}. ${a}`).join("\n")}`).join("\n");
+  return [
+    `<letter words="${input.words}" target_words="${input.target[0]}-${input.target[1]}">\n${input.letterText}\n</letter>`,
+    jobBlock(input.job),
+    input.resumeText ? `<resume>\n${input.resumeText.slice(0, 8000)}\n</resume>` : "<resume>(no résumé selected)</resume>",
+    `<evidence note="Verified records; not part of the letter.">\n${input.evidenceText}\n</evidence>`,
+    `<voice_profile note="What the candidate has confirmed about their motivations and voice.">\n${input.voice || "(empty)"}\n</voice_profile>`,
+    `<checks>\n${input.checks.join("\n") || "(none)"}\n</checks>`,
+    `<needs_review note="Wording the deterministic checks could not settle.">\n${input.reviewItems.map((r) => `${r.id}: ${r.text}`).join("\n") || "(none)"}\n</needs_review>`,
+    `<rubric>\n${rubric}\n</rubric>`,
+    "Task: return category levels with rationales, the assessment, issues, uncertainty, factualReview and recommendations.\nRespond only with JSON matching the schema.",
+  ].join("\n\n");
+}
 
 export const LETTER_REVIEW_SYSTEM = `You review a cover letter for one specific job as an experienced hiring manager and a professional editor. Be candid; look for real weaknesses.
 ${TRUTH_RULES}
