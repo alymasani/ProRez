@@ -1,6 +1,6 @@
 # M19 — Implementation report
 
-Status: **local release candidate, feature flag off, not committed, not deployed.** Date 2026-12-11.
+Status: **live in production, `PROREZ_QUICK_APPLY=on`, technically complete; owner usage and device checks pending.** Code `c6a0b03` … `21ae96d` on `main`. Originally written 2026-12-11 as the local release candidate; §1 is kept as found then, and §11–§13 record the release.
 
 ## 1. M18 release gate (verified 2026-12-11)
 | Check | Finding |
@@ -52,7 +52,25 @@ Stored in `application_packages.telemetry`: per stage provider, model, modelCall
 - "I submitted it" records submission with the approved versions only; different documents → use the web Apply & track form.
 - Targeted Telegram revision (D4) not built: revisions go through the Studio.
 - `login_url` same-device sign-in not built (owner decision).
-- Live acceptance and device tests not run (need authorization / devices).
+- Physical device tests not run (blocked: no device session). Live acceptance ran with synthetic taps through the production handler (see acceptance results).
+- Telegram acknowledgement takes 3–8 s: the callback is answered after the package is created, over several round trips to the remote database.
+- `PROREZ_PUBLIC_URL` is empty and the web app listens only on localhost, so Telegram messages carry no ProRez link and phones cannot open ProRez.
+- The qualification engine can list a vague gap (e.g. "programming language") taken literally from the posting; it is shown as it is.
 
 ## 10. Rollback
 Set `PROREZ_QUICK_APPLY` off (or unset) and restart the worker: Quick Apply buttons disappear, the coordinator stops, Telegram alerts and web behave as before. Schema rollback (only if needed): the SQL in the migration header. Code rollback: revert the M19 commit.
+
+## 11. Release fixes found during acceptance
+| Commit | Fix |
+|---|---|
+| `b1275d4` | M18 Windows finding: the ATS taxonomy matcher (`lib/ats/taxonomy.ts`) matched the catalogue alias "windows" case-insensitively, so "timestamp windows" in a bullet became `unsupported_skill: Windows`. The M18 fix had only covered `skillMentions`. Both now share `lib/skills/windows-os.ts` (same prefix list, OS context required for lowercase). "Windows Server" stays unsupported → blocking (test). Also: the coordinator adopts a run that was queued but not bound before a crash (no duplicate model call), and approval re-checks the newest versions inside its transaction (approval racing a Studio edit is refused). |
+| `f5f52cb` | Letter staleness reason used the old reviewer version, so a stale letter was labelled "engine changed" instead of "résumé changed". |
+| `6262774` | Gaps were shown twice (label already holds the requirement). |
+| `a2223cd` | Reusing a draft ignored its current cover letter and generated a new one; it now binds the letter (and its review) when it was written for that résumé version: 0 model calls. |
+| `21ae96d` | Telemetry counted reused runs as calls of the package; now marked `reused` with 0 calls/tokens. |
+
+## 12. Migration and backup
+Backup `D:\Side Projects\ProRez\backups\prorez-pre-m19-20261211\prorez.dump` (sha256 `7cd6b1ac…`), verified by full restore into a local database. Rehearsed deploy → rollback → re-deploy on the restored copy; applied to production with `PROREZ_ALLOW_REMOTE_MIGRATIONS=true node --env-file=.env.supabase.local node_modules/prisma/build/index.js migrate deploy` (the `with-env.mjs` wrapper cannot spawn the `.bin` shims on Windows). Rollback SQL (verified to restore the exact pre-M19 schema): `DROP TABLE application_packages;` restore the old `notification_outbox_type` CHECK list (in the migration header) and `DELETE FROM _prisma_migrations WHERE migration_name = '20270115000000_m19_quick_apply';`. The new enum values remain (harmless).
+
+## 13. Production runtime
+One worker (`npm run worker:cloud`, commit `21ae96d`), web app on `127.0.0.1:3000` (`npm run web:cloud`). Flags: `PROREZ_QUICK_APPLY=on` (`.env.supabase.local`), `PROREZ_QUICK_APPLY_SECRET` (`.env.worker.local`, 32 random bytes; the web app reads only the flag, the worker signs and checks callbacks; web actions don't use callbacks). M18 flags unchanged. Task-scoped review context remains off.
