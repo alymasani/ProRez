@@ -552,11 +552,13 @@ export async function telemetry(db: Db, pkg: Package, now: Date) {
     const res = result(r);
     const usage = (res.usage ?? {}) as { provider?: string; model?: string | null; inputTokens?: number; outputTokens?: number; reasoningTokens?: number; cachedInputTokens?: number };
     const sent = ((res.direct as { sent?: unknown[] } | undefined)?.sent ?? (res.calls as { sent?: unknown[] } | undefined)?.sent);
+    // A run that existed before this package (reused draft, letter or review): its calls were not made for this package.
+    const reused = r.createdAt.getTime() < pkg.createdAt.getTime();
     return {
-      stage: name, status: r.status, attempts: r.attempts, provider: usage.provider ?? r.provider, model: usage.model ?? null,
-      modelCalls: Array.isArray(sent) ? sent.length : res.cached ? 0 : r.status === "succeeded" ? 1 : null,
-      cacheHit: res.cached === true, inputTokens: usage.inputTokens ?? null, outputTokens: usage.outputTokens ?? null,
-      reasoningTokens: usage.reasoningTokens ?? null, cachedInputTokens: usage.cachedInputTokens ?? null,
+      stage: name, status: r.status, attempts: r.attempts, provider: usage.provider ?? r.provider, model: usage.model ?? null, reused,
+      modelCalls: reused ? 0 : Array.isArray(sent) ? sent.length : res.cached ? 0 : r.status === "succeeded" ? 1 : null,
+      cacheHit: res.cached === true, inputTokens: reused ? 0 : usage.inputTokens ?? null, outputTokens: reused ? 0 : usage.outputTokens ?? null,
+      reasoningTokens: reused ? 0 : usage.reasoningTokens ?? null, cachedInputTokens: reused ? 0 : usage.cachedInputTokens ?? null,
       queuedAt: r.startedAt.toISOString(), finishedAt: r.finishedAt?.toISOString() ?? null,
       elapsedMs: r.finishedAt ? r.finishedAt.getTime() - r.startedAt.getTime() : null,
       failure: r.status === "failed" ? classifyFailure(r.errorMessage) : null,
