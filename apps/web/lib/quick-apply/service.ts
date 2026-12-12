@@ -332,7 +332,8 @@ export async function packageView(db: PrismaClient, pkg: Package): Promise<Packa
   const hiring = reviewCheck?.hiring as { score?: number; verdict?: { status?: string } } | undefined;
   const qualification = reviewCheck?.qualification as { score?: number | null; status?: string } | undefined;
   for (const b of (reviewCheck?.blocking as { label?: string }[] | undefined) ?? []) if (b?.label) blocking.push(b.label);
-  for (const r of (reviewCheck?.risks as { label?: string; text?: string }[] | undefined) ?? []) risks.push(`${r.text ?? ""}${r.label ? ` (${r.label})` : ""}`.trim());
+  // A risk's label is "<requirement>: <why>" (it already contains the text).
+  for (const r of (reviewCheck?.risks as { label?: string; text?: string }[] | undefined) ?? []) risks.push((r.label ?? r.text ?? "").trim());
   const genCheck = pkg.resumeId ? await db.documentCheck.findFirst({ where: { artifactId: pkg.resumeId, provider: { startsWith: "intel:generation" } }, orderBy: { createdAt: "desc" }, select: { result: true } }) : null;
   const factBlocking = Number((genCheck?.result as { blockingCount?: number } | undefined)?.blockingCount ?? 0);
   if (factBlocking) blocking.push(`${factBlocking} résumé claim(s) flagged by the fact guard: fix or confirm them in Resume Studio`);

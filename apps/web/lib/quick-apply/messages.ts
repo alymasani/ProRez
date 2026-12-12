@@ -67,7 +67,7 @@ export function readyText(v: PackageView): string {
     "",
     v.blocking.length ? `Blocking:\n${v.blocking.map((b) => `• ${b}`).join("\n")}` : "Blocking issues: none",
     v.warnings.length ? `Warnings:\n${v.warnings.map((w) => `• ${w}`).join("\n")}` : "",
-    v.risks.length ? `Gaps to check (not blocking):\n${v.risks.slice(0, 3).map((r) => `• ${r.slice(0, 160)}`).join("\n")}` : "",
+    v.risks.length ? `Gaps to check (not blocking):\n${v.risks.slice(0, 3).map((r) => `• ${r.length > 220 ? `${r.slice(0, 219)}…` : r}`).join("\n")}` : "",
     v.stages.some((st) => st.status === "failed") ? `Failed steps: ${v.stages.filter((st) => st.status === "failed").map((st) => st.label.toLowerCase()).join(", ")} (retry keeps everything that succeeded).` : "",
     "",
     "Nothing has been sent to the employer.",
