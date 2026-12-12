@@ -65,12 +65,12 @@ export const formatSchema = z.object({
   /** "full": every technology on an entry line (wraps if long). "fit": legacy single-line truncation (pre-M13 approvals). */
   technologies: z.enum(["full", "fit"]).default("full"),
   /** M18D.5: render single-bullet projects inline ("**Boardly:** ..."). */
-  compactProjects: z.boolean().default(false),
+  compactProjects: z.boolean().default(() => process.env.PROREZ_COMPACT_PROJECTS === "true"),
 });
 export type FormatSettings = z.infer<typeof formatSchema>;
 
 export const defaultFormat = (template: TemplateId = DEFAULT_TEMPLATE): FormatSettings =>
-  ({ template, density: "standard", fontScale: 1, lineSpacing: 1, sectionSpacing: 1, bulletSpacing: 1, marginScale: 1, technologies: "full", compactProjects: false });
+  ({ template, density: "standard", fontScale: 1, lineSpacing: 1, sectionSpacing: 1, bulletSpacing: 1, marginScale: 1, technologies: "full", compactProjects: process.env.PROREZ_COMPACT_PROJECTS === "true" });
 
 /** Validated settings, or the default for the template when the value is missing or invalid. */
 export function parseFormat(v: unknown, fallbackTemplate: TemplateId = DEFAULT_TEMPLATE): FormatSettings {
