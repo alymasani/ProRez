@@ -84,10 +84,14 @@ export async function requestPackage(db: PrismaClient, userId: string, input: Re
       }
       const last = await tx.applicationPackage.aggregate({ where: { applicationId }, _max: { generation: true } });
       const draft = input.reuseDraft && !input.regenerate ? await tx.resumeArtifact.findFirst({ where: { applicationId, userId }, orderBy: { createdAt: "desc" }, select: { id: true } }) : null;
+      // Reuse also covers the letter: the newest letter, only when it was written for exactly that résumé version
+      // (otherwise a new letter is written for it, as the Studio's stale-letter rule requires).
+      const newestLetter = draft && input.letterMode === "with_letter" ? await tx.coverLetterArtifact.findFirst({ where: { applicationId, userId }, orderBy: { createdAt: "desc" }, select: { id: true, content: true } }) : null;
+      const reusedLetter = newestLetter && (newestLetter.content as { basis?: { resumeVersionId?: string } } | null)?.basis?.resumeVersionId === draft!.id ? newestLetter.id : null;
       const pkg = await tx.applicationPackage.create({ data: {
         userId, applicationId, jobId: input.jobId, generation: (last._max.generation ?? 0) + 1, status: "preparing",
-        letterMode: input.letterMode, source: input.source, telegramChatId: input.chatId ?? null, resumeId: draft?.id ?? null,
-        handoff: { reusedDraft: !!draft }, createdAt: now, updatedAt: now,
+        letterMode: input.letterMode, source: input.source, telegramChatId: input.chatId ?? null, resumeId: draft?.id ?? null, coverLetterId: reusedLetter,
+        handoff: { reusedDraft: !!draft, reusedLetter: !!reusedLetter }, createdAt: now, updatedAt: now,
       } });
       await tx.applicationEvent.create({ data: {
         applicationId, type: "package_requested", toValue: input.letterMode, source: "manual",
@@ -200,6 +204,11 @@ export async function advancePackage(db: PrismaClient, packageId: string, now = 
       if (letterId) patch.coverLetter = { connect: { id: letterId } };
       if (letterReviewRunId) patch.letterReviewRun = { connect: { id: letterReviewRunId } };
     }
+    // Reused letter: bind its newest review run (cached by content, so no new critique call).
+    if (letterId && !letterReviewRunId && pkg.coverLetterId && !pkg.letterReviewRunId) {
+      letterReviewRunId = (await latestReviewRun(db, pkg.applicationId, "intel_letter_review", letterId))?.id ?? null;
+      if (letterReviewRunId) patch.letterReviewRun = { connect: { id: letterReviewRunId } };
+    }
     if (letterId && pkg.coverLetterId) {
       const newest = await db.coverLetterArtifact.findFirst({ where: { applicationId: pkg.applicationId, userId }, orderBy: { createdAt: "desc" }, select: { id: true } });
       if (newest && newest.id !== letterId) {
@@ -230,7 +239,7 @@ export async function advancePackage(db: PrismaClient, packageId: string, now = 
     const prefs = quickApplyPrefs((await db.masterResume.findUnique({ where: { userId }, select: { letterPreferences: true } }))?.letterPreferences);
     const reviewDone = !prefs.waitForCritique || !reviewRunId || terminal(runStatus(fresh.review));
     const letterStage = pkg.letterMode === "resume_only" ? "skipped" : runStatus(fresh.letter);
-    const letterDone = pkg.letterMode === "resume_only" || (pkg.letterRunId !== null && terminal(letterStage)) || (patch.error !== undefined && !pkg.letterRunId);
+    const letterDone = pkg.letterMode === "resume_only" || letterId !== null || (pkg.letterRunId !== null && terminal(letterStage)) || (patch.error !== undefined && !pkg.letterRunId);
     const letterReviewDone = !letterId || !prefs.waitForCritique || !letterReviewRunId || terminal(runStatus(fresh.letterReview));
     if (reviewDone && letterDone && letterReviewDone) {
       status = "review_ready";

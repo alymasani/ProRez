@@ -346,6 +346,32 @@ describe("M19 Quick Apply", () => {
     expect(await pkgTap(api, "approve", pkg.id, pkg.revision)).toBe("This package was cancelled.");
   });
 
+  it("G1: reusing a draft with its current letter makes no model call; a letter for another résumé version is not reused", async () => {
+    const state: State = { calls: [] };
+    const { user, api, alert, pkg } = await readyPackage(state, true);
+    expect(pkg.coverLetterId).toBeTruthy();
+    await db.applicationPackage.update({ where: { id: pkg.id }, data: { status: "cancelled", finishedAt: new Date() } });
+    const calls = state.calls.length;
+    expect(await tap(api, startCallback(alert.id, true, true))).toMatch(/^Started/);
+    await settle(api, state);
+    const reused = await db.applicationPackage.findFirstOrThrow({ where: { generation: 2 } });
+    expect(reused).toMatchObject({ status: "review_ready", resumeId: pkg.resumeId, coverLetterId: pkg.coverLetterId, letterRunId: null });
+    expect(reused.letterReviewRunId).toBeTruthy();
+    expect(state.calls.length).toBe(calls);
+    // A newer résumé version: its letter was written for the old one, so reuse writes a new letter for the new version.
+    const base = await db.resumeArtifact.findUniqueOrThrow({ where: { id: pkg.resumeId! } });
+    const content = base.content as { header: { name: string } };
+    expect((await saveResumeEdit(db, user.id, { parentId: base.id, content: { ...content, header: { ...content.header, name: "Sam R. Rivera" } } })).ok).toBe(true);
+    await db.applicationPackage.update({ where: { id: reused.id }, data: { status: "cancelled", finishedAt: new Date() } });
+    expect(await tap(api, startCallback(alert.id, true, true))).toMatch(/^Started/);
+    await settle(api, state);
+    const third = await db.applicationPackage.findFirstOrThrow({ where: { generation: 3 } });
+    expect(third.resumeId).not.toBe(pkg.resumeId);
+    expect(third.coverLetterId).not.toBe(pkg.coverLetterId);
+    expect(state.calls.filter((c) => c === "letter").length).toBe(2);
+    expect(state.calls.filter((c) => c === "generate").length).toBe(1);
+  });
+
   it("K4: cancelling a queued package drops its work before any model call", async () => {
     const { alert } = await seed();
     const api = mockApi();
