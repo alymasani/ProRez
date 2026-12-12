@@ -27,7 +27,7 @@ import { fail, type MutationResult } from "../mutations/result";
 import { atsCompatibility, type AtsCompatibilityReport, type FileMeasurement } from "./ats-engine";
 import { cacheKey, isIntelTag, providerTag } from "./cache";
 import { letterSettings } from "../studio/letter-settings";
-import { critiqueModeFromEnv, engineSpec, LETTER_VERSIONS, letterReviewFromEnv, letterRubric, INTEL_SCHEMA_VERSION, LETTER_RUBRIC, PROMPT_VERSIONS, QUALIFICATION_RUBRIC, QUALITY_MODES, intelConfigFromEnv, isQualityMode, modeLabel, modelFor, operationModels, reviewEngineFromEnv, type CritiqueMode, type ModelChoice, type QualityMode, type ReviewEngine } from "./config";
+import { critiqueModeFromEnv, engineSpec, LETTER_VERSIONS, letterReviewFromEnv, letterRubric, INTEL_SCHEMA_VERSION, QUALIFICATION_RUBRIC, QUALITY_MODES, intelConfigFromEnv, isQualityMode, modeLabel, modelFor, operationModels, reviewEngineFromEnv, type CritiqueMode, type ModelChoice, type QualityMode, type ReviewEngine } from "./config";
 import { INTEL_LETTER_CONTRACT, reviewContract } from "../studio/protocol";
 import { applyLetterRecommendations, applyRecommendations } from "./operations";
 import type { LetterIntelResult, ResumeIntelResult } from "./pipeline";
@@ -294,8 +294,10 @@ export function diagnoseStaleness(
     }
   } else {
     const lr = r as StoredLetterIntel;
-    const expectedPrompt = PROMPT_VERSIONS.letterReview;
-    const expectedRubric = LETTER_RUBRIC.id;
+    // The active letter reviewer (CL-B = v2), the same selection the compatibility check uses.
+    const reviewVersion = letterReviewFromEnv();
+    const expectedPrompt = LETTER_VERSIONS[reviewVersion].review;
+    const expectedRubric = letterRubric(reviewVersion).id;
     const promptMismatch = lr.versions.prompt !== expectedPrompt;
     const rubricMismatch = lr.review.rubric.id !== expectedRubric;
     const contractMismatch = Boolean(lr.contract && lr.contract !== INTEL_LETTER_CONTRACT);

@@ -36,6 +36,20 @@ résumé generation → (same tx) résumé review; résumé version → cover le
 3. Child tasks: identical dedupe keys to the Studio (`intel_fresh_generate:…`, `cover_letter`, `intel_review:<artifact>:…`), so Telegram and web join the same open task.
 4. Coordinator: advancing is a pure function of durable state, guarded by `updateMany where {status, revision}`; outbox dedupe keys `package-progress:<id>`, `package-ready:<id>`, `package-doc:<artifact>:<10-min bucket>`.
 5. Explicit regeneration only via confirm button bound to the shown revision.
+6. (Pre-release review fix) Queueing a task and recording it on the package are two writes. A run queued before a crash but never bound is **adopted** by the next pass (same dedupe key, created since the package began, queued/running/succeeded; letters also match the bound résumé version) instead of queued again, so a crash in that window cannot repeat a model call. DB test "crash between queueing a task and binding it".
+
+## Crash windows and delivery semantics (pre-release review, 2026-12-11)
+| Window | Behaviour |
+|---|---|
+| Telegram update committed as processed, crash before the action runs | The tap is lost (at most once), as for the existing Save/Dismiss buttons; the owner taps again. Nothing is half-done: the action has not started. |
+| Task queued, crash before the package records it | Adopted on the next pass (no second model call). |
+| Package became ready, crash before the ready notice | Next coordinator pass sends it once (`readyNotifiedRevision` + outbox dedupe key). DB test. |
+| Outbox: Telegram accepted the message, crash before the row is marked sent | The row's lease expires and the message is sent **again** (at least once). A duplicate message is possible; a message is never marked sent without Telegram's acceptance. For `package_progress` a resend creates a second progress message; later edits target the first one recorded. |
+| Document delivery fails | Retried from the outbox without regenerating; if the bound version changed meanwhile the row is cancelled (never sends a superseded document). |
+| Approval tap racing a Studio edit | The approval transaction re-checks that the shown résumé/letter are still the newest versions; otherwise it is refused (DB test). An approval that is later outdated by an edit is withdrawn on the next pass (event `package_approval_invalidated`). |
+| Worker restart | Package leases (60 s) and Studio run leases expire and are reclaimed; all progress is in the database. |
+
+Employer status: only `markSubmitted` (owner-confirmed "I submitted it" with the approved versions, or the Studio's Apply & track form) changes `applications.submission_status`. Preparing, approving or opening the employer page records events only (DB tests assert the status stays `not_submitted`).
 
 ## Authorization boundaries
 Every callback: private chat, `from.id == chat.id`, linked `telegram_connections` row with matching Telegram user, owner role, feature flag on. Plan/start buttons: the referenced outbox row must be an alert sent to that owner. Package buttons: valid HMAC (key `PROREZ_QUICK_APPLY_SECRET`, else derived from the bot token), package owned by that user, not superseded/cancelled, revision match for binding actions. Document delivery re-checks ownership and that the artifact is still the bound version immediately before rendering. Web: `requireMutationAccess` (owner session + same-origin) on every action and on the open route. Revoked pairing → coordinator stops sending for that package.
