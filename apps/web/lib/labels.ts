@@ -251,6 +251,12 @@ export const APPLICATION_EVENT_LABELS: Record<ApplicationEventType, string> = {
   note_updated: "Notes updated",
   interview_recorded: "Interview recorded",
   submission_date_changed: "Application date corrected",
+  package_requested: "Quick Apply package requested",
+  package_ready: "Application package ready for review",
+  package_approved: "Application package approved",
+  package_approval_invalidated: "Package approval withdrawn (documents changed)",
+  package_cancelled: "Package preparation cancelled",
+  employer_application_opened: "Employer application opened (not a submission)",
 };
 
 /**

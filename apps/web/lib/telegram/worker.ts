@@ -4,7 +4,19 @@ import { refreshRecommendations } from "../recommend/service";
 import { createTelegramApi, telegramConfig, TelegramError } from "./api";
 import { pollTelegram } from "./commands";
 import { enqueueJobNotifications } from "./alerts";
-import { deliverNotifications } from "./outbox";
+import { deliverNotifications, type DeliveryHooks } from "./outbox";
+import { quickApplyEnabled } from "../quick-apply/config";
+import { parseDocumentRef, renderPackageDocument } from "../quick-apply/documents";
+import { rememberProgressMessage, runPackageCoordinator } from "../quick-apply/telegram";
+
+/** M19: package PDFs are rendered right before sending; progress messages are remembered for in-place edits. */
+export const quickApplyDeliveryHooks = (db: PrismaClient): DeliveryHooks => ({
+  renderDocument: async (row) => {
+    const ref = parseDocumentRef(row.payload);
+    return ref ? renderPackageDocument(db, row.userId, ref) : { ok: false, reason: "malformed document request" };
+  },
+  onSent: (row, messageId) => rememberProgressMessage(db, row, messageId),
+});
 
 export function startCareerAutomation(db: PrismaClient, owner: string, log: (event: string, fields: Record<string, unknown>) => void) {
   const controller = new AbortController();
@@ -44,10 +56,21 @@ export function startCareerAutomation(db: PrismaClient, owner: string, log: (eve
       }
     }
   })();
+  const hooks = quickApplyDeliveryHooks(db);
+  // M19 package coordinator: deterministic (no model calls); runs with or without Telegram (web packages too).
+  const packages = (async () => {
+    if (!quickApplyEnabled()) return;
+    log("quick_apply_coordinator_started", { intervalSeconds: 5 });
+    while (!signal.aborted) {
+      try { await runPackageCoordinator(db, owner, api, new Date(), signal); }
+      catch { if (!signal.aborted) log("quick_apply_coordinator_failed", { retryInSeconds: 5 }); }
+      await sleep(5000);
+    }
+  })();
   const delivery = (async () => {
     if (!api) return;
     while (!signal.aborted) {
-      try { await deliverNotifications(db, api, owner, new Date(), signal); }
+      try { await deliverNotifications(db, api, owner, new Date(), signal, hooks); }
       catch { if (!signal.aborted) log("telegram_delivery_failed", { retryInSeconds: 5 }); }
       await sleep(5000);
     }
@@ -55,7 +78,7 @@ export function startCareerAutomation(db: PrismaClient, owner: string, log: (eve
   return {
     async stop() {
       controller.abort();
-      await Promise.all([automation, polling, delivery]);
+      await Promise.all([automation, polling, delivery, packages]);
     },
   };
 }

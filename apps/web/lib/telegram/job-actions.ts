@@ -16,6 +16,8 @@ import { changeDiscoveryStatus } from "../jobs/service";
 import { saveRecommendationFeedback } from "../recommend/service";
 import type { InlineKeyboard, TelegramUpdate } from "./api";
 import { appLink } from "./commands";
+import { quickApplyEnabled } from "../quick-apply/config";
+import { planCallback } from "../quick-apply/callbacks";
 
 export const JOB_ACTIONS = { s: "save", d: "dismiss", w: "why" } as const;
 export type JobAction = (typeof JOB_ACTIONS)[keyof typeof JOB_ACTIONS];
@@ -36,16 +38,20 @@ function safeExternal(url: string | null): string | null {
   }
 }
 
-/** Inline keyboard for one job alert. */
-export function jobKeyboard(outboxId: string, job: { id: string; postingUrl: string | null }, base = process.env.PROREZ_PUBLIC_URL): InlineKeyboard {
+/**
+ * Inline keyboard for one job alert. With M19 enabled a first row offers Quick Apply (prepare a tailored package in
+ * ProRez; nothing is submitted), distinct from "Apply ↗" (the employer's own page).
+ */
+export function jobKeyboard(outboxId: string, job: { id: string; postingUrl: string | null }, base = process.env.PROREZ_PUBLIC_URL, quickApply = quickApplyEnabled()): InlineKeyboard {
   const original = safeExternal(job.postingUrl);
   const view = appLink(`/jobs/${encodeURIComponent(job.id)}`, base) || original;
   const links = [
     ...(view ? [{ text: "View job", url: view }] : []),
-    ...(original && original !== view ? [{ text: "Apply", url: original }] : []),
+    ...(original && original !== view ? [{ text: quickApply ? "Apply ↗ (employer site)" : "Apply", url: original }] : []),
   ];
   return {
     inline_keyboard: [
+      ...(quickApply ? [[{ text: "⚡ Quick Apply (prepare package)", callback_data: planCallback(outboxId) }]] : []),
       ...(links.length ? [links] : []),
       [
         { text: "Save", callback_data: `s:${outboxId}` },

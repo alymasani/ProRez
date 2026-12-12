@@ -92,7 +92,7 @@ it("enforces private, single-use, expiring links and recovers a delivery lease w
   expect(await claimNotifications(db, "crashed", now)).toHaveLength(1);
   expect(await claimNotifications(db, "replacement", now)).toHaveLength(0);
   const later = new Date(now.getTime() + 181_000);
-  const api: TelegramApi = { updates: vi.fn(), answerCallback: vi.fn(), getMe: vi.fn(), send: vi.fn().mockRejectedValueOnce(new TelegramError(429, 150_000)).mockResolvedValue(BigInt(999)) };
+  const api: TelegramApi = { updates: vi.fn(), answerCallback: vi.fn(), getMe: vi.fn(), edit: vi.fn(), sendDocument: vi.fn(), send: vi.fn().mockRejectedValueOnce(new TelegramError(429, 150_000)).mockResolvedValue(BigInt(999)) };
   await deliverNotifications(db, api, "replacement", later);
   expect(await db.notificationOutbox.findFirstOrThrow()).toMatchObject({ status: "failed", attempts: 2 });
   await deliverNotifications(db, api, "replacement", new Date(later.getTime() + 150_001));

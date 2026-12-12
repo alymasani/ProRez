@@ -4,6 +4,8 @@ import { ANALYSIS_VERSION } from "../recommend/engine";
 import type { TelegramApi, TelegramUpdate } from "./api";
 import { enqueueNotification } from "./outbox";
 import { resolveJobCallback, runJobAction, type CallbackResolution } from "./job-actions";
+import { isQuickApplyData } from "../quick-apply/callbacks";
+import { answerQuickApplyCallback, resolveQuickApplyCallback } from "../quick-apply/telegram";
 
 const hash = (value: string) => createHash("sha256").update(value).digest("hex");
 type Db = Prisma.TransactionClient;
@@ -141,7 +143,10 @@ export async function handleTelegramUpdate(db: PrismaClient, update: TelegramUpd
     if (!inserted.count) return null;
     await tx.telegramState.updateMany({ where: { id: "default", updateOffset: { lte: updateId } }, data: { updateOffset: updateId + BigInt(1) } });
     // Button press on a job alert: authorized here, executed by the poller after commit.
-    if (update.callback_query) return { callback: await resolveJobCallback(tx, update.callback_query) };
+    if (update.callback_query) {
+      if (isQuickApplyData(update.callback_query.data)) return { quickApply: await resolveQuickApplyCallback(tx, update.callback_query) };
+      return { callback: await resolveJobCallback(tx, update.callback_query) };
+    }
     const m = update.message;
     if (!m?.from || m.from.is_bot || m.chat.type !== "private" || m.chat.id !== m.from.id || !m.text?.startsWith("/")) return null;
     const [first, token] = m.text.trim().split(/\s+/, 3);
@@ -187,7 +192,8 @@ export async function pollTelegram(db: PrismaClient, api: TelegramApi, owner: st
       await db.telegramState.updateMany({ where: { id: "default", leaseOwner: owner },
         data: { leaseExpiresAt: new Date(Date.now() + 120_000) } });
       const direct = await handleTelegramUpdate(db, update, new Date(), owner);
-      if (direct && "callback" in direct && direct.callback) await answerJobCallback(db, api, direct.callback, update.update_id, signal);
+      if (direct && "quickApply" in direct && direct.quickApply) await answerQuickApplyCallback(db, api, direct.quickApply, update.update_id, signal);
+      else if (direct && "callback" in direct && direct.callback) await answerJobCallback(db, api, direct.callback, update.update_id, signal);
       else if (direct && "chatId" in direct && direct.chatId !== undefined && direct.text) await api.send(direct.chatId, direct.text, signal).catch(() => undefined);
     }
     return true;

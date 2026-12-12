@@ -1,0 +1,105 @@
+/**
+ * Quick Apply Telegram texts and keyboards. Pure.
+ *
+ * Wording rules: ProRez scores are internal estimates, never the employer's ATS ranking or a hiring probability;
+ * a score is shown only when the review belongs to the current version; no percentages of progress or time
+ * estimates; "nothing is submitted" is stated wherever an action could be mistaken for applying.
+ */
+import type { InlineKeyboard } from "../telegram/api";
+import { packageCallback, startCallback, type PackageAction } from "./callbacks";
+import type { LetterMode } from "./config";
+import type { Concern } from "./preflight";
+import type { PackageView, Stage } from "./service";
+
+const STAGE_TEXT: Record<Stage["status"], string> = {
+  pending: "waiting", queued: "queued", running: "running", succeeded: "complete", failed: "failed", cancelled: "cancelled", skipped: "not requested", not_reviewed: "not reviewed for this version",
+};
+const VERDICT: Record<string, string> = { ready: "ready", ready_after_fixes: "ready after fixes", not_ready: "not ready" };
+
+export function planText(input: { title: string; company: string; defaultMode: LetterMode; letterRequested: boolean; concerns: Concern[]; draftVersion: string | null; model: string }): string {
+  return [
+    `Quick Apply · ${input.title} · ${input.company}`,
+    "",
+    "What happens if you start:",
+    `1. A tailored résumé is written from your master evidence by ${input.model} (the same Resume Studio generation, fact guard and page fitting).`,
+    "2. It gets the automatic ATS + hiring-manager review.",
+    input.defaultMode === "with_letter" ? "3. A cover letter is written for that résumé and reviewed." : "3. No cover letter unless you choose one below.",
+    "4. You review, then approve. ProRez never submits anything to the employer.",
+    input.letterRequested ? "\nThe posting asks for a cover letter." : "",
+    input.draftVersion ? `\nThis job already has résumé v${input.draftVersion}. You can reuse it (no new generation) or generate a new one.` : "",
+    input.concerns.length ? `\nCheck before applying:\n${input.concerns.slice(0, 5).map((c) => `• ${c.label}: “${c.quote}”`).join("\n")}` : "",
+  ].filter((l) => l !== "").join("\n");
+}
+
+export function planKeyboard(outboxId: string, defaultMode: LetterMode, hasDraft: boolean): InlineKeyboard {
+  const withLetter = { text: `${defaultMode === "with_letter" ? "★ " : ""}Résumé + cover letter`, callback_data: startCallback(outboxId, true, false) };
+  const resumeOnly = { text: `${defaultMode === "resume_only" ? "★ " : ""}Résumé only`, callback_data: startCallback(outboxId, false, false) };
+  const rows = [defaultMode === "with_letter" ? [withLetter, resumeOnly] : [resumeOnly, withLetter]];
+  if (hasDraft) rows.push([{ text: "Reuse existing résumé draft", callback_data: startCallback(outboxId, defaultMode === "with_letter", true) }]);
+  return { inline_keyboard: rows };
+}
+
+export function progressText(v: PackageView): string {
+  const p = v.package;
+  const head = p.status === "preparing" ? "Preparing application package" : p.status === "review_ready" ? "Application package ready for review" : p.status === "approved" ? "Application package approved" : p.status === "failed" ? "Application package could not be prepared" : p.status === "cancelled" ? "Application package cancelled" : p.status === "submitted" ? "Application recorded as submitted" : "Application package replaced";
+  const lines = v.stages.filter((s) => !(s.status === "skipped" && s.id === "letter_review")).map((s) => `• ${s.label}: ${STAGE_TEXT[s.status]}${s.detail && s.status !== "failed" ? ` (${s.detail})` : ""}${s.status === "failed" && s.detail ? ` — ${s.detail.slice(0, 120)}` : ""}`);
+  return [`${head}`, `${v.job.title} · ${v.job.company}`, "", ...lines, p.error && p.status === "failed" ? `\n${p.error.slice(0, 300)}` : "", "", "Nothing is submitted to the employer."].filter((l, i, a) => !(l === "" && a[i - 1] === "")).join("\n");
+}
+
+export function readyText(v: PackageView): string {
+  const p = v.package, s = v.scores;
+  const docs = [v.resume ? `Résumé v${v.resume.version}${v.resume.approved ? " (approved)" : ""}` : "No résumé", p.letterMode === "resume_only" ? "no cover letter (résumé only)" : v.letter ? `cover letter v${v.letter.version}${v.letter.writtenFor ? ` written for résumé v${v.letter.writtenFor}` : ""}` : "cover letter: not available"].join(" · ");
+  const assess = s.current
+    ? [
+        `• Qualification match (provisional): ${s.qualification === null ? "unavailable" : `${Math.round(s.qualification)}%`}`,
+        `• Hiring-manager review: ${s.hiring === null ? "n/a" : `${Math.round(s.hiring)}%`}${s.verdict ? ` — verdict: ${VERDICT[s.verdict] ?? s.verdict}` : ""}`,
+      ]
+    : ["• Not assessed for this version yet."];
+  if (p.letterMode === "with_letter") assess.push(`• Cover letter review: ${s.letter === null ? "not available" : `${Math.round(s.letter)}%`}`);
+  return [
+    p.status === "approved" ? "Application package approved" : "Application package ready for review",
+    `${v.job.title} · ${v.job.company}${v.job.locations ? ` · ${v.job.locations}` : ""}`,
+    `Package ${p.status.replace("_", " ")} · revision ${p.revision}`,
+    docs,
+    "",
+    "ProRez assessment (internal estimate — not the employer's ATS ranking or a hiring probability):",
+    ...assess,
+    "",
+    v.blocking.length ? `Blocking:\n${v.blocking.map((b) => `• ${b}`).join("\n")}` : "Blocking issues: none",
+    v.warnings.length ? `Warnings:\n${v.warnings.map((w) => `• ${w}`).join("\n")}` : "",
+    v.risks.length ? `Gaps to check (not blocking):\n${v.risks.slice(0, 3).map((r) => `• ${r.slice(0, 160)}`).join("\n")}` : "",
+    v.stages.some((st) => st.status === "failed") ? `Failed steps: ${v.stages.filter((st) => st.status === "failed").map((st) => st.label.toLowerCase()).join(", ")} (retry keeps everything that succeeded).` : "",
+    "",
+    "Nothing has been sent to the employer.",
+  ].filter((l, i, a) => l !== "" || a[i - 1] !== "").join("\n");
+}
+
+type Btn = { text: string; callback_data: string } | { text: string; url: string };
+
+/** Package actions for the current state, bound to its revision and signed. */
+export function packageKeyboard(v: PackageView, secret: Buffer, studioUrl: string | null): InlineKeyboard {
+  const p = v.package;
+  const cb = (text: string, a: PackageAction): Btn => ({ text, callback_data: packageCallback(a, p.id, p.revision, secret) });
+  const rows: Btn[][] = [];
+  if (studioUrl) rows.push([{ text: "Review in ProRez", url: studioUrl }]);
+  if (p.status === "preparing") rows.push([cb("Status", "status"), cb("Cancel preparation", "cancel")]);
+  if (p.status === "review_ready") rows.push([cb("Approve package", "approve"), cb("Send PDFs here", "documents")]);
+  if (p.status === "approved") rows.push([cb("Open employer application", "open_employer"), cb("Send PDFs here", "documents")], [cb("I submitted it", "submitted")]);
+  if (v.stages.some((s) => s.status === "failed") || p.status === "failed") rows.push([cb("Retry failed step", "retry")]);
+  if (["review_ready", "approved", "failed"].includes(p.status)) rows.push([cb("Continue on desktop", "desktop"), cb("Regenerate…", "regenerate")]);
+  return { inline_keyboard: rows };
+}
+
+export function confirmKeyboard(p: PackageView["package"], action: "regenerate_confirm" | "submitted_confirm", label: string, secret: Buffer): InlineKeyboard {
+  return { inline_keyboard: [[{ text: label, callback_data: packageCallback(action, p.id, p.revision, secret) }, { text: "Keep as is", callback_data: packageCallback("status", p.id, p.revision, secret) }]] };
+}
+
+export function handoffText(v: PackageView, url: string | null): string {
+  const docs = [v.resume ? `résumé v${v.resume.version}` : null, v.letter && v.package.letterMode === "with_letter" ? `cover letter v${v.letter.version}` : null].filter(Boolean).join(" and ");
+  return [
+    `Employer application · ${v.job.title} · ${v.job.company}`,
+    url ? "Open the button below. Telegram opens it in your browser (or its in-app browser on phones)." : "No verified application link is stored for this job. Open the posting from ProRez.",
+    docs ? `Upload ${docs} (use “Send PDFs here” or download them from ProRez).` : "",
+    "Opening the page is not applying. After you submit the employer's form, tap “I submitted it” to record it.",
+  ].filter(Boolean).join("\n");
+}

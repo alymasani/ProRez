@@ -17,7 +17,7 @@ beforeEach(() => truncateAll(db));
 const now = new Date("2030-04-01T15:00:00Z");
 
 function mockApi() {
-  return { updates: vi.fn(), getMe: vi.fn(), send: vi.fn().mockResolvedValue(BigInt(4242)), answerCallback: vi.fn().mockResolvedValue(undefined) } satisfies TelegramApi;
+  return { updates: vi.fn(), getMe: vi.fn(), send: vi.fn().mockResolvedValue(BigInt(4242)), answerCallback: vi.fn().mockResolvedValue(undefined), edit: vi.fn().mockResolvedValue(undefined), sendDocument: vi.fn().mockResolvedValue(BigInt(4343)) } satisfies TelegramApi;
 }
 
 async function setup() {

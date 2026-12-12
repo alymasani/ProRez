@@ -262,6 +262,7 @@ model JobPosting {
   recommendations        JobRecommendation[]
   recommendationFeedback RecommendationFeedback[]
   notifications          NotificationOutbox[]
+  packages               ApplicationPackage[]
 
   @@index([discoveryStatus])
   @@index([origin])
@@ -650,6 +651,7 @@ model Application {
   coverLetters CoverLetterArtifact[]  @relation("ApplicationCoverLetters")
 
   careerDocuments CareerDocument[]
+  packages        ApplicationPackage[]
 
   @@index([preparationStatus])
   @@index([submissionStatus])
@@ -667,6 +669,13 @@ enum ApplicationEventType {
   note_updated
   interview_recorded
   submission_date_changed
+  /// M19 Quick Apply package lifecycle (observed actions only; never an employer outcome).
+  package_requested
+  package_ready
+  package_approved
+  package_approval_invalidated
+  package_cancelled
+  employer_application_opened
 
   @@map("application_event_type")
 }
@@ -721,6 +730,66 @@ model ApplicationEvent {
   @@map("application_events")
 }
 
+/// M19: one preparation attempt of an application package (migration 20270115000000_m19_quick_apply).
+/// Generation and critique stay in workflow_runs and the artifact tables; this row binds them, holds the owner's
+/// package approval (exact versions and hashes) and Telegram progress state. Never changes submission_status.
+model ApplicationPackage {
+  id                      String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId                  String    @map("user_id") @db.Uuid
+  applicationId           String    @map("application_id")
+  jobId                   String    @map("job_id")
+  generation              Int
+  /// preparing · review_ready · approved · submitted · failed · cancelled · superseded
+  status                  String    @default("preparing")
+  /// with_letter · resume_only
+  letterMode              String    @map("letter_mode")
+  /// telegram · web
+  source                  String
+  revision                Int       @default(1)
+  resumeRunId             String?   @map("resume_run_id")
+  reviewRunId             String?   @map("review_run_id")
+  letterRunId             String?   @map("letter_run_id")
+  letterReviewRunId       String?   @map("letter_review_run_id")
+  resumeId                String?   @map("resume_id")
+  coverLetterId           String?   @map("cover_letter_id")
+  approvedResumeId        String?   @map("approved_resume_id")
+  approvedCoverLetterId   String?   @map("approved_cover_letter_id")
+  approvedResumeHash      String?   @map("approved_resume_hash")
+  approvedCoverLetterHash String?   @map("approved_cover_letter_hash")
+  approvedAt              DateTime? @map("approved_at") @db.Timestamptz(3)
+  approvedBy              String?   @map("approved_by") @db.Uuid
+  telegramChatId          BigInt?   @map("telegram_chat_id")
+  progressMessageId       BigInt?   @map("progress_message_id")
+  progressHash            String?   @map("progress_hash")
+  readyNotifiedRevision   Int?      @map("ready_notified_revision")
+  handoff                 Json      @default("{}")
+  telemetry               Json      @default("{}")
+  error                   String?
+  retries                 Int       @default(0)
+  leaseOwner              String?   @map("lease_owner")
+  leaseExpiresAt          DateTime? @map("lease_expires_at") @db.Timestamptz(3)
+  createdAt               DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt               DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  readyAt                 DateTime? @map("ready_at") @db.Timestamptz(3)
+  finishedAt              DateTime? @map("finished_at") @db.Timestamptz(3)
+
+  user                AppUser              @relation(fields: [userId], references: [id], onDelete: Cascade, map: "application_packages_user_fkey")
+  application         Application          @relation(fields: [applicationId], references: [id], onDelete: Cascade, map: "application_packages_application_fkey")
+  job                 JobPosting           @relation(fields: [jobId], references: [id], onDelete: Cascade, map: "application_packages_job_fkey")
+  resumeRun           WorkflowRun?         @relation("PackageResumeRun", fields: [resumeRunId], references: [id], onDelete: SetNull, map: "application_packages_resume_run_fkey")
+  reviewRun           WorkflowRun?         @relation("PackageReviewRun", fields: [reviewRunId], references: [id], onDelete: SetNull, map: "application_packages_review_run_fkey")
+  letterRun           WorkflowRun?         @relation("PackageLetterRun", fields: [letterRunId], references: [id], onDelete: SetNull, map: "application_packages_letter_run_fkey")
+  letterReviewRun     WorkflowRun?         @relation("PackageLetterReviewRun", fields: [letterReviewRunId], references: [id], onDelete: SetNull, map: "application_packages_letter_review_run_fkey")
+  resume              ResumeArtifact?      @relation("PackageResume", fields: [resumeId], references: [id], onDelete: SetNull, map: "application_packages_resume_fkey")
+  coverLetter         CoverLetterArtifact? @relation("PackageCoverLetter", fields: [coverLetterId], references: [id], onDelete: SetNull, map: "application_packages_cover_letter_fkey")
+  approvedResume      ResumeArtifact?      @relation("PackageApprovedResume", fields: [approvedResumeId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "application_packages_approved_resume_fkey")
+  approvedCoverLetter CoverLetterArtifact? @relation("PackageApprovedCoverLetter", fields: [approvedCoverLetterId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "application_packages_approved_cover_letter_fkey")
+
+  @@unique([applicationId, generation], map: "application_packages_generation_key")
+  @@index([userId, createdAt(sort: Desc)], map: "application_packages_user_idx")
+  @@map("application_packages")
+}
+
 enum RunKind {
   resume
   cover_letter
@@ -768,6 +837,11 @@ model WorkflowRun {
 
   application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
   user        AppUser?    @relation(fields: [userId], references: [id], onDelete: Cascade, map: "workflow_runs_user_fkey")
+
+  packageResumeRuns       ApplicationPackage[] @relation("PackageResumeRun")
+  packageReviewRuns       ApplicationPackage[] @relation("PackageReviewRun")
+  packageLetterRuns       ApplicationPackage[] @relation("PackageLetterRun")
+  packageLetterReviewRuns ApplicationPackage[] @relation("PackageLetterReviewRun")
 
   @@index([applicationId, startedAt(sort: Desc)])
   @@index([status])
@@ -824,6 +898,8 @@ model ResumeArtifact {
   job         JobPosting?  @relation(fields: [jobId], references: [id], onDelete: SetNull)
   selectedBy  Application? @relation("SelectedResume")
   submittedBy Application[] @relation("SubmittedResume")
+  packages         ApplicationPackage[] @relation("PackageResume")
+  approvedPackages ApplicationPackage[] @relation("PackageApprovedResume")
   user        AppUser?     @relation(fields: [userId], references: [id], onDelete: Cascade, map: "resume_artifacts_user_fkey")
 
   @@unique([applicationId, version])
@@ -861,6 +937,8 @@ model CoverLetterArtifact {
   job         JobPosting?  @relation(fields: [jobId], references: [id], onDelete: SetNull)
   selectedBy  Application? @relation("SelectedCoverLetter")
   submittedBy Application[] @relation("SubmittedCoverLetter")
+  packages         ApplicationPackage[] @relation("PackageCoverLetter")
+  approvedPackages ApplicationPackage[] @relation("PackageApprovedCoverLetter")
   user        AppUser?     @relation(fields: [userId], references: [id], onDelete: Cascade, map: "cover_letter_artifacts_user_fkey")
 
   @@unique([applicationId, version])
@@ -1434,6 +1512,7 @@ model AppUser {
   resumeArtifacts     ResumeArtifact[]
   coverLetters        CoverLetterArtifact[]
   documentChecks      DocumentCheck[]
+  applicationPackages ApplicationPackage[]
   repositories        Repository[]
   contributions       Contribution[]
   evidenceSources     EvidenceSource[]

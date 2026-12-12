@@ -371,6 +371,13 @@ export const APPLICATION_EVENT_TYPES = [
   "note_updated",
   "interview_recorded",
   "submission_date_changed",
+  // M19 Quick Apply package lifecycle (observed actions; never an employer outcome).
+  "package_requested",
+  "package_ready",
+  "package_approved",
+  "package_approval_invalidated",
+  "package_cancelled",
+  "employer_application_opened",
 ] as const;
 export type ApplicationEventType = (typeof APPLICATION_EVENT_TYPES)[number];
 
