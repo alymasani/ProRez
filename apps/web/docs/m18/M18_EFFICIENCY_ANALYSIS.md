@@ -44,3 +44,16 @@ Measured deterministically via `scripts/m18-post-approval-validate.ts` against t
 ### Key Takeaway
 - Retaining **100% of eligible evidence** for the résumé writer while moving repeated per-bullet boilerplate out of `structuredPromptLine()` (Lever 5) and scoping HM/CL reviewer payloads to cited sources (Lever 1) saves **~17,300+ input tokens per full application package** without reintroducing M15 evidence-selection risk.
 - Evidence-sensitive ATS cache keys (`evidenceHash`) and document-version binding (`basis.resumeContentHash`) remain intact across all measurements.
+
+
+## 5. Live Provider-Reported HM Review Efficiency Benchmark (`[V]`)
+
+Executed via `scripts/m18-review-efficiency-bench.ts` on Affirm (`Software Engineer I, Backend`) against the live 72-accomplishment bank (`evidenceHash=fa9c6a6db707b32cfa4ecccf666e1cb6`, Codex `gpt-6.2-sol` medium):
+
+- **Evidence payload:** `32,461` chars (Arm A full) → `12,747` chars (Arm B task-scoped: 16 full cited accomplishments with compact ownership/limitations + 12 compact relevant omitted accomplishments + required job competencies) = **-60.7% evidence payload reduction**.
+- **Arm B provider-reported usage:** `15,491` input tokens, `910` output tokens, `130` reasoning tokens, `18.05s` latency.
+- **Arm B critique quality (`overallScore=77`):**
+  - Identified 5 specific high-value omitted accomplishments from the compact omitted inventory (Fridge Scanning App backend tests, Cinema Ticketing API Spring Boot/JPA/MySQL, Stock Market Analyzer AWS DynamoDB, WeSave Flask/Firestore, ATCO SharePoint operations).
+  - Enforced all 5 factual/ownership/limitation constraints (SOAR apogee `designed` + 64 KB configured heap budget, static-fire 1M design scale, ATCO single-redesign attribution, ParaGuardian SMS retry/lease limits, ParaGuardian contract vs field verification).
+- **Arm A note:** Hit a 240-char schema string-length cap on `ownershipOrFactualFlags.3` (no silent retry).
+- **Activation status:** Measured & validated `[V]`; **not yet activated in production** so core M18 release is not delayed. Full 72-accomplishment evidence bank remains untouched for résumé generation.
