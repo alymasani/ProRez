@@ -139,10 +139,10 @@ export function sectionOfExperience(x: Pick<EvidenceExperience, "kind" | "title"
 export function entryFromExperience(x: EvidenceExperience, accomplishments: EvidenceAccomplishment[]): ResumeEntry | null {
   const section = sectionOfExperience(x);
   if (!section) return null;
-  const isEducation = section === "education";
+  const useTitle = section === "education" || section === "projects";
   return {
     experienceId: x.id, section,
-    title: isEducation ? x.title : (x.role || x.title),
+    title: useTitle ? x.title : (x.role || x.title),
     organization: x.organization ?? "",
     location: x.location ?? "",
     dates: formatDates(x),

@@ -30,3 +30,17 @@ Every single one of the 5 calls independently serializes the **entire ~15–16k-
 - **Cold-cache complete package:** ~110k → **~65k–75k input tokens (−32% to −41%)**, critical-path latency ~6.9 min → **~3.5–3.8 min (−45%)**.
 - **Warm-cache complete package:** ~89.5k → **~50k–58k input tokens (−35% to −44%)**, critical-path latency ~4.0 min → **~2.0 min (−50%)**.
 - **Rule:** Activate each lever only after controlled before/after quality validation confirms zero loss in ATS coverage, technical depth, or hiring-manager score.
+
+
+## 4. Controlled Post-Approval Measurement (`[V]`, 72-Accomplishment Evidence Bank)
+
+Measured deterministically via `scripts/m18-post-approval-validate.ts` against the live post-approval evidence bank (`evidenceHash=fa9c6a6db707b32cfa4ecccf666e1cb6`, 72 eligible accomplishments, 36 with structured facts; **0 extra model calls**; **100% full eligible evidence retained for the résumé writer**):
+
+| Lever | Metric | Baseline | Optimized | Savings | Status |
+| :--- | :--- | ---: | ---: | ---: | :--- |
+| **Lever 5: Compact `structuredPromptLine()`** | Structured fact block across 36 accomplishments | `18,975` chars | `13,650` chars | **-5,325 chars (-28.1%, ~1,331 tokens/call)** | `[V]` Measured; not yet activated in prod |
+| **Lever 1: Task-Scoped Review Context** | Cited-only compact evidence (16 cited sources vs 72 total) for HM/CL review calls | `32,461` chars | `8,347` chars | **-24,114 chars (-74.3%, ~6,029 tokens/review call)** | `[V]` Measured; not yet activated in prod |
+
+### Key Takeaway
+- Retaining **100% of eligible evidence** for the résumé writer while moving repeated per-bullet boilerplate out of `structuredPromptLine()` (Lever 5) and scoping HM/CL reviewer payloads to cited sources (Lever 1) saves **~17,300+ input tokens per full application package** without reintroducing M15 evidence-selection risk.
+- Evidence-sensitive ATS cache keys (`evidenceHash`) and document-version binding (`basis.resumeContentHash`) remain intact across all measurements.
