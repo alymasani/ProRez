@@ -11,6 +11,7 @@
  * deliberately not reused here: "transferable" is not "meets the requirement".
  */
 import { skillCatalog } from "../skills/catalog";
+import { isWindowsOsAt } from "../skills/windows-os";
 
 export interface Concept { id: string; name: string; category: string; aliases: string[] }
 
@@ -122,6 +123,8 @@ export function mentions(text: string): Mention[] {
     for (let m = p.re.exec(text); m; m = p.re.exec(text)) {
       // "Go" only as a language when written as Go/Golang next to code words; "CAN" only in capitals with bus/protocol context.
       if (p.id === "go" && !/^Go(lang)?$/.test(m[0])) continue;
+      // "Windows" only as the operating system (same rule as skillMentions): not "timestamp windows" or "sliding windows".
+      if (p.id === "windows" && !isWindowsOsAt(text, m.index, m[0].length)) continue;
       if (p.id === "go" && !/\b(?:language|golang|programming|backend|services?|python|java|rust|c\+\+|typescript|,)\b|,\s*$/i.test(text.slice(Math.max(0, m.index - 40), m.index + 40))) continue;
       out.push({ id: p.id, alias: m[0], index: m.index });
     }

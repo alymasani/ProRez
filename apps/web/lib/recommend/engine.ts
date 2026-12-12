@@ -1,4 +1,5 @@
 import { skillCatalog, normalizeSkill, skillRelationships } from "../skills/catalog";
+import { mentionsWindowsOs } from "../skills/windows-os";
 
 /** Bumped when requirement extraction or role inference changes (3: catalogue extended 2026-11-24; 4: software-field
  * titles widened and early-career technical roles recognised from their work, 2026-12-10), so cached analyses refresh. */
@@ -43,23 +44,12 @@ function softwareWork(text: string): boolean {
   return hits.size >= 2;
 }
 
-const NON_OS_WINDOW_PREFIX = /\b(?:sliding|time|moving|rolling|fixed|retry|debounce|detection|sampling|cancellation|maintenance|observation|deployment|alert|dispatch|browser|modal|popup|dialog|active|open|multiple)\s+$/i;
-const WINDOWS_OS_CI_PATTERN = /\b(?:microsoft\s+windows|windows\s+(?:os|server|10|11|nt|xp|wsl|powershell|kernel|driver|api|sdk)|(?:linux|macos|unix)\s*(?:,|\/|and|or)\s*windows|windows\s*(?:,|\/|and|or)\s*(?:linux|macos|unix))\b/iu;
-function matchesWindowsOs(text: string): boolean {
-  if (WINDOWS_OS_CI_PATTERN.test(text)) return true;
-  for (const m of text.matchAll(/(?<![\p{L}\p{N}_+#])Windows(?![\p{L}\p{N}_+#])/gu)) {
-    const before = text.slice(Math.max(0, (m.index ?? 0) - 24), m.index ?? 0);
-    if (!NON_OS_WINDOW_PREFIX.test(before)) return true;
-  }
-  return false;
-}
-
 const aliases = skillCatalog.flatMap((skill) => skill.aliases.map((alias) => {
   const escaped = alias.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   if (skill.id === "windows" && alias.toLowerCase() === "windows") {
     return {
       skill,
-      pattern: { test: matchesWindowsOs },
+      pattern: { test: mentionsWindowsOs },
     };
   }
   return {

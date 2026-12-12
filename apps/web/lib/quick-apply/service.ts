@@ -139,7 +139,7 @@ export async function advancePackage(db: PrismaClient, packageId: string, now = 
   if (!resumeId && !pkg.resumeRunId) {
     const [job, evidence] = await Promise.all([loadJobContext(db, pkg.jobId), loadEvidence(db, userId)]);
     if (!job) return finish(db, pkg, "failed", "The job no longer exists.", now);
-    const q = await enqueueTask(db, userId, freshGenerationRequest({ applicationId: pkg.applicationId, evidence, jobHash: job.hash, mode: intelConfigFromEnv().defaultMode, pageLimit: 1 }));
+    const q = await enqueueOrAdopt(db, userId, pkg, freshGenerationRequest({ applicationId: pkg.applicationId, evidence, jobHash: job.hash, mode: intelConfigFromEnv().defaultMode, pageLimit: 1 }));
     if (!q.ok) return finish(db, pkg, "failed", q.message, now);
     patch.resumeRun = { connect: { id: q.value.id } };
   } else if (!resumeId && runs.resume) {
@@ -188,7 +188,8 @@ export async function advancePackage(db: PrismaClient, packageId: string, now = 
         length: (["short", "standard", "long"] as const).includes(prefs.length as never) ? (prefs.length as LetterOptions["length"]) : "standard",
         instructions: typeof prefs.instructions === "string" ? prefs.instructions.slice(0, 1000) : "",
       };
-      const q = await enqueueTask(db, userId, letterRequest({ applicationId: pkg.applicationId, mode: intelConfigFromEnv().defaultMode, options, resumeVersionId: resumeId }));
+      const boundResume = resumeId;
+      const q = await enqueueOrAdopt(db, userId, pkg, letterRequest({ applicationId: pkg.applicationId, mode: intelConfigFromEnv().defaultMode, options, resumeVersionId: resumeId }), (p) => p.resumeVersionId === boundResume);
       if (q.ok) patch.letterRun = { connect: { id: q.value.id } };
       else patch.error = `Cover letter not queued: ${q.message}`.slice(0, 500);
     } else if (!letterId && runs.letter && runStatus(runs.letter) === "succeeded") {
@@ -250,6 +251,22 @@ export async function advancePackage(db: PrismaClient, packageId: string, now = 
     return next;
   });
   return { package: pkg, becameReady, invalidated, failed };
+}
+
+/**
+ * Queue a Studio task for this package, or adopt the one an earlier pass already queued for it. Queueing and binding
+ * the run to the package are two writes: after a crash between them the run may already have finished, and the
+ * Studio's own dedupe joins only open runs, so re-queueing would repeat the model call. A run with the same request
+ * created since the package began (queued, running or succeeded) is that run, or the same request made in the Studio.
+ */
+async function enqueueOrAdopt(db: PrismaClient, userId: string, pkg: Package, req: ReturnType<typeof freshGenerationRequest>, match?: (payload: Record<string, unknown>) => boolean) {
+  const prior = await db.workflowRun.findMany({
+    where: { applicationId: pkg.applicationId, userId, dedupeKey: req.dedupeKey, createdAt: { gte: pkg.createdAt }, status: { in: ["queued", "running", "succeeded"] } },
+    orderBy: { createdAt: "desc" }, take: 5, select: { id: true, payload: true },
+  });
+  const hit = prior.find((r) => !match || match((r.payload ?? {}) as Record<string, unknown>));
+  if (hit) return { ok: true as const, value: { id: hit.id, existing: true } };
+  return enqueueTask(db, userId, req);
 }
 
 /** Prisma's relation-style patch → scalar data for updateMany (which cannot connect relations). */
@@ -465,6 +482,12 @@ export async function approvePackage(db: PrismaClient, userId: string, packageId
   ]);
   if (!resume?.contentHash || (view.letter && !letter?.contentHash)) return fail("validation", "The documents could not be approved.");
   return db.$transaction(async (tx) => {
+    // A Studio edit that landed after the package was last advanced: the shown version is no longer the newest.
+    const [newestResume, newestLetter] = await Promise.all([
+      tx.resumeArtifact.findFirst({ where: { applicationId: pkg!.applicationId, userId }, orderBy: { createdAt: "desc" }, select: { id: true } }),
+      letter ? tx.coverLetterArtifact.findFirst({ where: { applicationId: pkg!.applicationId, userId }, orderBy: { createdAt: "desc" }, select: { id: true } }) : Promise.resolve(null),
+    ]);
+    if (newestResume?.id !== resume.id || (letter && newestLetter?.id !== letter.id)) return stale();
     const u = await tx.applicationPackage.updateMany({
       where: { id: pkg!.id, userId, status: "review_ready", revision, resumeId: resume.id, ...(letter ? { coverLetterId: letter.id } : {}) },
       data: { status: "approved", approvedAt: now, approvedBy: userId, approvedResumeId: resume.id, approvedResumeHash: resume.contentHash, approvedCoverLetterId: letter?.id ?? null, approvedCoverLetterHash: letter?.contentHash ?? null, updatedAt: now },

@@ -23,7 +23,7 @@ import { deliverNotifications } from "@/lib/telegram/outbox";
 import { quickApplyDeliveryHooks } from "@/lib/telegram/worker";
 import { callbackSecret, packageCallback, planCallback, startCallback, type PackageAction } from "@/lib/quick-apply/callbacks";
 import { answerQuickApplyCallback, runPackageCoordinator } from "@/lib/quick-apply/telegram";
-import { advancePackage, claimPackages, requestPackage } from "@/lib/quick-apply/service";
+import { advancePackage, approvePackage, claimPackages, requestPackage } from "@/lib/quick-apply/service";
 import { createTestPrisma, truncateAll } from "./helpers";
 
 const db = createTestPrisma();
@@ -404,6 +404,50 @@ describe("M19 Quick Apply", () => {
     expect(await db.notificationOutbox.count({ where: { type: "package_ready" } })).toBe(0);
     await coordinate(api); await coordinate(api);
     expect(await db.notificationOutbox.count({ where: { type: "package_ready" } })).toBe(1);
+  });
+
+  it("K4: crash between queueing a task and binding it: the finished run is adopted, never generated twice", async () => {
+    const { user, job } = await seed();
+    const api = mockApi();
+    const state: State = { calls: [] };
+    const out = await requestPackage(db, user.id, { jobId: job.id, letterMode: "with_letter", reuseDraft: false, source: "telegram", chatId: BigInt(CHAT) });
+    expect(out.kind).toBe("started");
+    // The run was queued, but the package never recorded it (crash between the two writes), and it then finished.
+    const pkg = await db.applicationPackage.findFirstOrThrow();
+    const runId = pkg.resumeRunId!;
+    await db.applicationPackage.update({ where: { id: pkg.id }, data: { resumeRunId: null } });
+    await drain(state);
+    expect(state.calls.filter((c) => c === "generate")).toHaveLength(1);
+    // Same for the letter: queued, binding lost, finished.
+    await advancePackage(db, pkg.id); // adopts the finished résumé run
+    expect((await db.applicationPackage.findFirstOrThrow()).resumeRunId).toBe(runId);
+    await advancePackage(db, pkg.id); // binds the version, queues the letter
+    const bound = await db.applicationPackage.findFirstOrThrow();
+    expect(bound.letterRunId).toBeTruthy();
+    const letterRunId = bound.letterRunId!;
+    await db.applicationPackage.update({ where: { id: pkg.id }, data: { letterRunId: null } });
+    await drain(state);
+    await settle(api, state);
+    const done = await db.applicationPackage.findFirstOrThrow();
+    expect(done).toMatchObject({ status: "review_ready", resumeRunId: runId, letterRunId });
+    expect(state.calls.filter((c) => c === "generate")).toHaveLength(1);
+    expect(state.calls.filter((c) => c === "letter")).toHaveLength(1);
+    expect(await db.workflowRun.count({ where: { task: "tailor_resume" } })).toBe(1);
+    expect(await db.workflowRun.count({ where: { task: "cover_letter" } })).toBe(1);
+  });
+
+  it("K4: an approval tap that races a Studio edit is refused instead of approving the older version", async () => {
+    const state: State = { calls: [] };
+    const { user, pkg } = await readyPackage(state, false);
+    const base = await db.resumeArtifact.findUniqueOrThrow({ where: { id: pkg.resumeId! } });
+    const content = base.content as { header: { name: string } };
+    // The edit lands, but no coordinator pass has advanced the package yet: approve with the shown revision.
+    expect((await saveResumeEdit(db, user.id, { parentId: base.id, content: { ...content, header: { ...content.header, name: "Sam R. Rivera" } } })).ok).toBe(true);
+    const res = await approvePackage(db, user.id, pkg.id, pkg.revision);
+    expect(res.ok).toBe(false);
+    const after = await db.applicationPackage.findFirstOrThrow();
+    expect(after.status).toBe("review_ready");
+    expect(after.approvedResumeId).toBeNull();
   });
 
   it("K4: document delivery failure is retried without regenerating; a superseded document is never sent", async () => {
