@@ -164,7 +164,7 @@ export const directSwitches = (prompt: "v1" | "v2", opts: { atsGuidance?: boolea
 }) as const;
 
 /** Soft structure preferences (STRUCTURE_PROMPT_VERSION): presentation preferences only; quality and truth come first. */
-export const STRUCTURE_PREFERENCES = "Structure preferences (soft; quality first): experience entries usually carry 2–4 bullets; give a flagship role more only when every bullet adds distinct verified value. Use ONE format for the whole Projects section: every project as one strong inline accomplishment, or every project with 2–4 bullets; never mix the two. Never pad, split one achievement into two bullets, or drop a technical mechanism or measured outcome to meet these numbers. Put strong accomplishments that do not fit into \"reserves\" (with their sources) instead of leaving them out.";
+export const STRUCTURE_PREFERENCES = "Structure preferences (soft; quality first): each experience entry carries 2–4 bullets, the most relevant roles usually 3–4. Use ONE format for the whole Projects section: every project as one strong inline accomplishment, or every project with 2–4 bullets; never mix the two. A bullet may run longer than two lines when its mechanism, scope or measured result needs the words: one specific accomplishment beats two vague ones. Never pad, split one achievement into two bullets, or drop a technical mechanism or measured outcome to meet these numbers. Put strong accomplishments that do not fit into \"reserves\" (with their sources) instead of leaving them out.";
 
 export function freshGeneratePrompt(input: {
   evidenceText: string;

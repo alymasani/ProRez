@@ -122,12 +122,15 @@ describe("composition v2: structural profiles from coverage", () => {
     const score = (x: ResumeContent) => 40 + (x.entries.some((e) => e.section === "projects") ? 30 : 0);
     expect(chooseProfile(d(), score).id).toBe("project-focused");
   });
-  it("specialist when one experience carries most coverage: its fifth strong bullet may stay", async () => {
+  it("specialist when two experiences carry the experience coverage and projects add little; 2–4 stays a hard bound", async () => {
     const score = (x: ResumeContent) => 10 + (x.entries.some((e) => e.experienceId === "e1") ? 50 : 0) + (x.entries.some((e) => e.section === "projects") ? 2 : 0);
     const p = chooseProfile(d(), score);
     expect(p).toMatchObject({ id: "specialist", flagshipId: "e1" });
     const r = await composeV2(d(), [], pageOf(99), { ...opts, score });
-    expect(r.resume.entries[0].bullets).toHaveLength(5);
+    expect(r.resume.entries[0].bullets).toHaveLength(4);
+    expect(texts(r.resume)).toContain(STRONG);
+    expect(r.report.removed).toHaveLength(1);
+    expect(r.report.preferred.experience).toEqual([4, 4]);
   });
   it("balanced without a scorer, and records the template capability used", async () => {
     const r = await composeV2(d(), [], pageOf(99), opts);
@@ -135,6 +138,56 @@ describe("composition v2: structural profiles from coverage", () => {
     expect(r.report.template).toEqual({ id: "jakes", version: "jakes-1" });
     expect(r.resume.entries[0].bullets).toHaveLength(4);
     expect(texts(r.resume)).toContain(STRONG);
+  });
+});
+
+describe("composition v2.1: profile allocations are preferences by coverage rank", () => {
+  const three = () => doc([
+    entry("e1", "experience", [strong("a"), strong("b")]),
+    entry("e2", "experience", [strong("c"), strong("d")]),
+    entry("e3", "experience", [strong("e"), strong("f")]),
+    entry("p1", "projects", [strong("p"), strong("q")]),
+  ]);
+  // e2 carries the most coverage, then e1; projects add a little.
+  const score = (x: ResumeContent) => 20 + (x.entries.some((e) => e.experienceId === "e2") ? 12 : 0) + (x.entries.some((e) => e.experienceId === "e1") ? 6 : 0) + (x.entries.some((e) => e.experienceId === "e3") ? 6 : 0) + (x.entries.some((e) => e.section === "projects") ? 8 : 0);
+  it("the four built-in profiles carry the owner's illustrative allocations", async () => {
+    const { profileDefinition } = await import("./composition-v2");
+    expect(profileDefinition("balanced")).toMatchObject({ experience: [3, 3, 3], projects: [2, 2] });
+    expect(profileDefinition("experience-focused")).toMatchObject({ experience: [4, 3, 3, 2], projects: [2] });
+    expect(profileDefinition("project-focused")).toMatchObject({ experience: [3, 2], projects: [3, 3, 3] });
+    expect(profileDefinition("specialist")).toMatchObject({ experience: [4, 4, 3], projects: "optional" });
+  });
+  it("free space goes first to the entry with the most coverage, up to its preference", async () => {
+    const cands: StructureCandidate[] = [
+      { entryId: "e3", text: "Profiled a PostgreSQL query plan with EXPLAIN, cutting a TypeScript report from 9 s to 700 ms.", sources: ["acc:x1"], priority: 1, origin: "ai" },
+      { entryId: "e2", text: "Batched 40,000 PostgreSQL writes per minute through a TypeScript queue worker using COPY.", sources: ["acc:x2"], priority: 1, origin: "ai" },
+    ];
+    const r = await composeV2(three(), cands, pageOf(9), { ...opts, score, minFill: 0.99, maxFill: 1 });
+    expect(r.report.profile.id).toBe("balanced");
+    expect(r.report.profile.ranks).toMatchObject({ e2: 0 });
+    expect(r.resume.entries.find((e) => e.experienceId === "e2")!.bullets).toHaveLength(3);
+    expect(r.resume.entries.find((e) => e.experienceId === "e3")!.bullets).toHaveLength(2);
+  });
+  it("display order never changes, whatever the ranks", async () => {
+    const r = await composeV2(three(), [], pageOf(99), { ...opts, score });
+    expect(r.resume.entries.map((e) => e.experienceId)).toEqual(["e1", "e2", "e3", "p1"]);
+  });
+  it("a long, information-dense bullet survives an overflow that two weak short ones can pay for", async () => {
+    const lines = (d: ResumeContent) => d.entries.reduce((s, e) => s + e.bullets.reduce((t, x) => t + Math.ceil(x.text.length / 90), 0), 0);
+    const measure = (d: ResumeContent) => ({ pages: lines(d) > 7 ? 2 : 1, fill: Math.min(1, lines(d) / 7) });
+    const d = doc([entry("e1", "experience", [b(STRONG), filler("ops"), filler("support"), strong("a")]), entry("e2", "experience", [strong("b"), strong("c"), filler("qa")])]);
+    const r = await composeV2(d, [], measure, opts);
+    expect(r.measurement.pages).toBe(1);
+    expect(texts(r.resume)).toContain(STRONG);
+    expect(r.report.removed.every((x) => x.text.startsWith("Supported the"))).toBe(true);
+  });
+  it("new profiles can be registered with their own rule, without touching the writer", async () => {
+    const { registerProfile, unregisterProfile, profileRules } = await import("./composition-v2");
+    registerProfile({ id: "test-research", label: "Research", experience: [3, 3], projects: [3, 3], projectMode: "prefer-detailed" }, { describe: "test only", matches: (s) => (s.projectCount >= 1 && s.projectShare >= 0.15 && s.projectShare < 0.2 ? "test rule" : null) }, { before: "project-focused" });
+    expect(profileRules()[0].id).toBe("test-research");
+    expect(chooseProfile(three(), score).id).toBe("test-research");
+    unregisterProfile("test-research");
+    expect(chooseProfile(three(), score).id).toBe("balanced");
   });
 });
 

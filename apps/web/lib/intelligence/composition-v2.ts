@@ -16,7 +16,7 @@ import type { Bullet, ResumeContent, ResumeEntry } from "../studio/content";
 import type { TemplateCapabilities } from "../studio/format";
 import { Pool, type Measured, type ProjectMode, type StructureCandidate, type StructureReport } from "./bullet-structure";
 
-export const COMPOSITION_V2_VERSION = "composition-v2.0";
+export const COMPOSITION_V2_VERSION = "composition-v2.1";
 
 // ---------------------------------------------------------------------------------------------------------------
 // Information value of a bullet (higher = keep)
@@ -61,48 +61,142 @@ export function redundant(a: Pick<Bullet, "text" | "sourceIds">, b: Pick<Bullet,
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Structural profiles (soft policies)
+// Structural profiles (soft allocations inside hard bounds)
 // ---------------------------------------------------------------------------------------------------------------
 
-export type ProfileId = "balanced" | "experience-focused" | "project-focused" | "specialist";
-export interface StructurePolicy {
-  experience: { min: number; preferred: number; max: number };
-  /** Max bullets for the single entry that carries the most job coverage (experience-led profiles only). */
-  flagshipMax: number;
-  detailedProject: { min: number; max: number };
+/** Hard bounds (owner rule, 2026-12-12): 2–4 bullets per experience entry; detailed projects 2–4; inline projects 1. */
+export const ENTRY_BOUNDS = { experience: { min: 2, max: 4 }, detailedProject: { min: 2, max: 4 } } as const;
+
+/**
+ * A profile is a PREFERRED allocation by rank, not a quota. Rank 0 is the entry that carries the most job coverage
+ * (ties keep document order); entries past the list prefer the bound minimum. Display order never changes.
+ * Preferences only steer which bullets are cut first on overflow and which reserves are added first to free space;
+ * a strong bullet above its preference stays when the page has room, and nothing is padded to reach one.
+ */
+export interface ProfileDefinition {
+  id: string;
+  label: string;
+  /** Preferred bullets per experience entry, by coverage rank. */
+  experience: readonly number[];
+  /** Preferred bullets per detailed project, by coverage rank; "optional": projects are kept only when they add value. */
+  projects: readonly number[] | "optional";
   projectMode: "auto" | "prefer-inline" | "prefer-detailed";
 }
-export const PROFILES: Record<ProfileId, StructurePolicy> = {
-  balanced: { experience: { min: 2, preferred: 3, max: 4 }, flagshipMax: 4, detailedProject: { min: 2, max: 4 }, projectMode: "auto" },
-  "experience-focused": { experience: { min: 2, preferred: 3, max: 4 }, flagshipMax: 5, detailedProject: { min: 2, max: 3 }, projectMode: "prefer-inline" },
-  "project-focused": { experience: { min: 2, preferred: 3, max: 4 }, flagshipMax: 4, detailedProject: { min: 2, max: 4 }, projectMode: "prefer-detailed" },
-  specialist: { experience: { min: 2, preferred: 2, max: 4 }, flagshipMax: 5, detailedProject: { min: 2, max: 3 }, projectMode: "prefer-inline" },
+
+/** Signals a profile rule reads. Shares are marginal: coverage lost when the part is removed, over the full score. */
+export interface ProfileSignals {
+  projectShare: number;
+  experienceShares: { id: string; share: number }[];
+  projectShares: { id: string; share: number }[];
+  /** Top two experience shares over all experience shares (1 when one or two entries carry everything). */
+  topTwoConcentration: number;
+  experienceCount: number;
+  projectCount: number;
+}
+export interface ProfileRule { id: string; describe: string; matches: (s: ProfileSignals) => string | null }
+
+/**
+ * Selection thresholds, calibrated 2026-12-13 on the nine frozen benchmark résumés (backend, ML/data, embedded × 3 writers);
+ * see apps/web/docs/benchmarks/composition-v2.1-2026-12-13.md. Nine examples over three jobs: still [H], revisit with more jobs.
+ */
+export const PROFILE_THRESHOLDS = { projectFocused: 0.3, specialistMaxProjectShare: 0.25, specialistConcentration: 0.75, experienceFocused: 0.1 } as const;
+
+const pct = (n: number) => `${Math.round(n * 100)}%`;
+const T = PROFILE_THRESHOLDS;
+
+const registry = new Map<string, ProfileDefinition>();
+const rules: ProfileRule[] = [];
+
+/** Register a profile (and optionally its selection rule, checked before the built-in fallback). The writer is untouched. */
+export function registerProfile(def: ProfileDefinition, rule?: Omit<ProfileRule, "id">, opts: { before?: string } = {}): void {
+  registry.set(def.id, def);
+  if (!rule) return;
+  const r = { id: def.id, ...rule };
+  const i = opts.before ? rules.findIndex((x) => x.id === opts.before) : -1;
+  if (i >= 0) rules.splice(i, 0, r); else rules.push(r);
+}
+/** Remove a registered profile and its rule (built-ins included: callers own the consequences). */
+export function unregisterProfile(id: string): void {
+  registry.delete(id);
+  for (let i = rules.length - 1; i >= 0; i--) if (rules[i].id === id) rules.splice(i, 1);
+}
+export const profileDefinition = (id: string): ProfileDefinition => registry.get(id) ?? registry.get("balanced")!;
+export const registeredProfiles = (): ProfileDefinition[] => [...registry.values()];
+export const profileRules = (): readonly ProfileRule[] => rules;
+
+registerProfile({ id: "balanced", label: "Balanced", experience: [3, 3, 3], projects: [2, 2], projectMode: "auto" });
+registerProfile(
+  { id: "project-focused", label: "Project-focused", experience: [3, 2], projects: [3, 3, 3], projectMode: "prefer-detailed" },
+  { describe: `projects carry at least ${pct(T.projectFocused)} of the job coverage`, matches: (s) => (s.projectCount && s.projectShare >= T.projectFocused ? `projects carry ${pct(s.projectShare)} of the job coverage` : null) },
+);
+registerProfile(
+  { id: "specialist", label: "Specialist experience-focused", experience: [4, 4, 3], projects: "optional", projectMode: "prefer-inline" },
+  {
+    describe: `projects add under ${pct(T.specialistMaxProjectShare)} and the top two experiences carry at least ${pct(T.specialistConcentration)} of the experience coverage`,
+    matches: (s) => (s.experienceCount >= 2 && s.projectShare < T.specialistMaxProjectShare && s.topTwoConcentration >= T.specialistConcentration
+      ? `two experiences carry ${pct(s.topTwoConcentration)} of the experience coverage; projects add ${pct(s.projectShare)}` : null),
+  },
+);
+registerProfile(
+  { id: "experience-focused", label: "Experience-focused", experience: [4, 3, 3, 2], projects: [2], projectMode: "auto" },
+  { describe: `projects add at most ${pct(T.experienceFocused)} of the job coverage`, matches: (s) => (s.projectShare <= T.experienceFocused ? `projects add ${pct(s.projectShare)} of the job coverage` : null) },
+);
+
+export type ProfileId = string;
+export interface ProfileChoice {
+  id: ProfileId;
+  flagshipId: string | null;
+  projectShare: number | null;
+  flagshipShare: number | null;
+  topTwoConcentration?: number | null;
+  /** Entry id → coverage rank (0 = most coverage) per section. */
+  ranks?: Record<string, number>;
+  reason: string;
+}
+
+export function profileSignals(doc: ResumeContent, score: (d: ResumeContent) => number): ProfileSignals | null {
+  const full = score(doc);
+  if (full <= 0) return null;
+  const without = (pred: (e: ResumeEntry) => boolean): ResumeContent => ({ ...doc, entries: doc.entries.filter((e) => !pred(e)) });
+  const share = (pred: (e: ResumeEntry) => boolean) => Math.max(0, (full - score(without(pred))) / full);
+  const exp = doc.entries.filter((e) => e.section === "experience");
+  const projs = doc.entries.filter((e) => e.section === "projects");
+  const r2 = (n: number) => Math.round(n * 100) / 100;
+  const experienceShares = exp.map((e) => ({ id: e.experienceId, share: r2(share((x) => x.experienceId === e.experienceId)) }));
+  const projectShares = projs.map((e) => ({ id: e.experienceId, share: r2(share((x) => x.experienceId === e.experienceId)) }));
+  const sorted = [...experienceShares].map((x) => x.share).sort((a, b) => b - a);
+  const total = sorted.reduce((a, b) => a + b, 0);
+  return {
+    projectShare: projs.length ? r2(share((e) => e.section === "projects")) : 0,
+    experienceShares, projectShares,
+    topTwoConcentration: total > 0 ? r2((sorted[0] + (sorted[1] ?? 0)) / total) : exp.length <= 2 ? 1 : 0,
+    experienceCount: exp.length, projectCount: projs.length,
+  };
+}
+
+const rankOf = (xs: { id: string; share: number }[]) => {
+  const out: Record<string, number> = {};
+  xs.map((x, i) => ({ ...x, i })).sort((a, b) => b.share - a.share || a.i - b.i).forEach((x, r) => { out[x.id] = r; });
+  return out;
 };
 
-/** Profile thresholds are hypotheses [H] (2026-12-12): shares of the qualification score each part carries. */
-export const PROFILE_THRESHOLDS = { projectFocused: 0.3, specialist: 0.5, experienceFocused: 0.1 } as const;
-
-export interface ProfileChoice { id: ProfileId; flagshipId: string | null; projectShare: number | null; flagshipShare: number | null; reason: string }
-
 export function chooseProfile(doc: ResumeContent, score?: (d: ResumeContent) => number): ProfileChoice {
-  const exp = doc.entries.filter((e) => e.section === "experience");
-  const hasProjects = doc.entries.some((e) => e.section === "projects");
-  if (!score) return { id: "balanced", flagshipId: null, projectShare: null, flagshipShare: null, reason: "no coverage scorer: balanced" };
-  const full = score(doc);
-  if (full <= 0) return { id: "balanced", flagshipId: null, projectShare: null, flagshipShare: null, reason: "no measurable coverage: balanced" };
-  const without = (pred: (e: ResumeEntry) => boolean): ResumeContent => ({ ...doc, entries: doc.entries.filter((e) => !pred(e)) });
-  const projectShare = hasProjects ? Math.max(0, (full - score(without((e) => e.section === "projects"))) / full) : 0;
-  let flagshipId: string | null = null, flagshipShare = 0;
-  for (const e of exp) {
-    const share = Math.max(0, (full - score(without((x) => x.experienceId === e.experienceId))) / full);
-    if (share > flagshipShare) { flagshipShare = share; flagshipId = e.experienceId; }
+  const docOrder = () => {
+    const out: Record<string, number> = {};
+    for (const sec of ["experience", "projects"] as const) doc.entries.filter((e) => e.section === sec).forEach((e, i) => { out[e.experienceId] = i; });
+    return out;
+  };
+  if (!score) return { id: "balanced", flagshipId: null, projectShare: null, flagshipShare: null, ranks: docOrder(), reason: "no coverage scorer: balanced" };
+  const s = profileSignals(doc, score);
+  if (!s) return { id: "balanced", flagshipId: null, projectShare: null, flagshipShare: null, ranks: docOrder(), reason: "no measurable coverage: balanced" };
+  const ranks = { ...rankOf(s.experienceShares), ...rankOf(s.projectShares) };
+  const top = [...s.experienceShares].sort((a, b) => b.share - a.share)[0];
+  const base = { flagshipId: top && top.share > 0 ? top.id : null, projectShare: s.projectShare, flagshipShare: top?.share ?? 0, topTwoConcentration: s.topTwoConcentration, ranks };
+  for (const r of rules) {
+    const why = r.matches(s);
+    if (why && registry.has(r.id)) return { id: r.id, ...base, reason: why };
   }
-  const r2 = (n: number) => Math.round(n * 100) / 100;
-  const T = PROFILE_THRESHOLDS;
-  if (projectShare >= T.projectFocused) return { id: "project-focused", flagshipId: null, projectShare: r2(projectShare), flagshipShare: r2(flagshipShare), reason: `projects carry ${Math.round(projectShare * 100)}% of the job coverage` };
-  if (flagshipId && flagshipShare >= T.specialist) return { id: "specialist", flagshipId, projectShare: r2(projectShare), flagshipShare: r2(flagshipShare), reason: `one experience carries ${Math.round(flagshipShare * 100)}% of the job coverage` };
-  if (projectShare <= T.experienceFocused) return { id: "experience-focused", flagshipId, projectShare: r2(projectShare), flagshipShare: r2(flagshipShare), reason: `projects add ${Math.round(projectShare * 100)}% coverage` };
-  return { id: "balanced", flagshipId, projectShare: r2(projectShare), flagshipShare: r2(flagshipShare), reason: "coverage spread across experience and projects" };
+  return { id: "balanced", ...base, reason: `coverage spread across experience and projects (projects ${pct(s.projectShare)}, top two experiences ${pct(s.topTwoConcentration)})` };
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -113,6 +207,8 @@ export interface CompositionV2Report extends StructureReport {
   version: string;
   template: { id: string; version: string };
   profile: ProfileChoice;
+  /** The profile's preferred allocation for the final entries (display order), for comparison with what was shown. */
+  preferred: { experience: number[]; projects: number[] };
   /** Soft preferences that yielded (kept rather than padded or cut), e.g. an entry with one verified accomplishment. */
   soft: string[];
   /** Total information value shown, and the removed bullets kept as reserves for later use (never lost). */
@@ -143,7 +239,9 @@ export async function composeV2(
 ): Promise<{ resume: ResumeContent; measurement: Measured; report: CompositionV2Report; changed: boolean }> {
   const v = (b: Pick<Bullet, "text">) => bulletValue(b.text, opts.value).value;
   const profile = chooseProfile(input, opts.score);
-  const P = PROFILES[profile.id];
+  const P = profileDefinition(profile.id);
+  const ranks = profile.ranks ?? {};
+  const clamp = (n: number, b: { min: number; max: number }) => Math.max(b.min, Math.min(b.max, n));
   const actions: string[] = [`profile: ${profile.id} (${profile.reason})`];
   const soft: string[] = [];
   const removed: CompositionV2Report["removed"] = [];
@@ -151,8 +249,16 @@ export async function composeV2(
   const pool = new Pool([...candidates], cur);
   const reserves: StructureCandidate[] = [];
 
-  const maxFor = (e: ResumeEntry) => e.section === "experience" ? (e.experienceId === profile.flagshipId ? P.flagshipMax : P.experience.max) : e.section === "projects" ? (mode === "inline" ? 1 : P.detailedProject.max) : 12;
-  const minFor = (e: ResumeEntry) => e.section === "experience" ? P.experience.min : e.section === "projects" ? (mode === "inline" ? 1 : P.detailedProject.min) : 0;
+  const B = ENTRY_BOUNDS;
+  const maxFor = (e: ResumeEntry) => e.section === "experience" ? B.experience.max : e.section === "projects" ? (mode === "inline" ? 1 : B.detailedProject.max) : 12;
+  const minFor = (e: ResumeEntry) => e.section === "experience" ? B.experience.min : e.section === "projects" ? (mode === "inline" ? 1 : B.detailedProject.min) : 0;
+  /** The profile's preferred count for this entry (by coverage rank), inside the hard bounds. */
+  const preferredFor = (e: ResumeEntry) => {
+    const r = ranks[e.experienceId] ?? 99;
+    if (e.section === "experience") return clamp(P.experience[r] ?? B.experience.min, B.experience);
+    if (e.section === "projects") return mode === "inline" ? 1 : clamp(P.projects === "optional" ? B.detailedProject.min : (P.projects[r] ?? B.detailedProject.min), B.detailedProject);
+    return 12;
+  };
   /** Index of the lowest-value unlocked bullet (ties: the later one). */
   const weakest = (e: ResumeEntry) => {
     let idx = -1, best = Infinity;
@@ -178,7 +284,7 @@ export async function composeV2(
     if (multis.some((p) => p.locked)) mode = "detailed";
     else if (singles.some((p) => p.locked)) mode = "inline";
     else if (!singles.length) mode = "detailed"; // already consistent: overflow fitting may still switch to inline
-    else if (!multis.length) mode = "inline";
+    else if (!multis.length) mode = P.projectMode === "prefer-detailed" && raisable ? "detailed" : "inline";
     else mode = P.projectMode === "prefer-inline" ? "inline" : raisable ? "detailed" : "inline";
     if (mode === "inline") for (const p of projects) {
       if (p.locked) continue;
@@ -238,8 +344,8 @@ export async function composeV2(
     const projs = cur.entries.filter((e) => e.section === "projects" && unlocked(e));
     const exps = cur.entries.filter((e) => e.section === "experience" && unlocked(e));
     // Tier 1: low-value content above the soft preferences.
-    for (const e of projs) if (e.bullets.length > minFor(e)) cut(e, 1, "fit: removed the weakest bullet from project");
-    for (const e of exps) if (e.bullets.length > P.experience.preferred) cut(e, 1, "fit: removed the weakest bullet from");
+    for (const e of projs) if (e.bullets.length > preferredFor(e)) cut(e, 1, "fit: removed the weakest bullet from project");
+    for (const e of exps) if (e.bullets.length > preferredFor(e)) cut(e, 1, "fit: removed the weakest bullet from");
     // Tier 2: reallocate (detailed → inline keeps each project's strongest bullet), remove a whole project.
     if (mode === "detailed" && projs.length && projs.length === cur.entries.filter((e) => e.section === "projects").length) {
       const doc = structuredClone(cur);
@@ -258,7 +364,8 @@ export async function composeV2(
       options.push({ label: `fit: removed project ${e.title}`, doc, mode, gone: e.bullets.map((b) => ({ b, entryId: e.experienceId })), tier: 2 });
     }
     // Tier 3: experience below the preference, down to the minimum (soft floor).
-    for (const e of exps) if (e.bullets.length > P.experience.min && e.bullets.length <= P.experience.preferred) cut(e, 3, "fit: removed the weakest bullet from");
+    for (const e of projs) if (e.bullets.length > minFor(e) && e.bullets.length <= preferredFor(e)) cut(e, 3, "fit: removed the weakest bullet from project");
+    for (const e of exps) if (e.bullets.length > minFor(e) && e.bullets.length <= preferredFor(e)) cut(e, 3, "fit: removed the weakest bullet from");
     if (!options.length) break;
     // Coverage first, then information value kept, then the gentlest tier.
     let pick = options[0], best = [-Infinity, -Infinity, -Infinity];
@@ -281,14 +388,16 @@ export async function composeV2(
     const fillPool = new Pool([...candidates, ...reserves], cur);
     const shown = () => cur.entries.flatMap((e) => e.bullets);
     const order = cur.entries.filter((e) => !e.locked && (e.section === "experience" || (e.section === "projects" && mode === "detailed")))
-      .sort((a, b) => (a.section === b.section ? 0 : a.section === "experience" ? -1 : 1));
+      .sort((a, b) => (a.section === b.section ? (ranks[a.experienceId] ?? 99) - (ranks[b.experienceId] ?? 99) : a.section === "experience" ? -1 : 1));
+    // Pass 1 brings entries up to the profile's preference (highest coverage first); pass 2 may go to the hard maximum.
+    for (const cap of [preferredFor, maxFor]) {
     let added = true;
     while (added && m.fill < opts.minFill && steps < maxSteps) {
       added = false;
       for (const e of order) {
         if (m.fill >= opts.minFill || steps >= maxSteps) break;
         const live = cur.entries.find((x) => x.experienceId === e.experienceId)!;
-        if (live.bullets.length >= maxFor(live)) continue;
+        if (live.bullets.length >= cap(live)) continue;
         const skip = new Set<StructureCandidate>();
         for (let c = fillPool.peek(e.experienceId, skip); c; c = fillPool.peek(e.experienceId, skip)) {
           skip.add(c);
@@ -313,6 +422,7 @@ export async function composeV2(
         }
       }
     }
+    }
   }
 
   const exp = cur.entries.filter((e) => e.section === "experience").map((e) => e.bullets.length);
@@ -322,6 +432,13 @@ export async function composeV2(
   if (proj.length && !(proj.every((n) => n === 1) || proj.every((n) => n >= 2))) violations.push(`projects mix formats (${proj.join(", ")} bullets)`);
   for (const e of cur.entries.filter((x) => x.locked && x.section !== "education")) {
     if (e.bullets.length > maxFor(e) || e.bullets.length < minFor(e)) soft.push(`${e.title}: ${e.bullets.length} bullet(s), locked by you`);
+  }
+  const preferred = { experience: cur.entries.filter((e) => e.section === "experience").map(preferredFor), projects: cur.entries.filter((e) => e.section === "projects").map(preferredFor) };
+  for (const e of cur.entries) {
+    if (e.section === "education" || e.locked) continue;
+    const want = preferredFor(e), n = e.bullets.length;
+    if (n > want) soft.push(`${e.title}: ${n} bullets kept (preference ${want}); each adds distinct value and the page has room`);
+    else if (n < want && n >= minFor(e)) soft.push(`${e.title}: ${n} bullet(s) (preference ${want}); no distinct, valuable verified material fitted`);
   }
   const allBullets = cur.entries.flatMap((e) => e.bullets);
   let redundantPairs = 0;
@@ -337,6 +454,7 @@ export async function composeV2(
     version: COMPOSITION_V2_VERSION,
     template: { id: opts.template.id, version: opts.template.version },
     profile,
+    preferred,
     soft,
     valueShown: Math.round(totalValue(cur) * 100) / 100,
     removed,

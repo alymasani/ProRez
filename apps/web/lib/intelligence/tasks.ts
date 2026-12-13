@@ -8,7 +8,7 @@
  * Results are cached in document_checks under a key of every material input (cache.ts).
  */
 import { findAtsContext, runAtsContext, saveAtsContext, type AtsContext, type AtsContextVersion } from "./ats-context";
-import { approvedFormat, formatKey, formatSchema, versionFormat, type FormatPreferences, type FormatSettings } from "../studio/format";
+import { approvedFormat, formatKey, formatSchema, templateCacheTag, versionFormat, type FormatPreferences, type FormatSettings } from "../studio/format";
 import { currentBuildId, INTEL_LETTER_CONTRACT, INTEL_REVIEW_CONTRACT, INTEL_REVIEW_CONTRACT_V3, STUDIO_TASK_PROTOCOL } from "../studio/protocol";
 import type { PrismaClient } from "../generated/prisma/client";
 import { contentHash } from "../studio/content";
@@ -317,7 +317,7 @@ export async function runIntelTask(task: string, ctx: IntelTaskContext): Promise
     if (reviewEngineFromEnv() === "v3") return runReviewV3Task(ctx, { resume, fmt, fmtKey, mode, choice, makeProvider, renderer, common });
     const atsx = await ensureAtsContext(ctx, mode, makeProvider);
     if (ctx.signal.aborted) return { ok: false, error: "Cancelled.", cancelled: true };
-    const key = cacheKey({ userId: ctx.userId, kind: "review", documentHash: contentHash(resume.parsed), jobHash: ctx.job.hash, evidenceHash: ctx.evidence.hash, template: fmtKey, pageTarget: resume.parsed.pageLimit, model: choice, atsContextKey: atsx.context?.key ?? null });
+    const key = cacheKey({ userId: ctx.userId, kind: "review", documentHash: contentHash(resume.parsed), jobHash: ctx.job.hash, evidenceHash: ctx.evidence.hash, template: templateCacheTag(fmt), pageTarget: resume.parsed.pageLimit, model: choice, atsContextKey: atsx.context?.key ?? null });
     const where = { artifactId: resume.id, kind: "alignment", provider: providerTag("review", key), jobDescriptionHash: ctx.job.hash, schemaVersion: INTEL_SCHEMA_VERSION };
     const cached = await ctx.db.documentCheck.findFirst({ where: { ...where, userId: ctx.userId }, select: { id: true } });
     if (cached) return { ok: true, summary: "Review unchanged since the last run (cached; no model call).", result: { checkId: cached.id, cached: true, artifactId: resume.id, version: resume.version, formatKey: fmtKey, contract: INTEL_REVIEW_CONTRACT } };
@@ -360,7 +360,7 @@ export async function runIntelTask(task: string, ctx: IntelTaskContext): Promise
     const fmtKey = formatKey(fmt);
     const reviewVersion = letterReviewFromEnv();
     const ls = letterSettings(ctx.evidence, ctx.applicationId, ctx.job);
-    const key = cacheKey({ userId: ctx.userId, kind: "letter-review", documentHash: contentHash(letter.parsed), jobHash: ctx.job.hash, evidenceHash: ctx.evidence.hash, template: fmtKey, pageTarget: 1, model: choice, relatedHash: resume ? contentHash(resume.parsed) : null, letterReview: reviewVersion, profileHash: ls.profileHash });
+    const key = cacheKey({ userId: ctx.userId, kind: "letter-review", documentHash: contentHash(letter.parsed), jobHash: ctx.job.hash, evidenceHash: ctx.evidence.hash, template: templateCacheTag(fmt), pageTarget: 1, model: choice, relatedHash: resume ? contentHash(resume.parsed) : null, letterReview: reviewVersion, profileHash: ls.profileHash });
     const where = { artifactId: letter.id, kind: "alignment", provider: providerTag("letter-review", key), jobDescriptionHash: ctx.job.hash, schemaVersion: INTEL_SCHEMA_VERSION };
     const cached = await ctx.db.documentCheck.findFirst({ where: { ...where, userId: ctx.userId }, select: { id: true } });
     if (cached) return { ok: true, summary: "Letter review unchanged since the last run (cached; no model call).", result: { checkId: cached.id, cached: true, artifactId: letter.id, version: letter.version, formatKey: fmtKey, contract: INTEL_LETTER_CONTRACT } };
@@ -420,7 +420,7 @@ async function runReviewV3Task(ctx: IntelTaskContext, o: {
   const atsx = await ensureAtsContext(ctx, mode, wrap("ats-context-raw", "ats-context"), { ats: "v2", cachedOnly: critique === "combined" });
   if (ctx.signal.aborted) return { ok: false, error: "Cancelled.", cancelled: true };
   const documentHash = contentHash(resume.parsed);
-  const keyFor = (atsContextKey: string | null) => cacheKey({ userId: ctx.userId, kind: "review", documentHash, jobHash: ctx.job.hash, evidenceHash: ctx.evidence.hash, template: o.fmtKey, pageTarget: resume.parsed.pageLimit, model: choice, atsContextKey, engine: "v3", critique });
+  const keyFor = (atsContextKey: string | null) => cacheKey({ userId: ctx.userId, kind: "review", documentHash, jobHash: ctx.job.hash, evidenceHash: ctx.evidence.hash, template: templateCacheTag(o.fmt), pageTarget: resume.parsed.pageLimit, model: choice, atsContextKey, engine: "v3", critique });
   const preKey = keyFor(atsx.context?.key ?? null);
   const whereFor = (key: string) => ({ artifactId: resume.id, kind: "alignment", provider: providerTag("review", key), jobDescriptionHash: ctx.job.hash, schemaVersion: INTEL_SCHEMA_VERSION });
   const cached = await ctx.db.documentCheck.findFirst({ where: { ...whereFor(preKey), userId: ctx.userId }, select: { id: true } });

@@ -68,11 +68,13 @@ export interface TemplateCapabilities {
   overflow: "content-selection";
   /** Single text column, real text (no images or tables for content), standard section headings. */
   atsReadable: true;
+  /** Composition profiles this template can present ("any": profiles only allocate bullets, which every template renders). */
+  structureProfiles: "any" | readonly string[];
 }
 const BASE_CAPS = {
   sections: ["summary", "experience", "projects", "education", "skills", "awards"], page: { size: "letter", targets: [1, 2] }, columns: 1,
   sectionOrder: true, measurement: "chromium", adjustments: ["density", "fontScale", "lineSpacing", "sectionSpacing", "bulletSpacing", "marginScale"],
-  overflow: "content-selection", atsReadable: true,
+  overflow: "content-selection", atsReadable: true, structureProfiles: "any",
 } as const;
 export const TEMPLATE_CAPABILITIES: Record<TemplateId, TemplateCapabilities> = {
   jakes: { ...BASE_CAPS, id: "jakes", version: "jakes-1", status: "supported", inlineProjects: true },
@@ -81,6 +83,16 @@ export const TEMPLATE_CAPABILITIES: Record<TemplateId, TemplateCapabilities> = {
   minimal: { ...BASE_CAPS, id: "minimal", version: "minimal-1", status: "legacy", inlineProjects: true },
   compact: { ...BASE_CAPS, id: "compact", version: "compact-1", status: "legacy", inlineProjects: true },
 };
+
+/**
+ * Template part of review and critique cache keys. Bump a template's capability version whenever its rendered output
+ * changes, so cached reviews of the old rendering go stale. A template's first version ("<id>-1") adds nothing, which keeps
+ * every key written before 2026-12-13 byte-identical (no review is re-run because this tag was introduced).
+ */
+export function templateCacheTag(f: FormatSettings): string {
+  const v = TEMPLATE_CAPABILITIES[f.template].version;
+  return v === `${f.template}-1` ? formatKey(f) : `${formatKey(f)}@${v}`;
+}
 
 /** CSS margin shorthand from a spec (top right bottom left), in inches. */
 export const marginCss = (mm: Margins, scale = 1) => [mm.top, mm.right, mm.bottom, mm.left].map((v) => `${+(v * scale).toFixed(3)}in`).join(" ");

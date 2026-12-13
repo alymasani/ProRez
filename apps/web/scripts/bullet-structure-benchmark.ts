@@ -15,7 +15,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import path from "node:path";
 import { atsReportV3, type AtsContext } from "../lib/intelligence/ats-context";
 import { fitStructure, masterCandidates, structureViolations } from "../lib/intelligence/bullet-structure";
-import { bulletValue, composeV2, redundant, valueContext } from "../lib/intelligence/composition-v2";
+import { bulletValue, COMPOSITION_V2_VERSION, composeV2, redundant, valueContext } from "../lib/intelligence/composition-v2";
 import { interpretJob } from "../lib/intelligence/job";
 import { measurePages } from "../lib/intelligence/pipeline";
 import { layoutMetrics } from "../lib/intelligence/review";
@@ -103,7 +103,7 @@ async function main() {
             doc = r.resume; extra = { actions: r.report.actions, remaining: r.report.violations };
           } else if (arm === "structure-v2") {
             const r = await composeV2(base, masterCandidates(base, evidence), measure, { targetPages: 1, minFill: fill.min, maxFill: fill.max, score, value: vctx, template: TEMPLATE_CAPABILITIES[snapshot.format.template] });
-            doc = r.resume; extra = { profile: r.report.profile, actions: r.report.actions, soft: r.report.soft, removed: r.report.removed.length };
+            doc = r.resume; extra = { profile: r.report.profile, preferred: r.report.preferred, actions: r.report.actions, soft: r.report.soft, removed: r.report.removed.length };
           }
           const ms = Math.round(performance.now() - t0);
           row[arm] = { ...(await assess(doc, base)), measures, ms, ...extra };
@@ -117,7 +117,7 @@ async function main() {
   } finally {
     await chromium.close();
   }
-  writeFileSync(path.join(out, "summary-v2.json"), JSON.stringify(rows, null, 2));
+  writeFileSync(path.join(out, `summary-${COMPOSITION_V2_VERSION.replace("composition-", "")}.json`), JSON.stringify(rows, null, 2));
   const agg = (arm: Arm, k: string) => rows.map((r) => (r[arm] as Record<string, number>)[k]);
   const mean = (xs: number[]) => Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 1000) / 1000;
   for (const arm of ARMS) {

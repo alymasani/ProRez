@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { buildDocx } from "./docx";
 import { estimateHeight, estimatePages, pageBudget } from "./fit";
 import {
-  applicationFormat, approvedFormat, defaultFormat, formatKey, parseFormat, resolveFormat, TEMPLATE_SPECS, versionFormat, type FormatSettings,
+  applicationFormat, approvedFormat, defaultFormat, formatKey, parseFormat, resolveFormat, TEMPLATE_CAPABILITIES, TEMPLATE_SPECS, templateCacheTag, versionFormat, type FormatSettings,
 } from "./format";
 import { baseResume } from "./master";
 import { blocksToHtml, hiddenTechnologies, resumeBlocks, TEMPLATE_IDS, TEMPLATES, type TemplateId } from "./render";
@@ -42,6 +42,11 @@ describe("M13D shared template specification", () => {
 describe("M13D format settings", () => {
   it("formatKey is the template id for standard settings and names every deviation", () => {
     expect(formatKey(defaultFormat("jakes"))).toBe("jakes");
+    // Review cache keys: a template's first capability version adds nothing (existing keys unchanged); a bump does.
+    expect(templateCacheTag(defaultFormat("jakes"))).toBe("jakes");
+    const caps = TEMPLATE_CAPABILITIES.jakes;
+    (TEMPLATE_CAPABILITIES as Record<string, typeof caps>).jakes = { ...caps, version: "jakes-2" };
+    try { expect(templateCacheTag(defaultFormat("jakes"))).toBe("jakes@jakes-2"); } finally { (TEMPLATE_CAPABILITIES as Record<string, typeof caps>).jakes = caps; }
     expect(formatKey({ ...defaultFormat("modern"), density: "compact" })).toBe("modern|dense");
     expect(formatKey({ ...defaultFormat("jakes"), technologies: "fit", marginScale: 0.9 })).toBe("jakes|marginScale=0.9|tech=fit");
   });

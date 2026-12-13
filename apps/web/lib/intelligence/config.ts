@@ -719,7 +719,7 @@ export function compositionFromEnv(env: Readonly<Record<string, string | undefin
   return env.PROREZ_INTEL_COMPOSITION === "structure-v2" ? "structure-v2" : "structure-v1";
 }
 /** Writer structure preferences (prompt change, versioned separately from composition; off until live-validated). */
-export const STRUCTURE_PROMPT_VERSION = "structure-pref-v1";
+export const STRUCTURE_PROMPT_VERSION = "structure-pref-v2";
 export function structurePromptFromEnv(env: Readonly<Record<string, string | undefined>> = typeof process === "undefined" ? {} : process.env): boolean {
   return env.PROREZ_INTEL_STRUCTURE_PROMPT === STRUCTURE_PROMPT_VERSION;
 }
