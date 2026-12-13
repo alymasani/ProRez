@@ -16,6 +16,7 @@
  */
 import type { Bullet, ResumeContent, ResumeEntry } from "../studio/content";
 import type { Evidence } from "../studio/master";
+import { blocking, guardResume } from "../studio/facts";
 
 export const BULLET_POLICY = {
   experience: { min: 2, max: 4 },
@@ -74,6 +75,22 @@ export function masterCandidates(content: ResumeContent, evidence: Evidence, ran
     });
   }
   return out;
+}
+
+/**
+ * Keeps only candidates that pass the fact guard where they would be placed (2026-12-13: a verified master
+ * accomplishment whose verb overstates the recorded involvement, e.g. "Analyzed" for "implemented", was added to
+ * reach a minimum and blocked the document). Same per-bullet check the writer's reserves already get. Model-free.
+ */
+export function guardedCandidates(content: ResumeContent, candidates: StructureCandidate[], evidence: Evidence): StructureCandidate[] {
+  const base = new Set(blocking(guardResume(content, evidence)).map((i) => i.id));
+  return candidates.filter((c, n) => {
+    const trial = structuredClone(content);
+    const entry = trial.entries.find((e) => e.experienceId === c.entryId);
+    if (!entry) return false;
+    entry.bullets.push({ id: `cand-check-${n}`, text: c.text, sourceIds: c.sources, origin: c.origin });
+    return !blocking(guardResume(trial, evidence)).some((i) => !base.has(i.id));
+  });
 }
 
 export class Pool {

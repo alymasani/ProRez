@@ -28,7 +28,7 @@ import { loadSkill, withSkill } from "../studio/writing-skills";
 import { atsReportV3, contextualAts, type AtsContext } from "./ats-context";
 import { buildPreGenAtsContract, formatAtsGuidanceBlock } from "./ats-hint";
 import { atsCompatibility } from "./ats-engine";
-import { fitStructure, masterCandidates, type StructureCandidate, type StructureReport } from "./bullet-structure";
+import { fitStructure, guardedCandidates, masterCandidates, type StructureCandidate, type StructureReport } from "./bullet-structure";
 import { COMPOSITION_V2_VERSION, composeV2, valueContext, type CompositionV2Report } from "./composition-v2";
 import type { ReserveBullet } from "./reserve-fit";
 import type { IntelUsage } from "./cache";
@@ -728,7 +728,7 @@ export async function runFreshGeneration(input: {
   const rankOf = new Map([...inventory].sort((a, b) => b.score - a.score).map((it, i) => [it.id, i]));
   const candidatesFor = (doc: ResumeContent): StructureCandidate[] => [
     ...cleanReserves.map((r) => ({ entryId: r.entryId, text: r.text, sources: r.sources, priority: r.priority, origin: "ai" as const, ...(r.compactText ? { compactText: r.compactText } : {}) })),
-    ...masterCandidates(doc, input.evidence, (id) => rankOf.get(id) ?? 999),
+    ...guardedCandidates(doc, masterCandidates(doc, input.evidence, (id) => rankOf.get(id) ?? 999), input.evidence),
   ];
   const measured = async (d: ResumeContent) => { const meas = await measure(d); return { pages: meas.stats.pages, fill: meas.stats.fill }; };
   // Choose cuts by the job coverage they keep (deterministic; same rubric as the ATS report).

@@ -16,7 +16,7 @@ import type { Bullet, ResumeContent, ResumeEntry } from "../studio/content";
 import type { TemplateCapabilities } from "../studio/format";
 import { Pool, type Measured, type ProjectMode, type StructureCandidate, type StructureReport } from "./bullet-structure";
 
-export const COMPOSITION_V2_VERSION = "composition-v2.1";
+export const COMPOSITION_V2_VERSION = "composition-v2.2";
 
 // ---------------------------------------------------------------------------------------------------------------
 // Information value of a bullet (higher = keep)
@@ -84,6 +84,9 @@ export interface ProfileDefinition {
 }
 
 /** Signals a profile rule reads. Shares are marginal: coverage lost when the part is removed, over the full score. */
+/** Distinct job-requirement terms a bullet must name to count as relevant (v2.2). */
+export const RELEVANCE_HITS = 2;
+
 export interface ProfileSignals {
   projectShare: number;
   experienceShares: { id: string; share: number }[];
@@ -151,6 +154,8 @@ export interface ProfileChoice {
   topTwoConcentration?: number | null;
   /** Entry id → coverage rank (0 = most coverage) per section. */
   ranks?: Record<string, number>;
+  /** Entry id → marginal coverage share (only when a trusted coverage scorer chose the profile). */
+  shares?: Record<string, number>;
   reason: string;
 }
 
@@ -190,8 +195,9 @@ export function chooseProfile(doc: ResumeContent, score?: (d: ResumeContent) => 
   const s = profileSignals(doc, score);
   if (!s) return { id: "balanced", flagshipId: null, projectShare: null, flagshipShare: null, ranks: docOrder(), reason: "no measurable coverage: balanced" };
   const ranks = { ...rankOf(s.experienceShares), ...rankOf(s.projectShares) };
+  const shares = Object.fromEntries([...s.experienceShares, ...s.projectShares].map((x) => [x.id, x.share]));
   const top = [...s.experienceShares].sort((a, b) => b.share - a.share)[0];
-  const base = { flagshipId: top && top.share > 0 ? top.id : null, projectShare: s.projectShare, flagshipShare: top?.share ?? 0, topTwoConcentration: s.topTwoConcentration, ranks };
+  const base = { flagshipId: top && top.share > 0 ? top.id : null, projectShare: s.projectShare, flagshipShare: top?.share ?? 0, topTwoConcentration: s.topTwoConcentration, ranks, shares };
   for (const r of rules) {
     const why = r.matches(s);
     if (why && registry.has(r.id)) return { id: r.id, ...base, reason: why };
@@ -246,6 +252,14 @@ export async function composeV2(
   const P = profileDefinition(profile.id);
   const ranks = profile.ranks ?? {};
   const clamp = (n: number, b: { min: number; max: number }) => Math.max(b.min, Math.min(b.max, n));
+  // v2.2 relevance: a bullet is relevant when it names job requirements (lexical hits) or adds measured coverage.
+  // Structural minimums are never met with off-topic material; an entry that adds no job coverage and has nothing
+  // relevant to show is omitted rather than padded (only when a trusted coverage scorer is available).
+  const trusted = !!opts.score && opts.profileFromScore !== false;
+  const shares = profile.shares ?? {};
+  const relevantText = (text: string) => bulletValue(text, opts.value).jobHits >= RELEVANCE_HITS;
+  const irrelevantEntry = (e: ResumeEntry) => trusted && e.section === "experience" && !e.locked && !e.bullets.some((b) => b.locked)
+    && (shares[e.experienceId] ?? 1) === 0 && !e.bullets.some((b) => relevantText(b.text));
   const actions: string[] = [`profile: ${profile.id} (${profile.reason})`];
   const soft: string[] = [];
   const removed: CompositionV2Report["removed"] = [];
@@ -279,6 +293,8 @@ export async function composeV2(
     if (gone.origin !== "master") reserves.push({ entryId, text: gone.text, sources: gone.sourceIds, priority: 50 - v(gone), origin: "ai" });
   };
 
+  const omitted: string[] = [];
+
   // 1. One Projects format (hard), chosen from the profile and the material available.
   const projects = cur.entries.filter((e) => e.section === "projects");
   let mode: ProjectMode = "none";
@@ -308,14 +324,29 @@ export async function composeV2(
       actions.push(`${e.title}: kept the ${max} strongest bullets; "${gone.text.slice(0, 50)}" kept as a reserve`);
     }
     while (e.bullets.length < min) {
-      const c = pool.peek(e.experienceId);
+      // Only distinct, relevant verified material, strongest first (never the next item merely to reach a count).
+      const skip = new Set<StructureCandidate>();
+      const options: StructureCandidate[] = [];
+      for (let c = pool.peek(e.experienceId, skip); c; c = pool.peek(e.experienceId, skip)) { skip.add(c); options.push(c); }
+      const before = opts.score ? opts.score(cur) : 0;
+      const ok = options.filter((c) => !cur.entries.flatMap((x) => x.bullets).some((b) => redundant(b, { text: c.text, sourceIds: c.sources })))
+        .filter((c) => relevantText(c.text) || (!!opts.score && opts.score({ ...cur, entries: cur.entries.map((x) => x === e ? { ...x, bullets: [...x.bullets, bulletOf(c)] } : x) }) > before))
+        .sort((a, b) => bulletValue(b.text, opts.value).value - bulletValue(a.text, opts.value).value);
+      const c = ok[0];
       if (!c) break;
       pool.take(c);
       e.bullets.push(bulletOf(c));
-      actions.push(`${e.title}: added ${c.origin === "ai" ? "reserve" : "verified master"} bullet to reach ${min}`);
+      actions.push(`${e.title}: added a relevant ${c.origin === "ai" ? "reserve" : "verified master"} bullet to reach ${min}`);
     }
-    if (e.bullets.length < min) soft.push(`${e.title}: ${e.bullets.length} bullet(s); no further verified material (kept, not padded)`);
+    if (e.bullets.length < min) {
+      if (irrelevantEntry(e)) {
+        omitted.push(e.experienceId);
+        for (const b of e.bullets) record(b, e.experienceId, "entry omitted: adds no job coverage and has no relevant verified material");
+        actions.push(`${e.title}: omitted (adds no job coverage; not padded to reach ${min})`);
+      } else soft.push(`${e.title}: ${e.bullets.length} bullet(s); no further relevant verified material (kept, not padded)`);
+    }
   }
+  if (omitted.length) cur.entries = cur.entries.filter((x) => !omitted.includes(x.experienceId));
 
   // 3. Overflow: duplicates first, then the cut that keeps the most coverage, then the most information value.
   let m = await measure(cur);
@@ -343,6 +374,12 @@ export async function composeV2(
       const doc = structuredClone(cur);
       const { gone } = drop(doc, lose.e.experienceId, lose.i, "duplicate");
       options.push({ label: `fit: removed a repeated claim from ${lose.e.title}: "${gone.text.slice(0, 50)}"`, doc, mode, gone: [{ b: gone, entryId: lose.e.experienceId }], tier: 0 });
+    }
+    // Tier 0 (v2.2): an experience entry that adds no job coverage and nothing relevant goes before any relevant bullet.
+    for (const e of cur.entries.filter(irrelevantEntry)) {
+      const doc = structuredClone(cur);
+      doc.entries = doc.entries.filter((x) => x.experienceId !== e.experienceId);
+      options.push({ label: `fit: omitted ${e.title} (adds no job coverage)`, doc, mode, gone: e.bullets.map((b) => ({ b, entryId: e.experienceId })), tier: 0 });
     }
     const unlocked = (e: ResumeEntry) => !e.locked && e.bullets.some((b) => !b.locked);
     const projs = cur.entries.filter((e) => e.section === "projects" && unlocked(e));
@@ -403,8 +440,11 @@ export async function composeV2(
         const live = cur.entries.find((x) => x.experienceId === e.experienceId)!;
         if (live.bullets.length >= cap(live)) continue;
         const skip = new Set<StructureCandidate>();
-        for (let c = fillPool.peek(e.experienceId, skip); c; c = fillPool.peek(e.experienceId, skip)) {
-          skip.add(c);
+        const queue: StructureCandidate[] = [];
+        for (let c = fillPool.peek(e.experienceId, skip); c; c = fillPool.peek(e.experienceId, skip)) { skip.add(c); queue.push(c); }
+        // Strongest, most job-relevant first (not the writer's or the master record's order).
+        queue.sort((a, b) => bulletValue(b.text, opts.value).value - bulletValue(a.text, opts.value).value);
+        for (const c of queue) {
           if (!(opts.fillOrigins ?? ["ai"]).includes(c.origin)) continue;
           if (shown().some((b) => redundant(b, { text: c.text, sourceIds: c.sources }))) continue;
           const before = scoreOf(cur);
@@ -413,7 +453,8 @@ export async function composeV2(
           for (const text of [c.text, c.compactText].filter((t): t is string => !!t)) {
             const trial = structuredClone(cur);
             trial.entries.find((x) => x.experienceId === e.experienceId)!.bullets.push(bulletOf(c, text));
-            if (bulletValue(text, opts.value).value < VALUE_FLOOR && scoreOf(trial) <= before) continue;
+            // Space alone never justifies a bullet: it must add coverage, or be both valuable and job-relevant.
+            if (scoreOf(trial) <= before && (bulletValue(text, opts.value).value < VALUE_FLOOR || !relevantText(text))) continue;
             const tm = await measure(trial);
             if (tm.pages <= opts.targetPages && tm.fill <= opts.maxFill) {
               fillPool.take(c, text);

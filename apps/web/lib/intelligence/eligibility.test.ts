@@ -3,6 +3,7 @@ import { blocking, guardResume } from "../studio/facts";
 import { baseResume, TO_CONFIRM, type Evidence, type EvidenceExperience } from "../studio/master";
 import { sampleEvidence } from "../studio/test-fixtures";
 import { applyEligibility, entryConfirmation } from "./eligibility";
+import { guardedCandidates } from "./bullet-structure";
 import { independentEvidencePack } from "./evidence";
 import { interpretJob } from "./job";
 
@@ -86,6 +87,18 @@ describe("evidence eligibility policy (expanded, 2026-12-08)", () => {
     expect(check("Contributing to a FreeRTOS sensor pipeline on an STM32H7", ID(2, "b"))).toHaveLength(0);
     expect(check("Designing embedded sensor fusion using Madgwick attitude estimation and barometric data", ID(2, "b"))).toHaveLength(1);
     expect(check("Co-leading the FreeRTOS sensor pipeline on an STM32H7", ID(2, "b"))).toHaveLength(1);
+  });
+
+  it("structure fitting never adds a verified master bullet the fact guard would block (2026-12-13 benchmark finding)", () => {
+    const { evidence } = applyEligibility(record(), "expanded");
+    const x = evidence.experiences.find((e) => e.title === "Team Capstone")!;
+    const r = baseResume(evidence, []);
+    const base = r.entries.find((e) => e.section === "projects")!;
+    const doc = { ...r, entries: [{ ...base, experienceId: x.id, title: x.title, organization: "", dates: "", bullets: [] }] };
+    const c = (text: string) => ({ entryId: x.id, text, sources: [ID(2, "b")], priority: 100, origin: "master" as const });
+    const kept = guardedCandidates(doc, [c("Designing embedded sensor fusion using Madgwick attitude estimation and barometric data"), c("Contributed to a team's FreeRTOS sensor pipeline on an STM32H7")], evidence);
+    expect(kept.map((k) => k.text)).toEqual(["Contributed to a team's FreeRTOS sensor pipeline on an STM32H7"]);
+    expect(guardedCandidates(doc, [{ ...c("Contributed to a team's FreeRTOS sensor pipeline"), entryId: "missing" }], evidence)).toEqual([]);
   });
 
   it("owner-confirmed ownership of every unit answers 'personal scope to confirm' (ParaGuardian, 2026-12-12); one unconfirmed unit keeps it team work", () => {

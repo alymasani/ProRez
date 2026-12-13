@@ -98,7 +98,7 @@ describe("composition v2: hard and soft constraints", () => {
     const d = doc([entry("e1", "experience", [b(STRONG)]), entry("e2", "experience", [strong("a"), strong("b")])]);
     const r = await composeV2(d, [], pageOf(99), opts);
     expect(r.resume.entries[0].bullets).toHaveLength(1);
-    expect(r.report.soft[0]).toMatch(/no further verified material/);
+    expect(r.report.soft[0]).toMatch(/no further relevant verified material/);
     expect(r.report.violations).toEqual([]);
   });
 
@@ -188,6 +188,59 @@ describe("composition v2.1: profile allocations are preferences by coverage rank
     expect(chooseProfile(three(), score).id).toBe("test-research");
     unregisterProfile("test-research");
     expect(chooseProfile(three(), score).id).toBe("balanced");
+  });
+});
+
+describe("composition v2.2: structural minimums never keep irrelevant experience or add off-topic filler", () => {
+  // Job: backend TypeScript/PostgreSQL. "Applied K-means…" is real but off-topic for this job.
+  const OFF = "Applied K-means clustering in R to segment retail shoppers for a marketing team.";
+  const OFF2 = "Designed Instagram campaign creatives in Canva for a summer promotion.";
+  const ON = "Tuned PostgreSQL indexes behind a TypeScript workflows API, cutting p95 latency from 900 ms to 120 ms.";
+  const docOf = () => doc([
+    entry("e1", "experience", [b(STRONG), strong("a"), strong("b")]),
+    entry("e2", "experience", [b(OFF)]),
+  ]);
+  // Coverage: only e1 carries job requirements.
+  const score = (x: ResumeContent) => 10 + (x.entries.some((e) => e.experienceId === "e1") ? 40 : 0);
+  it("an off-topic entry below the minimum is omitted, not padded with its other off-topic material", async () => {
+    const cands: StructureCandidate[] = [{ entryId: "e2", text: OFF2, sources: ["acc:o2"], priority: 1, origin: "master" }];
+    const r = await composeV2(docOf(), cands, pageOf(99), { ...opts, score });
+    expect(r.resume.entries.map((e) => e.experienceId)).toEqual(["e1"]);
+    expect(texts(r.resume)).not.toContain(OFF2);
+    expect(r.report.removed.map((x) => x.text)).toContain(OFF);
+    expect(r.report.actions.join(" ")).toMatch(/omitted/);
+  });
+  it("a relevant entry below the minimum is raised only with relevant material", async () => {
+    const d = doc([entry("e1", "experience", [b(STRONG), strong("a")]), entry("e2", "experience", [b(ON)])]);
+    const cands: StructureCandidate[] = [
+      { entryId: "e2", text: OFF2, sources: ["acc:o2"], priority: 1, origin: "master" },
+      { entryId: "e2", text: "Wrote TypeScript integration tests for the PostgreSQL workflows service using Jest.", sources: ["acc:o3"], priority: 2, origin: "master" },
+    ];
+    const r = await composeV2(d, cands, pageOf(99), { ...opts, score: (x) => 10 + (texts(x).includes(ON) ? 20 : 0) + (texts(x).includes(STRONG) ? 20 : 0) });
+    const e2 = r.resume.entries.find((e) => e.experienceId === "e2")!;
+    expect(e2.bullets.map((x) => x.text)).toEqual([ON, cands[1].text]);
+  });
+  it("without a trusted coverage scorer nothing is omitted (kept, noted)", async () => {
+    const r = await composeV2(docOf(), [], pageOf(99), { ...opts, score, profileFromScore: false });
+    expect(r.resume.entries.map((e) => e.experienceId)).toEqual(["e1", "e2"]);
+    expect(r.report.soft.join(" ")).toMatch(/kept, not padded/);
+  });
+  it("on overflow, an entry that adds no coverage goes before a relevant bullet", async () => {
+    const d = doc([entry("e1", "experience", [b(STRONG), strong("a"), strong("b")]), entry("e2", "experience", [b(OFF), b(OFF2)])]);
+    const r = await composeV2(d, [], pageOf(3), { ...opts, score });
+    expect(r.measurement.pages).toBe(1);
+    expect(r.resume.entries.map((e) => e.experienceId)).toEqual(["e1"]);
+    expect(texts(r.resume)).toContain(STRONG);
+  });
+  it("free space prefers the job-relevant reserve over an off-topic one with a metric", async () => {
+    const d = doc([entry("e1", "experience", [b(STRONG), strong("a")])]);
+    const cands: StructureCandidate[] = [
+      { entryId: "e1", text: "Grew an Instagram audience 40% in 3 months with weekly Canva posts.", sources: ["acc:m1"], priority: 1, origin: "ai" },
+      { entryId: "e1", text: ON, sources: ["acc:m2"], priority: 2, origin: "ai" },
+    ];
+    const r = await composeV2(d, cands, pageOf(3), { ...opts, minFill: 0.99, maxFill: 1 });
+    expect(texts(r.resume)).toContain(ON);
+    expect(texts(r.resume)).not.toContain(cands[0].text);
   });
 });
 

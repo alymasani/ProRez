@@ -15,7 +15,7 @@ import { pathToFileURL } from "node:url";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { atsReportV3, type AtsContext } from "../lib/intelligence/ats-context";
-import { fitStructure, masterCandidates, structureViolations } from "../lib/intelligence/bullet-structure";
+import { fitStructure, guardedCandidates, masterCandidates, structureViolations } from "../lib/intelligence/bullet-structure";
 import { bulletValue, COMPOSITION_V2_VERSION, composeV2, redundant, valueContext } from "../lib/intelligence/composition-v2";
 import { interpretJob } from "../lib/intelligence/job";
 import { measurePages } from "../lib/intelligence/pipeline";
@@ -108,14 +108,14 @@ async function main() {
           const t0 = performance.now();
           let doc = base, extra: Record<string, unknown> = {};
           if (arm === "structure-v1") {
-            const r = await fitStructure(base, masterCandidates(base, evidence), measure, { targetPages: 1, minFill: fill.min, maxFill: fill.max, score });
+            const r = await fitStructure(base, guardedCandidates(base, masterCandidates(base, evidence), evidence), measure, { targetPages: 1, minFill: fill.min, maxFill: fill.max, score });
             doc = r.resume; extra = { actions: r.report.actions, remaining: r.report.violations };
           } else if (arm === "structure-v2.0") {
             const old = (await import(pathToFileURL(V20_PATH).href)) as { composeV2: ComposeFn };
-            const r = await old.composeV2(base, masterCandidates(base, evidence), measure, { targetPages: 1, minFill: fill.min, maxFill: fill.max, score, value: vctx, template: TEMPLATE_CAPABILITIES[snapshot.format.template] });
+            const r = await old.composeV2(base, guardedCandidates(base, masterCandidates(base, evidence), evidence), measure, { targetPages: 1, minFill: fill.min, maxFill: fill.max, score, value: vctx, template: TEMPLATE_CAPABILITIES[snapshot.format.template] });
             doc = r.resume; extra = { profile: r.report.profile, actions: r.report.actions, soft: r.report.soft, removed: r.report.removed.length };
           } else if (arm === "structure-v2") {
-            const r = await composeV2(base, masterCandidates(base, evidence), measure, { targetPages: 1, minFill: fill.min, maxFill: fill.max, score, value: vctx, template: TEMPLATE_CAPABILITIES[snapshot.format.template] });
+            const r = await composeV2(base, guardedCandidates(base, masterCandidates(base, evidence), evidence), measure, { targetPages: 1, minFill: fill.min, maxFill: fill.max, score, value: vctx, template: TEMPLATE_CAPABILITIES[snapshot.format.template] });
             doc = r.resume; extra = { profile: r.report.profile, preferred: r.report.preferred, actions: r.report.actions, soft: r.report.soft, removed: r.report.removed.length };
           }
           const ms = Math.round(performance.now() - t0);
