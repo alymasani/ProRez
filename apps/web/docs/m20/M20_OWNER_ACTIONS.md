@@ -36,7 +36,21 @@ ProRez's relevant jobs: Greenhouse 38, Ashby 14, Lever 13 (65 of 74). SmartRecru
 - It never types, clicks, uploads or submits.
 - Offline test: `npm run test:e2e:stage1` covers Lever-, Ashby-, multi-step- and iframe-style fixtures (5/5 pass).
 
-**What I need from you:** a list of 2 Greenhouse, 2 Ashby and 2 Lever public posting URLs. You can pick them, or I can propose some from your relevant jobs for you to confirm.
+**Proposed list (2026-12-13, for your approval).** These come from active, relevant jobs on the Wave 1 hosts, all seen in the last sync, with no application started. Company-site embeds are excluded.
+
+| Provider | Employer and role | Application page |
+|---|---|---|
+| Greenhouse | AON3D, Software Developer Intern | https://job-boards.greenhouse.io/aon3d/jobs/4504702009 |
+| Greenhouse | PlayStation (Waterloo Co-op), Software Developer in Test Co-op | https://job-boards.greenhouse.io/waterloocoop/jobs/6230308004 |
+| Ashby | Rivian–VW, Software Engineering Intern, Vehicle Controls | https://jobs.ashbyhq.com/rivianvw.tech/a4e49f0a-7e3c-40b1-95a1-28fd907526d0/application |
+| Ashby | Feathery, Full Stack Engineer, Early Career | https://jobs.ashbyhq.com/feathery/0814d62d-2742-454a-b8f4-7e302fdf5a24/application |
+| Lever | Magnet Forensics, Software Developer Co-op (Winter 2027) | https://jobs.lever.co/magnetforensics/6eba87dc-f110-47b2-8015-31311ca60f52/apply |
+| Lever | EQ Bank, Intern, Software Engineer (Winter 2027) | https://jobs.lever.co/eqbank/c924506b-22ad-4906-aea5-61d9b79163f3/apply |
+
+- The list is in the git-ignored `docs/m20/private/stage1/urls.json`.
+- Its approval hash, computed offline with no network access, is **`aae5ea64e0095e82`**.
+- Alternates: DoorDash Canada SWE Intern (Greenhouse; you have an application workspace for it), BIS Safety Junior Data Analyst (Lever).
+- To change the list, edit the file and run `plan` again; the hash will change.
 - Greenhouse embeds on company sites are refused by the script: it accepts only the four Wave 1 ATS hosts. An embed needs its own approval and a one-line host change.
 
 **Steps**

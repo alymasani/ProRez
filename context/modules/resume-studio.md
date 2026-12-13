@@ -10,6 +10,7 @@
 - `[V]` Live since M17 (2026-12-10) and M18 (2026-12-11).
 - Production flags: `PROREZ_INTEL_GENERATOR=direct-v2.1`, `_REVIEW_ENGINE=v3`, `_CRITIQUE=separate`, `_EVIDENCE=structured`, `_ELIGIBILITY=expanded`, `_CORRECTIVE_PASSES=0`.
 - `[V]` Bullet-structure fitting (2–4 experience bullets, one project format) is merged (`281942f`). Offline benchmark: 9 résumés, 0 extra calls.
+- `[V]` 2026-12-13 Composition v2.1 (`ebb7c6a`, `a5dba55`): profile registry, calibrated selection `[H]`, coverage fallback without an ATS context, `templateCacheTag` for review keys. Report: `apps/web/docs/benchmarks/composition-v2.1-2026-12-13.md`.
 - `[I]` Composition v2 (`dfbc8a6`): template capability contract (`TEMPLATE_CAPABILITIES` in `format.ts`), profiles, value-ranked cuts, reserves saved with each generation. Off by default: `PROREZ_INTEL_COMPOSITION=structure-v2`, `PROREZ_INTEL_STRUCTURE_PROMPT=structure-pref-v1`. Offline `[V]`, live `[PEND]` (≤3 writer calls, owner approval).
 - `[PEND]` Owner visual and quality acceptance of the M18 drafts.
 
@@ -20,6 +21,7 @@
 **Tests:** `lib/intelligence/*.test.ts`, `lib/studio/*.test.ts`, `e2e/*studio*.spec.ts` (DB e2e), `npm run test:e2e:render`.
 
 **Gotchas**
+- The frozen Astra benchmark rendered in **Classic**, not Jake's (it took the template from the letter preference). Compare in Jake's.
 - Layers: the writer writes, composition only selects (never rewrites), the template renders. Keep Jake-specific constants out of the writer and composer; read `TEMPLATE_CAPABILITIES`.
 - Pipeline functions own their renderer: pass a factory (`createChromiumRenderer`).
 - With `compactProjects` on, single-bullet projects render inline as "Title: text" and lose their technologies line.

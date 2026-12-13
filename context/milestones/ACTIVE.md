@@ -21,5 +21,5 @@ Plan and brief: `apps/web/docs/m20/M20_PLAN.md`. Owner to-dos: `apps/web/docs/m2
 | D | M20D: remote access, Telegram hand-off, tracking events | `[P]` not started |
 
 ## Next task
-Stage 1 needs the owner's posting list (2 URLs each for Greenhouse, Ashby, Lever); the runbook is `M20_OWNER_ACTIONS.md` §3. Offline readiness is `[V]` (`6af01d3`, 5 Stage 1 e2e tests).
+Stage 1: six proposed URLs await approval (hash `aae5ea64e0095e82`, `M20_OWNER_ACTIONS.md` §3). Offline readiness is `[V]` (`6af01d3`, 5 Stage 1 e2e tests).
 See `STATE.md` → "Next".

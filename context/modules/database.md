@@ -9,7 +9,8 @@
 - Remote migrations need `PROREZ_ALLOW_REMOTE_MIGRATIONS=true` and owner approval.
 - Back up before any production migration (`D:/Side Projects/ProRez/backups/`).
 
-**Pending on production `[B]`:** `20270120000000_m20_autofill`, `20270125000000_ai_usage_telemetry`.
+**Pending on production `[B]`:** `20270120000000_m20_autofill`, `20270125000000_ai_usage_telemetry` (`migrate deploy` applies them in that order).
+- Never declare a pending migration's columns in `schema.prisma` before production has them: Prisma selects every declared column (see `modules/analytics.md`).
 
 **Known `[V]`:**
 - `migrate diff` reports drift on the M16 composite FKs (`contributions`, `evidence_sources`, `repositories`).
