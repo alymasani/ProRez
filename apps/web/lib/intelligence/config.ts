@@ -564,8 +564,8 @@ export type QualityMode = typeof QUALITY_MODES[number];
 export const isQualityMode = (v: unknown): v is QualityMode => typeof v === "string" && (QUALITY_MODES as readonly string[]).includes(v);
 export const QUALITY_MODE_LABEL: Record<QualityMode, string> = {
   quick: "Quick (lower-cost model)",
-  professional: "Professional (GPT-6.2 Sol, medium reasoning)",
-  deep: "Deep (GPT-6.2 Sol, high reasoning)",
+  professional: "Professional (preferred model, per-operation reasoning)",
+  deep: "Deep (preferred model, high reasoning)",
 };
 
 export type IntelOperation = "generate" | "hiringReview" | "condense" | "letterGenerate" | "letterReview" | "atsContext";
@@ -577,7 +577,15 @@ export type ReasoningEffort = typeof REASONING_EFFORTS[number];
 export const isReasoningEffort = (v: unknown): v is ReasoningEffort =>
   typeof v === "string" && (REASONING_EFFORTS as readonly string[]).includes(v);
 
-/** Supported Codex CLI model configurations (production default remains gpt-6.2-sol medium). */
+/**
+ * Preferred Codex model (adopted after the nine-résumé Astra vs Sol benchmark, 2026-12-12). GPT-6.2 Sol stays
+ * selectable: PROREZ_INTEL_MODEL (or the legacy PROREZ_INTEL_SOL_MODEL, or per role PROREZ_INTEL_WRITER/CRITIC/ATS_MODEL).
+ * A configured model is used as is: the Codex provider never substitutes another model.
+ */
+export const PREFERRED_CODEX_MODEL = "gpt-6.3-astra";
+export const ALTERNATE_CODEX_MODEL = "gpt-6.2-sol";
+
+/** Supported Codex CLI model configurations. */
 export const CODEX_MODEL_CATALOG = {
   "gpt-6.2-sol": { label: "GPT-6.2 Sol", efforts: ["low", "medium", "high"] as readonly ReasoningEffort[] },
   "gpt-6.3-astra": { label: "GPT-6.3 Astra", efforts: ["low", "medium", "high"] as readonly ReasoningEffort[] },
@@ -598,7 +606,32 @@ export interface ModelOverride {
  */
 export interface ModelChoice { provider: "codex" | "auto" | "claude-code" | "openai" | "gemini"; model: string; effort: ReasoningEffort | null; label: string }
 
+/**
+ * Reasoning effort per AI operation in Professional mode (Deep is always high; Quick always low).
+ * status: "benchmarked" = measured on GPT-6.3 Astra; "provisional" = chosen, not yet benchmarked on Astra;
+ * "reserved" = no model call exists yet; "deterministic" = the operation makes no model call.
+ */
+export const OPERATION_POLICY = {
+  generate: { effort: "medium", status: "benchmarked", what: "Résumé generation (Direct V2.1)" },
+  letterGenerate: { effort: "medium", status: "provisional", what: "Cover letter generation" },
+  hiringReview: { effort: "medium", status: "provisional", what: "Hiring-manager critique" },
+  letterReview: { effort: "medium", status: "provisional", what: "Cover letter critique" },
+  condense: { effort: "medium", status: "provisional", what: "Targeted document revision (condense/expand/repair)" },
+  atsContext: { effort: "low", status: "provisional", what: "ATS AI interpretation and job requirement extraction" },
+  githubEvidence: { effort: "low", status: "provisional", what: "GitHub evidence extraction (repo-ai)" },
+  projectPlanning: { effort: "high", status: "reserved", what: "Autonomous project planning and architecture reasoning (no model call yet)" },
+  masterSkills: { effort: null, status: "deterministic", what: "Master Skills analysis (lib/skills: no model call)" },
+  jobRecommendations: { effort: null, status: "deterministic", what: "Job recommendations (lib/recommend: no model call)" },
+} as const satisfies Record<string, { effort: ReasoningEffort | null; status: "benchmarked" | "provisional" | "reserved" | "deterministic"; what: string }>;
+export type AiOperation = keyof typeof OPERATION_POLICY;
+
+const EFFORT_ENV: Record<IntelOperation, string> = {
+  generate: "PROREZ_INTEL_EFFORT_GENERATE", condense: "PROREZ_INTEL_EFFORT_CONDENSE", letterGenerate: "PROREZ_INTEL_EFFORT_LETTER_GENERATE",
+  hiringReview: "PROREZ_INTEL_EFFORT_HIRING_REVIEW", letterReview: "PROREZ_INTEL_EFFORT_LETTER_REVIEW", atsContext: "PROREZ_INTEL_EFFORT_ATS_CONTEXT",
+};
+
 export interface IntelConfig {
+  /** Base Codex model (PROREZ_INTEL_MODEL, legacy PROREZ_INTEL_SOL_MODEL; default PREFERRED_CODEX_MODEL). The name is historical. */
   solModel: string; defaultMode: QualityMode; quickProvider: "auto" | "codex"; quickCodexModel: string;
   /** Professional-mode model per role; default: solModel for both (see docs/RESUME_INTELLIGENCE.md §2 for the benchmark status). */
   writerModel: string; criticModel: string;
@@ -609,19 +642,27 @@ export interface IntelConfig {
    * (lib/intelligence/plan.ts) and makes no model call; the setting is recorded, not used.
    */
   plannerModel: string | null;
+  /** Professional-mode reasoning effort per operation (OPERATION_POLICY, overridable by PROREZ_INTEL_EFFORT_<OPERATION>). */
+  efforts: Record<IntelOperation, ReasoningEffort>;
 }
 
 export function intelConfigFromEnv(env: Readonly<Record<string, string | undefined>> = typeof process === "undefined" ? {} : process.env): IntelConfig {
+  const base = env.PROREZ_INTEL_MODEL?.trim() || env.PROREZ_INTEL_SOL_MODEL?.trim() || PREFERRED_CODEX_MODEL;
+  const efforts = Object.fromEntries((Object.keys(EFFORT_ENV) as IntelOperation[]).map((op) => {
+    const v = env[EFFORT_ENV[op]]?.trim();
+    return [op, isReasoningEffort(v) ? v : OPERATION_POLICY[op].effort];
+  })) as Record<IntelOperation, ReasoningEffort>;
   return {
-    solModel: env.PROREZ_INTEL_SOL_MODEL?.trim() || "gpt-6.2-sol",
+    solModel: base,
     defaultMode: isQualityMode(env.PROREZ_INTEL_DEFAULT_MODE) ? env.PROREZ_INTEL_DEFAULT_MODE : "professional",
     // Quick mode: the existing Gemini router by default, or a lighter Codex model when Gemini is not wanted.
     quickProvider: env.PROREZ_INTEL_QUICK_PROVIDER === "codex" ? "codex" : "auto",
     quickCodexModel: env.PROREZ_INTEL_QUICK_CODEX_MODEL?.trim() || "gpt-6-luna",
-    writerModel: env.PROREZ_INTEL_WRITER_MODEL?.trim() || env.PROREZ_INTEL_SOL_MODEL?.trim() || "gpt-6.2-sol",
-    criticModel: env.PROREZ_INTEL_CRITIC_MODEL?.trim() || env.PROREZ_INTEL_SOL_MODEL?.trim() || "gpt-6.2-sol",
-    atsModel: env.PROREZ_INTEL_ATS_MODEL?.trim() || env.PROREZ_INTEL_CRITIC_MODEL?.trim() || env.PROREZ_INTEL_SOL_MODEL?.trim() || "gpt-6.2-sol",
+    writerModel: env.PROREZ_INTEL_WRITER_MODEL?.trim() || base,
+    criticModel: env.PROREZ_INTEL_CRITIC_MODEL?.trim() || base,
+    atsModel: env.PROREZ_INTEL_ATS_MODEL?.trim() || env.PROREZ_INTEL_CRITIC_MODEL?.trim() || base,
     plannerModel: env.PROREZ_INTEL_PLANNER_MODEL?.trim() || null,
+    efforts,
   };
 }
 
@@ -652,7 +693,7 @@ export function modelFor(mode: QualityMode, config: IntelConfig, operation: Inte
       ? { provider: "codex", model: config.quickCodexModel, effort: "low", label: `${config.quickCodexModel} (low)` }
       : { provider: "auto", model: "gemini", effort: null, label: "Gemini router (free tier)" };
   }
-  const baseEffort: ReasoningEffort = mode === "deep" ? "high" : mode === "quick" ? "low" : "medium";
+  const baseEffort: ReasoningEffort = mode === "deep" ? "high" : mode === "quick" ? "low" : (config.efforts?.[operation] ?? "medium");
   const effort = overrideEffort ?? baseEffort;
   const baseModel = operation === "atsContext" ? config.atsModel : isCritic(operation) ? config.criticModel : config.writerModel;
   const model = overrideModel ?? baseModel;

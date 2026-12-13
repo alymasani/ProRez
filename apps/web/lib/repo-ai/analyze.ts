@@ -80,7 +80,7 @@ export function cacheUsable(entry: Pick<CacheEntry, "provider">, repo: Pick<Repo
 }
 
 const toConsent = (r: RepoRow) => ({ visibility: r.visibility, status: r.status, aiAuthorization: r.aiAuthorization, disclosure: r.disclosure });
-const identityOf = (ps: StudioProvider[]) => ps.map((p) => `${p.name}:${p.model}`).join(">");
+const identityOf = (ps: StudioProvider[]) => ps.map((p) => `${p.name}:${p.model}${p.effort ? `:${p.effort}` : ""}`).join(">");
 
 async function generate<T>(provider: StudioProvider, payload: BuiltPayload, schema: z.ZodType<T>, signal?: AbortSignal): Promise<GenerateResult<T>> {
   return provider.generate({ system: payload.system, prompt: payload.prompt, schema, signal });

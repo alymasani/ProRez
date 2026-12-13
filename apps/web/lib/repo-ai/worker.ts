@@ -10,6 +10,7 @@ import { loadGithubConnections } from "../github/credentials";
 import { knownSecretValues } from "../projects/qa";
 import type { GithubReader } from "../repo-index/sync";
 import { geminiProvider } from "../studio/gemini";
+import { intelConfigFromEnv, OPERATION_POLICY, isReasoningEffort } from "../intelligence/config";
 import { claudeCodeProvider, codexProvider, openAiProvider, providerUnavailable, studioAiConfigFromEnv, type ProviderName, type StudioProvider } from "../studio/providers";
 import { processAnalysisJob, type AnalysisDeps } from "./analyze";
 import { claimNextAnalysisJob, createPrismaAnalysisStore } from "./store";
@@ -21,7 +22,10 @@ export function productionProvider(name: string, env: Readonly<Record<string, st
   const config = studioAiConfigFromEnv(env);
   if (name !== "gemini" && name !== "openai" && name !== "codex" && name !== "claude") return null;
   if (providerUnavailable(name as ProviderName, config, env)) return null;
-  return name === "gemini" ? geminiProvider(config.gemini) : name === "openai" ? openAiProvider(config) : name === "codex" ? codexProvider(config) : claudeCodeProvider(config);
+  // GitHub evidence extraction: the preferred intelligence model at low effort (PROREZ_REPO_AI_MODEL / PROREZ_REPO_AI_EFFORT override).
+  const effort = env.PROREZ_REPO_AI_EFFORT?.trim();
+  const codex = { ...config, codexModel: env.PROREZ_REPO_AI_MODEL?.trim() || intelConfigFromEnv(env).solModel, codexEffort: isReasoningEffort(effort) ? effort : OPERATION_POLICY.githubEvidence.effort };
+  return name === "gemini" ? geminiProvider(config.gemini) : name === "openai" ? openAiProvider(config) : name === "codex" ? codexProvider(codex) : claudeCodeProvider(config);
 }
 
 export function startRepositoryAnalysisWorker(db: PrismaClient, owner: string, log: AnalysisDeps["log"], env: Readonly<Record<string, string | undefined>> = process.env): RepoAiLane | null {

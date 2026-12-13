@@ -286,7 +286,7 @@ describe("follow-up review helpers and model allocation (M12A/M12H)", () => {
     const cfg = intelConfigFromEnv({ PROREZ_INTEL_WRITER_MODEL: "gpt-6-luna", PROREZ_INTEL_CRITIC_MODEL: "gpt-6.2-sol" });
     expect(modelFor("professional", cfg, "generate")).toMatchObject({ model: "gpt-6-luna", effort: "medium" });
     expect(modelFor("professional", cfg, "hiringReview")).toMatchObject({ model: "gpt-6.2-sol", effort: "medium" });
-    expect(modelFor("deep", intelConfigFromEnv({}), "letterReview")).toMatchObject({ model: "gpt-6.2-sol", effort: "high" });
+    expect(modelFor("deep", intelConfigFromEnv({}), "letterReview")).toMatchObject({ model: "gpt-6.3-astra", effort: "high" });
   });
 });
 

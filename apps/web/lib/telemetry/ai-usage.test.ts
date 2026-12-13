@@ -26,15 +26,15 @@ import {
 const schema = z.object({ ok: z.boolean() });
 
 describe("Phase 1: Model compatibility & per-run overrides", () => {
-  it("supports gpt-6.2-sol medium, gpt-6.3-astra low, and gpt-6.3-astra medium without changing defaults", () => {
+  it("supports gpt-6.2-sol medium, gpt-6.3-astra low, and gpt-6.3-astra medium; overrides never change the default (GPT-6.3 Astra)", () => {
     const cfg = intelConfigFromEnv({});
-    expect(cfg.solModel).toBe("gpt-6.2-sol");
+    expect(cfg.solModel).toBe("gpt-6.3-astra");
     expect(cfg.defaultMode).toBe("professional");
     expect(modelFor("professional", cfg, "generate")).toEqual({
       provider: "codex",
-      model: "gpt-6.2-sol",
+      model: "gpt-6.3-astra",
       effort: "medium",
-      label: "gpt-6.2-sol (medium)",
+      label: "gpt-6.3-astra (medium)",
     });
 
     expect(CODEX_MODEL_CATALOG["gpt-6.2-sol"].efforts).toContain("medium");
@@ -53,7 +53,7 @@ describe("Phase 1: Model compatibility & per-run overrides", () => {
       label: "gpt-6.3-astra (medium)",
     });
     // Default remains untouched after override calls
-    expect(modelFor("professional", cfg, "generate").model).toBe("gpt-6.2-sol");
+    expect(modelFor("professional", cfg, "generate").model).toBe("gpt-6.3-astra");
     expect(modelFor("professional", cfg, "generate").effort).toBe("medium");
   });
 

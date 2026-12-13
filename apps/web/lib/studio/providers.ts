@@ -109,6 +109,8 @@ export function parseStructured<T>(req: Pick<GenerateRequest<T>, "schema" | "nor
 export interface StudioProvider {
   name: ProviderName | "fixture";
   model: string;
+  /** Reasoning effort the provider runs at, when it has one (Codex); part of any cache identity built from the provider. */
+  effort?: string;
   /** True when the provider retries and falls back itself (the router); callers must not add their own retry. */
   internalRetries?: boolean;
   generate<T>(req: GenerateRequest<T>): Promise<GenerateResult<T>>;
@@ -634,7 +636,8 @@ export const runCodex: CodexRunner = ({ bin, args, stdin, cwd, outFile, timeoutM
     signal?.removeEventListener("abort", onAbort);
     const providerDurationMs = Date.now() - tSpawn;
     const parsed = parseCodexJsonlEvents(stdout);
-    let { inputTokens, outputTokens, cachedInputTokens, uncachedInputTokens, cacheWriteInputTokens, reasoningTokens, totalTokens, servedModel, sessionId, failure } = parsed;
+    const { sessionId, failure } = parsed;
+    let { inputTokens, outputTokens, cachedInputTokens, uncachedInputTokens, cacheWriteInputTokens, reasoningTokens, totalTokens, servedModel } = parsed;
     let rateLimits: CodexRateLimitsSnapshot | null = null;
     if (captureSessionTelemetry && sessionId) {
       const codexHome = process.env.CODEX_HOME || path.join(homedir(), ".codex");
@@ -672,6 +675,7 @@ export function codexProvider(config: StudioAiConfig, deps: { run?: CodexRunner 
   return {
     name: "codex",
     model: config.codexModel,
+    effort: config.codexEffort,
     async generate<T>(req: GenerateRequest<T>): Promise<GenerateResult<T>> {
       const note = "Runs on your ChatGPT plan through Codex CLI; no per-call charge.";
       const startedAt = new Date().toISOString();
