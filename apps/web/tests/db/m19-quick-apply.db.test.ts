@@ -25,6 +25,7 @@ import { callbackSecret, packageCallback, planCallback, startCallback, type Pack
 import { answerQuickApplyCallback, runPackageCoordinator } from "@/lib/quick-apply/telegram";
 import { advancePackage, approvePackage, claimPackages, requestPackage } from "@/lib/quick-apply/service";
 import { createTestPrisma, truncateAll } from "./helpers";
+import { recordTelegram, type MessageRecorder } from "@/lib/telegram/recorder";
 
 const db = createTestPrisma();
 const log = () => undefined;
@@ -532,4 +533,79 @@ describe("M19 Quick Apply", () => {
     expect(await db.applicationPackage.count()).toBe(0);
     expect(await db.workflowRun.count()).toBe(0);
   });
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Telegram message audit (2026-12-13): counts per workflow through the real handlers, outbox and coordinator, with
+  // a recorder at the transport boundary (no text, ids or tokens kept). The harness finishes each Studio stage between
+  // coordinator passes, so edits counted here are the MINIMUM; production's 5 s passes can also observe "running".
+  describe("message audit (recorder)", () => {
+    const report: Record<string, ReturnType<MessageRecorder["counts"]>> = {};
+    afterAll(async () => { if (process.env.PROREZ_TELEGRAM_AUDIT_OUT) (await import("node:fs")).writeFileSync(process.env.PROREZ_TELEGRAM_AUDIT_OUT, JSON.stringify(report, null, 1)); });
+    const step = async (rec: MessageRecorder, name: string, fn: () => Promise<unknown>) => { rec.mark(name); await fn(); report[name] = rec.counts(name); };
+
+    it("B/C: plan → start (résumé only) → generation + critique → ready → PDFs on request", async () => {
+      const { alert } = await seed();
+      const rec = recordTelegram(mockApi());
+      const state: State = { calls: [] };
+      await step(rec, "B1 tap Quick Apply (plan)", async () => { await tap(rec.api, planCallback(alert.id)); await deliver(rec.api); });
+      await step(rec, "B2 tap Résumé only (start)", async () => { await tap(rec.api, startCallback(alert.id, false, false)); await deliver(rec.api); });
+      await step(rec, "B3 background: generation + ATS/HM review → ready", async () => { await settle(rec.api, state); });
+      await step(rec, "B4 tap Send PDFs here", async () => { await pkgTap(rec.api, "documents"); await deliver(rec.api); });
+      await step(rec, "B5 idle coordinator passes after ready", async () => { await settle(rec.api, state); });
+      expect(report["B3 background: generation + ATS/HM review → ready"].new_message).toBe(1);
+      expect(report["B5 idle coordinator passes after ready"].apiRequests).toBe(0);
+    });
+
+    it("E: full package (résumé + cover letter) with automatic PDFs", async () => {
+      const { alert, user } = await seed();
+      await db.masterResume.update({ where: { userId: user.id }, data: { letterPreferences: { quickApply: { sendDocuments: true } } } });
+      const rec = recordTelegram(mockApi());
+      const state: State = { calls: [] };
+      await step(rec, "E1 tap Quick Apply (plan)", async () => { await tap(rec.api, planCallback(alert.id)); await deliver(rec.api); });
+      await step(rec, "E2 tap Résumé + cover letter (start)", async () => { await tap(rec.api, startCallback(alert.id, true, false)); await deliver(rec.api); });
+      await step(rec, "E3 background: résumé, review, letter, letter review → ready (+auto PDFs)", async () => { await settle(rec.api, state); });
+    });
+
+    it("D: targeted regeneration after ready", async () => {
+      const state: State = { calls: [] };
+      const { pkg } = await readyPackage(state, false);
+      const rec = recordTelegram(mockApi());
+      await step(rec, "D1 tap Regenerate…", async () => { await pkgTap(rec.api, "regenerate", pkg.id); await deliver(rec.api); });
+      await step(rec, "D2 tap Yes, regenerate", async () => { await pkgTap(rec.api, "regenerate_confirm", pkg.id); await deliver(rec.api); });
+      await step(rec, "D3 background: new generation + review → ready", async () => { await settle(rec.api, state); });
+    });
+
+    it("F: approve → employer handoff → submission confirmation", async () => {
+      const state: State = { calls: [] };
+      await readyPackage(state, false);
+      const rec = recordTelegram(mockApi());
+      await step(rec, "F1 tap Approve package", async () => { await pkgTap(rec.api, "approve"); await deliver(rec.api); });
+      await step(rec, "F2 tap Open employer application", async () => { await pkgTap(rec.api, "open_employer"); await deliver(rec.api); });
+      await step(rec, "F3 tap I submitted it", async () => { await pkgTap(rec.api, "submitted"); await deliver(rec.api); });
+      await step(rec, "F4 tap Yes, I submitted it", async () => { await pkgTap(rec.api, "submitted_confirm"); await deliver(rec.api); });
+      await step(rec, "F5 coordinator after submission", async () => { await settle(rec.api, state); });
+    });
+
+    it("G: generation failure, then the owner's retry (no automatic retry)", async () => {
+      let fails = true;
+      const state: State = { calls: [], fail: (k) => k === "generate" && fails };
+      const { alert } = await seed();
+      const rec = recordTelegram(mockApi());
+      await step(rec, "G1 start (résumé only)", async () => { await tap(rec.api, startCallback(alert.id, false, false)); await deliver(rec.api); });
+      await step(rec, "G2 background: generation fails", async () => { await settle(rec.api, state); });
+      fails = false;
+      await step(rec, "G3 tap Retry failed step", async () => { await pkgTap(rec.api, "retry"); await deliver(rec.api); });
+      await step(rec, "G4 background after retry", async () => { await settle(rec.api, state); });
+    });
+
+    it("cancel while preparing", async () => {
+      const { alert } = await seed();
+      const rec = recordTelegram(mockApi());
+      const state: State = { calls: [] };
+      await step(rec, "X1 start (résumé only)", async () => { await tap(rec.api, startCallback(alert.id, false, false)); await deliver(rec.api); });
+      await step(rec, "X2 tap Cancel preparation", async () => { await pkgTap(rec.api, "cancel"); await deliver(rec.api); });
+      await step(rec, "X3 background after cancel", async () => { await settle(rec.api, state); });
+    });
+  });
 });
+
