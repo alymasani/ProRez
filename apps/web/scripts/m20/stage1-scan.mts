@@ -3,7 +3,7 @@
  *   node node_modules/tsx/dist/cli.mjs scripts/m20/stage1-scan.mts plan <urls.json>        # prints the approval hash, 0 network
  *   PROREZ_M20_STAGE1_APPROVED=<hash> node node_modules/tsx/dist/cli.mjs scripts/m20/stage1-scan.mts run <urls.json> [--headed]
  * <urls.json>: ["https://job-boards.greenhouse.io/<board>/jobs/<id>", ...]. Output (git-ignored):
- * docs/m20/private/stage1/<timestamp>/{scan.json,matrix.md}. Read-only: no typing, clicking, uploads or submission;
+ * docs/m20/private/stage1/<timestamp>/{scan.json,matrix.md,<n>-<provider>-<board>.png}. Read-only: no typing, clicking, uploads or submission;
  * non-GET requests are aborted; synthetic facts only; no ProRez backend or candidate data.
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -32,6 +32,9 @@ for (const url of urls) {
   const context = await browser.newContext({ bypassCSP: false, serviceWorkers: "block" });
   const page = await context.newPage();
   const r = await scanPage(page, url, bundle, { settleMs: 1500 });
+  // Screenshot of the untouched page (nothing is filled), kept with the private results.
+  const shot = `${results.length + 1}-${new URL(url).hostname.split(".")[0]}-${new URL(url).pathname.split("/")[1]}.png`;
+  if (r.ok) await page.screenshot({ path: path.join(out, shot), fullPage: true, timeout: 20_000 }).then(() => Object.assign(r, { screenshot: shot })).catch(() => undefined);
   results.push(r);
   console.log(matrixRow(r));
   await context.close();

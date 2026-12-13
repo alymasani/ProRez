@@ -196,16 +196,29 @@ export const PROFILE_INTENTS = new Set<Intent>(["name.first", "name.last", "name
 export interface IntentMatch { intent: Intent | null; ambiguous: Intent[]; via: "autocomplete" | "label" | null }
 
 /** All rule intents that match the field (positive context present, no negative context). */
+const CHOICE: ControlKind[] = ["select", "combobox", "radio_group", "checkbox"];
+/** A yes/no question ("Are you currently enrolled at …?") asks about a fact; it never takes the fact's value. */
+const YES_NO_QUESTION = /^(are|is|was|were|do|does|did|have|has|had|will|would|can|could|should|may)\b/;
+
 export function matchIntent(d: FieldDescriptor): IntentMatch {
   const t = fieldText(d);
+  // Live Stage 1 (2026-12-13, Greenhouse): a phone country-code dropdown labelled "Country" sits under the legend
+  // "Phone" and took the phone number. A choice control matches a profile fact only by its OWN label (label, html
+  // label, aria), never by group or section context.
+  const own = normalizeQuestion([d.label, d.labels.html, d.labels.aria].filter(Boolean).join(" | "));
+  const choice = CHOICE.includes(d.control);
+  const yesNo = YES_NO_QUESTION.test(t.label);
   const hits: { intent: Intent; via: "autocomplete" | "label" }[] = [];
   for (const r of RULES) {
     if (r.controls && !r.controls.includes(d.control)) continue;
+    const profile = PROFILE_INTENTS.has(r.intent);
+    if (profile && yesNo) continue;
     if (r.sectionNone && t.section && r.sectionNone.test(t.section)) continue;
     if (r.sectionAny && !(t.section && r.sectionAny.test(t.section))) continue;
     if (r.none?.some((re) => re.test(t.hay))) continue;
     if (r.ac && t.ac && r.ac.includes(t.ac)) { hits.push({ intent: r.intent, via: "autocomplete" }); continue; }
-    if (r.any?.some((re) => re.test(t.hay)) || r.anyLabel?.some((re) => re.test(t.label))) hits.push({ intent: r.intent, via: "label" });
+    const hay = profile && choice ? own : t.hay;
+    if (r.any?.some((re) => re.test(hay)) || r.anyLabel?.some((re) => re.test(t.label))) hits.push({ intent: r.intent, via: "label" });
   }
   // A precise autocomplete token outranks label-only hits; otherwise more than one distinct intent is ambiguous.
   const ac = hits.filter((h) => h.via === "autocomplete");

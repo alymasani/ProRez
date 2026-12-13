@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { approvalHash, bundleInspector, scanPage } from "../scripts/m20/stage1-core";
+import { allowedReadOnlyPost, approvalHash, bundleInspector, graphqlOperation, scanPage, type BlockedWrite } from "../scripts/m20/stage1-core";
 
 const page = (title: string, body: string, script = "") => `<!doctype html><html><head><title>${title}</title><style>.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}</style></head><body>${body}<script>${script}</script></body></html>`;
 
@@ -46,7 +46,35 @@ const GH_EMBED = page("Greenhouse embed", `
 
 const COMPANY = page("Company careers page", `<h1>Software Developer Intern</h1><iframe src="https://job-boards.greenhouse.io/embed/job_app?for=example&token=1" width="800" height="600" title="Application"></iframe>`);
 
+// Live markup patterns found by the approved Stage 1 scan (2026-12-13), reproduced synthetically.
+const LIVE_ASHBY = page("Ashby live pattern", `
+<form id="autofill"><input type="hidden" name="token" value="x"></form>
+<div class="ashby-application-form-container"><form>
+  <div class="_fieldEntry_a"><label for="nm">Name</label><input id="nm" name="_systemfield_name" required></div>
+  <div class="_fieldEntry_b"><label class="_label_q">Are you currently authorized to work for any employer in Canada?</label>
+    <span><input type="radio" id="wa-y" name="wa" value="Yes" style="opacity:0;position:absolute"><label for="wa-y">Yes</label></span>
+    <span><input type="radio" id="wa-n" name="wa" value="No" style="opacity:0;position:absolute"><label for="wa-n">No</label></span></div>
+  <div class="_fieldEntry_c"><label class="_label_q">Will you be able to relocate?</label>
+    <span><input type="radio" id="rl-y" name="rl" value="Yes" style="opacity:0;position:absolute"><label for="rl-y">Yes</label></span>
+    <span><input type="radio" id="rl-n" name="rl" value="No" style="opacity:0;position:absolute"><label for="rl-n">No</label></span></div>
+</form></div>`);
+
+const LIVE_LEVER = page("Lever live pattern", `
+<form id="application-form" action="/example/apply"><ul>
+  <li class="application-question resume"><label><div class="application-label">Resume/CV</div><div class="application-field">
+    <a class="postings-btn visible-resume-upload" style="display:inline-block;width:230px;height:40px">ATTACH RESUME/CV
+      <input type="file" id="resume-upload-input" class="application-file-input invisible-resume-upload" name="resume" style="opacity:0;width:230px;height:40px"></a></div></label></li>
+  <li class="application-question custom-question"><div class="application-label"><div class="text">Which year of studies are you currently in?</div></div>
+    <div class="application-field full-width required-field"><ul>
+      <li><label><input type="radio" name="cards[x][field0]" value="First">First</label></li>
+      <li><label><input type="radio" name="cards[x][field0]" value="Second">Second</label></li></ul></div></li>
+  <li class="application-question custom-question"><div class="application-label"><div class="text">What is the name of the school you are currently attending?</div></div>
+    <div class="application-field full-width required-field"><textarea class="card-field-input" name="cards[y][field0]"></textarea></div></li>
+</ul></form>`);
+
 const SITES: Record<string, string> = {
+  "https://jobs.ashbyhq.com/live/uuid/application": LIVE_ASHBY,
+  "https://jobs.lever.co/live/abc/apply": LIVE_LEVER,
   "https://jobs.lever.co/example/abc/apply": LEVER,
   "https://jobs.ashbyhq.com/example/uuid/application": ASHBY,
   "https://job-boards.greenhouse.io/example/jobs/1": MULTISTEP,
@@ -126,4 +154,40 @@ test("approval hash ignores order and duplicates, and changes with the list", ()
   const a = approvalHash(["https://jobs.lever.co/a/1", "https://jobs.ashbyhq.com/b/2"]);
   expect(approvalHash(["https://jobs.ashbyhq.com/b/2", "https://jobs.lever.co/a/1", "https://jobs.lever.co/a/1"])).toBe(a);
   expect(approvalHash(["https://jobs.lever.co/a/1"])).not.toBe(a);
+});
+
+test("read-only exception: only Ashby's two named GraphQL queries pass; mutations, other operations and hosts stay blocked", () => {
+  const w = (over: Partial<BlockedWrite>): BlockedWrite => ({ method: "POST", host: "jobs.ashbyhq.com", path: "/api/non-user-graphql", operation: "ApiJobPosting", kind: "query", ...over });
+  expect(allowedReadOnlyPost(w({}))).toBe(true);
+  expect(allowedReadOnlyPost(w({ operation: "ApiOrganizationFromHostedJobsPageName" }))).toBe(true);
+  expect(allowedReadOnlyPost(w({ kind: "mutation" }))).toBe(false);
+  expect(allowedReadOnlyPost(w({ operation: "ApiSubmitSingleApplicationFormAction" }))).toBe(false);
+  expect(allowedReadOnlyPost(w({ operation: null }))).toBe(false);
+  expect(allowedReadOnlyPost(w({ host: "evil.example" }))).toBe(false);
+  expect(allowedReadOnlyPost(w({ path: "/api/upload" }))).toBe(false);
+  expect(allowedReadOnlyPost(w({ method: "PUT" }))).toBe(false);
+  expect(graphqlOperation(JSON.stringify({ operationName: "X", query: "mutation X { a }" })).kind).toBe("mutation");
+  expect(graphqlOperation(JSON.stringify({ operationName: "Y", query: "query Y { a }" }))).toEqual({ operation: "Y", kind: "query" });
+  expect(graphqlOperation("not json").kind).toBe("other");
+});
+
+test("live Ashby pattern: the application form is chosen over an earlier hidden-only form; styled radios are scanned, sensitive ones left to the owner", async ({ page: p }) => {
+  await offline(p);
+  const r = await scanPage(p, "https://jobs.ashbyhq.com/live/uuid/application", bundle, { settleMs: 100 });
+  const top = r.frames.find((f) => f.frame === "top")!;
+  const labels = top.fields.map((f) => f.label);
+  expect(labels).toEqual(expect.arrayContaining([expect.stringMatching(/^Name/), expect.stringMatching(/authorized to work/), expect.stringMatching(/relocate/)]));
+  const auth = top.fields.find((f) => /authorized to work/.test(f.label))!;
+  expect(top.plan.items.find((i) => i.fieldId === auth.id)!.kind).toBe("sensitive");
+});
+
+test("live Lever pattern: hidden résumé input inside a visible button is an upload; custom questions carry their question text", async ({ page: p }) => {
+  await offline(p);
+  const r = await scanPage(p, "https://jobs.lever.co/live/abc/apply", bundle, { settleMs: 100 });
+  const top = r.frames.find((f) => f.frame === "top")!;
+  const plan = (re: RegExp) => top.plan.items.find((i) => re.test(top.fields.find((f) => f.id === i.fieldId)!.label))!;
+  expect(top.fields.some((f) => f.control === "file")).toBe(true);
+  expect(top.plan.items.some((i) => i.kind === "document")).toBe(true);
+  expect(plan(/year of studies/).kind).toBe("abstain");
+  expect(plan(/name of the school/).intent).toBe("education.school");
 });

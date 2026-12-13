@@ -34,6 +34,21 @@ export function isVisible(el: Element): boolean {
   return true;
 }
 
+/**
+ * Custom-styled radios and checkboxes (live Ashby, Stage 1 2026-12-13) hide the native input (opacity 0 or clipped)
+ * and draw a visible label instead; dropping them hid the form's work-authorization and sponsorship questions from the
+ * review. Such an input counts as visible only when its own label is visible. Honeypots are excluded before this.
+ */
+export function styledChoiceVisible(el: Element, kind: string | null): boolean {
+  if (kind !== "radio_group" && kind !== "checkbox") return false;
+  const input = el as HTMLInputElement;
+  if (input.closest("[aria-hidden='true'], [hidden], [inert]")) return false;
+  const own = [...(input.labels ?? [])];
+  const wrap = input.closest("label");
+  if (wrap && !own.includes(wrap)) own.push(wrap);
+  return own.some((l) => isVisible(l));
+}
+
 const HONEYPOT = /honey ?pot|\bhp[_-]|leave (this )?(field )?(blank|empty)|do ?not ?fill|bot[_-]?(check|trap|field)|\btrap\b/i;
 const CAPTCHA = ".g-recaptcha, .h-captcha, .cf-turnstile, [class*='captcha' i], [id*='captcha' i], iframe[src*='recaptcha'], iframe[src*='hcaptcha'], iframe[src*='turnstile']";
 const AUTH_AC = /\b(current-password|new-password|one-time-code|username|webauthn)\b/;
@@ -146,7 +161,7 @@ export function scanFields(doc: Document, adapter: Adapter | null, stats?: Recor
     if (why) { skip(why); continue; }
     const isFile = kind === "file";
     const area = isFile && adapter ? adapter.uploadArea(el as HTMLInputElement) : null;
-    if (!isFile && !isVisible(el)) { skip("hidden"); continue; }
+    if (!isFile && !isVisible(el) && !styledChoiceVisible(el, kind)) { skip("hidden"); continue; }
     if (isFile && !isVisible(el) && !(area && isVisible(area))) { skip("hidden"); continue; }
     const input = el as HTMLInputElement;
     let elements: Control[] = [el];

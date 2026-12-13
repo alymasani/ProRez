@@ -253,3 +253,23 @@ describe("M20 RC: Answer Bank minimal pairs", () => {
     expect(resolve(q("Will you now or in the future require sponsorship to work in the US?"), [e]).suggestion ?? null).toBeNull();
   });
 });
+
+describe("live Stage 1 regressions (2026-12-13, read-only scan of approved postings)", () => {
+  it("Greenhouse phone country-code dropdown under the legend 'Phone' is not the phone number", () => {
+    const d = field("Country*", { control: "combobox", labels: { html: "Country*", aria: "Country*", legend: "Phone", describedBy: "" }, domId: "country", providerKey: "country", autocomplete: "off", required: true });
+    expect(matchIntent(d).intent).not.toBe("phone");
+    expect(resolve(d).kind).not.toBe("fill");
+  });
+  it("a yes/no question naming a school never takes the school name", () => {
+    const d = field("Are you currently enrolled at the University of Toronto?*", { control: "combobox", labels: { html: "Are you currently enrolled at the University of Toronto?*", aria: "Are you currently enrolled at the University of Toronto?*", describedBy: "Select..." }, required: true });
+    expect(matchIntent(d).intent).toBeNull();
+    expect(resolve(d).kind).not.toBe("fill");
+    expect(matchIntent(field("Do you have a LinkedIn profile?", { control: "radio_group", options: opts("Yes", "No") })).intent).toBeNull();
+  });
+  it("own-label matches still work: text fields keep context, choice controls match their own label", () => {
+    expect(matchIntent(field("Number", { control: "tel", labels: { legend: "Phone" } })).intent).toBe("phone");
+    expect(matchIntent(field("Expected graduation year", { control: "select", options: opts("2026", "2027") })).intent).toBe("education.end");
+    expect(matchIntent(field("Location", { control: "combobox" })).intent).toBe("location.full");
+    expect(matchIntent(field("School", { control: "combobox", labels: { legend: "Education" } })).intent).toBe("education.school");
+  });
+});

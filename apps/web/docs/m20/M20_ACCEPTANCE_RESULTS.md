@@ -1,15 +1,64 @@
 # M20 acceptance results
 
-These results are of different kinds and must not be mixed up. As of 2026-12-12 **only fixture and local results exist.**
+These results are of different kinds and must not be mixed up.
 
 | Level | Status |
 |---|---|
 | Synthetic fixture (local, offline) | **Done**, results below |
-| Live read-only inspection of employer forms | Not done: needs owner authorization |
-| Live mutation (fill and attach, no submit) | Not done: needs owner authorization |
+| Live read-only inspection of employer forms (Stage 1) | **Done 2026-12-13** on the 6 approved postings (hash `aae5ea64e0095e82`), results below |
+| Live mutation (fill and attach, no submit) (Stage 2) | Not done: needs a separate owner authorization |
 | Owner acceptance | Not done |
 
-**No provider is "verified supported" yet.** The Greenhouse, Lever and Ashby adapters are written from public markup conventions.
+**No provider is "verified supported" yet.** Stage 1 confirms that the scanner reads the live forms of all three providers (after the fixes below), not that filling or attaching works on them.
+
+## Stage 1: live scan-only inspection (2026-12-13) `[V]`
+
+- **Scope:** exactly the six approved URLs. Before the run, `plan` reproduced hash `aae5ea64e0095e82` and the list matched `M20_OWNER_ACTIONS.md` §3.
+- **What ran:** Playwright Chromium (fresh context, page service workers blocked) loaded each page and evaluated the extension's own scanner in every frame. It planned fills against a synthetic identity.
+  - No typing, selecting, clicking, uploading or submitting. No ProRez data was used.
+  - Every non-GET request was aborted, except the two named Ashby read queries below. Each blocked or allowed request was logged by host, path and GraphQL operation name, never its body.
+- **Results:** none expired or inaccessible, none hit a bot wall. Six scan runs were made while diagnosing; the final one is shown.
+- **Private output** (git-ignored, not committed): `docs/m20/private/stage1/<time>/{scan.json, matrix.md, screenshots}`.
+
+| Posting | Provider | Fields (required) | Plan for synthetic identity: fill / document / sensitive / abstain / manual | Unsupported | Notes |
+|---|---|---|---|---|---|
+| AON3D, Software Developer Intern | Greenhouse | 14 (11) | 5 / 1 / 1 / 7 / 0 | 7 | 7 honeypots excluded; required yes/no questions are custom dropdowns |
+| PlayStation, SDET Co-op | Greenhouse | 18 (11) | 5 / 2 / 2 / 8 / 1 | 6 | Attestation dropdown and data-retention checkbox left to owner; third file input manual |
+| Rivian–VW, Vehicle Controls Intern | Ashby | 17 (4*) | 5 / 1 / 4 / 7 / 0 | 2 | Work authorization, sponsorship, attestation, SMS consent left to owner |
+| Feathery, Full Stack Early Career | Ashby | 6 (5) | 5 / 1 / 0 / 0 / 0 | 1 | Location is a type-ahead (unsupported) |
+| Magnet Forensics, SWE Co-op | Lever | 11 (2) | 6 / 1 / 0 / 4 / 0 | 0 | hCaptcha + Cloudflare challenge on page (submission needs a human) |
+| EQ Bank, SWE Intern | Lever | 14 (6) | 5 / 1 / 6 / 2 / 0 | 0 | Work authorization, background check, 4 self-identification questions left to owner; hCaptcha |
+
+\* Ashby marks required radios only by an asterisk in the question text, so the count is low (defect D7). No multi-step forms were seen, and no form fields were in child frames on these hosts.
+
+### Defects found and fixed in this run
+
+| # | Severity | Provider | Defect | Fix | Test |
+|---|---|---|---|---|---|
+| D1 | **High (wrong fill)** | Greenhouse | The phone country-code dropdown, labelled "Country" under the legend "Phone", was planned to receive the phone number | A choice control matches a profile fact only by its own label, never group context (`lib/autofill/intents.ts`) | `resolve.test.ts` live regressions |
+| D2 | **High (wrong fill)** | Greenhouse | The yes/no question "Are you currently enrolled at the University of Toronto?" was planned to receive the school name | Yes/no questions never take profile values | same |
+| D3 | High (form unseen) | Ashby | The form loads through two GraphQL **read** queries sent as POST, which the read-only guard aborted ("Application submission is unavailable") | Narrow exception: only `ApiJobPosting` and `ApiOrganizationFromHostedJobsPageName` queries to `jobs.ashbyhq.com/api/non-user-graphql`. Mutations and all else stay blocked | `stage1-scan.spec.ts` exception test |
+| D4 | High (0 fields) | Ashby | The adapter used the first `<form>` (one hidden input), not the application form | Root = candidate with the most user-facing controls, for all three adapters (`extension/src/content/adapters.ts`) | live Ashby pattern fixture |
+| D5 | High (sensitive questions unseen) | Ashby | Styled radios and checkboxes hide the native input; the scanner dropped them, so work-authorization and sponsorship questions were missing from the review | A hidden radio or checkbox counts as visible when its own label is visible (honeypots are still excluded first) | same |
+| D6 | Medium | Lever | Résumé upload not detected: the hidden input matched its own upload-area selector. Custom questions were read without their text (labels such as "First" or empty) | Upload area is an ancestor; question container is `li.application-question` | live Lever pattern fixture |
+| D0 | Low | all | The scan could run before a client-rendered form existed | Wait for a visible control before scanning | — |
+
+### Open defects (not fixed, safe: nothing is filled wrongly)
+
+| # | Severity | Provider | Defect |
+|---|---|---|---|
+| D7 | Medium | Ashby | Required state of radio questions is not read (asterisk is in the label text only) |
+| D8 | Medium | Ashby | The SMS-consent radio group is labelled "Phone" (question text sits above the group); it is still classified as consent and left to the owner |
+| D9 | Low | Ashby | Two attestation checkboxes are merged into one checkbox group; both are left to the owner |
+| D10 | Low | Ashby | The "I authorize … other job opportunities" consent radio is planned as `abstain` rather than `sensitive` (not filled either way) |
+| D11 | Known limitation | Greenhouse, Ashby | Custom dropdowns and type-aheads whose options load only when opened (country, city, yes/no questions) stay manual; Ashby's Yes/No button pair is unsupported |
+| D12 | Known limitation | Lever | hCaptcha and Cloudflare challenge on the apply page: submission is always the owner's |
+
+### Fixture versus live
+
+- **Greenhouse:** the live forms match the fixtures. The new behavior is the Country-in-phone-group dropdown and the attestation dropdown.
+- **Ashby:** the live form differs a lot from the fixture. It renders client-side after GraphQL reads, an earlier hidden form comes first in the page, and radios are styled. The fixtures were extended (`LIVE_ASHBY`).
+- **Lever:** custom-question cards nest the control in `div.application-field` inside `li.application-question`, and the résumé input sits inside an `<a>` button. Fixture added (`LIVE_LEVER`).
 
 ## Fixture vertical slice: `npm run test:e2e:extension`
 

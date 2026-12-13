@@ -25,7 +25,9 @@ Autofill is **off** unless `PROREZ_EXTENSION_IDS` lists the extension: the API a
 3. In Chrome or Edge, go to Extensions, turn on Developer mode, choose "Load unpacked", and select `apps/web/extension/dist`.
 4. In ProRez, open Settings, then "ProRez Autofill extension", then "Create pairing code". Paste the code into the side panel.
 
-## 3. Wave 1 Stage 1: live scan-only inspection (needs your go-ahead on the posting list)
+## 3. Wave 1 Stage 1: live scan-only inspection: **done 2026-12-13** (approved hash `aae5ea64e0095e82`)
+
+Results, defects found and fixes: `M20_ACCEPTANCE_RESULTS.md` § Stage 1. All six postings were reachable. The history below is kept for reference.
 
 ProRez's relevant jobs: Greenhouse 38, Ashby 14, Lever 13 (65 of 74). SmartRecruiters 7 and Workday 2 are Wave 2.
 
