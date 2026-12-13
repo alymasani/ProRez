@@ -138,6 +138,17 @@ function sessionView() {
   if (s.blockedSubmits) out.push(h("div", { class: "note warn small" }, `The page tried to submit the form ${s.blockedSubmits} time(s) while ProRez was filling; ProRez cancelled it. Nothing was submitted.`));
   if (s.contamination.length) out.push(h("div", { class: "note warn small" }, `${s.contamination.length} field(s) changed without ProRez (browser autofill or the page itself): ${s.contamination.map((c) => fieldLabel(c.fieldId)).join(", ")}. Check them.`));
   const items = s.plan?.items ?? [];
+  if (s.structure) {
+    const st = s.structure;
+    const skipped = Object.entries(st.excluded).filter(([, n]) => n > 0).map(([k, n]) => `${n} ${k}`).join(", ");
+    out.push(h("section", { class: "card" }, h("h2", {}, "This form"),
+      h("div", { class: "small" }, `${st.fields} fields read: ${st.required} required, ${st.optional} optional${st.fileInputs ? `, ${st.fileInputs} upload` : ""}.`),
+      skipped ? h("div", { class: "small muted" }, `Not read (never filled): ${skipped}.`) : null,
+      st.unsupported.length ? h("div", { class: "small muted" }, `Left for you by design: ${st.unsupported.length} (${[...new Set(st.unsupported.map((u) => u.control.replace(/_/g, " ")))].join(", ")}).`) : null,
+      st.multiStep.likely ? h("div", { class: "note warn small" }, "More steps likely after this page. ProRez never clicks Next or Submit: rescan on each step.") : null,
+      st.frames.embedded ? h("div", { class: "note warn small" }, `${st.frames.embedded} embedded frame(s) (${st.frames.sources.join(", ")}) are not read or filled.`) : null,
+    ));
+  }
   if (sess.documents.length) out.push(docCard(sess.documents, items));
   if (sess.letterText) out.push(h("section", { class: "card" }, h("h2", {}, "Cover letter text"), h("p", { class: "small muted" }, "For forms that ask you to paste the letter."), h("button", { class: "secondary", onclick: async (e: Event) => { await navigator.clipboard.writeText(sess.letterText!); (e.target as HTMLButtonElement).textContent = "Copied"; } }, "Copy approved letter text")));
   else out.push(h("div", { class: "note warn small" }, "No exported approved files: export the approved documents in ProRez, or attach them yourself."));

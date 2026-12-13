@@ -8,6 +8,7 @@ import { CHUNK_BYTES, MAX_DOCUMENT_BYTES, type AttachResult, type ContaminationF
 import type { ContentReply, ContentRequest } from "../messages";
 import { adapterFor } from "./adapters";
 import { scanFields, type ScannedField } from "./scan";
+import { scanWithStructure } from "./structure";
 import { applyValue, expectedText, norm, readValue } from "./widgets";
 
 declare global { interface Window { __prorezAutofill?: boolean } }
@@ -153,14 +154,13 @@ declare global { interface Window { __prorezAutofill?: boolean } }
       switch (msg.type) {
         case "scan": {
           nonce = msg.nonce;
-          const scanned = scanFields(document, adapter);
+          const { scanned, structure } = scanWithStructure(document, adapter);
           fields = new Map(scanned.map((s) => [s.descriptor.id, s]));
           formChanged = false;
           watch();
-          // Fields inside embedded frames are not read or filled (top frame only): count visible non-CAPTCHA frames so
-          // the owner is told part of the form may be out of reach.
-          const embeddedFrames = [...document.querySelectorAll("iframe")].filter((f) => !/captcha|turnstile/i.test(`${f.src} ${f.title} ${f.className}`) && f.getBoundingClientRect().width * f.getBoundingClientRect().height > 2000).length;
-          return { ok: true, fields: scanned.map((s) => s.descriptor), provider: adapter?.id ?? null, embeddedFrames };
+          // Fields inside embedded frames are not read or filled (top frame only): the structure report counts visible
+          // non-CAPTCHA frames so the owner is told part of the form may be out of reach.
+          return { ok: true, fields: scanned.map((s) => s.descriptor), provider: adapter?.id ?? null, embeddedFrames: structure.frames.embedded, structure };
         }
         case "fill": {
           if (msg.nonce !== nonce) return { ok: false, error: "The form was re-scanned; review the new plan" };

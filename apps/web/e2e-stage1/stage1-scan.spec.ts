@@ -1,0 +1,129 @@
+import { expect, test, type Page } from "@playwright/test";
+import { approvalHash, bundleInspector, scanPage } from "../scripts/m20/stage1-core";
+
+const page = (title: string, body: string, script = "") => `<!doctype html><html><head><title>${title}</title><style>.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}</style></head><body>${body}<script>${script}</script></body></html>`;
+
+const LEVER = page("Lever-like", `
+<h2>Submit your application</h2>
+<form class="application-form" action="/example/apply">
+  <ul>
+    <li class="application-question"><label class="application-label" for="n">Full name *</label><input id="n" name="name" required></li>
+    <li class="application-question"><label class="application-label" for="e">Email *</label><input id="e" name="email" type="email" required></li>
+    <li class="application-question"><label class="application-label" for="p">Phone</label><input id="p" name="phone" type="tel"></li>
+    <li class="application-question"><label class="application-label" for="li">LinkedIn URL</label><input id="li" name="urls[LinkedIn]" type="url"></li>
+    <li class="application-question resume-upload"><label class="application-label" for="r">Resume/CV *</label><input id="r" class="sr" type="file" name="resume" accept=".pdf,.docx" required><span>Attach resume</span></li>
+    <li class="application-question"><fieldset><legend>Which offices could you work from?</legend>
+      <label><input type="checkbox" name="cards[loc][field0]" value="Calgary">Calgary</label><label><input type="checkbox" name="cards[loc][field0]" value="Toronto">Toronto</label></fieldset></li>
+    <li class="application-question"><fieldset><legend>Will you now or in the future require sponsorship?</legend>
+      <label><input type="radio" name="cards[spon][field0]" value="Yes">Yes</label><label><input type="radio" name="cards[spon][field0]" value="No">No</label></fieldset></li>
+    <li class="application-question"><label class="application-label" id="cl">Country</label><div role="combobox" aria-labelledby="cl" aria-expanded="false" tabindex="0">Select...</div></li>
+    <li style="position:absolute;left:-9999px"><label for="hp">Leave this field blank</label><input id="hp" name="hp_website" tabindex="-1"></li>
+    <li><div class="g-recaptcha" style="width:300px;height:80px"><input name="g-recaptcha-response" style="width:300px;height:40px"></div></li>
+  </ul>
+  <button type="submit">Submit application</button>
+</form>`, `setTimeout(() => { const li = document.createElement("li"); li.className = "application-question"; li.innerHTML = '<label class="application-label" for="late">How did you hear about us?</label><input id="late" name="cards[src][field0]">'; document.querySelector("ul").appendChild(li); }, 600);`);
+
+const ASHBY = page("Ashby-like", `
+<form><div class="_fieldEntry_1">
+  <label for="_systemfield_name">Name</label><input id="_systemfield_name" name="_systemfield_name" required></div>
+  <div class="_fieldEntry_2"><label for="_systemfield_email">Email</label><input id="_systemfield_email" name="_systemfield_email" type="email" required></div>
+  <div class="_fieldEntry_3"><label for="start">Earliest start date</label><input id="start" name="start" type="date"></div>
+  <div class="_fieldEntry_4"><label for="s0">School</label><input id="s0" name="education[0][school]"></div>
+  <div class="_fieldEntry_5"><label for="s1">School</label><input id="s1" name="education[1][school]"></div>
+  <div class="_fieldEntry_6 _fileUpload"><label for="cv">Resume</label><input id="cv" type="file" name="resume"></div>
+  <button type="submit">Submit Application</button></form>`, `fetch("/api/autosave", { method: "POST", body: "{}" }).catch(() => {});`);
+
+const MULTISTEP = page("Workday-like step", `
+<div><ol class="steps"><li aria-current="step">My Information</li><li>My Experience</li><li>Review</li></ol><p>Step 1 of 3</p></div>
+<form id="application-form"><div class="field"><label for="fn">First Name</label><input id="fn" name="first_name"></div>
+<div class="field"><label for="ln">Last Name</label><input id="ln" name="last_name"></div>
+<button type="button">Save and Continue</button></form>`);
+
+const GH_EMBED = page("Greenhouse embed", `
+<form id="application-form"><div class="field"><label for="first_name">First Name</label><input id="first_name" name="job_application[first_name]"></div>
+<div class="field"><label for="email">Email</label><input id="email" name="job_application[email]" type="email"></div>
+<button type="submit">Submit Application</button></form>`);
+
+const COMPANY = page("Company careers page", `<h1>Software Developer Intern</h1><iframe src="https://job-boards.greenhouse.io/embed/job_app?for=example&token=1" width="800" height="600" title="Application"></iframe>`);
+
+const SITES: Record<string, string> = {
+  "https://jobs.lever.co/example/abc/apply": LEVER,
+  "https://jobs.ashbyhq.com/example/uuid/application": ASHBY,
+  "https://job-boards.greenhouse.io/example/jobs/1": MULTISTEP,
+  "https://job-boards.greenhouse.io/embed/job_app?for=example&token=1": GH_EMBED,
+  "https://careers.example.com/jobs/1": COMPANY,
+};
+
+let bundle = "";
+test.beforeAll(async () => { bundle = await bundleInspector(); });
+
+/** Offline: fixtures by URL, everything else refused. Counts write requests that reach the "site" (must stay 0). */
+async function offline(p: Page) {
+  const reached = { writes: 0 };
+  await p.route("**/*", (route) => {
+    const req = route.request();
+    if (req.method() !== "GET" && req.method() !== "HEAD") { reached.writes++; return route.fulfill({ status: 204 }); }
+    const body = SITES[req.url()];
+    return body ? route.fulfill({ status: 200, contentType: "text/html", body }) : route.fulfill({ status: 404, body: "" });
+  });
+  return reached;
+}
+
+test("Lever-like: fields, required/optional, unsupported controls, exclusions, late question, sensitive left alone", async ({ page: p }) => {
+  const reached = await offline(p);
+  const r = await scanPage(p, "https://jobs.lever.co/example/abc/apply", bundle, { settleMs: 1200 });
+  expect(r.ok).toBe(true);
+  const top = r.frames.find((f) => f.frame === "top")!;
+  expect(top.provider).toBe("lever");
+  const labels = top.fields.map((f) => f.label);
+  expect(labels).toEqual(expect.arrayContaining(["Full name *", "Email *", "Phone", "LinkedIn URL", "How did you hear about us?"]));
+  expect(labels.some((l) => /leave this field blank/i.test(l))).toBe(false);
+  expect(top.structure.excluded.honeypot ?? 0).toBeGreaterThanOrEqual(1);
+  expect(top.structure.excluded.captcha ?? 0).toBeGreaterThanOrEqual(1);
+  expect(top.structure.required).toBe(3);
+  expect(top.structure.fileInputs).toBe(1);
+  expect(top.structure.unsupported.map((u) => u.control).sort()).toEqual(["checkbox_group", "combobox"]);
+  expect(top.structure.multiStep.likely).toBe(false);
+  expect(top.structure.submitControls).toBe(1);
+  const byLabel = (re: RegExp) => top.plan.items.find((i) => re.test(top.fields.find((f) => f.id === i.fieldId)!.label))!;
+  expect(byLabel(/^Email/).kind).toBe("fill");
+  expect(byLabel(/sponsorship/).kind).toBe("sensitive");
+  expect(byLabel(/^Resume/).kind).toBe("document");
+  expect(reached.writes).toBe(0);
+});
+
+test("Ashby-like: date picker and repeated entry reported; autosave POST is blocked before it reaches the site", async ({ page: p }) => {
+  const reached = await offline(p);
+  const r = await scanPage(p, "https://jobs.ashbyhq.com/example/uuid/application", bundle, { settleMs: 300 });
+  const top = r.frames.find((f) => f.frame === "top")!;
+  expect(top.provider).toBe("ashby");
+  expect(top.structure.unsupported.map((u) => u.reason)).toEqual(expect.arrayContaining([expect.stringMatching(/Date pickers/), expect.stringMatching(/Entry 2 of a repeated section/)]));
+  expect(r.blockedRequests).toBeGreaterThanOrEqual(1);
+  expect(reached.writes).toBe(0);
+});
+
+test("multi-step form is recognised from the step text, indicator and Save and Continue button", async ({ page: p }) => {
+  await offline(p);
+  const r = await scanPage(p, "https://job-boards.greenhouse.io/example/jobs/1", bundle);
+  const st = r.frames.find((f) => f.frame === "top")!.structure;
+  expect(st.multiStep.likely).toBe(true);
+  expect(st.multiStep.signals).toEqual(expect.arrayContaining(["button: Save and Continue", "text: Step 1 of 3"]));
+});
+
+test("form embedded in an iframe on a company site: reported as not fillable by the top-frame extension", async ({ page: p }) => {
+  await offline(p);
+  const r = await scanPage(p, "https://careers.example.com/jobs/1", bundle);
+  const top = r.frames.find((f) => f.frame === "top")!;
+  expect(top.provider).toBeNull();
+  expect(top.fields).toHaveLength(0);
+  expect(top.structure.frames).toEqual({ embedded: 1, sources: ["job-boards.greenhouse.io"] });
+  const child = r.frames.find((f) => f.frame === "child")!;
+  expect(child.provider).toBe("greenhouse");
+  expect(child.fields.map((f) => f.label)).toEqual(["First Name", "Email"]);
+});
+
+test("approval hash ignores order and duplicates, and changes with the list", () => {
+  const a = approvalHash(["https://jobs.lever.co/a/1", "https://jobs.ashbyhq.com/b/2"]);
+  expect(approvalHash(["https://jobs.ashbyhq.com/b/2", "https://jobs.lever.co/a/1", "https://jobs.lever.co/a/1"])).toBe(a);
+  expect(approvalHash(["https://jobs.lever.co/a/1"])).not.toBe(a);
+});

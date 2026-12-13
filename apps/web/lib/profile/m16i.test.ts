@@ -168,5 +168,6 @@ describe("M15 composition with approved structured evidence (one and two pages, 
     expect(trace.some((t) => t.id === secret.id)).toBe(false); // never entered evidence, so never considered
     expect(trace.length).toBeLessThanOrEqual(80);
     expect(r.diagnostics.retrieval.retrieved).toBeLessThanOrEqual(pages === 2 ? 60 + 12 : 40 + 12);
-  });
+    // CPU-bound (frozen M15 beam search, ~2.5 s alone); under the parallel full suite it exceeded the 5 s default.
+  }, 20_000);
 });

@@ -42,6 +42,27 @@ export interface FieldDescriptor {
   accept: string | null;
 }
 
+/**
+ * Read-only description of the form a scan found (M20 Stage 1 readiness). Counts and labels only: no values.
+ * "unsupported" lists controls ProRez leaves to the owner by design; "excluded" counts controls it never reads.
+ */
+export interface FormStructure {
+  provider: Provider | null;
+  fields: number;
+  required: number;
+  optional: number;
+  byControl: Partial<Record<ControlKind, number>>;
+  unsupported: { fieldId: string; label: string; control: ControlKind; reason: string }[];
+  /** Controls skipped by the scanner: honeypot, auth, captcha, hidden, disabled, button-like inputs, unlabelled. */
+  excluded: Record<string, number>;
+  /** Signs the application continues on later steps (Next/Continue buttons, step indicators). */
+  multiStep: { likely: boolean; signals: string[] };
+  /** Visible non-CAPTCHA iframes: ProRez reads and fills the top frame only. */
+  frames: { embedded: number; sources: string[] };
+  fileInputs: number;
+  submitControls: number;
+}
+
 export type FillValue =
   | { kind: "text"; text: string }
   | { kind: "option"; option: string }

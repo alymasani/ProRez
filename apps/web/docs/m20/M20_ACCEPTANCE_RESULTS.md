@@ -90,6 +90,21 @@ A detached worktree at HEAD `68b24e8` with **only** the M20 files copied (not `l
 - Documented rollback removes the 4 tables and the `application_packages` composite index; the 4 enum values stay (PostgreSQL cannot drop enum values; harmless). Re-deploy succeeds.
 - `migrate diff` reports drift on `contributions`, `evidence_sources` and `repositories` composite FKs. **The same drift is present at HEAD without M20** (checked on a separate throwaway DB): an existing M16 representation quirk, not introduced here.
 
+## Continuation (2026-12-12, third pass, after commit `baab332`)
+
+Existing problems are kept separate from M20 regressions.
+
+| Item | Finding | Action |
+|---|---|---|
+| `m16i` timeout | Existing problem (frozen M15). Each composition case is CPU-bound, at about 2.4–2.7 s alone. Under the parallel full suite it crosses Vitest's 5 s default. The assertions don't change | The two cases now have an explicit 20 s budget, with a comment in the test |
+| Extension e2e flake | Not reproduced: 3 more runs of 9/9 after this pass's changes, making 10 clean runs in a row. The one earlier failure was a 3-minute timeout with no trace kept | Left open as Low. If it recurs, keep its trace (`trace: retain-on-failure` is on) |
+| Lint errors | Existing problem: `require()` in two committed CommonJS scripts | File-level disable header added, as in `cross-role-export-postings.cjs`. `npm run lint` gives 0 errors and 10 warnings |
+| "M16 drift" | Existing problem, and not a defect. Prisma cannot express PostgreSQL 15 column-list `ON DELETE SET NULL (column)`, so `migrate diff` always lists these four M16 foreign keys. `tests/db/migrations.db.test.ts` already allows exactly those four and checks they stay column-list | Docs corrected. No schema change |
+| Telemetry columns drift | Merge regression (not from M20): migration `20270125000000_ai_usage_telemetry` added 27 columns that `schema.prisma` lacked, so the migrations DB test failed after the merge | The columns are now declared in `schema.prisma` (`ffb1df7`) |
+| `/pair` rate limit | Docs were wrong: a brake existed but had no test | Extracted to `lib/autofill/rate-limit.ts`, with 2 unit tests |
+| Iframes | The extension reads and fills the top frame only (by design). It now reports frames as host names in the side panel and in the structure report | A Greenhouse embed on a company site can be scanned only after a separate approval |
+| Stage 1 readiness | Done offline | Structure report (`lib/autofill/structure.ts` + `extension/src/content/structure.ts`): required/optional, unsupported controls with the resolver's reasons, exclusion counts, multi-step signals, frames, submit controls. Shown in the side panel. Live harness `scripts/m20/stage1-scan.mts` (approval hash, Wave 1 hosts only, non-GET blocked). Offline suite `npm run test:e2e:stage1`: 5/5 |
+
 ## First-pass checks (2026-12-12)
 
 

@@ -18,7 +18,7 @@ chrome.sidePanel?.setPanelBehavior?.({ openPanelOnActionClick: true }).catch(() 
 // ---------------------------------------------------------------------------------------------------------------
 
 interface Stored extends PanelState { boundTabId: number | null; nonce: string; seq: number }
-const EMPTY: Stored = { paired: false, backend: BACKEND, tab: null, packages: null, session: null, sessionStatus: "none", sessionMessage: null, fields: [], plan: null, results: {}, attachments: {}, contamination: [], blockedSubmits: 0, busy: null, error: null, notice: null, boundTabId: null, nonce: "", seq: 0 };
+const EMPTY: Stored = { paired: false, backend: BACKEND, tab: null, packages: null, session: null, sessionStatus: "none", sessionMessage: null, fields: [], structure: null, plan: null, results: {}, attachments: {}, contamination: [], blockedSubmits: 0, busy: null, error: null, notice: null, boundTabId: null, nonce: "", seq: 0 };
 
 async function load(): Promise<Stored> {
   const r = await chrome.storage.session.get("state");
@@ -148,8 +148,11 @@ async function scan(s: Stored) {
   const r = await toContent(tab.id!, { type: "scan", nonce: s.nonce });
   if (!r.ok || !("fields" in r)) throw new ApiError("scan_failed", r.ok ? "Scan failed" : r.error, 0);
   const data = await api<{ plan: FillPlan }>(`/api/extension/sessions/${s.session!.sessionId}/resolve`, { url: tab.url, seq: await nextSeq(s), fields: r.fields });
-  s.fields = r.fields; s.plan = data.plan; s.results = {}; s.contamination = [];
-  s.notice = r.embeddedFrames ? `Part of this page is inside ${r.embeddedFrames} embedded frame(s) ProRez does not read or fill: complete those fields yourself.` : null;
+  s.fields = r.fields; s.structure = r.structure ?? null; s.plan = data.plan; s.results = {}; s.contamination = [];
+  const notes: string[] = [];
+  if (r.embeddedFrames) notes.push(`Part of this page is inside ${r.embeddedFrames} embedded frame(s) ProRez does not read or fill: complete those fields yourself.`);
+  if (r.structure?.multiStep.likely) notes.push("This application seems to continue on further steps. ProRez never moves to the next step: when you go on, rescan.");
+  s.notice = notes.length ? notes.join(" ") : null;
 }
 
 async function fill(s: Stored, fieldIds: string[], replace: string[]) {
@@ -224,7 +227,7 @@ async function handle(req: PanelRequest): Promise<void> {
       case "start": {
         if (!s.tab?.url || s.tab.id == null) throw new ApiError("unsupported", "No application tab.", 0);
         const r = await api<{ session: SessionInfo }>("/api/extension/sessions", { packageId: req.packageId, url: s.tab.url, tabId: s.tab.id, frameId: 0 });
-        Object.assign(s, { session: r.session, boundTabId: s.tab.id, sessionStatus: "active", sessionMessage: null, seq: 0, fields: [], plan: null, results: {}, attachments: {}, contamination: [], blockedSubmits: 0 });
+        Object.assign(s, { session: r.session, boundTabId: s.tab.id, sessionStatus: "active", sessionMessage: null, seq: 0, fields: [], structure: null, plan: null, results: {}, attachments: {}, contamination: [], blockedSubmits: 0 });
         await scan(s);
         break;
       }

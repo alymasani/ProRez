@@ -1,6 +1,6 @@
 # M20 owner actions
 
-Nothing below has been done. Each item needs your explicit go-ahead.
+Nothing below has been done on production or on live employer sites. Each item needs your explicit go-ahead.
 
 ## 1. Production migration: `20270120000000_m20_autofill`
 
@@ -27,14 +27,37 @@ Autofill is **off** unless `PROREZ_EXTENSION_IDS` lists the extension: the API a
 
 ## 3. Wave 1 Stage 1: live scan-only inspection (needs your go-ahead on the posting list)
 
-ProRez's relevant jobs: Greenhouse 38, Ashby 14, Lever 13 (65 of 74); SmartRecruiters 7 and Workday 2 are Wave 2.
+ProRez's relevant jobs: Greenhouse 38, Ashby 14, Lever 13 (65 of 74). SmartRecruiters 7 and Workday 2 are Wave 2.
 
-- **Scope:** 2 Greenhouse, 2 Ashby, 2 Lever public postings that you choose (or I pick from your relevant jobs and list them for you first). Include one Greenhouse embed on a company site if one exists.
-- **How, without the production migration:** the local e2e server on the disposable `prorez_e2e` database with the synthetic person (no real data), a synthetic package bound to each posting's identity, the development extension in Playwright Chromium, then **Scan only**. The seed and harness currently build Greenhouse URLs only; Ashby and Lever need a small generalisation first.
-- **Allowed:** loading the public page (GET) and reading field descriptors in the browser.
-- **Not allowed:** typing, selecting, attaching, clicking any button, creating accounts, submitting, sending any personal data. CAPTCHA or bot walls end the check for that posting (no workaround).
-- **Recorded per posting (kept outside Git):** provider, field count by control type, plan kinds (fill, abstain, sensitive, manual), labels the resolver could not read, upload control type, embedded frames, shadow roots, and errors. Only aggregate counts go into the repository.
-- **Matrix filled in:** detection, binding (posting identity), scan coverage, sensitive classification, file control found, unsupported widgets.
+**Ready offline (2026-12-12).** `scripts/m20/stage1-scan.mts` needs no production migration, extension session, database or candidate data.
+- It loads each page in Playwright Chromium and evaluates the extension's own scanner (`extension/src/stage1/inspect.ts`) in every frame.
+- It plans fills against a synthetic identity.
+- It aborts every request that is not GET or HEAD, and blocks page service workers.
+- It never types, clicks, uploads or submits.
+- Offline test: `npm run test:e2e:stage1` covers Lever-, Ashby-, multi-step- and iframe-style fixtures (5/5 pass).
+
+**What I need from you:** a list of 2 Greenhouse, 2 Ashby and 2 Lever public posting URLs. You can pick them, or I can propose some from your relevant jobs for you to confirm.
+- Greenhouse embeds on company sites are refused by the script: it accepts only the four Wave 1 ATS hosts. An embed needs its own approval and a one-line host change.
+
+**Steps**
+1. `node node_modules/tsx/dist/cli.mjs scripts/m20/stage1-scan.mts plan urls.json` prints the list's approval hash, without any network access.
+2. You approve that hash.
+3. `PROREZ_M20_STAGE1_APPROVED=<hash> node node_modules/tsx/dist/cli.mjs scripts/m20/stage1-scan.mts run urls.json`. It refuses to run without the matching hash.
+
+**Allowed:** loading the public page (GET) and reading field descriptors.
+
+**Not allowed:** typing, selecting, attaching, clicking, creating accounts, submitting or sending any data. A CAPTCHA or bot wall ends the check for that posting, with no workaround.
+
+**Recorded per posting:** in the git-ignored `docs/m20/private/stage1/<time>/scan.json` and `matrix.md`.
+- Provider, and field counts by control.
+- Required versus optional fields.
+- Planned kinds (fill, document, sensitive, abstain, manual) for the synthetic identity.
+- Unsupported controls with reasons.
+- Excluded controls (honeypot, auth, captcha, hidden).
+- Multi-step signals, embedded frames and form fields found only in child frames.
+- Blocked write requests and errors.
+
+Only aggregate counts go into the repository.
 
 ## 4. Wave 1 Stage 2: live fill-and-attach (separate authorization)
 
@@ -46,4 +69,4 @@ ProRez's relevant jobs: Greenhouse 38, Ashby 14, Lever 13 (65 of 74); SmartRecru
 
 - **M20C:** use of the existing Codex Sol Medium provider for AI answer drafts. Synthetic data first.
 - **M20D:** Tailscale Serve evaluation. No Serve, Funnel, tunnels or firewall changes without approval.
-- **Commit** of the staged M20 work (see the handoff for the file list) and any **push**, when you ask for it.
+- **Push** to GitHub, when you ask for it. (M20A/B was committed locally on 2026-12-12 as `baab332`.)

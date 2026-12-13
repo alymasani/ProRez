@@ -126,7 +126,8 @@ function comboOptions(el: Element): FieldOption[] {
 }
 
 /** Scans the form. Returns descriptors plus the element handles (kept only inside the content script). */
-export function scanFields(doc: Document, adapter: Adapter | null): ScannedField[] {
+export function scanFields(doc: Document, adapter: Adapter | null, stats?: Record<string, number>): ScannedField[] {
+  const skip = (why: string) => { if (stats) stats[why] = (stats[why] ?? 0) + 1; };
   const root = adapter?.root(doc) ?? doc;
   const raw = deepQueryAll(root, "input, select, textarea, [role='combobox']") as Control[];
   const out: ScannedField[] = [];
@@ -140,11 +141,13 @@ export function scanFields(doc: Document, adapter: Adapter | null): ScannedField
     if (el.getAttribute("role") === "combobox" && !(el instanceof HTMLInputElement)) el.querySelectorAll("input").forEach((i) => seenEls.add(i));
     if (el instanceof HTMLInputElement && el.closest("[role='combobox']") && el.closest("[role='combobox']") !== el) continue;
     const kind = controlKind(el);
-    if (!kind || excluded(el)) continue;
+    if (!kind) continue;
+    const why = excluded(el);
+    if (why) { skip(why); continue; }
     const isFile = kind === "file";
     const area = isFile && adapter ? adapter.uploadArea(el as HTMLInputElement) : null;
-    if (!isFile && !isVisible(el)) continue;
-    if (isFile && !isVisible(el) && !(area && isVisible(area))) continue;
+    if (!isFile && !isVisible(el)) { skip("hidden"); continue; }
+    if (isFile && !isVisible(el) && !(area && isVisible(area))) { skip("hidden"); continue; }
     const input = el as HTMLInputElement;
     let elements: Control[] = [el];
     let control: ControlKind = kind;
@@ -194,7 +197,7 @@ export function scanFields(doc: Document, adapter: Adapter | null): ScannedField
       currentValue = hasValue ? clip(v, 500) : null;
     }
     label = clip(label || labels.html || labels.aria || labels.legend || labels.placeholder || "", 500);
-    if (!label && !input.name && !el.id) continue; // nothing to identify it by
+    if (!label && !input.name && !el.id) { skip("unlabelled"); continue; } // nothing to identify it by
     seenEls.add(el);
     const name = (input.name ?? null) || null;
     const rep = name?.match(/^(.*?)\[(\d+)\]/);

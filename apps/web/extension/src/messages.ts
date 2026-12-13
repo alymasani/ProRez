@@ -8,7 +8,7 @@
  * Values cross contexts as JSON (verified in the POC: Uint8Array/ArrayBuffer/Blob do not survive), so binary
  * documents travel as bounded base64 chunks with a SHA-256 check at the receiving end.
  */
-import type { AttachResult, ContaminationFinding, DocumentKind, FieldDescriptor, FieldResult, FillPlan, FillValue, SessionInfo } from "../../lib/autofill/protocol";
+import type { AttachResult, ContaminationFinding, DocumentKind, FieldDescriptor, FieldResult, FillPlan, FillValue, FormStructure, SessionInfo } from "../../lib/autofill/protocol";
 
 export type PanelRequest =
   | { type: "state" }
@@ -31,6 +31,7 @@ export interface PanelState {
   sessionStatus: "none" | "active" | "suspended" | "ended";
   sessionMessage: string | null;
   fields: FieldDescriptor[];
+  structure: FormStructure | null;
   plan: FillPlan | null;
   results: Record<string, FieldResult>;
   attachments: Record<string, AttachResult>;
@@ -49,7 +50,7 @@ export type ContentRequest =
   | { type: "teardown" };
 
 export type ContentReply =
-  | { ok: true; fields: FieldDescriptor[]; provider: string | null; embeddedFrames?: number }
+  | { ok: true; fields: FieldDescriptor[]; provider: string | null; embeddedFrames?: number; structure?: FormStructure }
   | { ok: true; results: FieldResult[]; contamination: ContaminationFinding[]; blockedSubmits: number }
   | { ok: true; attach: AttachResult; blockedSubmits: number }
   | { ok: true }

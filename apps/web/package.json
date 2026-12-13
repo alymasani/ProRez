@@ -29,6 +29,7 @@
     "test:e2e:db": "playwright test --config playwright.db.config.ts",
     "test:e2e:render": "playwright test --config playwright.render.config.ts",
     "test:e2e:extension": "playwright test --config playwright.extension.config.ts",
+    "test:e2e:stage1": "playwright test --config playwright.stage1.config.ts",
     "extension:build": "tsx scripts/m20/build-extension.mts",
     "test:smoke": "vitest run --config vitest.smoke.config.mts",
     "board-audit": "tsx scripts/board-audit.ts",

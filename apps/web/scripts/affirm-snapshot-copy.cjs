@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- CommonJS script run with plain node */
 /** READ-ONLY on production (BEGIN READ ONLY); writes only to the local scratch DB prorez_affirm. Copies the owner's résumé record with ids preserved. */
 const fs = require("fs"), path = require("path"), pg = require("pg");
 const env = {}; for (const l of fs.readFileSync(path.join(__dirname, "..", ".env.supabase.local"), "utf8").split(/\r?\n/)) { const m = /^(DATABASE_URL)\s*=\s*"?([^"]*)"?\s*$/.exec(l); if (m) env[m[1]] = m[2]; }

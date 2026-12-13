@@ -73,7 +73,7 @@ A session records:
 - **Scope:** one owner. Every mutating call also needs an active session bound to the device, package, revision, artifacts and exact posting; requests are POST JSON with a monotonic `seq`.
 - **Expiry and revocation:** expired tokens get 401; revoking a device clears its hash and ends its sessions.
 - **Not relied on:** POST alone, missing cookies, or client-sent IDs. The server derives owner, package and posting from the token and the session row.
-- **Remaining:** no rate limit on `/pair` (80-bit codes, 10-minute window, one use: brute force is impractical, but a limit would be cheap). A holder of a stolen token *and* the extension's Origin could read the facts the session's form needs (name, contact, links) and push `seq` forward (fails closed). Origin headers can be forged outside a browser, so the token is the real credential.
+- **Pairing brake (corrected 2026-12-12):** `/pair` allows at most 10 failed codes per minute per server process (`lib/autofill/rate-limit.ts`, unit-tested). An earlier note here said there was no limit; that was wrong. While the brake is engaged, even a correct code waits until the minute is over. That fails closed, so a local flood can delay pairing but cannot pair. Codes are 80-bit, single-use and expire after 10 minutes. A holder of a stolen token *and* the extension's Origin could read the facts the session's form needs (name, contact, links) and push `seq` forward (fails closed). Origin headers can be forged outside a browser, so the token is the real credential.
 
 ### What the submit guard does and does not stop
 
