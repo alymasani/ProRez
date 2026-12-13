@@ -31,6 +31,22 @@ import { geminiProvider, type GeminiConfig } from "./gemini";
 import { isProviderName, PROVIDER_LABEL, PROVIDER_NAMES, type ProviderName } from "./provider-meta";
 import { routerProvider, type ChainLink, type RouterOptions } from "./router";
 export { isProviderName, PROVIDER_LABEL, PROVIDER_NAMES, type ProviderName };
+export interface CodexRateLimitWindow {
+  usedPercent: number;
+  windowMinutes: number;
+  resetsAt: string | null;
+}
+
+export interface CodexRateLimitsSnapshot {
+  fiveHour: CodexRateLimitWindow | null;
+  weekly: CodexRateLimitWindow | null;
+  planType: string | null;
+  observedAt: string;
+  source: "codex_session_rollout" | "manual";
+}
+
+export type UsageSource = "provider_reported" | "estimated" | "replayed";
+
 export interface Usage {
   provider: string;
   model: string | null;
@@ -44,9 +60,19 @@ export interface Usage {
   effort?: string | null;
   inputTokens: number;
   outputTokens: number;
-  cachedInputTokens?: number;
-  reasoningTokens?: number;
+  cachedInputTokens?: number | null;
+  uncachedInputTokens?: number | null;
+  cacheWriteInputTokens?: number | null;
+  reasoningTokens?: number | null;
+  totalTokens?: number | null;
+  usageSource?: UsageSource;
+  sessionId?: string | null;
+  startedAt?: string;
+  completedAt?: string;
   latencyMs?: number;
+  providerDurationMs?: number;
+  errorCategory?: string | null;
+  rateLimits?: CodexRateLimitsSnapshot | null;
   costUsd: number;
   costNote: string;
   /** Router telemetry: per-attempt outcome, and every attempt plus the routing decision on the final usage. */
@@ -83,6 +109,8 @@ export function parseStructured<T>(req: Pick<GenerateRequest<T>, "schema" | "nor
 export interface StudioProvider {
   name: ProviderName | "fixture";
   model: string;
+  /** Reasoning effort the provider runs at, when it has one (Codex); part of any cache identity built from the provider. */
+  effort?: string;
   /** True when the provider retries and falls back itself (the router); callers must not add their own retry. */
   internalRetries?: boolean;
   generate<T>(req: GenerateRequest<T>): Promise<GenerateResult<T>>;
@@ -90,6 +118,8 @@ export interface StudioProvider {
 
 export interface StudioAiConfig {
   codexModel: string; codexEffort: string; codexTimeoutMs: number; codexBin: string | null;
+  /** When true, omit --ephemeral and read Codex's local session rollout JSONL for reasoning tokens and rate limits. Default false. */
+  codexCaptureSessionTelemetry?: boolean;
   claudeModel: string; claudeBudgetUsd: number; claudeTimeoutMs: number;
   openaiModel: string; openaiBaseUrl: string; openaiKey: string | null; openaiInputPerM: number; openaiOutputPerM: number; openaiTimeoutMs: number;
   gemini: GeminiConfig;
@@ -114,6 +144,7 @@ export function studioAiConfigFromEnv(env: Readonly<Record<string, string | unde
     codexEffort: ["low", "medium", "high"].includes(env.PROREZ_STUDIO_CODEX_EFFORT ?? "") ? env.PROREZ_STUDIO_CODEX_EFFORT! : "medium",
     codexTimeoutMs: num(env.PROREZ_STUDIO_CODEX_TIMEOUT_SECONDS, 300, 30, 1800) * 1000,
     codexBin: resolveCodexBinary(env),
+    codexCaptureSessionTelemetry: env.PROREZ_CODEX_SESSION_TELEMETRY === "true",
     claudeModel: env.PROREZ_STUDIO_CLAUDE_MODEL || "sonnet",
     claudeBudgetUsd: num(env.PROREZ_STUDIO_CALL_BUDGET_USD, 0.75, 0.05, 5),
     claudeTimeoutMs: num(env.PROREZ_STUDIO_TIMEOUT_SECONDS, 420, 30, 1800) * 1000,
@@ -338,10 +369,10 @@ export function codexChildEnv(source: Readonly<Record<string, string | undefined
 /** Codex features that give the model tools; all are switched off for document generation. */
 const CODEX_DISABLED = ["shell_tool", "code_mode_host", "apps", "plugins", "remote_plugin", "browser_use", "browser_use_external", "computer_use", "image_generation", "multi_agent", "goals", "hooks", "tool_suggest", "skill_search", "in_app_browser", "sleep_tool", "shell_snapshot"];
 
-export function codexArgs(config: Pick<StudioAiConfig, "codexModel" | "codexEffort">, cwd: string, schemaFile: string, outFile: string): string[] {
+export function codexArgs(config: Pick<StudioAiConfig, "codexModel" | "codexEffort" | "codexCaptureSessionTelemetry">, cwd: string, schemaFile: string, outFile: string): string[] {
   return ["exec", "-m", config.codexModel, "-c", `model_reasoning_effort="${config.codexEffort}"`, "-c", `web_search="disabled"`,
     ...CODEX_DISABLED.flatMap((f) => ["--disable", f]),
-    "-s", "read-only", "--ephemeral", "--skip-git-repo-check", "--ignore-user-config", "--ignore-rules",
+    "-s", "read-only", ...(config.codexCaptureSessionTelemetry ? [] : ["--ephemeral"]), "--skip-git-repo-check", "--ignore-user-config", "--ignore-rules",
     "--output-schema", schemaFile, "-o", outFile, "--json", "--color", "never", "-C", cwd, "-"];
 }
 
@@ -365,12 +396,232 @@ export function strictSchema(node: unknown): unknown {
   return out;
 }
 
-export interface CodexRun { ok: boolean; output: string | null; error: string | null; inputTokens: number; outputTokens: number; cachedInputTokens?: number; reasoningTokens?: number; servedModel?: string | null; aborted: boolean }
-export type CodexRunner = (input: { bin: string; args: string[]; stdin: string; cwd: string; outFile: string; timeoutMs: number; signal?: AbortSignal }) => Promise<CodexRun>;
+export interface ParsedCodexStream {
+  inputTokens: number;
+  outputTokens: number;
+  cachedInputTokens: number | null;
+  uncachedInputTokens: number | null;
+  cacheWriteInputTokens: number | null;
+  reasoningTokens: number | null;
+  totalTokens: number | null;
+  servedModel: string | null;
+  sessionId: string | null;
+  failure: string | null;
+  hasUsage: boolean;
+}
 
-export const runCodex: CodexRunner = ({ bin, args, stdin, cwd, outFile, timeoutMs, signal }) => new Promise((resolve) => {
+/**
+ * Parses `codex exec --json` stdout JSONL events.
+ * Accounting semantics (verified against Codex CLI 0.177.4 rollout telemetry):
+ * - `input_tokens` already includes `cached_input_tokens`; `uncachedInputTokens = input_tokens - cached_input_tokens`.
+ * - `output_tokens` already includes `reasoning_output_tokens` (`last_usage_includes_reasoning: true`); never double-count.
+ * - Unavailable fields remain `null`, never coerced to `0`.
+ */
+export function parseCodexJsonlEvents(stdout: string): ParsedCodexStream {
+  let inputTokens = 0, outputTokens = 0;
+  let cachedInputTokens: number | null = null;
+  let cacheWriteInputTokens: number | null = null;
+  let reasoningTokens: number | null = null;
+  let totalTokensReported: number | null = null;
+  let servedModel: string | null = null;
+  let sessionId: string | null = null;
+  let failure: string | null = null;
+  let hasUsage = false;
+
+  for (const line of stdout.split("\n")) {
+    if (!line.trim()) continue;
+    try {
+      const e = JSON.parse(line) as {
+        type?: string;
+        thread_id?: string;
+        session_id?: string;
+        model?: string;
+        session?: { model?: string; id?: string };
+        response?: { model?: string };
+        usage?: {
+          input_tokens?: number;
+          cached_input_tokens?: number;
+          cache_write_input_tokens?: number;
+          output_tokens?: number;
+          reasoning_output_tokens?: number;
+          total_tokens?: number;
+        };
+        error?: { message?: string };
+        message?: string;
+      };
+      if (e.type === "thread.started") {
+        const tid = e.thread_id ?? e.session_id ?? e.session?.id;
+        if (typeof tid === "string" && tid.trim()) sessionId = tid.trim();
+      }
+      const reported = e.model ?? e.response?.model ?? e.session?.model;
+      if (typeof reported === "string" && reported.trim()) servedModel = reported.trim();
+      if (e.type === "turn.completed" && e.usage) {
+        hasUsage = true;
+        if (typeof e.usage.input_tokens === "number") inputTokens += e.usage.input_tokens;
+        if (typeof e.usage.cached_input_tokens === "number") cachedInputTokens = (cachedInputTokens ?? 0) + e.usage.cached_input_tokens;
+        if (typeof e.usage.cache_write_input_tokens === "number") cacheWriteInputTokens = (cacheWriteInputTokens ?? 0) + e.usage.cache_write_input_tokens;
+        if (typeof e.usage.output_tokens === "number") outputTokens += e.usage.output_tokens;
+        if (typeof e.usage.reasoning_output_tokens === "number") reasoningTokens = (reasoningTokens ?? 0) + e.usage.reasoning_output_tokens;
+        if (typeof e.usage.total_tokens === "number") totalTokensReported = (totalTokensReported ?? 0) + e.usage.total_tokens;
+      }
+      // Refused tool attempts surface as "error" events but the turn continues; only a failed turn is fatal.
+      if (e.type === "turn.failed" || e.type === "error") failure = e.error?.message ?? e.message ?? "Codex reported an error.";
+    } catch { /* non-JSON progress line */ }
+  }
+
+  const uncachedInputTokens = hasUsage && cachedInputTokens !== null ? Math.max(0, inputTokens - cachedInputTokens) : null;
+  const totalTokens = hasUsage ? (totalTokensReported ?? (inputTokens + outputTokens)) : null;
+  return { inputTokens, outputTokens, cachedInputTokens, uncachedInputTokens, cacheWriteInputTokens, reasoningTokens, totalTokens, servedModel, sessionId, failure, hasUsage };
+}
+
+export interface CodexRolloutTelemetry {
+  servedModel: string | null;
+  effort: string | null;
+  inputTokens: number | null;
+  cachedInputTokens: number | null;
+  uncachedInputTokens: number | null;
+  cacheWriteInputTokens: number | null;
+  outputTokens: number | null;
+  reasoningTokens: number | null;
+  totalTokens: number | null;
+  rateLimits: CodexRateLimitsSnapshot | null;
+}
+
+const toIsoEpoch = (sec: unknown): string | null =>
+  typeof sec === "number" && Number.isFinite(sec) ? new Date(sec * 1000).toISOString() : null;
+
+/**
+ * Parses Codex CLI's local session rollout JSONL (only `turn_context` and `token_count` events;
+ * never reads or retains prompt/message contents).
+ */
+export function parseCodexRolloutTelemetry(jsonlText: string, observedAt = new Date().toISOString()): CodexRolloutTelemetry {
+  let servedModel: string | null = null;
+  let effort: string | null = null;
+  let inputTokens: number | null = null;
+  let cachedInputTokens: number | null = null;
+  let cacheWriteInputTokens: number | null = null;
+  let outputTokens: number | null = null;
+  let reasoningTokens: number | null = null;
+  let totalTokens: number | null = null;
+  let rateLimits: CodexRateLimitsSnapshot | null = null;
+
+  for (const line of jsonlText.split("\n")) {
+    if (!line.trim()) continue;
+    try {
+      const o = JSON.parse(line) as {
+        timestamp?: string;
+        type?: string;
+        payload?: {
+          type?: string;
+          model?: string;
+          effort?: string;
+          info?: {
+            total_token_usage?: {
+              input_tokens?: number;
+              cached_input_tokens?: number;
+              cache_write_input_tokens?: number;
+              output_tokens?: number;
+              reasoning_output_tokens?: number;
+              total_tokens?: number;
+            };
+          };
+          rate_limits?: {
+            primary?: { used_percent?: number; window_minutes?: number; resets_at?: number } | null;
+            secondary?: { used_percent?: number; window_minutes?: number; resets_at?: number } | null;
+            plan_type?: string | null;
+          } | null;
+        };
+      };
+      if (o.type === "turn_context" && o.payload) {
+        if (typeof o.payload.model === "string" && o.payload.model.trim()) servedModel = o.payload.model.trim();
+        if (typeof o.payload.effort === "string" && o.payload.effort.trim()) effort = o.payload.effort.trim();
+      }
+      if (o.type === "event_msg" && o.payload?.type === "token_count") {
+        const u = o.payload.info?.total_token_usage;
+        if (u) {
+          if (typeof u.input_tokens === "number") inputTokens = u.input_tokens;
+          if (typeof u.cached_input_tokens === "number") cachedInputTokens = u.cached_input_tokens;
+          if (typeof u.cache_write_input_tokens === "number") cacheWriteInputTokens = u.cache_write_input_tokens;
+          if (typeof u.output_tokens === "number") outputTokens = u.output_tokens;
+          if (typeof u.reasoning_output_tokens === "number") reasoningTokens = u.reasoning_output_tokens;
+          if (typeof u.total_tokens === "number") totalTokens = u.total_tokens;
+        }
+        const rl = o.payload.rate_limits;
+        if (rl && (rl.primary || rl.secondary)) {
+          const windows = [rl.primary, rl.secondary].filter((w): w is NonNullable<typeof w> => Boolean(w && typeof w.used_percent === "number" && typeof w.window_minutes === "number"));
+          const five = windows.find((w) => w.window_minutes === 300) ?? (rl.primary && typeof rl.primary.used_percent === "number" && typeof rl.primary.window_minutes === "number" ? rl.primary : null);
+          const week = windows.find((w) => w.window_minutes === 10080) ?? (rl.secondary && typeof rl.secondary.used_percent === "number" && typeof rl.secondary.window_minutes === "number" ? rl.secondary : null);
+          rateLimits = {
+            fiveHour: five ? { usedPercent: five.used_percent!, windowMinutes: five.window_minutes!, resetsAt: toIsoEpoch(five.resets_at) } : null,
+            weekly: week ? { usedPercent: week.used_percent!, windowMinutes: week.window_minutes!, resetsAt: toIsoEpoch(week.resets_at) } : null,
+            planType: typeof rl.plan_type === "string" ? rl.plan_type : null,
+            observedAt: typeof o.timestamp === "string" ? o.timestamp : observedAt,
+            source: "codex_session_rollout",
+          };
+        }
+      }
+    } catch { /* ignore malformed line */ }
+  }
+
+  const uncachedInputTokens = inputTokens !== null && cachedInputTokens !== null ? Math.max(0, inputTokens - cachedInputTokens) : null;
+  if (totalTokens === null && inputTokens !== null && outputTokens !== null) totalTokens = inputTokens + outputTokens;
+  return { servedModel, effort, inputTokens, cachedInputTokens, uncachedInputTokens, cacheWriteInputTokens, outputTokens, reasoningTokens, totalTokens, rateLimits };
+}
+
+/** Finds the Codex session rollout JSONL matching `sessionId` under `<codexHome>/sessions/`. */
+export function findCodexRolloutFile(sessionId: string, codexHome: string): string | null {
+  if (!sessionId) return null;
+  const root = path.join(codexHome, "sessions");
+  if (!existsSync(/*turbopackIgnore: true*/ root)) return null;
+  const suffix = `-${sessionId}.jsonl`;
+  const stack = [root];
+  while (stack.length) {
+    const dir = stack.pop()!;
+    let entries: string[];
+    try { entries = readdirSync(/*turbopackIgnore: true*/ dir); } catch { continue; }
+    for (const name of entries) {
+      const full = path.join(dir, name);
+      if (name.endsWith(suffix)) return full;
+      if (!name.includes(".")) stack.push(full);
+    }
+  }
+  return null;
+}
+
+export function classifyProviderError(error: string | null, aborted: boolean, timedOut: boolean): string | null {
+  if (aborted) return "cancelled";
+  if (timedOut) return "timeout";
+  if (!error) return null;
+  if (/log ?in|auth|401|unauthori/i.test(error)) return "auth";
+  if (/rate ?limit|quota|allowance|429|too many requests/i.test(error)) return "rate_limit";
+  if (/expected structure|schema|json/i.test(error)) return "schema_validation";
+  return "provider_error";
+}
+
+export interface CodexRun {
+  ok: boolean;
+  output: string | null;
+  error: string | null;
+  inputTokens: number;
+  outputTokens: number;
+  cachedInputTokens?: number | null;
+  uncachedInputTokens?: number | null;
+  cacheWriteInputTokens?: number | null;
+  reasoningTokens?: number | null;
+  totalTokens?: number | null;
+  servedModel?: string | null;
+  sessionId?: string | null;
+  rateLimits?: CodexRateLimitsSnapshot | null;
+  providerDurationMs?: number;
+  timedOut?: boolean;
+  aborted: boolean;
+}
+export type CodexRunner = (input: { bin: string; args: string[]; stdin: string; cwd: string; outFile: string; timeoutMs: number; signal?: AbortSignal; captureSessionTelemetry?: boolean }) => Promise<CodexRun>;
+
+export const runCodex: CodexRunner = ({ bin, args, stdin, cwd, outFile, timeoutMs, signal, captureSessionTelemetry }) => new Promise((resolve) => {
   // Minimal environment: Codex needs HOME (its ChatGPT login lives in ~/.codex); nothing from the app's env (database URLs, keys) is passed.
   const env = codexChildEnv(process.env, process.platform, homedir());
+  const tSpawn = Date.now();
   const child = spawn(bin, args, { cwd, env, stdio: ["pipe", "pipe", "pipe"] });
   let stdout = "", stderr = "", aborted = false, timedOut = false;
   const kill = () => { if (!child.killed) child.kill("SIGTERM"); setTimeout(() => { if (child.exitCode === null) child.kill("SIGKILL"); }, 3000).unref(); };
@@ -379,35 +630,43 @@ export const runCodex: CodexRunner = ({ bin, args, stdin, cwd, outFile, timeoutM
   const timer = setTimeout(() => { timedOut = true; kill(); }, timeoutMs);
   child.stdout.on("data", (d: Buffer) => { if (stdout.length < 4_000_000) stdout += d.toString("utf8"); });
   child.stderr.on("data", (d: Buffer) => { if (stderr.length < 200_000) stderr += d.toString("utf8"); });
-  child.on("error", (e) => { clearTimeout(timer); resolve({ ok: false, output: null, error: `Codex could not start: ${e.message}`, inputTokens: 0, outputTokens: 0, servedModel: null, aborted }); });
+  child.on("error", (e) => { clearTimeout(timer); resolve({ ok: false, output: null, error: `Codex could not start: ${e.message}`, inputTokens: 0, outputTokens: 0, cachedInputTokens: null, uncachedInputTokens: null, cacheWriteInputTokens: null, reasoningTokens: null, totalTokens: null, servedModel: null, sessionId: null, rateLimits: null, providerDurationMs: Date.now() - tSpawn, aborted }); });
   child.on("close", async (code) => {
     clearTimeout(timer);
     signal?.removeEventListener("abort", onAbort);
-    let inputTokens = 0, outputTokens = 0, cachedInputTokens = 0, reasoningTokens = 0, failure: string | null = null, servedModel: string | null = null;
-    for (const line of stdout.split("\n")) {
-      if (!line.trim()) continue;
-      try {
-        const e = JSON.parse(line) as { type?: string; model?: string; session?: { model?: string }; response?: { model?: string }; usage?: { input_tokens?: number; cached_input_tokens?: number; output_tokens?: number; reasoning_output_tokens?: number }; error?: { message?: string }; message?: string };
-        const reported = e.model ?? e.response?.model ?? e.session?.model;
-        if (typeof reported === "string" && reported.trim()) servedModel = reported.trim();
-        if (e.type === "turn.completed" && e.usage) {
-          inputTokens += e.usage.input_tokens ?? 0;
-          cachedInputTokens += e.usage.cached_input_tokens ?? 0;
-          reasoningTokens += e.usage.reasoning_output_tokens ?? 0;
-          outputTokens += (e.usage.output_tokens ?? 0) + (e.usage.reasoning_output_tokens ?? 0);
+    const providerDurationMs = Date.now() - tSpawn;
+    const parsed = parseCodexJsonlEvents(stdout);
+    const { sessionId, failure } = parsed;
+    let { inputTokens, outputTokens, cachedInputTokens, uncachedInputTokens, cacheWriteInputTokens, reasoningTokens, totalTokens, servedModel } = parsed;
+    let rateLimits: CodexRateLimitsSnapshot | null = null;
+    if (captureSessionTelemetry && sessionId) {
+      const codexHome = process.env.CODEX_HOME || path.join(homedir(), ".codex");
+      const rolloutPath = findCodexRolloutFile(sessionId, codexHome);
+      if (rolloutPath) {
+        const rolloutText = await readFile(rolloutPath, "utf8").catch(() => null);
+        if (rolloutText) {
+          const rt = parseCodexRolloutTelemetry(rolloutText);
+          if (rt.servedModel) servedModel = rt.servedModel;
+          if (rt.inputTokens !== null) inputTokens = rt.inputTokens;
+          if (rt.cachedInputTokens !== null) cachedInputTokens = rt.cachedInputTokens;
+          if (rt.uncachedInputTokens !== null) uncachedInputTokens = rt.uncachedInputTokens;
+          if (rt.cacheWriteInputTokens !== null) cacheWriteInputTokens = rt.cacheWriteInputTokens;
+          if (rt.outputTokens !== null) outputTokens = rt.outputTokens;
+          if (rt.reasoningTokens !== null) reasoningTokens = rt.reasoningTokens;
+          if (rt.totalTokens !== null) totalTokens = rt.totalTokens;
+          if (rt.rateLimits) rateLimits = rt.rateLimits;
         }
-        // Refused tool attempts surface as "error" events but the turn continues; only a failed turn is fatal.
-        if (e.type === "turn.failed" || e.type === "error") failure = e.error?.message ?? e.message ?? "Codex reported an error.";
-      } catch { /* non-JSON progress line */ }
+      }
     }
     const output = await readFile(outFile, "utf8").catch(() => null);
-    if (aborted) return resolve({ ok: false, output: null, error: "Cancelled.", inputTokens, outputTokens, cachedInputTokens, reasoningTokens, servedModel, aborted: true });
-    if (timedOut) return resolve({ ok: false, output: null, error: "Codex CLI did not answer in time.", inputTokens, outputTokens, cachedInputTokens, reasoningTokens, servedModel, aborted: false });
+    const base = { inputTokens, outputTokens, cachedInputTokens, uncachedInputTokens, cacheWriteInputTokens, reasoningTokens, totalTokens, servedModel, sessionId, rateLimits, providerDurationMs };
+    if (aborted) return resolve({ ok: false, output: null, error: "Cancelled.", ...base, aborted: true });
+    if (timedOut) return resolve({ ok: false, output: null, error: "Codex CLI did not answer in time.", ...base, timedOut: true, aborted: false });
     if (code !== 0 || !output?.trim()) {
       const hint = /log ?in|auth|401|unauthori/i.test(stderr + (failure ?? "")) ? " Sign in to Codex (ChatGPT) on this machine." : "";
-      return resolve({ ok: false, output, error: `${failure ?? (stderr.trim().split("\n").pop() || `Codex exited with code ${code}`)}`.slice(0, 400) + hint, inputTokens, outputTokens, cachedInputTokens, reasoningTokens, servedModel, aborted: false });
+      return resolve({ ok: false, output, error: `${failure ?? (stderr.trim().split("\n").pop() || `Codex exited with code ${code}`)}`.slice(0, 400) + hint, ...base, aborted: false });
     }
-    resolve({ ok: true, output, error: null, inputTokens, outputTokens, cachedInputTokens, reasoningTokens, servedModel, aborted: false });
+    resolve({ ok: true, output, error: null, ...base, aborted: false });
   });
   child.stdin.end(stdin);
 });
@@ -416,22 +675,48 @@ export function codexProvider(config: StudioAiConfig, deps: { run?: CodexRunner 
   return {
     name: "codex",
     model: config.codexModel,
+    effort: config.codexEffort,
     async generate<T>(req: GenerateRequest<T>): Promise<GenerateResult<T>> {
       const note = "Runs on your ChatGPT plan through Codex CLI; no per-call charge.";
-      if (!config.codexBin) return { ok: false, error: "Codex CLI not found (set PROREZ_CODEX_BIN).", usage: { ...empty("codex", config.codexModel, note), requestedModel: config.codexModel, servedModel: null, modelVerified: false, effort: config.codexEffort } };
+      const startedAt = new Date().toISOString();
+      if (!config.codexBin) {
+        return {
+          ok: false,
+          error: "Codex CLI not found (set PROREZ_CODEX_BIN).",
+          usage: {
+            ...empty("codex", config.codexModel, note),
+            requestedModel: config.codexModel, servedModel: null, modelVerified: false, effort: config.codexEffort,
+            cachedInputTokens: null, uncachedInputTokens: null, cacheWriteInputTokens: null, reasoningTokens: null, totalTokens: null,
+            usageSource: "provider_reported", sessionId: null, startedAt, completedAt: startedAt, errorCategory: "provider_error", rateLimits: null,
+          },
+        };
+      }
       const t0 = Date.now();
       const cwd = await mkdtemp(path.join(tmpdir(), "prorez-codex-"));
       try {
         // A FIXED, empty working directory: Codex puts its cwd in the context it sends ahead of the prompt, so a
         // fresh random directory per call made every prefix unique and ruled out provider prompt caching (M12I).
-        // Read-only sandbox, no tools, ephemeral sessions: nothing is ever written there.
+        // Read-only sandbox, no tools: nothing is ever written there.
         const work = path.join(tmpdir(), "prorez-codex-work");
         await mkdir(work, { recursive: true });
         const schemaFile = path.join(cwd, "schema.json"), outFile = path.join(cwd, "out.json");
         await writeFile(schemaFile, JSON.stringify(strictSchema(cliJsonSchema(req.schema))));
         const stdin = `<instructions>\n${req.system}\n- You have no tools. Do not try to run commands, read files, browse or delegate; everything you need is below.\n</instructions>\n\n${req.prompt}`;
-        const r = await (deps.run ?? runCodex)({ bin: config.codexBin, args: codexArgs(config, work, schemaFile, outFile), stdin, cwd: work, outFile, timeoutMs: config.codexTimeoutMs, signal: req.signal });
+        const r = await (deps.run ?? runCodex)({
+          bin: config.codexBin,
+          args: codexArgs(config, work, schemaFile, outFile),
+          stdin, cwd: work, outFile, timeoutMs: config.codexTimeoutMs, signal: req.signal,
+          captureSessionTelemetry: Boolean(config.codexCaptureSessionTelemetry),
+        });
+        const completedAt = new Date().toISOString();
         const servedModel = r.servedModel?.trim() || null;
+        const cachedInputTokens = typeof r.cachedInputTokens === "number" ? r.cachedInputTokens : null;
+        const uncachedInputTokens = typeof r.uncachedInputTokens === "number"
+          ? r.uncachedInputTokens
+          : (cachedInputTokens !== null ? Math.max(0, r.inputTokens - cachedInputTokens) : null);
+        const cacheWriteInputTokens = typeof r.cacheWriteInputTokens === "number" ? r.cacheWriteInputTokens : null;
+        const reasoningTokens = typeof r.reasoningTokens === "number" ? r.reasoningTokens : null;
+        const totalTokens = typeof r.totalTokens === "number" ? r.totalTokens : (r.inputTokens + r.outputTokens);
         const usage: Usage = {
           provider: "codex",
           model: servedModel ?? config.codexModel,
@@ -441,17 +726,39 @@ export function codexProvider(config: StudioAiConfig, deps: { run?: CodexRunner 
           effort: config.codexEffort,
           inputTokens: r.inputTokens,
           outputTokens: r.outputTokens,
-          cachedInputTokens: r.cachedInputTokens ?? 0,
-          reasoningTokens: r.reasoningTokens ?? 0,
+          cachedInputTokens,
+          uncachedInputTokens,
+          cacheWriteInputTokens,
+          reasoningTokens,
+          totalTokens,
+          usageSource: "provider_reported",
+          sessionId: r.sessionId ?? null,
+          startedAt,
+          completedAt,
           latencyMs: Date.now() - t0,
+          providerDurationMs: r.providerDurationMs ?? (Date.now() - t0),
+          rateLimits: r.rateLimits ?? null,
           costUsd: 0,
           costNote: note,
         };
-        if (r.aborted) return { ok: false, error: "Cancelled.", usage, cancelled: true };
+        if (r.aborted) { usage.ok = false; usage.errorCategory = "cancelled"; return { ok: false, error: "Cancelled.", usage, cancelled: true }; }
         const raw = r.output ?? null;
-        if (!r.ok) return { ok: false, error: r.error ?? "Codex failed.", usage, raw };
+        if (!r.ok) {
+          usage.ok = false;
+          usage.failure = r.error ?? "Codex failed.";
+          usage.errorCategory = classifyProviderError(usage.failure, false, Boolean(r.timedOut));
+          return { ok: false, error: usage.failure, usage, raw };
+        }
         const { parsed, normalized } = parseStructured(req, safeJson(raw ?? ""));
-        if (!parsed.success) return { ok: false, error: `Codex (${config.codexModel}) output did not match the expected structure (${parsed.error.issues[0]?.path.join(".") ?? "root"}: ${parsed.error.issues[0]?.message ?? ""}).`, usage, raw };
+        if (!parsed.success) {
+          const err = `Codex (${config.codexModel}) output did not match the expected structure (${parsed.error.issues[0]?.path.join(".") ?? "root"}: ${parsed.error.issues[0]?.message ?? ""}).`;
+          usage.ok = false;
+          usage.failure = err;
+          usage.errorCategory = "schema_validation";
+          return { ok: false, error: err, usage, raw };
+        }
+        usage.ok = true;
+        usage.errorCategory = null;
         return { ok: true, value: parsed.data, usage, raw, normalized };
       } finally {
         await rm(cwd, { recursive: true, force: true });

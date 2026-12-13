@@ -273,7 +273,7 @@ describe("cache keys", () => {
 describe("model allocation", () => {
   it("maps modes to models without silent escalation", () => {
     const cfg = intelConfigFromEnv({});
-    expect(modelFor("professional", cfg, "generate")).toMatchObject({ provider: "codex", model: "gpt-6.2-sol", effort: "medium" });
+    expect(modelFor("professional", cfg, "generate")).toMatchObject({ provider: "codex", model: "gpt-6.3-astra", effort: "medium" }); // preferred since the Astra adoption
     expect(modelFor("deep", cfg, "hiringReview")).toMatchObject({ effort: "high" });
     expect(modelFor("quick", cfg, "generate").provider).toBe("auto");
     expect(cfg.defaultMode).toBe("professional");

@@ -493,7 +493,7 @@ describe("M14A LIVE-08: honest model attribution, Codex routing, env overrides, 
     const pro = operationModels("professional", cfg);
     expect(pro.generate).toMatchObject({ provider: "codex", model: "custom-writer-1", effort: "medium" });
     expect(pro.hiringReview).toMatchObject({ provider: "codex", model: "custom-critic-2", effort: "medium" });
-    expect(pro.atsContext).toMatchObject({ provider: "codex", model: "custom-ats-3", effort: "medium" });
+    expect(pro.atsContext).toMatchObject({ provider: "codex", model: "custom-ats-3", effort: "low" }); // OPERATION_POLICY.atsContext
     expect(pro.letterGenerate).toMatchObject({ provider: "codex", model: "custom-writer-1", effort: "medium" });
     expect(pro.letterReview).toMatchObject({ provider: "codex", model: "custom-critic-2", effort: "medium" });
 
