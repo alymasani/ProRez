@@ -13,7 +13,7 @@ import type { GenerateRequest, GenerateResult, StudioProvider } from "@/lib/stud
 import { enqueueTask, ownedResume, startWorkspace } from "@/lib/studio/service";
 import { processNextStudioTask } from "@/lib/studio/worker";
 import { loadWorkspace } from "@/lib/studio/load";
-import { HIRING_CATEGORIES } from "@/lib/intelligence/config";
+import { HIRING_CATEGORIES, PREFERRED_CODEX_MODEL } from "@/lib/intelligence/config";
 import { applyResumeRecommendationsAction } from "@/lib/intelligence/service";
 import { createTestPrisma, truncateAll } from "./helpers";
 
@@ -93,7 +93,7 @@ describe("Resume Intelligence: review, cache, apply, staleness", () => {
     const intel = ws!.resume!.intel;
     expect(intel.state).toBe("current");
     expect(intel.review!.usage.calls).toBe(1);
-    expect(intel.review!.model.model).toBe("gpt-6.2-sol");
+    expect(intel.review!.model.model).toBe(PREFERRED_CODEX_MODEL);
     expect(intel.overall.score).not.toBeNull();
     // "Java, Kotlin, or Go" is one OR-group: never three separate mandatory gaps.
     expect(intel.ats.mandatory.filter((q) => /Java|Kotlin|\bGo\b/.test(q.text)).length).toBeLessThanOrEqual(1);
