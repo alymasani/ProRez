@@ -25,10 +25,11 @@ import type { PdfRenderer } from "../studio/pdf";
 import { jobBlock, type Aliases, type JobContext } from "../studio/proposals";
 import type { GenerateResult, Usage } from "../studio/providers";
 import { loadSkill, withSkill } from "../studio/writing-skills";
-import { contextualAts, type AtsContext } from "./ats-context";
+import { atsReportV3, contextualAts, type AtsContext } from "./ats-context";
 import { buildPreGenAtsContract, formatAtsGuidanceBlock } from "./ats-hint";
 import { atsCompatibility } from "./ats-engine";
-import { fitWithReserves, type ReserveBullet } from "./reserve-fit";
+import { fitStructure, masterCandidates, type StructureCandidate, type StructureReport } from "./bullet-structure";
+import type { ReserveBullet } from "./reserve-fit";
 import type { IntelUsage } from "./cache";
 import { pageFillFromEnv, PROMPT_VERSIONS, type FillStatus, type ModelChoice, type PageFillConfig, type QualityMode } from "./config";
 import { independentEvidencePack } from "./evidence";
@@ -526,6 +527,8 @@ export interface FreshGenerationResult {
   interpretation: Pick<JobInterpretation, "roleFamily" | "seniority" | "hash">;
   evidence: { included: number; omitted: number };
   repairs: number;
+  /** Bullet structure policy outcome (experience 2–4, one Projects mode); 0 model calls. */
+  structure?: StructureReport;
 }
 
 const jobText = (job: JobContext) => [job.title, job.description, ...job.responsibilities, ...job.qualifications].join("\n");
@@ -676,10 +679,10 @@ export async function runFreshGeneration(input: {
   const correction: CorrectionReport = { kind: null, status: "not_needed", reasons: [], before: first.stats, after: null };
   const budget = Math.max(0, fillCfg.maxCorrectivePasses - repairs);
 
-  // M18D.4: Zero-call deterministic page fitting using fact-guarded reserve accomplishments when present.
-  const initialNeedsExpand = first.stats.pages <= target && (first.stats.fillStatus === "underfilled" || (first.stats.fillBasis === "measured" && (first.inspection.freeLines ?? 0) >= 4 && first.stats.fill < fillCfg.max - 0.04));
-  if (out.reserves?.length && (first.stats.pages > target || initialNeedsExpand)) {
-    const cleanReserves: ReserveBullet[] = [];
+  // M18D.4 reserves + bullet structure policy: zero-call deterministic fitting by content selection
+  // (experience 2–4 bullets, one Projects mode, experience first; see bullet-structure.ts).
+  const cleanReserves: ReserveBullet[] = [];
+  if (out.reserves?.length) {
     const baseBlocking = new Set(blocking(first.guardIssues).map((i) => i.id));
     for (const rv of out.reserves) {
       const expId = pack.aliases.toId.get(rv.entry.trim().toUpperCase());
@@ -701,25 +704,33 @@ export async function runFreshGeneration(input: {
         ...(rv.compactText ? { compactText: rv.compactText.trim() } : {}),
       });
     }
-    if (cleanReserves.length || first.stats.pages > target) {
-      const fitted = await fitWithReserves(
-        first.content,
-        cleanReserves,
-        async (doc) => {
-          const meas = await measure(doc);
-          return { pages: meas.stats.pages, fill: meas.stats.fill };
-        },
-        { targetPages: target, minFill: fillCfg.min, maxFill: fillCfg.max },
-      );
-      if (fitted.actions.length) {
-        final = await measure(fitted.resume);
-        finalAssembled = { ...assembled, content: fitted.resume };
-        correction.kind = first.stats.pages > target ? "condense" : "expand";
-        correction.status = "accepted";
-        correction.after = final.stats;
-        correction.reasons.push(...fitted.actions);
-        if (first.stats.pages > target && final.stats.pages <= target) condensed = true;
-      }
+  }
+  const rankOf = new Map([...inventory].sort((a, b) => b.score - a.score).map((it, i) => [it.id, i]));
+  const candidatesFor = (doc: ResumeContent): StructureCandidate[] => [
+    ...cleanReserves.map((r) => ({ entryId: r.entryId, text: r.text, sources: r.sources, priority: r.priority, origin: "ai" as const, ...(r.compactText ? { compactText: r.compactText } : {}) })),
+    ...masterCandidates(doc, input.evidence, (id) => rankOf.get(id) ?? 999),
+  ];
+  const structureFit = async (doc: ResumeContent) => fitStructure(doc, candidatesFor(doc), async (d) => {
+    const meas = await measure(d);
+    return { pages: meas.stats.pages, fill: meas.stats.fill };
+  }, {
+    targetPages: target, minFill: fillCfg.min, maxFill: fillCfg.max,
+    // Choose cuts by the job coverage they keep (deterministic; same rubric as the ATS report).
+    ...(input.atsContext ? { score: (d: ResumeContent) => atsReportV3({ content: d, documentHash: contentHash(d), job: input.job, evidence: input.evidence, file: null }, input.atsContext!).qualification.score ?? 0 } : {}),
+  });
+  let structure: StructureReport;
+  let llmCorrected = false;
+  {
+    const fitted = await structureFit(first.content);
+    structure = fitted.report;
+    if (fitted.changed) {
+      final = await measure(fitted.resume);
+      finalAssembled = { ...assembled, content: fitted.resume };
+      correction.kind = first.stats.pages > target ? "condense" : "expand";
+      correction.status = "accepted";
+      correction.after = final.stats;
+      correction.reasons.push(...fitted.report.actions);
+      if (first.stats.pages > target && final.stats.pages <= target) condensed = true;
     }
   }
 
@@ -747,6 +758,7 @@ export async function runFreshGeneration(input: {
           if (!why.length) {
             out = { ...c.value, strategy: { ...out.strategy, spacePlan: `${out.strategy.spacePlan} Condensed: ${c.value.strategy.spacePlan}`.slice(0, 500) } };
             finalAssembled = a2;
+            llmCorrected = true;
             final = cand;
             condensed = true;
             correction.status = "accepted";
@@ -818,6 +830,7 @@ export async function runFreshGeneration(input: {
           if (!why.length) {
             out = { ...candOut, strategy: { ...out.strategy, spacePlan: `${out.strategy.spacePlan} Expanded: ${candOut.strategy.spacePlan}`.slice(0, 500) } };
             finalAssembled = a2;
+            llmCorrected = true;
             final = cand;
             correction.status = "accepted";
           } else {
@@ -826,6 +839,18 @@ export async function runFreshGeneration(input: {
           }
         }
       }
+    }
+  }
+
+  // A corrective model pass writes a new draft: hold it to the same structure policy (0 calls).
+  if (llmCorrected) {
+    const fitted = await structureFit(final.content);
+    structure = fitted.report;
+    if (fitted.changed) {
+      final = await measure(fitted.resume);
+      finalAssembled = { ...finalAssembled, content: fitted.resume };
+      correction.after = final.stats;
+      correction.reasons.push(...fitted.report.actions);
     }
   }
 
@@ -879,5 +904,6 @@ export async function runFreshGeneration(input: {
     interpretation: { roleFamily: interp.roleFamily, seniority: interp.seniority, hash: interp.hash },
     evidence: { included: pack.selected.experiences.length, omitted: pack.omitted.length },
     repairs,
+    structure,
   };
 }
