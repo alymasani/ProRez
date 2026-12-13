@@ -1,0 +1,8 @@
+# Private benchmark material (candidate evidence, generated documents, evaluations). See AGENTS.md safety rules.
+# Committed benchmark reports and aggregate telemetry stay tracked.
+/benchmarks/*/inputs/
+/benchmarks/*/results/
+/benchmarks/*/anonymized/
+/benchmarks/*/evaluations/
+/benchmarks/*/structure/
+/benchmarks/*/composition-*/
