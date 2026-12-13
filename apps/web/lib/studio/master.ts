@@ -28,8 +28,12 @@ export interface EvidenceExperience {
   id: string; kind: string; title: string; organization: string | null; role: string | null; location: string | null;
   startDate: Date | null; endDate: Date | null; isCurrent: boolean; description: string; technologies: string[]; source: string;
   accomplishments: EvidenceAccomplishment[];
-  /** Set only by the eligibility policy (lib/intelligence/eligibility.ts): team work whose personal scope is unconfirmed. */
-  attribution?: "team";
+  /**
+   * Set only by the eligibility policy (lib/intelligence/eligibility.ts). "team": team work whose personal scope is
+   * unconfirmed. "units": the owner confirmed personal ownership of every shown accomplishment, but not sole authorship
+   * of the whole entry (no "solely", "single-handedly" or similar wording).
+   */
+  attribution?: "team" | "units";
 }
 export interface EvidenceSkill { skillId: string; name: string; category: string; verification: string }
 export interface Award { text: string; verification: Verification; note?: string }

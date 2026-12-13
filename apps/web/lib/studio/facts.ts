@@ -15,7 +15,7 @@
 import { createHash } from "node:crypto";
 import { skillMentions } from "../recommend/engine";
 import { conceptIds, conceptName, relatedTo, satisfiers } from "../ats/taxonomy";
-import { INDIVIDUAL_CLAIM, TEAM_FRAMING } from "../intelligence/eligibility";
+import { INDIVIDUAL_CLAIM, SOLE_CLAIM, TEAM_FRAMING } from "../intelligence/eligibility";
 import { CLAIMED_SKILL_STATES, TO_CONFIRM, accomplishmentIndex, evidenceCorpus, formatDates, type Evidence } from "./master";
 import { LETTER_WORD_TARGETS, wordCount, type LetterContent, type ResumeContent } from "./content";
 import { checkAttribution } from "../profile/attribution";
@@ -268,6 +268,8 @@ export function guardResume(content: ResumeContent, evidence: Evidence): GuardIs
       if (x.attribution === "team") {
         if (INDIVIDUAL_CLAIM.test(b.text)) out.push(make("blocking", "attribution_mismatch", loc, b.text, `"${x.title}" is team work with unconfirmed personal scope: no individual ownership or leadership wording.`, "attribution"));
         else if (!TEAM_FRAMING.test(b.text)) out.push(make("blocking", "attribution_mismatch", loc, b.text, `"${x.title}" is team work with unconfirmed personal scope: describe it as team work.`, "attribution"));
+      } else if (x.attribution === "units" && SOLE_CLAIM.test(b.text)) {
+        out.push(make("blocking", "attribution_mismatch", loc, b.text, `"${x.title}": your personal ownership of each accomplishment is confirmed, but sole authorship of the project is not. Remove sole-authorship wording.`, "attribution"));
       }
       if (src) {
         if (REAL_WORLD_CLAIM.test(b.text) && SIMULATED_SOURCE.test(src) && !REAL_WORLD_CLAIM.test(src)) {

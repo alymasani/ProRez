@@ -97,7 +97,7 @@ describe("evidence eligibility policy (expanded, 2026-12-08)", () => {
       return applyEligibility(ev, "expanded").evidence;
     };
     const resolved = withOwnership(true).experiences.find((e) => e.title === "Team Capstone")!;
-    expect(resolved.attribution).toBeUndefined();
+    expect(resolved.attribution).toBe("units");
     expect(TO_CONFIRM.test(resolved.description)).toBe(false);
     expect(resolved.description).not.toMatch(/TEAM WORK|Personal scope/);
     expect(resolved.description).toContain("Team capstone: embedded safety device.");
@@ -106,6 +106,9 @@ describe("evidence eligibility policy (expanded, 2026-12-08)", () => {
     const base = r.entries.find((e) => e.section === "projects")!;
     const issues = blocking(guardResume({ ...r, entries: [{ ...base, experienceId: resolved.id, title: resolved.title, organization: "", dates: "", bullets: [{ id: "b", text: "Implemented a FreeRTOS sensor pipeline on an STM32H7", sourceIds: [ID(2, "b")], origin: "ai" as const }] }] }, evidence));
     expect(issues.filter((i) => i.kind === "attribution_mismatch")).toEqual([]);
+    // Confirmed ownership of each unit is not sole authorship of the project.
+    const sole = blocking(guardResume({ ...r, entries: [{ ...base, experienceId: resolved.id, title: resolved.title, organization: "", dates: "", bullets: [{ id: "b", text: "Single-handedly implemented a FreeRTOS sensor pipeline on an STM32H7", sourceIds: [ID(2, "b")], origin: "ai" as const }] }] }, evidence));
+    expect(sole.filter((i) => i.kind === "attribution_mismatch")).toHaveLength(1);
 
     const partial = withOwnership(false).experiences.find((e) => e.title === "Team Capstone")!;
     expect(partial.attribution).toBe("team");

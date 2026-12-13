@@ -85,7 +85,7 @@ export function applyEligibility(evidence: Evidence, policy: EligibilityPolicy):
     const base = resolved ? { ...x, description: x.description.replace(ATTRIBUTION_CLAUSE, " ").replace(/\s{2,}/g, " ").trim() } : x;
     const eff: EntryConfirmation = resolved ? entryConfirmation(base.description) : c;
     for (let i = 0; i < kept.length; i++) { if (eff === "dates_only") byClass.datesOnly++; else if (eff === "attribution") byClass.teamAttributed++; else byClass.verified++; }
-    experiences.push({ ...base, accomplishments: kept, description: entryOk ? policyDescription(base, eff) : x.description, ...(eff === "attribution" && entryOk ? { attribution: "team" as const } : {}) });
+    experiences.push({ ...base, accomplishments: kept, description: entryOk ? policyDescription(base, eff) : x.description, ...(eff === "attribution" && entryOk ? { attribution: "team" as const } : resolved ? { attribution: "units" as const } : {}) });
   }
   return {
     evidence: { ...evidence, experiences },
@@ -93,6 +93,11 @@ export function applyEligibility(evidence: Evidence, policy: EligibilityPolicy):
   };
 }
 
+/**
+ * Sole-authorship wording. Confirming personal ownership of each accomplishment does not establish sole authorship of
+ * the project, so this stays blocked for "units" entries; leadership verbs are bound per unit by its recorded involvement.
+ */
+export const SOLE_CLAIM = /(?<![-/\w])(?:single-handedly|solely|sole\s+(?:developer|engineer|author|contributor|owner)|independently|by myself|on my own|alone)\b/i;
 /** Wording that claims individual ownership or leadership (blocked for team-attributed entries). */
 export const INDIVIDUAL_CLAIM = /(?<![-/\w])(?:led|co-led|spearhead(?:ed|ing)|headed|directed|managed|owned|architected|single-handedly|solely|independently|personally|by myself|on my own)\b/i;
 /** Wording that frames work as a team's. */
