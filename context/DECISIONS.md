@@ -21,6 +21,8 @@ These decisions are current. Each one gives its date and the record it comes fro
   - Fill pages by choosing content, never by padding.
   - Record: `apps/web/docs/benchmarks/direct-v21-structure-2026-12-12.md`.
 - `[O]` Jake's résumé is the only visual template. Future templates must plug in without changes to the intelligence engine.
+  - 2026-12-12: templates declare limits in `TEMPLATE_CAPABILITIES` (`lib/studio/format.ts`); composition reads them. Record: `apps/web/docs/benchmarks/composition-v2-2026-12-12.md`.
+- `[I]` 2026-12-12: composition only selects and orders written bullets; it never rewrites them. Cuts go by value (duplicates, low value, project format, experience minimum) and coverage, never by position or length. Behind `PROREZ_INTEL_COMPOSITION=structure-v2`; prompt change behind `PROREZ_INTEL_STRUCTURE_PROMPT=structure-pref-v1`. Activation waits for live validation.
 - `[O]` ParaGuardian: the owner was the sole software developer (confirmed 2026-12-10, `apps/web/docs/cl/CL2_IMPLEMENTATION.md`). SOAR optimisation work by a teammate is not the owner's and must not be attributed to ParaGuardian.
 
 ## Applications

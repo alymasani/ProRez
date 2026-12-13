@@ -9,6 +9,8 @@
 - `[V]` Structured evidence is live (`PROREZ_INTEL_EVIDENCE=structured`). The production backfill was applied on 2026-12-10 (311 operations).
 - `[PEND]` The CL-B evidence reconciliation (ATCO outcomes; ParaGuardian sole developer, manifest `f559438a03b4609d`, 7 operations) is applied only to the scratch database `prorez_cl_b`, not to production.
 
+- `[V]` 2026-12-12 (`dfbc8a6`): an "attribution" entry whose kept accomplishments are all `owner_confirmed` is no longer forced to team wording (fixed ParaGuardian's conservative wording; the production description still says "Personal scope to confirm.").
+
 **Ownership rules:**
 - Contributions carry an involvement level (`designed`, `implemented`, `contributed`, team).
 - The guard blocks individual or leadership verbs on team-attributed units.

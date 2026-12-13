@@ -46,7 +46,14 @@ Basis: the nine-résumé Astra vs Sol benchmark (`benchmarks/astra-vs-sol/BENCHM
   - `profile/migration.test.ts` fails only because this worktree was checked out with CRLF (`core.autocrlf=true`); the same file passes on main's LF checkout.
 - `tsc` is clean apart from Next route types that a fresh worktree has not generated. ESLint on the changed files is clean, after a `prefer-const` fix in the branch's own `providers.ts` telemetry code.
 
-## Activation (not done; needs owner approval)
+## Activation record (2026-12-12, owner-authorized)
+
+- Merged to main as `92fb9da`.
+- `.env.supabase.local`: the `PROREZ_INTEL_SOL_MODEL=gpt-6.2-sol` pin is commented out. To return to Sol set `PROREZ_INTEL_MODEL=gpt-6.2-sol`.
+- Effective config checked by loading `intelConfigFromEnv` with that file: writer, critic and ATS on `gpt-6.3-astra`; generation, letters, critiques and condense at medium; ATS context at low; Deep mode high; repo-ai Astra low.
+- Web server and the single worker restarted. No live model call was made to verify.
+
+## Activation steps as originally planned
 
 1. Merge this branch. It touches the same 3 files as the uncommitted edits in main's working tree; those are byte-identical to the branch base `73bfd09`.
 2. In `.env.supabase.local`, remove `PROREZ_INTEL_SOL_MODEL=gpt-6.2-sol` (it pins Sol today), or set `PROREZ_INTEL_MODEL=gpt-6.3-astra`.
