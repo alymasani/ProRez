@@ -71,7 +71,10 @@ export function toIntelUsage(usages: readonly Usage[], choice: ModelChoice, mode
   const all = usages.flatMap((u) => (u.attempts?.length ? u.attempts : [u]));
   const final = usages.at(-1);
   const lastAttempt = final?.attempts?.at(-1) ?? final;
-  const has = (k: "cachedInputTokens" | "reasoningTokens") => all.some((u) => typeof u[k] === "number");
+  const has = (k: "cachedInputTokens" | "uncachedInputTokens" | "cacheWriteInputTokens" | "reasoningTokens" | "totalTokens" | "providerDurationMs") =>
+    all.some((u) => typeof u[k] === "number");
+  const sumOpt = (k: "cachedInputTokens" | "uncachedInputTokens" | "cacheWriteInputTokens" | "reasoningTokens" | "totalTokens" | "providerDurationMs") =>
+    has(k) ? all.reduce((s, u) => s + (typeof u[k] === "number" ? u[k]! : 0), 0) : null;
   const provider = final?.routing?.selected ?? final?.provider ?? choice.provider;
   const model = final?.routing?.model ?? final?.model ?? choice.model;
   const firstAttempt = final?.attempts?.[0];
@@ -86,6 +89,12 @@ export function toIntelUsage(usages: readonly Usage[], choice: ModelChoice, mode
         reason: final?.routing?.fallbackReason ?? final?.routing?.reason ?? "primary provider unavailable",
       }
     : null;
+  const inputTokens = all.reduce((s, u) => s + u.inputTokens, 0);
+  const outputTokens = all.reduce((s, u) => s + u.outputTokens, 0);
+  const cachedInputTokens = sumOpt("cachedInputTokens");
+  const uncachedInputTokens = has("uncachedInputTokens")
+    ? sumOpt("uncachedInputTokens")
+    : (cachedInputTokens !== null ? Math.max(0, inputTokens - cachedInputTokens) : null);
   return {
     provider,
     model,
@@ -93,12 +102,29 @@ export function toIntelUsage(usages: readonly Usage[], choice: ModelChoice, mode
     mode,
     requestedProvider: choice.provider,
     requestedModel: final?.requestedModel ?? choice.model,
+    servedModel: lastAttempt?.servedModel ?? null,
     modelVerified: lastAttempt?.modelVerified ?? false,
     ...(fallback ? { fallback } : {}),
-    inputTokens: all.reduce((s, u) => s + u.inputTokens, 0), cachedInputTokens: has("cachedInputTokens") ? all.reduce((s, u) => s + (u.cachedInputTokens ?? 0), 0) : null,
-    outputTokens: all.reduce((s, u) => s + u.outputTokens, 0), reasoningTokens: has("reasoningTokens") ? all.reduce((s, u) => s + (u.reasoningTokens ?? 0), 0) : null,
-    durationMs: Date.now() - startedAt, calls: usages.length, retries: Math.max(0, all.length - usages.length),
-    costUsd: all.reduce((s, u) => s + u.costUsd, 0), costNote: final?.costNote ?? "", cache,
+    inputTokens,
+    cachedInputTokens,
+    uncachedInputTokens,
+    cacheWriteInputTokens: sumOpt("cacheWriteInputTokens"),
+    outputTokens,
+    reasoningTokens: sumOpt("reasoningTokens"),
+    totalTokens: has("totalTokens") ? sumOpt("totalTokens") : (inputTokens + outputTokens),
+    usageSource: lastAttempt?.usageSource ?? (cache === "hit" ? "replayed" : "provider_reported"),
+    sessionId: lastAttempt?.sessionId ?? null,
+    startedAt: all[0]?.startedAt ?? new Date(startedAt).toISOString(),
+    completedAt: lastAttempt?.completedAt ?? new Date().toISOString(),
+    durationMs: Date.now() - startedAt,
+    providerDurationMs: sumOpt("providerDurationMs"),
+    calls: usages.length,
+    retries: Math.max(0, all.length - usages.length),
+    costUsd: all.reduce((s, u) => s + u.costUsd, 0),
+    costNote: final?.costNote ?? "",
+    cache,
+    ...(lastAttempt?.errorCategory ? { errorCategory: lastAttempt.errorCategory } : {}),
+    ...(lastAttempt?.rateLimits ? { rateLimits: lastAttempt.rateLimits } : {}),
   };
 }
 

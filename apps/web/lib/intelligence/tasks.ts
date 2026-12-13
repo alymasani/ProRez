@@ -23,7 +23,7 @@ import { letterSettings } from "../studio/letter-settings";
 import { filterQuestions } from "../studio/voice-profile";
 import type { OtherLetter } from "./letter-style";
 import { letterContentSchema, resumeContentSchema } from "../studio/content";
-import { critiqueModeFromEnv, letterReviewFromEnv, letterWriterFromEnv, reviewEngineFromEnv, generatorFromEnv, INTEL_SCHEMA_VERSION, intelConfigFromEnv, isDirectGenerator, isQualityMode, modelFor, TASK_CEILINGS, type ModelChoice, type QualityMode } from "./config";
+import { critiqueModeFromEnv, letterReviewFromEnv, letterWriterFromEnv, reviewEngineFromEnv, generatorFromEnv, INTEL_SCHEMA_VERSION, intelConfigFromEnv, isDirectGenerator, isQualityMode, isReasoningEffort, modelFor, TASK_CEILINGS, type ModelChoice, type ModelOverride, type QualityMode } from "./config";
 import { directSwitches, runFreshGeneration, type FreshGenerationResult, type GenerationInputsMeta } from "./fresh-generation";
 import { compareResumeEvidence } from "./evidence-ledger";
 import { filterOscillatingRecommendations, recordDecision, type AcceptedDecision } from "./decision-ledger";
@@ -104,7 +104,14 @@ export async function ensureAtsContext(ctx: IntelTaskContext, mode: QualityMode,
 export async function runIntelTask(task: string, ctx: IntelTaskContext): Promise<Outcome> {
   const mode = modeOf(ctx.payload);
   const op = task === "tailor_resume" ? "generate" : task === "cover_letter" ? "letterGenerate" : ctx.payload.kind === "intel_letter_review" ? "letterReview" : "hiringReview";
-  const choice: ModelChoice = modelFor(mode, intelConfigFromEnv(), op);
+  const override: ModelOverride | undefined =
+    typeof ctx.payload.modelOverride === "string" || isReasoningEffort(ctx.payload.effortOverride)
+      ? {
+          model: typeof ctx.payload.modelOverride === "string" ? ctx.payload.modelOverride : undefined,
+          effort: isReasoningEffort(ctx.payload.effortOverride) ? ctx.payload.effortOverride : undefined,
+        }
+      : undefined;
+  const choice: ModelChoice = modelFor(mode, intelConfigFromEnv(), op, override);
   const makeProvider: MakeProvider = ctx.makeProvider ?? (ctx.legacyProvider ? (c) => ctx.legacyProvider!(c.provider === "codex" ? "codex" : "auto") : defaultMakeProvider());
   const renderer = ctx.renderer ?? (async () => (await import("../studio/pdf")).createChromiumRenderer());
   const template = formatOf(ctx.evidence, ctx.applicationId);

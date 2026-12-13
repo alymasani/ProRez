@@ -1,0 +1,101 @@
+{
+  "DOC-B2": {
+    "jobSlug": "backend",
+    "jobId": "job-cdcfa74f-684f-43d3-8fdb-2609d8c5f1c9",
+    "company": "Affirm",
+    "title": "Software Engineer I, Backend",
+    "modelKey": "sol-medium",
+    "model": "gpt-6.2-sol",
+    "effort": "medium",
+    "resultsPdf": "results/backend/gpt-6.2-sol-medium.pdf",
+    "anonymizedPdf": "anonymized/backend/DOC-B2.pdf"
+  },
+  "DOC-B3": {
+    "jobSlug": "backend",
+    "jobId": "job-cdcfa74f-684f-43d3-8fdb-2609d8c5f1c9",
+    "company": "Affirm",
+    "title": "Software Engineer I, Backend",
+    "modelKey": "astra-low",
+    "model": "gpt-6.3-astra",
+    "effort": "low",
+    "resultsPdf": "results/backend/gpt-6.3-astra-low.pdf",
+    "anonymizedPdf": "anonymized/backend/DOC-B3.pdf"
+  },
+  "DOC-B1": {
+    "jobSlug": "backend",
+    "jobId": "job-cdcfa74f-684f-43d3-8fdb-2609d8c5f1c9",
+    "company": "Affirm",
+    "title": "Software Engineer I, Backend",
+    "modelKey": "astra-medium",
+    "model": "gpt-6.3-astra",
+    "effort": "medium",
+    "resultsPdf": "results/backend/gpt-6.3-astra-medium.pdf",
+    "anonymizedPdf": "anonymized/backend/DOC-B1.pdf"
+  },
+  "DOC-M2": {
+    "jobSlug": "ml-data",
+    "jobId": "job-7b749c76-f04a-4e0b-bd01-5cc01568e5b1",
+    "company": "Rivianvw",
+    "title": "Data Engineering Intern - AI & Analytics (May - December 2027)",
+    "modelKey": "astra-low",
+    "model": "gpt-6.3-astra",
+    "effort": "low",
+    "resultsPdf": "results/ml-data/gpt-6.3-astra-low.pdf",
+    "anonymizedPdf": "anonymized/ml-data/DOC-M2.pdf"
+  },
+  "DOC-M3": {
+    "jobSlug": "ml-data",
+    "jobId": "job-7b749c76-f04a-4e0b-bd01-5cc01568e5b1",
+    "company": "Rivianvw",
+    "title": "Data Engineering Intern - AI & Analytics (May - December 2027)",
+    "modelKey": "astra-medium",
+    "model": "gpt-6.3-astra",
+    "effort": "medium",
+    "resultsPdf": "results/ml-data/gpt-6.3-astra-medium.pdf",
+    "anonymizedPdf": "anonymized/ml-data/DOC-M3.pdf"
+  },
+  "DOC-M1": {
+    "jobSlug": "ml-data",
+    "jobId": "job-7b749c76-f04a-4e0b-bd01-5cc01568e5b1",
+    "company": "Rivianvw",
+    "title": "Data Engineering Intern - AI & Analytics (May - December 2027)",
+    "modelKey": "sol-medium",
+    "model": "gpt-6.2-sol",
+    "effort": "medium",
+    "resultsPdf": "results/ml-data/gpt-6.2-sol-medium.pdf",
+    "anonymizedPdf": "anonymized/ml-data/DOC-M1.pdf"
+  },
+  "DOC-E2": {
+    "jobSlug": "embedded",
+    "jobId": "job-29c9d070-90d4-482b-8c43-f7fa0f4f4c18",
+    "company": "gdmsi",
+    "title": "Junior – Intermediate Embedded Software Developer",
+    "modelKey": "astra-medium",
+    "model": "gpt-6.3-astra",
+    "effort": "medium",
+    "resultsPdf": "results/embedded/gpt-6.3-astra-medium.pdf",
+    "anonymizedPdf": "anonymized/embedded/DOC-E2.pdf"
+  },
+  "DOC-E3": {
+    "jobSlug": "embedded",
+    "jobId": "job-29c9d070-90d4-482b-8c43-f7fa0f4f4c18",
+    "company": "gdmsi",
+    "title": "Junior – Intermediate Embedded Software Developer",
+    "modelKey": "sol-medium",
+    "model": "gpt-6.2-sol",
+    "effort": "medium",
+    "resultsPdf": "results/embedded/gpt-6.2-sol-medium.pdf",
+    "anonymizedPdf": "anonymized/embedded/DOC-E3.pdf"
+  },
+  "DOC-E1": {
+    "jobSlug": "embedded",
+    "jobId": "job-29c9d070-90d4-482b-8c43-f7fa0f4f4c18",
+    "company": "gdmsi",
+    "title": "Junior – Intermediate Embedded Software Developer",
+    "modelKey": "astra-low",
+    "model": "gpt-6.3-astra",
+    "effort": "low",
+    "resultsPdf": "results/embedded/gpt-6.3-astra-low.pdf",
+    "anonymizedPdf": "anonymized/embedded/DOC-E1.pdf"
+  }
+}

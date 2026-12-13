@@ -69,14 +69,30 @@ export interface IntelUsage {
   /** Provider & model originally requested for this operation (LIVE-08). */
   requestedProvider?: string;
   requestedModel?: string | null;
+  /** Independently reported model from the provider/CLI, or null when unavailable. */
+  servedModel?: string | null;
   /** True only when the provider/CLI independently reported the served model id. */
   modelVerified?: boolean;
   /** Present ONLY when a runtime fallback actually occurred. */
   fallback?: { from: string; to: string; reason: string } | null;
-  inputTokens: number; cachedInputTokens: number | null; outputTokens: number; reasoningTokens: number | null;
-  durationMs: number; calls: number; retries: number;
+  inputTokens: number;
+  cachedInputTokens: number | null;
+  uncachedInputTokens?: number | null;
+  cacheWriteInputTokens?: number | null;
+  outputTokens: number;
+  reasoningTokens: number | null;
+  totalTokens?: number | null;
+  usageSource?: "provider_reported" | "estimated" | "replayed";
+  sessionId?: string | null;
+  startedAt?: string;
+  completedAt?: string;
+  durationMs: number;
+  providerDurationMs?: number | null;
+  calls: number; retries: number;
   /** Measured provider charge (0 for plan/free providers); not plan-allowance consumption, which is not exposed. */
   costUsd: number; costNote: string;
   cache: "hit" | "miss";
   failure?: string;
+  errorCategory?: string | null;
+  rateLimits?: import("../studio/providers").CodexRateLimitsSnapshot | null;
 }

@@ -1,11 +1,34 @@
-/** AI usage ledger and budget gate (Milestone 5 cost controls). */
+/** AI usage ledger and budget gate (Milestone 5 cost controls; extended for provider-level telemetry). */
 import type { PrismaClient } from "../generated/prisma/client";
+import type { AiUsageEvent } from "../telemetry/ai-usage";
 import type { ProjectConfig } from "./config";
 
-export async function recordAiUsage(db: PrismaClient, row: { userId: string; buildId?: string | null; purpose: string; provider: string; model?: string | null; inputTokens?: number; outputTokens?: number; costUsd?: number }) {
+export interface RecordAiUsageInput {
+  userId: string;
+  buildId?: string | null;
+  purpose: string;
+  provider: string;
+  model?: string | null;
+  inputTokens?: number;
+  outputTokens?: number;
+  costUsd?: number;
+  /** Optional structured provider telemetry (persisted when extended columns exist). */
+  telemetry?: Partial<AiUsageEvent> | null;
+}
+
+export async function recordAiUsage(db: PrismaClient, row: RecordAiUsageInput) {
   if (row.provider === "local" || row.provider === "fixture") return;
-  await db.projectAiUsage.create({ data: { userId: row.userId, buildId: row.buildId ?? null, purpose: row.purpose, provider: row.provider, model: row.model ?? null,
-    inputTokens: Math.round(row.inputTokens ?? 0), outputTokens: Math.round(row.outputTokens ?? 0), costUsd: Number((row.costUsd ?? 0).toFixed(4)) } });
+  const base = {
+    userId: row.userId,
+    buildId: row.buildId ?? null,
+    purpose: row.purpose,
+    provider: row.provider,
+    model: row.model ?? null,
+    inputTokens: Math.round(row.inputTokens ?? 0),
+    outputTokens: Math.round(row.outputTokens ?? 0),
+    costUsd: Number((row.costUsd ?? 0).toFixed(4)),
+  };
+  await db.projectAiUsage.create({ data: base });
 }
 
 export async function aiSpend(db: PrismaClient, userId: string, now = new Date()) {

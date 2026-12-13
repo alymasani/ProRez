@@ -572,12 +572,31 @@ export type IntelOperation = "generate" | "hiringReview" | "condense" | "letterG
 /** Writing operations vs. critique operations: they can run on different models (M12H allocation). */
 export const isCritic = (op: IntelOperation) => op === "hiringReview" || op === "letterReview";
 
+export const REASONING_EFFORTS = ["low", "medium", "high"] as const;
+export type ReasoningEffort = typeof REASONING_EFFORTS[number];
+export const isReasoningEffort = (v: unknown): v is ReasoningEffort =>
+  typeof v === "string" && (REASONING_EFFORTS as readonly string[]).includes(v);
+
+/** Supported Codex CLI model configurations (production default remains gpt-6.2-sol medium). */
+export const CODEX_MODEL_CATALOG = {
+  "gpt-6.2-sol": { label: "GPT-6.2 Sol", efforts: ["low", "medium", "high"] as readonly ReasoningEffort[] },
+  "gpt-6.3-astra": { label: "GPT-6.3 Astra", efforts: ["low", "medium", "high"] as readonly ReasoningEffort[] },
+  "gpt-6-luna": { label: "GPT-6 Luna", efforts: ["low", "medium", "high"] as readonly ReasoningEffort[] },
+} as const;
+export type KnownCodexModel = keyof typeof CODEX_MODEL_CATALOG;
+
+/** Optional per-run model/effort override without altering global production defaults. */
+export interface ModelOverride {
+  model?: string | null;
+  effort?: ReasoningEffort | null;
+}
+
 /**
  * What a mode runs on. "codex" means the Codex CLI on the owner's ChatGPT plan
  * (no per-call charge, counts against plan allowance); "auto" means the
  * existing Gemini router (free tier, owner consent required).
  */
-export interface ModelChoice { provider: "codex" | "auto" | "claude-code" | "openai" | "gemini"; model: string; effort: "low" | "medium" | "high" | null; label: string }
+export interface ModelChoice { provider: "codex" | "auto" | "claude-code" | "openai" | "gemini"; model: string; effort: ReasoningEffort | null; label: string }
 
 export interface IntelConfig {
   solModel: string; defaultMode: QualityMode; quickProvider: "auto" | "codex"; quickCodexModel: string;
@@ -624,15 +643,19 @@ export function operationModels(mode: QualityMode, config: IntelConfig = intelCo
   };
 }
 
-/** The model a mode uses for an operation. Never escalates on its own: "deep" only when asked. */
-export function modelFor(mode: QualityMode, config: IntelConfig, operation: IntelOperation): ModelChoice {
-  if (mode === "quick") {
+/** The model a mode uses for an operation. Never escalates on its own: "deep" only when asked. Supports per-run overrides without changing defaults. */
+export function modelFor(mode: QualityMode, config: IntelConfig, operation: IntelOperation, override?: ModelOverride): ModelChoice {
+  const overrideModel = override?.model?.trim() || null;
+  const overrideEffort = override?.effort && isReasoningEffort(override.effort) ? override.effort : null;
+  if (mode === "quick" && !overrideModel && !overrideEffort) {
     return config.quickProvider === "codex"
       ? { provider: "codex", model: config.quickCodexModel, effort: "low", label: `${config.quickCodexModel} (low)` }
       : { provider: "auto", model: "gemini", effort: null, label: "Gemini router (free tier)" };
   }
-  const effort = mode === "deep" ? "high" : "medium";
-  const model = operation === "atsContext" ? config.atsModel : isCritic(operation) ? config.criticModel : config.writerModel;
+  const baseEffort: ReasoningEffort = mode === "deep" ? "high" : mode === "quick" ? "low" : "medium";
+  const effort = overrideEffort ?? baseEffort;
+  const baseModel = operation === "atsContext" ? config.atsModel : isCritic(operation) ? config.criticModel : config.writerModel;
+  const model = overrideModel ?? baseModel;
   return { provider: "codex", model, effort, label: `${model} (${effort})` };
 }
 

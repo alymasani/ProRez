@@ -1,0 +1,97 @@
+{
+  "benchmarkId": "astra-vs-sol-2026-12-12",
+  "generatedAt": "2026-12-13T00:31:36.772Z",
+  "gitCommit": "68b24e830fd3abfc12ba2d17cc523a75f149ec1f",
+  "gitBranch": "bench/astra-vs-sol",
+  "codexCliVersion": "codex-cli 0.177.4",
+  "pipelineVersion": "direct-v2.1",
+  "promptVersions": {
+    "writer": "resume-fresh-v2.1",
+    "atsContext": "ats-context-v2.1",
+    "hiringReview": "hiring-review-v3.1",
+    "qualificationRubric": "qualification-v3"
+  },
+  "productionFlags": {
+    "PROREZ_INTEL_GENERATOR": "direct-v2.1",
+    "PROREZ_INTEL_REVIEW_ENGINE": "v3",
+    "PROREZ_INTEL_CRITIQUE": "separate",
+    "PROREZ_INTEL_EVIDENCE": "structured",
+    "PROREZ_INTEL_ELIGIBILITY": "expanded",
+    "PROREZ_INTEL_CORRECTIVE_PASSES": "0",
+    "PROREZ_INTEL_DEFAULT_MODE": "professional",
+    "PROREZ_INTEL_SOL_MODEL": "gpt-6.2-sol",
+    "PROREZ_STUDIO_FALLBACK": "none",
+    "PROREZ_COMPACT_PROJECTS": "true"
+  },
+  "inputHashes": {
+    "rawEvidence": "4a4fc6495d8f58f4d2b31b39402767ed4f534588e4f5f5b20e326dd55a9e60e8",
+    "eligibleEvidence": "4a4fc6495d8f58f4d2b31b39402767ed4f534588e4f5f5b20e326dd55a9e60e8",
+    "prompts": {
+      "writerSystem": "c06169950db54257",
+      "writerSkill": "8513f97274f70d71",
+      "atsContextSystem": "e3d1689e01d2d571",
+      "hiringReviewSystem": "67e654e823921733"
+    },
+    "jobs": {
+      "backend": "8093343acd2205ec64c40ee521aec1d7",
+      "ml-data": "3e1e41ec86a61272270bc555a2710963",
+      "embedded": "f96fc5a3d9fec07236f45918396d8aff"
+    }
+  },
+  "executionOrder": [
+    {
+      "seq": 1,
+      "job": "backend",
+      "modelKey": "sol-medium"
+    },
+    {
+      "seq": 2,
+      "job": "backend",
+      "modelKey": "astra-low"
+    },
+    {
+      "seq": 3,
+      "job": "backend",
+      "modelKey": "astra-medium"
+    },
+    {
+      "seq": 4,
+      "job": "ml-data",
+      "modelKey": "astra-low"
+    },
+    {
+      "seq": 5,
+      "job": "ml-data",
+      "modelKey": "astra-medium"
+    },
+    {
+      "seq": 6,
+      "job": "ml-data",
+      "modelKey": "sol-medium"
+    },
+    {
+      "seq": 7,
+      "job": "embedded",
+      "modelKey": "astra-medium"
+    },
+    {
+      "seq": 8,
+      "job": "embedded",
+      "modelKey": "sol-medium"
+    },
+    {
+      "seq": 9,
+      "job": "embedded",
+      "modelKey": "astra-low"
+    }
+  ],
+  "evaluatorConfig": {
+    "model": "gpt-6.2-sol",
+    "effort": "medium"
+  },
+  "counts": {
+    "writerCalls": 9,
+    "evaluatorCalls": 17,
+    "totalCalls": 26
+  }
+}
