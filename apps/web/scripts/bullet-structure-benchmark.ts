@@ -1,22 +1,27 @@
 /**
- * Before/after check of the Direct V2.1 bullet structure policy on the frozen Astra vs Sol results
- * (0 model calls). Re-applies only the deterministic policy to each saved résumé: the saved runs did not
- * keep their reserve bullets, so short entries can only be raised with the entry's own verified master
- * accomplishments here; a live generation also has its fact-guarded reserves.
+ * Offline composition benchmark on the frozen Astra vs Sol results (0 model calls). For each saved résumé it compares:
+ *   baseline     the writer's saved document (M18D.4 reserve fitting at the time)
+ *   structure-v1 bullet-structure.ts (current default)
+ *   structure-v2 composition-v2.ts (PROREZ_INTEL_COMPOSITION=structure-v2)
+ * on structure, job coverage, information retention (metrics, mechanisms, high-value bullets), redundancy, page use
+ * and cost. Limits: the saved runs kept no reserve bullets (only verbatim verified master text can raise an entry
+ * here), and recomposing saved content cannot show the effect of a changed writer prompt.
  *
- *   node --import tsx scripts/bullet-structure-benchmark.ts <bench dir>   (…/benchmarks/astra-vs-sol)
+ *   node node_modules/tsx/dist/cli.mjs scripts/bullet-structure-benchmark.ts <bench dir>   (…/benchmarks/astra-vs-sol)
  *
- * Writes <bench dir>/structure/ (private: contains résumé text, never commit) and prints an aggregate table.
+ * Writes <bench dir>/structure/ (private: contains résumé text, never commit) and prints per-row and aggregate lines.
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { atsReportV3, type AtsContext } from "../lib/intelligence/ats-context";
 import { fitStructure, masterCandidates, structureViolations } from "../lib/intelligence/bullet-structure";
+import { bulletValue, composeV2, redundant, valueContext } from "../lib/intelligence/composition-v2";
+import { interpretJob } from "../lib/intelligence/job";
 import { measurePages } from "../lib/intelligence/pipeline";
 import { layoutMetrics } from "../lib/intelligence/review";
 import { contentHash, type ResumeContent } from "../lib/studio/content";
 import { blocking, guardResume } from "../lib/studio/facts";
-import type { FormatSettings } from "../lib/studio/format";
+import { TEMPLATE_CAPABILITIES, type FormatSettings } from "../lib/studio/format";
 import type { Evidence } from "../lib/studio/master";
 import { createChromiumRenderer, type PdfRenderer } from "../lib/studio/pdf";
 import type { JobContext } from "../lib/studio/proposals";
@@ -29,6 +34,8 @@ const snapshot = JSON.parse(readFileSync(path.join(dir, "inputs", "snapshot.json
   typeof v === "string" && ["startDate", "endDate", "createdAt", "updatedAt"].includes(k) && ISO.test(v) ? new Date(v) : v) as { format: FormatSettings; fillConfig: { min: number; max: number }; eligibleEvidence: Evidence };
 const evidence = snapshot.eligibleEvidence;
 const fill = { ...snapshot.fillConfig };
+const ARMS = ["baseline", "structure-v1", "structure-v2"] as const;
+type Arm = typeof ARMS[number];
 
 async function main() {
   const chromium = await createChromiumRenderer();
@@ -40,44 +47,83 @@ async function main() {
     for (const job of readdirSync(path.join(dir, "results"))) {
       const jobCtx = read<JobContext>(path.join(dir, "inputs", `${job}-job.json`));
       const ats = read<AtsContext>(path.join(dir, "evaluations", `${job}-ats-context.json`));
-      const assess = async (c: ResumeContent) => {
+      const interp = interpretJob(jobCtx);
+      const vctx = valueContext([jobCtx.title, jobCtx.description, ...jobCtx.responsibilities, ...jobCtx.qualifications].join("\n"), evidence.experiences.flatMap((x) => x.technologies), interp.concepts);
+      const score = (d: ResumeContent) => atsReportV3({ content: d, documentHash: contentHash(d), job: jobCtx, evidence, file: null }, ats).qualification.score ?? 0;
+      let measures = 0;
+      const measure = async (d: ResumeContent) => {
+        measures++;
+        const m = await measurePages(d, snapshot.format, renderer, jobCtx.company);
+        const lay = layoutMetrics(d, snapshot.format, m.basis === "measured" ? m.pages : null, m.layout, { ...fill } as never);
+        return { pages: m.pages, fill: lay.targetFill };
+      };
+      const assess = async (c: ResumeContent, base: ResumeContent) => {
         const m = await measurePages(c, snapshot.format, renderer, jobCtx.company);
         const lay = layoutMetrics(c, snapshot.format, m.basis === "measured" ? m.pages : null, m.layout, { ...fill } as never);
         const rep = atsReportV3({ content: c, documentHash: contentHash(c), job: jobCtx, evidence, file: m.rendered?.measurement ?? null }, ats);
         const reqs = "contextual" in rep ? rep.contextual.requirements : [];
+        const bullets = c.entries.flatMap((e) => e.bullets);
+        const shown = new Set(bullets.map((b) => b.text));
+        const baseBullets = base.entries.flatMap((e) => e.bullets).map((b) => ({ text: b.text, v: bulletValue(b.text, vctx) }));
+        const sorted = [...baseBullets].sort((a, b) => b.v.value - a.v.value);
+        const top = sorted.slice(0, Math.max(1, Math.ceil(sorted.length / 4)));
+        const kept = (xs: typeof baseBullets) => (xs.length ? Math.round((xs.filter((x) => shown.has(x.text)).length / xs.length) * 1000) / 1000 : 1);
+        let pairs = 0;
+        for (let a = 0; a < bullets.length; a++) for (let b = a + 1; b < bullets.length; b++) if (redundant(bullets[a], bullets[b])) pairs++;
+        const proj = c.entries.filter((e) => e.section === "projects").map((e) => e.bullets.length);
         return {
-          pages: m.pages, fill: Math.round(lay.targetFill * 1000) / 1000, freeLines: lay.freeLines ?? null,
+          pages: m.pages, fill: Math.round(lay.targetFill * 1000) / 1000,
           qualification: rep.qualification.score,
           requirementsShown: reqs.filter((r) => "assessment" in r && (r.assessment === "demonstrated" || r.assessment === "partial")).length,
           requirements: reqs.length,
           blocking: blocking(guardResume(c, evidence)).length,
           experience: c.entries.filter((e) => e.section === "experience").map((e) => e.bullets.length),
-          projects: c.entries.filter((e) => e.section === "projects").map((e) => e.bullets.length),
-          violations: structureViolations(c),
+          projects: proj,
+          mixedProjects: proj.length > 0 && !(proj.every((k) => k === 1) || proj.every((k) => k >= 2)),
+          v1Breaks: structureViolations(c).length,
+          bullets: bullets.length,
+          metricBullets: bullets.filter((b) => bulletValue(b.text, vctx).metric).length,
+          mechanismBullets: bullets.filter((b) => bulletValue(b.text, vctx).mechanism).length,
+          value: Math.round(bullets.reduce((s, b) => s + bulletValue(b.text, vctx).value, 0) * 10) / 10,
+          retention: { metric: kept(baseBullets.filter((x) => x.v.metric)), mechanism: kept(baseBullets.filter((x) => x.v.mechanism)), topQuartile: kept(top), all: kept(baseBullets) },
+          redundantPairs: pairs,
+          sources: new Set(bullets.flatMap((b) => b.sourceIds)).size,
         };
       };
       for (const f of readdirSync(path.join(dir, "results", job)).filter((x) => x.endsWith(".content.json"))) {
         const model = f.replace(".content.json", "");
-        const before = read<ResumeContent>(path.join(dir, "results", job, f));
-        const t0 = performance.now();
-        let measures = 0;
-        const fitted = await fitStructure(before, masterCandidates(before, evidence), async (d) => {
-          measures++;
-          const m = await measurePages(d, snapshot.format, renderer, jobCtx.company);
-          const lay = layoutMetrics(d, snapshot.format, m.basis === "measured" ? m.pages : null, m.layout, { ...fill } as never);
-          return { pages: m.pages, fill: lay.targetFill };
-        }, { targetPages: 1, minFill: fill.min, maxFill: fill.max, score: (d) => atsReportV3({ content: d, documentHash: contentHash(d), job: jobCtx, evidence, file: null }, ats).qualification.score ?? 0 });
-        const ms = Math.round(performance.now() - t0);
-        const row = { job, model, before: await assess(before), after: await assess(fitted.resume), actions: fitted.report.actions, projectMode: fitted.report.projectMode, experienceShare: fitted.report.experienceShare, remaining: fitted.report.violations, modelCalls: 0, measures, policyMs: ms };
+        const base = read<ResumeContent>(path.join(dir, "results", job, f));
+        const row: Record<string, unknown> = { job, model, modelCalls: 0 };
+        for (const arm of ARMS) {
+          measures = 0;
+          const t0 = performance.now();
+          let doc = base, extra: Record<string, unknown> = {};
+          if (arm === "structure-v1") {
+            const r = await fitStructure(base, masterCandidates(base, evidence), measure, { targetPages: 1, minFill: fill.min, maxFill: fill.max, score });
+            doc = r.resume; extra = { actions: r.report.actions, remaining: r.report.violations };
+          } else if (arm === "structure-v2") {
+            const r = await composeV2(base, masterCandidates(base, evidence), measure, { targetPages: 1, minFill: fill.min, maxFill: fill.max, score, value: vctx, template: TEMPLATE_CAPABILITIES[snapshot.format.template] });
+            doc = r.resume; extra = { profile: r.report.profile, actions: r.report.actions, soft: r.report.soft, removed: r.report.removed.length };
+          }
+          const ms = Math.round(performance.now() - t0);
+          row[arm] = { ...(await assess(doc, base)), measures, ms, ...extra };
+          if (arm !== "baseline") writeFileSync(path.join(out, `${job}-${model}.${arm}.content.json`), JSON.stringify(doc, null, 2));
+        }
         rows.push(row);
-        writeFileSync(path.join(out, `${job}-${model}.after.content.json`), JSON.stringify(fitted.resume, null, 2));
-        console.log(`${job}/${model}: exp ${JSON.stringify(row.before.experience)}→${JSON.stringify(row.after.experience)} proj ${JSON.stringify(row.before.projects)}→${JSON.stringify(row.after.projects)} (${row.projectMode}) fill ${row.before.fill}→${row.after.fill} pages ${row.before.pages}→${row.after.pages} qual ${row.before.qualification}→${row.after.qualification} shown ${row.before.requirementsShown}→${row.after.requirementsShown}/${row.after.requirements} blocking ${row.before.blocking}→${row.after.blocking} measures ${measures} ${ms}ms`);
+        const s = (a: Arm) => row[a] as Record<string, unknown> & { retention: Record<string, number> };
+        console.log(`${job}/${model}: ` + ARMS.map((a) => `${a} exp ${JSON.stringify(s(a).experience)} proj ${JSON.stringify(s(a).projects)} qual ${s(a).qualification} fill ${s(a).fill} metric ${s(a).metricBullets} value ${s(a).value} top-kept ${s(a).retention.topQuartile}${a === "structure-v2" ? ` profile ${(s(a).profile as { id: string }).id}` : ""}`).join(" | "));
       }
     }
   } finally {
     await chromium.close();
   }
-  writeFileSync(path.join(out, "summary.json"), JSON.stringify(rows, null, 2));
+  writeFileSync(path.join(out, "summary-v2.json"), JSON.stringify(rows, null, 2));
+  const agg = (arm: Arm, k: string) => rows.map((r) => (r[arm] as Record<string, number>)[k]);
+  const mean = (xs: number[]) => Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 1000) / 1000;
+  for (const arm of ARMS) {
+    const ret = rows.map((r) => (r[arm] as { retention: Record<string, number> }).retention);
+    console.log(`${arm}: rule-breaking ${rows.filter((r) => ((r[arm] as Record<string, number>).v1Breaks) > 0).length}/9, mixed projects ${rows.filter((r) => (r[arm] as Record<string, boolean>).mixedProjects).length}, pages>1 ${agg(arm, "pages").filter((p) => p > 1).length}, blocking ${agg(arm, "blocking").reduce((a, b) => a + b, 0)}, qual mean ${mean(agg(arm, "qualification"))} min ${Math.min(...agg(arm, "qualification"))}, shown ${mean(agg(arm, "requirementsShown"))}, fill mean ${mean(agg(arm, "fill"))} min ${Math.min(...agg(arm, "fill"))}, metric bullets ${mean(agg(arm, "metricBullets"))}, value ${mean(agg(arm, "value"))}, retention metric ${mean(ret.map((x) => x.metric))} mechanism ${mean(ret.map((x) => x.mechanism))} top ${mean(ret.map((x) => x.topQuartile))}, redundant pairs ${agg(arm, "redundantPairs").reduce((a, b) => a + b, 0)}, measures ${agg(arm, "measures").reduce((a, b) => a + b, 0)}, ms ${agg(arm, "ms").reduce((a, b) => a + b, 0)}`);
+  }
 }
 
 main().catch((e) => { console.error(e); process.exit(1); });

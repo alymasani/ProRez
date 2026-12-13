@@ -572,6 +572,8 @@ async function generate(): Promise<GenerationRecord[]> {
       const pdfPath = path.join(outDir, `${modelSpec.fileStem}.pdf`);
       writeFileSync(pdfPath, pdfBytes);
       writeJson(path.join(outDir, `${modelSpec.fileStem}.content.json`), res.content);
+      // Composition outcome and reserve bullets (kept so recomposition and later fitting can reuse them; 2026-12-12).
+      writeJson(path.join(outDir, `${modelSpec.fileStem}.composition.json`), { compositionVersion: res.compositionVersion ?? null, promptVersion: res.promptVersion, structure: res.structure ?? null, reserves: res.reserves ?? [] });
       writeFileSync(path.join(outDir, `${modelSpec.fileStem}.md`), resumeText(res.content), "utf8");
 
       const pdfInfo = await extractPdf(pdfBytes);

@@ -88,6 +88,32 @@ describe("evidence eligibility policy (expanded, 2026-12-08)", () => {
     expect(check("Co-leading the FreeRTOS sensor pipeline on an STM32H7", ID(2, "b"))).toHaveLength(1);
   });
 
+  it("owner-confirmed ownership of every unit answers 'personal scope to confirm' (ParaGuardian, 2026-12-12); one unconfirmed unit keeps it team work", () => {
+    const owned = (ownership: "owner_confirmed" | "unverified_inferred") => ({ contributionId: "k", claimIds: [], origin: "legacy", ownership, ownershipBasis: null, involvement: "implemented", implementationStatus: "implemented", verifiedBy: "owner", metrics: [], technologies: [], competencies: [], problem: null, action: null, mechanism: null, outcome: null }) as unknown as NonNullable<EvidenceExperience["accomplishments"][number]["structured"]>;
+    const withOwnership = (both: boolean) => {
+      const ev = record();
+      const x = ev.experiences.find((e) => e.title === "Team Capstone")!;
+      x.accomplishments = [{ ...acc(ID(2, "b"), "Implemented a FreeRTOS sensor pipeline on an STM32H7"), structured: owned("owner_confirmed") }, { ...acc(ID(3, "b"), "Built the device's alert firmware"), structured: owned(both ? "owner_confirmed" : "unverified_inferred") }];
+      return applyEligibility(ev, "expanded").evidence;
+    };
+    const resolved = withOwnership(true).experiences.find((e) => e.title === "Team Capstone")!;
+    expect(resolved.attribution).toBeUndefined();
+    expect(TO_CONFIRM.test(resolved.description)).toBe(false);
+    expect(resolved.description).not.toMatch(/TEAM WORK|Personal scope/);
+    expect(resolved.description).toContain("Team capstone: embedded safety device.");
+    const evidence = withOwnership(true);
+    const r = baseResume(evidence, []);
+    const base = r.entries.find((e) => e.section === "projects")!;
+    const issues = blocking(guardResume({ ...r, entries: [{ ...base, experienceId: resolved.id, title: resolved.title, organization: "", dates: "", bullets: [{ id: "b", text: "Implemented a FreeRTOS sensor pipeline on an STM32H7", sourceIds: [ID(2, "b")], origin: "ai" as const }] }] }, evidence));
+    expect(issues.filter((i) => i.kind === "attribution_mismatch")).toEqual([]);
+
+    const partial = withOwnership(false).experiences.find((e) => e.title === "Team Capstone")!;
+    expect(partial.attribution).toBe("team");
+    expect(partial.description).toMatch(/^TEAM WORK/);
+    // Legacy evidence (no structured ownership) is never resolved.
+    expect(applyEligibility(record(), "expanded").evidence.experiences.find((e) => e.title === "Team Capstone")!.attribution).toBe("team");
+  });
+
   it("entries without the attribution marker are unaffected (production evidence never has it)", () => {
     const ev = sampleEvidence();
     const r = baseResume(ev, ["python"]);

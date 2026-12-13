@@ -191,6 +191,9 @@ export async function runIntelTask(task: string, ctx: IntelTaskContext): Promise
             direct: rawMeta,
             promptVersion: r.promptVersion,
             composition,
+            compositionVersion: r.compositionVersion ?? null,
+            structure: r.structure ?? null,
+            reserves: r.reserves ?? [],
             strategy: r.strategy,
             gaps: r.gaps,
             dropped: r.dropped,
@@ -258,9 +261,10 @@ export async function runIntelTask(task: string, ctx: IntelTaskContext): Promise
           interpretation: r.interpretation,
           evidence: r.evidence,
           repairs: r.repairs,
+          compositionVersion: r.compositionVersion ?? null,
           composer: composition ? composer : "m14",
           composition: composition ? { status: composition.status, objective: { F: composition.objective.F, C: composition.objective.C, A: composition.objective.A, B: composition.objective.B, P: composition.objective.P }, bank: { candidates: composition.bank.candidates, rejected: composition.bank.rejected, cached: composition.bank.cached, source: composition.bank.source }, selected: composition.selected.entries, utilization: composition.layout.outcome?.utilization ?? null, attempts: composition.layout.outcome?.attempts.length ?? 0, timings: composition.timings } : null,
-        } satisfies GenerationIntelMeta & { inputs: GenerationInputsMeta; promptVersion: string; interpretation: FreshGenerationResult["interpretation"]; evidence: FreshGenerationResult["evidence"]; repairs: number; composer: string; composition: object | null },
+        } satisfies GenerationIntelMeta & { inputs: GenerationInputsMeta; promptVersion: string; interpretation: FreshGenerationResult["interpretation"]; evidence: FreshGenerationResult["evidence"]; repairs: number; compositionVersion: string | null; composer: string; composition: object | null },
       },
     };
   }

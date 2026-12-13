@@ -43,6 +43,45 @@ export const TEMPLATE_SPECS: Record<TemplateId, TemplateSpec> = {
   compact: { resumeMarginsIn: m(0.38, 0.45, 0.35), letterMarginsIn: m(0.85, 0.95, 0.85), bodyPt: 9.5, lineHeight: 1.16, h1Pt: 20.5, h2Pt: 10.2, contactPt: 9.1, subPt: 9.2, sectionGapPt: 6, headingGapPt: 2.5, entryGapPt: 2.2, bulletGapPt: 0.6, indentIn: 0, letterBodyPt: 10.5, letterLineHeight: 1.38, centredHeader: true },
 };
 
+/**
+ * Template capability contract (presentation layer). Composition reads capabilities from here, never template
+ * constants, so a new template plugs in by declaring what it supports. Only "supported" templates are offered for
+ * owner documents; the others are kept for older approvals ("legacy"). Typography and spacing stay in TEMPLATE_SPECS.
+ */
+export type TemplateSection = "summary" | "experience" | "projects" | "education" | "skills" | "awards";
+export interface TemplateCapabilities {
+  id: TemplateId;
+  version: string;
+  status: "supported" | "legacy";
+  sections: readonly TemplateSection[];
+  page: { size: "letter"; targets: readonly (1 | 2)[] };
+  columns: 1;
+  /** Reorders sections per job (sectionOrder). */
+  sectionOrder: boolean;
+  /** Can render a one-bullet project inline ("Title: text") when compactProjects is on. */
+  inlineProjects: boolean;
+  /** Layout is measured in Chromium from the same HTML that is printed (no estimation-only fitting). */
+  measurement: "chromium";
+  /** The only bounded owner adjustments (formatSchema); composition never changes them to fit a page. */
+  adjustments: readonly ("density" | "fontScale" | "lineSpacing" | "sectionSpacing" | "bulletSpacing" | "marginScale")[];
+  /** Overflow is resolved by content selection only. */
+  overflow: "content-selection";
+  /** Single text column, real text (no images or tables for content), standard section headings. */
+  atsReadable: true;
+}
+const BASE_CAPS = {
+  sections: ["summary", "experience", "projects", "education", "skills", "awards"], page: { size: "letter", targets: [1, 2] }, columns: 1,
+  sectionOrder: true, measurement: "chromium", adjustments: ["density", "fontScale", "lineSpacing", "sectionSpacing", "bulletSpacing", "marginScale"],
+  overflow: "content-selection", atsReadable: true,
+} as const;
+export const TEMPLATE_CAPABILITIES: Record<TemplateId, TemplateCapabilities> = {
+  jakes: { ...BASE_CAPS, id: "jakes", version: "jakes-1", status: "supported", inlineProjects: true },
+  modern: { ...BASE_CAPS, id: "modern", version: "modern-1", status: "legacy", inlineProjects: true },
+  classic: { ...BASE_CAPS, id: "classic", version: "classic-1", status: "legacy", inlineProjects: true },
+  minimal: { ...BASE_CAPS, id: "minimal", version: "minimal-1", status: "legacy", inlineProjects: true },
+  compact: { ...BASE_CAPS, id: "compact", version: "compact-1", status: "legacy", inlineProjects: true },
+};
+
 /** CSS margin shorthand from a spec (top right bottom left), in inches. */
 export const marginCss = (mm: Margins, scale = 1) => [mm.top, mm.right, mm.bottom, mm.left].map((v) => `${+(v * scale).toFixed(3)}in`).join(" ");
 

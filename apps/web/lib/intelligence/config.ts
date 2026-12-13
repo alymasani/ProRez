@@ -710,6 +710,20 @@ export function modelFor(mode: QualityMode, config: IntelConfig, operation: Inte
  * standard: below `min` with unused relevant verified evidence, generation may
  * spend one corrective pass expanding; whitespace is fine when evidence runs out.
  */
+/**
+ * Résumé composition after the writer call (0 model calls). structure-v1 = bullet-structure.ts (current default);
+ * structure-v2 = composition-v2.ts (profiles, value-based cuts, soft bounds; behind this flag until accepted).
+ */
+export type CompositionVersion = "structure-v1" | "structure-v2";
+export function compositionFromEnv(env: Readonly<Record<string, string | undefined>> = typeof process === "undefined" ? {} : process.env): CompositionVersion {
+  return env.PROREZ_INTEL_COMPOSITION === "structure-v2" ? "structure-v2" : "structure-v1";
+}
+/** Writer structure preferences (prompt change, versioned separately from composition; off until live-validated). */
+export const STRUCTURE_PROMPT_VERSION = "structure-pref-v1";
+export function structurePromptFromEnv(env: Readonly<Record<string, string | undefined>> = typeof process === "undefined" ? {} : process.env): boolean {
+  return env.PROREZ_INTEL_STRUCTURE_PROMPT === STRUCTURE_PROMPT_VERSION;
+}
+
 export interface PageFillConfig { id: string; min: number; max: number; maxCorrectivePasses: number }
 export function pageFillFromEnv(env: Readonly<Record<string, string | undefined>> = typeof process === "undefined" ? {} : process.env): PageFillConfig {
   const num = (v: string | undefined, d: number, lo: number, hi: number) => { const n = Number(v); return Number.isFinite(n) && v !== undefined && v !== "" ? Math.min(hi, Math.max(lo, n)) : d; };

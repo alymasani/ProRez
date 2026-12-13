@@ -76,10 +76,16 @@ export function applyEligibility(evidence: Evidence, policy: EligibilityPolicy):
         : null;
       if (reason) { excluded.push({ id: a.id, entry: x.title, text: a.text, reason }); continue; }
       kept.push(a);
-      if (c === "dates_only") byClass.datesOnly++; else if (c === "attribution") byClass.teamAttributed++; else byClass.verified++;
     }
     if (!kept.length) continue;
-    experiences.push({ ...x, accomplishments: kept, description: entryOk ? policyDescription(x, c) : x.description, ...(c === "attribution" && entryOk ? { attribution: "team" as const } : {}) });
+    // The entry note asks to confirm personal scope, but the owner has since confirmed personal ownership of EVERY unit
+    // shown from it (structured evidence, ownership "owner_confirmed"): the question is answered, so the team safeguard
+    // no longer applies. One unconfirmed unit keeps the whole entry as team work (nothing is inferred).
+    const resolved = c === "attribution" && kept.every((a) => a.structured?.ownership === "owner_confirmed");
+    const base = resolved ? { ...x, description: x.description.replace(ATTRIBUTION_CLAUSE, " ").replace(/\s{2,}/g, " ").trim() } : x;
+    const eff: EntryConfirmation = resolved ? entryConfirmation(base.description) : c;
+    for (let i = 0; i < kept.length; i++) { if (eff === "dates_only") byClass.datesOnly++; else if (eff === "attribution") byClass.teamAttributed++; else byClass.verified++; }
+    experiences.push({ ...base, accomplishments: kept, description: entryOk ? policyDescription(base, eff) : x.description, ...(eff === "attribution" && entryOk ? { attribution: "team" as const } : {}) });
   }
   return {
     evidence: { ...evidence, experiences },

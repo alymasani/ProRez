@@ -18,7 +18,7 @@ import { resumeContentChecks, type AtsCheck } from "../studio/ats";
 import { contentHash, resumeContentSchema, resumeSections, type ResumeContent, type ResumeEntry } from "../studio/content";
 import { blocking, guardResume, type GuardIssue } from "../studio/facts";
 import { bulletLineCapacity } from "../studio/fit";
-import { formatKey, toFormat, type Layout } from "../studio/format";
+import { formatKey, TEMPLATE_CAPABILITIES, toFormat, type Layout } from "../studio/format";
 import { inspectLayout, layoutHints, templateCapacity } from "../studio/layout-tools";
 import { CLAIMED_SKILL_STATES, entryFromExperience, type Evidence } from "../studio/master";
 import type { PdfRenderer } from "../studio/pdf";
@@ -29,9 +29,10 @@ import { atsReportV3, contextualAts, type AtsContext } from "./ats-context";
 import { buildPreGenAtsContract, formatAtsGuidanceBlock } from "./ats-hint";
 import { atsCompatibility } from "./ats-engine";
 import { fitStructure, masterCandidates, type StructureCandidate, type StructureReport } from "./bullet-structure";
+import { COMPOSITION_V2_VERSION, composeV2, valueContext, type CompositionV2Report } from "./composition-v2";
 import type { ReserveBullet } from "./reserve-fit";
 import type { IntelUsage } from "./cache";
-import { pageFillFromEnv, PROMPT_VERSIONS, type FillStatus, type ModelChoice, type PageFillConfig, type QualityMode } from "./config";
+import { compositionFromEnv, pageFillFromEnv, PROMPT_VERSIONS, STRUCTURE_PROMPT_VERSION, structurePromptFromEnv, type CompositionVersion, type FillStatus, type ModelChoice, type PageFillConfig, type QualityMode } from "./config";
 import { independentEvidencePack } from "./evidence";
 import { DOMAIN_CRITERIA, interpretJob, requirementsBlock, type JobInterpretation } from "./job";
 import {
@@ -162,6 +163,9 @@ export const directSwitches = (prompt: "v1" | "v2", opts: { atsGuidance?: boolea
   ...(opts.atsGuidance ? { atsGuidance: true } : {}),
 }) as const;
 
+/** Soft structure preferences (STRUCTURE_PROMPT_VERSION): presentation preferences only; quality and truth come first. */
+export const STRUCTURE_PREFERENCES = "Structure preferences (soft; quality first): experience entries usually carry 2–4 bullets; give a flagship role more only when every bullet adds distinct verified value. Use ONE format for the whole Projects section: every project as one strong inline accomplishment, or every project with 2–4 bullets; never mix the two. Never pad, split one achievement into two bullets, or drop a technical mechanism or measured outcome to meet these numbers. Put strong accomplishments that do not fit into \"reserves\" (with their sources) instead of leaving them out.";
+
 export function freshGeneratePrompt(input: {
   evidenceText: string;
   job: JobContext;
@@ -176,10 +180,16 @@ export function freshGeneratePrompt(input: {
   requirementsDigest?: boolean;
   /** M18C.2: optional pre-generation ATS guidance block (guidance only, never a hard filter). */
   atsGuidanceBlock?: string | null;
+  /** STRUCTURE_PROMPT_VERSION: soft structure preferences that match deterministic composition (flagged). */
+  structurePreferences?: boolean;
 }): string {
+  const allocation = input.structurePreferences
+    ? "Allocate bullets by evidence strength, within the structure preferences below."
+    : "Prefer adaptive allocation (~4–5 bullets for a flagship experience, 3–4 for highly relevant, 2–3 for supporting, 1 inline accomplishment for a compact project, 2–3 for a featured project) based on evidence strength rather than fixed quotas.";
   const internGuidance = input.interp.seniority === "intern"
-    ? "\nInternship/co-op default: set summary.include=false unless a tight 1–2 sentence summary adds distinct value not already clear from Education and Experience. Prefer adaptive allocation (~4–5 bullets for a flagship experience, 3–4 for highly relevant, 2–3 for supporting, 1 inline accomplishment for a compact project, 2–3 for a featured project) based on evidence strength rather than fixed quotas. Sponsored engineering capstones and student engineering design teams are eligible under Engineering Experience when clearly attributed (never misrepresented as conventional employment)."
+    ? `\nInternship/co-op default: set summary.include=false unless a tight 1–2 sentence summary adds distinct value not already clear from Education and Experience. ${allocation} Sponsored engineering capstones and student engineering design teams are eligible under Engineering Experience when clearly attributed (never misrepresented as conventional employment).`
     : "";
+  const structure = input.structurePreferences ? `\n${STRUCTURE_PREFERENCES}` : "";
   return `<evidence>
 ${input.evidenceText}
 </evidence>
@@ -194,7 +204,7 @@ ${jobBlock(input.job)}
 <document_constraints>
 Page target: ${input.pageTarget} page${input.pageTarget === 1 ? "" : "s"} (US Letter, measured after rendering).
 Clean-slate space budget (calibrated for this template, excluding header and education): about ${input.space.lines} bullet lines total (about ${input.space.charsPerLine} characters per line); each experience/project entry header costs about ${input.space.entryHeaderLines} lines.
-Education (assembled deterministically from verified records — do not include E# education records in "entries" and do not repeat graduation dates elsewhere): ${input.educationSummary || "(none)"}${internGuidance}
+Education (assembled deterministically from verified records — do not include E# education records in "entries" and do not repeat graduation dates elsewhere): ${input.educationSummary || "(none)"}${internGuidance}${structure}
 </document_constraints>${input.plan.length ? `\n\n<evidence_plan source="code: clean-slate marginal value ranking, validated requirement support, estimated line cost">\n${input.plan.join("\n")}\n</evidence_plan>` : ""}${input.preferences?.length ? `\n\n<style_preferences>\n${input.preferences.join("\n")}\nStyle preferences guide phrasing only and never authorize unverified claims.\n</style_preferences>` : ""}${input.instruction?.trim() ? `\n\n<owner_request>\n${input.instruction.trim().slice(0, 1500)}\n</owner_request>\nApply the owner's request within the truth rules; if any part is unsupported by <evidence>, omit it and add a gap.` : ""}
 
 Task: construct the complete, independent résumé JSON for this role from scratch:
@@ -528,7 +538,11 @@ export interface FreshGenerationResult {
   evidence: { included: number; omitted: number };
   repairs: number;
   /** Bullet structure policy outcome (experience 2–4, one Projects mode); 0 model calls. */
-  structure?: StructureReport;
+  structure?: StructureReport | CompositionV2Report;
+  /** Composition version applied after the writer call. */
+  compositionVersion?: string;
+  /** Fact-guarded reserve bullets from the writer call, plus bullets composition removed (kept for later use, never lost). */
+  reserves?: { entryId: string; text: string; sources: string[]; priority: number; compactText?: string; origin: "reserve" | "removed" }[];
 }
 
 const jobText = (job: JobContext) => [job.title, job.description, ...job.responsibilities, ...job.qualifications].join("\n");
@@ -571,9 +585,15 @@ export async function runFreshGeneration(input: {
    * relevanceLabels: false omits the code-computed relevance score on each entry line.
    */
   direct?: { allEvidence?: boolean; plan?: boolean; relevanceLabels?: boolean; /** "v2" = FRESH_GENERATE_SYSTEM_V2 without the deterministic requirements digest. */ prompt?: "v1" | "v2"; /** M18C.2: inject pre-generation ATS guidance (0 extra model calls). */ atsGuidance?: boolean };
+  /** Composition after the writer call (default: PROREZ_INTEL_COMPOSITION, else structure-v1). */
+  composition?: CompositionVersion;
+  /** Writer structure preferences (default: PROREZ_INTEL_STRUCTURE_PROMPT === STRUCTURE_PROMPT_VERSION). */
+  structurePrompt?: boolean;
 }): Promise<FreshGenerationResult | { ok: false; error: string; cancelled?: boolean; usage?: IntelUsage; errors?: string[] }> {
   const t0 = Date.now();
   const fillCfg = input.fill ?? pageFillFromEnv();
+  const composition: CompositionVersion = input.composition ?? compositionFromEnv();
+  const structurePrompt = input.structurePrompt ?? structurePromptFromEnv();
   const target: 1 | 2 = input.pageLimit === 2 ? 2 : 1;
   const fullJobText = jobText(input.job);
   const interp = interpretJob(input.job);
@@ -632,7 +652,7 @@ export async function runFreshGeneration(input: {
   // Call 1: Independent complete-document generation
   const r = await call(
     system,
-    freshGeneratePrompt({ evidenceText: pack.text, job: input.job, interp, educationSummary: eduSummary, pageTarget: target, instruction: input.instruction, preferences, space, plan: input.direct?.plan === false ? [] : planLines(plan, 22), ...(v2 ? { requirementsDigest: false } : {}), atsGuidanceBlock }),
+    freshGeneratePrompt({ evidenceText: pack.text, job: input.job, interp, educationSummary: eduSummary, pageTarget: target, instruction: input.instruction, preferences, space, plan: input.direct?.plan === false ? [] : planLines(plan, 22), ...(v2 ? { requirementsDigest: false } : {}), atsGuidanceBlock, structurePreferences: structurePrompt }),
     freshResumeOutputSchema,
   );
   if (!r.ok) {
@@ -710,15 +730,15 @@ export async function runFreshGeneration(input: {
     ...cleanReserves.map((r) => ({ entryId: r.entryId, text: r.text, sources: r.sources, priority: r.priority, origin: "ai" as const, ...(r.compactText ? { compactText: r.compactText } : {}) })),
     ...masterCandidates(doc, input.evidence, (id) => rankOf.get(id) ?? 999),
   ];
-  const structureFit = async (doc: ResumeContent) => fitStructure(doc, candidatesFor(doc), async (d) => {
-    const meas = await measure(d);
-    return { pages: meas.stats.pages, fill: meas.stats.fill };
-  }, {
-    targetPages: target, minFill: fillCfg.min, maxFill: fillCfg.max,
-    // Choose cuts by the job coverage they keep (deterministic; same rubric as the ATS report).
-    ...(input.atsContext ? { score: (d: ResumeContent) => atsReportV3({ content: d, documentHash: contentHash(d), job: input.job, evidence: input.evidence, file: null }, input.atsContext!).qualification.score ?? 0 } : {}),
-  });
-  let structure: StructureReport;
+  const measured = async (d: ResumeContent) => { const meas = await measure(d); return { pages: meas.stats.pages, fill: meas.stats.fill }; };
+  // Choose cuts by the job coverage they keep (deterministic; same rubric as the ATS report).
+  const coverage = input.atsContext ? { score: (d: ResumeContent) => atsReportV3({ content: d, documentHash: contentHash(d), job: input.job, evidence: input.evidence, file: null }, input.atsContext!).qualification.score ?? 0 } : {};
+  const caps = TEMPLATE_CAPABILITIES[toFormat(input.template).template];
+  const valueCtx = valueContext(fullJobText, input.evidence.experiences.flatMap((x) => x.technologies), interp.concepts);
+  const structureFit = async (doc: ResumeContent) => composition === "structure-v2"
+    ? composeV2(doc, candidatesFor(doc), measured, { targetPages: target, minFill: fillCfg.min, maxFill: fillCfg.max, ...coverage, value: valueCtx, template: caps })
+    : fitStructure(doc, candidatesFor(doc), measured, { targetPages: target, minFill: fillCfg.min, maxFill: fillCfg.max, ...coverage });
+  let structure: StructureReport | CompositionV2Report;
   let llmCorrected = false;
   {
     const fitted = await structureFit(first.content);
@@ -861,6 +881,7 @@ export async function runFreshGeneration(input: {
     renderedText: final.m.rendered?.measurement.text ?? null,
   });
 
+  const promptVersion = `${v2 ? FRESH_PROMPT_VERSION_V2 : PROMPT_VERSIONS.freshGenerate}${structurePrompt ? `+${STRUCTURE_PROMPT_VERSION}` : ""}`;
   const inputsMeta: GenerationInputsMeta = {
     jobHash: input.job.hash,
     evidenceHash: input.evidence.hash,
@@ -868,7 +889,7 @@ export async function runFreshGeneration(input: {
     pageLimit: target,
     mode: input.mode,
     model: input.choice,
-    promptVersion: v2 ? FRESH_PROMPT_VERSION_V2 : PROMPT_VERSIONS.freshGenerate,
+    promptVersion: promptVersion,
     atsContextKey: input.atsContext?.key ?? null,
     instructionHash: input.instruction?.trim() ? contentHash({ instruction: input.instruction.trim() }) : null,
     generatedAt: new Date().toISOString(),
@@ -900,10 +921,15 @@ export async function runFreshGeneration(input: {
     inputs: inputsMeta,
     usage: toIntelUsage(usages, input.choice, input.mode, t0),
     model: input.choice,
-    promptVersion: v2 ? FRESH_PROMPT_VERSION_V2 : PROMPT_VERSIONS.freshGenerate,
+    promptVersion: promptVersion,
     interpretation: { roleFamily: interp.roleFamily, seniority: interp.seniority, hash: interp.hash },
     evidence: { included: pack.selected.experiences.length, omitted: pack.omitted.length },
     repairs,
     structure,
+    compositionVersion: composition === "structure-v2" ? COMPOSITION_V2_VERSION : "structure-v1",
+    reserves: [
+      ...cleanReserves.map((r) => ({ entryId: r.entryId, text: r.text, sources: r.sources, priority: r.priority, ...(r.compactText ? { compactText: r.compactText } : {}), origin: "reserve" as const })),
+      ...((structure as Partial<CompositionV2Report>).removed ?? []).map((r) => ({ entryId: r.entryId, text: r.text, sources: r.sourceIds, priority: 50, origin: "removed" as const })),
+    ].slice(0, 24),
   };
 }
