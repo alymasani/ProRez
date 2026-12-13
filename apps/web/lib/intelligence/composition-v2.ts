@@ -227,6 +227,8 @@ export interface ComposeOptions {
   maxSteps?: number;
   fillOrigins?: readonly StructureCandidate["origin"][];
   score?: (doc: ResumeContent) => number;
+  /** false: the scorer is too coarse to choose a profile (deterministic v1 fallback); it still guides cuts. Default true. */
+  profileFromScore?: boolean;
   value: ValueContext;
   template: TemplateCapabilities;
 }
@@ -238,7 +240,9 @@ export async function composeV2(
   opts: ComposeOptions,
 ): Promise<{ resume: ResumeContent; measurement: Measured; report: CompositionV2Report; changed: boolean }> {
   const v = (b: Pick<Bullet, "text">) => bulletValue(b.text, opts.value).value;
-  const profile = chooseProfile(input, opts.score);
+  const profile = opts.profileFromScore === false
+    ? { ...chooseProfile(input), reason: "no cached job interpretation: balanced (cuts still use the deterministic coverage score)" }
+    : chooseProfile(input, opts.score);
   const P = profileDefinition(profile.id);
   const ranks = profile.ranks ?? {};
   const clamp = (n: number, b: { min: number; max: number }) => Math.max(b.min, Math.min(b.max, n));

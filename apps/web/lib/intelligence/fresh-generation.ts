@@ -733,10 +733,13 @@ export async function runFreshGeneration(input: {
   const measured = async (d: ResumeContent) => { const meas = await measure(d); return { pages: meas.stats.pages, fill: meas.stats.fill }; };
   // Choose cuts by the job coverage they keep (deterministic; same rubric as the ATS report).
   const coverage = input.atsContext ? { score: (d: ResumeContent) => atsReportV3({ content: d, documentHash: contentHash(d), job: input.job, evidence: input.evidence, file: null }, input.atsContext!).qualification.score ?? 0 } : {};
+  // composition v2.1: without a cached ATS interpretation, cuts and profiles still see job coverage, through the
+  // deterministic v1 ATS score (found 2026-12-13: live runs without a context composed coverage-blind). v1 is unchanged.
+  const deterministicCoverage = { score: (d: ResumeContent) => atsCompatibility({ content: d, documentHash: contentHash(d), job: input.job, evidence: input.evidence, file: null }).score ?? 0, profileFromScore: false };
   const caps = TEMPLATE_CAPABILITIES[toFormat(input.template).template];
   const valueCtx = valueContext(fullJobText, input.evidence.experiences.flatMap((x) => x.technologies), interp.concepts);
   const structureFit = async (doc: ResumeContent) => composition === "structure-v2"
-    ? composeV2(doc, candidatesFor(doc), measured, { targetPages: target, minFill: fillCfg.min, maxFill: fillCfg.max, ...coverage, value: valueCtx, template: caps })
+    ? composeV2(doc, candidatesFor(doc), measured, { targetPages: target, minFill: fillCfg.min, maxFill: fillCfg.max, ...(input.atsContext ? coverage : deterministicCoverage), value: valueCtx, template: caps })
     : fitStructure(doc, candidatesFor(doc), measured, { targetPages: target, minFill: fillCfg.min, maxFill: fillCfg.max, ...coverage });
   let structure: StructureReport | CompositionV2Report;
   let llmCorrected = false;

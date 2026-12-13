@@ -40,7 +40,12 @@ import {
 } from "../lib/intelligence/config";
 import { applyEligibility, type EligibilityInventory } from "../lib/intelligence/eligibility";
 import { directSwitches, FRESH_GENERATE_SYSTEM_V2, FRESH_PROMPT_VERSION_V2, runFreshGeneration } from "../lib/intelligence/fresh-generation";
-import { runResumeReviewV3, type ResumeIntelResultV3 } from "../lib/intelligence/pipeline";
+import { measurePages, runResumeReviewV3, type ResumeIntelResultV3 } from "../lib/intelligence/pipeline";
+import { atsReportV3 } from "../lib/intelligence/ats-context";
+import { bulletValue, COMPOSITION_V2_VERSION, redundant, valueContext, type CompositionV2Report } from "../lib/intelligence/composition-v2";
+import { STRUCTURE_PROMPT_VERSION } from "../lib/intelligence/config";
+import { interpretJob } from "../lib/intelligence/job";
+import { layoutMetrics } from "../lib/intelligence/review";
 import { REVIEW_SYSTEM_V3 } from "../lib/intelligence/prompts";
 import { contentHash, resumeText, SECTION_TITLES, type ResumeContent } from "../lib/studio/content";
 import { blocking, guardResume, type GuardIssue } from "../lib/studio/facts";
@@ -64,7 +69,8 @@ import { jsonlUsageSink, withUsageTelemetry, type AiUsageEvent } from "../lib/te
 const BENCHMARK_ID = "astra-vs-sol-2026-12-12";
 const OWNER_ID = "00000000-0000-0000-0000-000000000001";
 const REPO_ROOT = path.resolve(process.cwd(), "../..");
-const OUT_ROOT = path.join(REPO_ROOT, "benchmarks", "astra-vs-sol");
+// PROREZ_BENCH_DIR: the folder holding the private frozen inputs (e.g. the ProRez-astra-bench worktree's copy).
+const OUT_ROOT = process.env.PROREZ_BENCH_DIR ? path.resolve(process.env.PROREZ_BENCH_DIR) : path.join(REPO_ROOT, "benchmarks", "astra-vs-sol");
 
 const SELECTED_JOBS = [
   {
@@ -1154,8 +1160,142 @@ function report() {
   console.log(`Report written to ${path.join(OUT_ROOT, "BENCHMARK_REPORT.md")}`);
 }
 
+// ---------------------------------------------------------------------------
+// Composition v2.1 live validation (owner-approved 2026-12-13: at most 3 Astra Medium writer calls)
+// ---------------------------------------------------------------------------
+const LIVE_JOBS: readonly JobSlug[] = ["backend", "ml-data", "embedded"];
+const LIVE_TEMPLATE = "jakes" as const;
+
+async function compositionLive(): Promise<void> {
+  if (process.env.PROREZ_COMPOSITION_LIVE_APPROVED !== "3") throw new Error("Refused: set PROREZ_COMPOSITION_LIVE_APPROVED=3 (owner approval for at most 3 writer calls).");
+  const liveRoot = path.join(OUT_ROOT, "composition-v2.1");
+  const callsPath = path.join(liveRoot, "telemetry", "calls.jsonl");
+  const snapshot = readSnapshot(path.join(OUT_ROOT, "inputs", "snapshot.json"));
+  const format: FormatSettings = { ...snapshot.format, template: LIVE_TEMPLATE };
+  const evidence = snapshot.eligibleEvidence;
+  const renderer = await createChromiumRenderer();
+  const rf = async (): Promise<PdfRenderer> => ({ render: (h) => renderer.render(h), measure: renderer.measure ? (h) => renderer.measure!(h) : undefined, close: async () => undefined });
+  const spec = MODELS["astra-medium"];
+  let callsMade = 0;
+  const rows: Record<string, unknown>[] = [];
+  try {
+    for (const slug of LIVE_JOBS) {
+      const job = readJson<JobContext>(path.join(OUT_ROOT, "inputs", `${slug}-job.json`));
+      const ats = readJson<AtsContext>(path.join(OUT_ROOT, "evaluations", `${slug}-ats-context.json`));
+      const interp = interpretJob(job);
+      const vctx = valueContext([job.title, job.description, ...job.responsibilities, ...job.qualifications].join("\n"), evidence.experiences.flatMap((x) => x.technologies), interp.concepts);
+      const outDir = path.join(liveRoot, slug);
+      mkdirSync(outDir, { recursive: true });
+      const recordPath = path.join(outDir, "live.record.json");
+      const runId = `comp21-${slug}-astra-medium`;
+
+      // --- New generation (one writer call; a repair call is refused so the approved cap of 3 holds) ---
+      let rec = existsSync(recordPath) ? readJson<Record<string, unknown>>(recordPath) : null;
+      if (!rec || rec.ok !== true) {
+        if (callsMade >= 3) throw new Error("Call cap reached");
+        let lastEvent: AiUsageEvent | null = null;
+        const limitsBefore = latestKnownRateLimits();
+        const inner = makeBenchProvider({ model: spec.model, effort: spec.effort }, {
+          runId, benchmarkId: "composition-v2.1-2026-12-13", operationType: "resume_generation", jobId: job.id,
+          pipelineVersion: snapshot.pipelineVersion, promptVersion: `${FRESH_PROMPT_VERSION_V2}+${STRUCTURE_PROMPT_VERSION}`, rateLimitsBefore: limitsBefore,
+        }, callsPath, (ev) => { lastEvent = ev; });
+        let calls = 0;
+        const provider: StudioProvider = {
+          ...inner,
+          generate: async (req) => {
+            if (calls >= 1) return { ok: false, error: "repair call refused: live validation is capped at one writer call per job", usage: { provider: "codex", model: spec.model, inputTokens: 0, outputTokens: 0 } as never };
+            calls++; callsMade++;
+            return inner.generate(req);
+          },
+        };
+        const choice: ModelChoice = modelFor("professional", intelConfigFromEnv(), "generate", { model: spec.model, effort: spec.effort });
+        console.log(`[live ${callsMade + 1}/3] ${slug}: ${choice.model} / ${choice.effort}, composition structure-v2 (${COMPOSITION_V2_VERSION}), prompt +${STRUCTURE_PROMPT_VERSION}, template ${LIVE_TEMPLATE}`);
+        const t0 = Date.now();
+        const res = await runFreshGeneration({
+          evidence, job, mode: "professional", choice, makeProvider: () => provider, template: format, pageLimit: 1, renderer: rf,
+          fill: snapshot.fillConfig, atsContext: null, direct: directSwitches("v2", { atsGuidance: true }),
+          composition: "structure-v2", structurePrompt: true,
+        });
+        const wallMs = Date.now() - t0;
+        const ev = lastEvent as AiUsageEvent | null;
+        rec = {
+          ok: res.ok, error: res.ok ? null : res.error, runId, job: slug, requestedModel: spec.model, requestedEffort: spec.effort,
+          choice: { model: choice.model, effort: choice.effort }, reportedModel: ev?.reportedModel ?? null, modelVerified: ev?.modelVerified ?? false,
+          wallMs, providerDurationMs: ev?.providerDurationMs ?? null, writerCalls: calls,
+          inputTokens: ev?.inputTokens ?? null, cachedInputTokens: ev?.cachedInputTokens ?? null, outputTokens: ev?.outputTokens ?? null,
+          reasoningOutputTokens: ev?.reasoningOutputTokens ?? null, totalReportedTokens: ev?.totalReportedTokens ?? null,
+          rateLimitsBefore: limitsBefore, rateLimitsAfter: ev?.subscriptionLimits?.after ?? null,
+          promptVersion: res.ok ? res.promptVersion : null, compositionVersion: res.ok ? res.compositionVersion ?? null : null,
+        };
+        if (res.ok) {
+          writeJson(path.join(outDir, "live.content.json"), res.content);
+          writeJson(path.join(outDir, "live.composition.json"), { structure: res.structure ?? null, reserves: res.reserves ?? [] });
+          writeFileSync(path.join(outDir, "live.pdf"), await renderResumePdf(res.content, format, renderer, job.company));
+        }
+        writeJson(recordPath, rec);
+        if (!res.ok) { console.log(`  failed: ${res.error}`); continue; }
+      } else console.log(`[live] ${slug}: already complete (0 calls)`);
+
+      // --- Baselines (0 calls): the original Astra Medium output, kept as-is and re-rendered in the live template ---
+      const baseContent = readJson<ResumeContent>(path.join(OUT_ROOT, "results", slug, `${spec.fileStem}.content.json`));
+      const origPdf = path.join(OUT_ROOT, "results", slug, `${spec.fileStem}.pdf`);
+      if (existsSync(origPdf) && !existsSync(path.join(outDir, "baseline.original-classic.pdf"))) copyFileSync(origPdf, path.join(outDir, "baseline.original-classic.pdf"));
+      writeFileSync(path.join(outDir, `baseline.${LIVE_TEMPLATE}.pdf`), await renderResumePdf(baseContent, format, renderer, job.company));
+
+      // --- Deterministic evaluation of both (0 calls) ---
+      const liveContent = readJson<ResumeContent>(path.join(outDir, "live.content.json"));
+      const comp = readJson<{ structure: CompositionV2Report | null; reserves: unknown[] }>(path.join(outDir, "live.composition.json"));
+      const assess = async (c: ResumeContent) => {
+        const m = await measurePages(c, format, rf, job.company);
+        const lay = layoutMetrics(c, format, m.basis === "measured" ? m.pages : null, m.layout, { ...snapshot.fillConfig } as never);
+        const rep = atsReportV3({ content: c, documentHash: contentHash(c), job, evidence, file: m.rendered?.measurement ?? null }, ats);
+        const reqs = "contextual" in rep ? rep.contextual.requirements : [];
+        const bullets = c.entries.flatMap((e) => e.bullets);
+        const vals = bullets.map((b) => bulletValue(b.text, vctx));
+        let pairs = 0;
+        for (let a = 0; a < bullets.length; a++) for (let b = a + 1; b < bullets.length; b++) if (redundant(bullets[a], bullets[b])) pairs++;
+        const guard = guardResume(c, evidence);
+        const words = bullets.map((b) => b.text.split(/\s+/).length);
+        return {
+          pages: m.pages, fill: Math.round(lay.targetFill * 1000) / 1000, qualification: rep.qualification.score,
+          requirementsShown: reqs.filter((r) => "assessment" in r && (r.assessment === "demonstrated" || r.assessment === "partial")).length, requirements: reqs.length,
+          guardBlocking: blocking(guard).length, guardWarnings: guard.filter((g) => g.severity === "warning").length,
+          experience: c.entries.filter((e) => e.section === "experience").map((e) => e.bullets.length),
+          projects: c.entries.filter((e) => e.section === "projects").map((e) => e.bullets.length),
+          bullets: bullets.length, metricBullets: vals.filter((v) => v.metric).length, mechanismBullets: vals.filter((v) => v.mechanism).length,
+          value: Math.round(vals.reduce((s2, v) => s2 + v.value, 0) * 10) / 10, meanValue: Math.round((vals.reduce((s2, v) => s2 + v.value, 0) / Math.max(1, vals.length)) * 100) / 100,
+          meanWords: Math.round((words.reduce((a, b) => a + b, 0) / Math.max(1, words.length)) * 10) / 10, maxWords: Math.max(0, ...words),
+          redundantPairs: pairs, sources: new Set(bullets.flatMap((b) => b.sourceIds)).size,
+        };
+      };
+      const row = { job: slug, record: rec, baseline: await assess(baseContent), live: await assess(liveContent),
+        profile: comp.structure?.profile ?? null, preferred: comp.structure?.preferred ?? null, soft: comp.structure?.soft ?? [], actions: comp.structure?.actions ?? [], reserves: comp.reserves.length };
+      rows.push(row);
+      console.log(`  ${slug}: baseline qual ${row.baseline.qualification} fill ${row.baseline.fill} | live qual ${row.live.qualification} fill ${row.live.fill} exp ${JSON.stringify(row.live.experience)} proj ${JSON.stringify(row.live.projects)} profile ${row.profile?.id}`);
+
+      // --- Blind packet: two unlabelled texts per job; the mapping is written to a separate file ---
+      const blindDir = path.join(liveRoot, "blind");
+      mkdirSync(blindDir, { recursive: true });
+      const mapPath = path.join(blindDir, "mapping.json");
+      const mapping = existsSync(mapPath) ? readJson<Record<string, { X: string; Y: string }>>(mapPath) : {};
+      if (!mapping[slug]) {
+        const liveIsX = createHash("sha256").update(`${slug}:${Date.now()}:${Math.random()}`).digest()[0] % 2 === 0;
+        mapping[slug] = liveIsX ? { X: "live", Y: "baseline" } : { X: "baseline", Y: "live" };
+        writeJson(mapPath, mapping);
+        writeFileSync(path.join(blindDir, `${slug}-X.txt`), resumeText(liveIsX ? liveContent : baseContent), "utf8");
+        writeFileSync(path.join(blindDir, `${slug}-Y.txt`), resumeText(liveIsX ? baseContent : liveContent), "utf8");
+      }
+    }
+  } finally {
+    await renderer.close();
+  }
+  writeJson(path.join(liveRoot, "summary.json"), { callsMadeThisInvocation: callsMade, template: LIVE_TEMPLATE, rows });
+  console.log(`writer calls made in this invocation: ${callsMade}`);
+}
+
 async function main() {
   const cmd = process.argv[2] ?? "all";
+  if (cmd === "composition-live") { await compositionLive(); return; }
   if (cmd === "freeze") { await freeze(); return; }
   if (cmd === "generate") { await generate(); return; }
   if (cmd === "evaluate") { await evaluate(); return; }

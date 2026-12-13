@@ -11,6 +11,7 @@
  *
  * Writes <bench dir>/structure/ (private: contains résumé text, never commit) and prints per-row and aggregate lines.
  */
+import { pathToFileURL } from "node:url";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { atsReportV3, type AtsContext } from "../lib/intelligence/ats-context";
@@ -32,10 +33,18 @@ const read = <T,>(p: string): T => JSON.parse(readFileSync(p, "utf8")) as T;
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
 const snapshot = JSON.parse(readFileSync(path.join(dir, "inputs", "snapshot.json"), "utf8"), (k, v) =>
   typeof v === "string" && ["startDate", "endDate", "createdAt", "updatedAt"].includes(k) && ISO.test(v) ? new Date(v) : v) as { format: FormatSettings; fillConfig: { min: number; max: number }; eligibleEvidence: Evidence };
+// Optional "--template <id>": recompose in another template than the frozen one (the frozen runs used "classic").
+const tplArg = process.argv.indexOf("--template");
+const TEMPLATE_OVERRIDE = tplArg > 0 ? process.argv[tplArg + 1] as FormatSettings["template"] : null;
+if (TEMPLATE_OVERRIDE) snapshot.format = { ...snapshot.format, template: TEMPLATE_OVERRIDE };
 const evidence = snapshot.eligibleEvidence;
 const fill = { ...snapshot.fillConfig };
-const ARMS = ["baseline", "structure-v1", "structure-v2"] as const;
+// Optional fourth arm: the previous composer, loaded from an uncommitted copy (git show dfbc8a6:.../composition-v2.ts > lib/intelligence/_composition-v2-0.bench.ts).
+const V20_PATH = path.join(process.cwd(), "lib", "intelligence", "_composition-v2-0.bench.ts");
+const HAS_V20 = existsSync(V20_PATH);
+const ARMS = (HAS_V20 ? ["baseline", "structure-v1", "structure-v2.0", "structure-v2"] : ["baseline", "structure-v1", "structure-v2"]) as readonly ("baseline" | "structure-v1" | "structure-v2.0" | "structure-v2")[];
 type Arm = typeof ARMS[number];
+type ComposeFn = typeof composeV2;
 
 async function main() {
   const chromium = await createChromiumRenderer();
@@ -101,13 +110,17 @@ async function main() {
           if (arm === "structure-v1") {
             const r = await fitStructure(base, masterCandidates(base, evidence), measure, { targetPages: 1, minFill: fill.min, maxFill: fill.max, score });
             doc = r.resume; extra = { actions: r.report.actions, remaining: r.report.violations };
+          } else if (arm === "structure-v2.0") {
+            const old = (await import(pathToFileURL(V20_PATH).href)) as { composeV2: ComposeFn };
+            const r = await old.composeV2(base, masterCandidates(base, evidence), measure, { targetPages: 1, minFill: fill.min, maxFill: fill.max, score, value: vctx, template: TEMPLATE_CAPABILITIES[snapshot.format.template] });
+            doc = r.resume; extra = { profile: r.report.profile, actions: r.report.actions, soft: r.report.soft, removed: r.report.removed.length };
           } else if (arm === "structure-v2") {
             const r = await composeV2(base, masterCandidates(base, evidence), measure, { targetPages: 1, minFill: fill.min, maxFill: fill.max, score, value: vctx, template: TEMPLATE_CAPABILITIES[snapshot.format.template] });
             doc = r.resume; extra = { profile: r.report.profile, preferred: r.report.preferred, actions: r.report.actions, soft: r.report.soft, removed: r.report.removed.length };
           }
           const ms = Math.round(performance.now() - t0);
           row[arm] = { ...(await assess(doc, base)), measures, ms, ...extra };
-          if (arm !== "baseline") writeFileSync(path.join(out, `${job}-${model}.${arm}.content.json`), JSON.stringify(doc, null, 2));
+          if (arm !== "baseline") writeFileSync(path.join(out, `${job}-${model}.${arm}${TEMPLATE_OVERRIDE ? `.${TEMPLATE_OVERRIDE}` : ""}.content.json`), JSON.stringify(doc, null, 2));
         }
         rows.push(row);
         const s = (a: Arm) => row[a] as Record<string, unknown> & { retention: Record<string, number> };
@@ -117,7 +130,7 @@ async function main() {
   } finally {
     await chromium.close();
   }
-  writeFileSync(path.join(out, `summary-${COMPOSITION_V2_VERSION.replace("composition-", "")}.json`), JSON.stringify(rows, null, 2));
+  writeFileSync(path.join(out, `summary-${COMPOSITION_V2_VERSION.replace("composition-", "")}${TEMPLATE_OVERRIDE ? `-${TEMPLATE_OVERRIDE}` : ""}.json`), JSON.stringify(rows, null, 2));
   const agg = (arm: Arm, k: string) => rows.map((r) => (r[arm] as Record<string, number>)[k]);
   const mean = (xs: number[]) => Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 1000) / 1000;
   for (const arm of ARMS) {

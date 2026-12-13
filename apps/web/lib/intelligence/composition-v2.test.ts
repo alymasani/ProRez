@@ -191,6 +191,19 @@ describe("composition v2.1: profile allocations are preferences by coverage rank
   });
 });
 
+describe("composition v2.1: coarse scorers guide cuts but not the profile", () => {
+  it("with profileFromScore false the profile stays balanced while the score still protects coverage", async () => {
+    const d = doc([entry("e1", "experience", [strong("a"), strong("b"), strong("c")]), entry("e2", "experience", [strong("d"), strong("e"), strong("f")])]);
+    // Only bullet "c" carries a job requirement: cutting it would lose coverage.
+    const score = (x: ResumeContent) => (texts(x).includes(DISTINCT.c) ? 50 : 10);
+    const r = await composeV2(d, [], pageOf(5), { ...opts, score, profileFromScore: false });
+    expect(r.report.profile.id).toBe("balanced");
+    expect(r.report.profile.reason).toMatch(/no cached job interpretation/);
+    expect(texts(r.resume)).toContain(DISTINCT.c);
+    expect(r.measurement.pages).toBe(1);
+  });
+});
+
 describe("rollout defaults", () => {
   it("structure-v1 and the unchanged writer prompt stay the default; each change has its own flag and version", async () => {
     const { compositionFromEnv, structurePromptFromEnv, STRUCTURE_PROMPT_VERSION } = await import("./config");
