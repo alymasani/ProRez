@@ -12,6 +12,7 @@ import type { PrismaClient } from "../generated/prisma/client";
 import { uploadDocument } from "../documents/service";
 import { storeFromEnv, type ObjectStore } from "../documents/store";
 import { recordAiUsage } from "../projects/usage";
+import { aiPersistenceBlocker, describeGaps } from "../db/schema-compat";
 import { exportChecks, ATS_SCHEMA_VERSION } from "./ats";
 import { ALIGNMENT_SCHEMA_VERSION, localAlignment } from "./alignment";
 import { resumeText, SECTION_TITLES, type LetterContent, type ResumeContent } from "./content";
@@ -45,6 +46,8 @@ export interface StudioDeps {
   protocol?: number;
   /** Safe build stamp recorded on completed runs/checks (defaults to currentBuildId()). */
   buildId?: string;
+  /** Structured logger (set by the worker; used for the schema-compatibility report). */
+  log?: Log;
 }
 
 export async function claimStudioTask(
@@ -92,7 +95,7 @@ export async function processNextStudioTask(db: PrismaClient, owner: string, log
   }, deps.pollCancelMs ?? 2000);
   let outcome: Outcome;
   try {
-    outcome = await runTask(db, run, controller.signal, { ...deps, protocol, buildId }, owner);
+    outcome = await runTask(db, run, controller.signal, { log, ...deps, protocol, buildId }, owner);
   } catch (e) {
     outcome = { ok: false, error: e instanceof Error ? e.message.slice(0, 500) : String(e) };
   } finally {
@@ -134,6 +137,11 @@ async function runTask(db: PrismaClient, run: RunRow, signal: AbortSignal, deps:
   }
   if (run.provider && run.provider !== "local" && !isProviderName(run.provider)) {
     return { ok: false, error: `Unsupported AI provider "${run.provider}". Restart the worker to load updated provider support.` };
+  }
+  // Refuse before any model call when a table this task must write is missing columns (cached; see lib/db/schema-compat).
+  if (run.task !== "export") {
+    const blocker = await aiPersistenceBlocker(db, { onReport: (r) => { if (!r.ok || r.optional.length || r.unavailable) deps.log?.("schema_compat", { ok: r.ok, essential: describeGaps(r.essential), optional: describeGaps(r.optional), note: r.unavailable ?? null }); } });
+    if (blocker) return { ok: false, error: blocker };
   }
   const providerName: ProviderName = isProviderName(run.provider) ? run.provider : "codex";
   if ((providerName === "gemini" || providerName === "auto" || providerName === "plan") && run.task !== "export" && !(await hasGeminiConsent(db, userId))) {

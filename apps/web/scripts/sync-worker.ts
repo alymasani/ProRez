@@ -11,6 +11,7 @@
  * tasks run in one process only (advisory lock, lib/studio/singleton.ts); other
  * copies keep their Studio lane on standby.
  */
+import { checkSchemaCompat, describeGaps } from "../lib/db/schema-compat";
 import "dotenv/config";
 import { composerFromEnv } from "../lib/composition/studio";
 import { createPrismaClient } from "../lib/db/client";
@@ -76,6 +77,9 @@ async function main() {
   const repoSync = startRepositorySyncWorker(prisma, owner, consoleLogger);
   const repoAi = startRepositoryAnalysisWorker(prisma, owner, consoleLogger);
   const startedAt = new Date().toISOString();
+  // Start-up schema report (logged; AI tasks are also gated per run, cached). Never blocks the other lanes.
+  void checkSchemaCompat(prisma).then((r) => consoleLogger("schema_compat", { ok: r.ok, essential: describeGaps(r.essential) || "ok", optional: describeGaps(r.optional) || "ok", note: r.unavailable ?? null }))
+    .catch((e) => consoleLogger("schema_compat", { ok: null, note: `check failed: ${e instanceof Error ? e.message.slice(0, 160) : String(e)}` }));
   consoleLogger("worker_ready", { owner, pid: process.pid, protocol: STUDIO_TASK_PROTOCOL, buildId: currentBuildId(), reviewContract: INTEL_REVIEW_CONTRACT, composer: composerFromEnv(), startedAt });
   const heartbeat = setInterval(() => {
     consoleLogger("worker_heartbeat", { owner, pid: process.pid, protocol: STUDIO_TASK_PROTOCOL, buildId: currentBuildId(), startedAt });
