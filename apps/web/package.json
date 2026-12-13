@@ -28,6 +28,8 @@
     "test:db": "vitest run --config vitest.db.config.mts",
     "test:e2e:db": "playwright test --config playwright.db.config.ts",
     "test:e2e:render": "playwright test --config playwright.render.config.ts",
+    "test:e2e:extension": "playwright test --config playwright.extension.config.ts",
+    "extension:build": "tsx scripts/m20/build-extension.mts",
     "test:smoke": "vitest run --config vitest.smoke.config.mts",
     "board-audit": "tsx scripts/board-audit.ts",
     "gemini:smoke": "tsx --env-file-if-exists=.env.supabase.local --env-file-if-exists=.env.worker.local scripts/gemini-smoke.mts"
@@ -54,11 +56,13 @@
   "devDependencies": {
     "@playwright/test": "^1.65.0",
     "@tailwindcss/turbopack": "4.3.3",
+    "@types/chrome": "0.3.10",
     "@types/node": "^20",
     "@types/pg": "^8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "dotenv": "^17.4.2",
+    "esbuild": "0.28.2",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
     "prisma": "^7.10.1",

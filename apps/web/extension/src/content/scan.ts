@@ -1,0 +1,216 @@
+/**
+ * Generic DOM scanning → normalized field descriptors. Page content is untrusted: everything is read as text, bounded,
+ * and never evaluated. Open shadow roots are traversed (closed ones cannot be, by design). Excluded: hidden/honeypot
+ * fields, authentication fields, CAPTCHA widgets, buttons, disabled/read-only controls. Visually hidden file inputs
+ * are kept when they belong to an upload area (ATS forms hide the native input behind a button).
+ */
+import type { ControlKind, FieldDescriptor, FieldOption } from "../../../lib/autofill/protocol";
+import { MAX_FIELDS } from "../../../lib/autofill/protocol";
+import type { Adapter } from "./adapters";
+
+export type Control = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | HTMLElement;
+export interface ScannedField { descriptor: FieldDescriptor; elements: Control[] }
+
+const clip = (s: string | null | undefined, n = 300) => (s ?? "").replace(/\s+/g, " ").trim().slice(0, n);
+const text = (el: Element | null | undefined) => clip((el as HTMLElement | null)?.innerText ?? el?.textContent ?? "", 500);
+
+/** Elements in document order including open shadow roots. */
+export function deepQueryAll(root: ParentNode, selector: string, out: Element[] = []): Element[] {
+  root.querySelectorAll(selector).forEach((e) => out.push(e));
+  root.querySelectorAll("*").forEach((e) => { if ((e as HTMLElement).shadowRoot) deepQueryAll((e as HTMLElement).shadowRoot!, selector, out); });
+  return out;
+}
+
+export function isVisible(el: Element): boolean {
+  const h = el as HTMLElement;
+  if (h.closest("[aria-hidden='true'], [hidden], [inert]")) return false;
+  const style = getComputedStyle(h);
+  if (style.display === "none" || style.visibility === "hidden" || style.visibility === "collapse" || Number(style.opacity) === 0) return false;
+  const r = h.getBoundingClientRect();
+  if (r.width < 2 || r.height < 2) return false;
+  if (r.right < -100 || r.bottom < -100) return false; // pushed off-screen
+  // Clipped to nothing (sr-only style) without being a file input.
+  if (style.clip === "rect(0px, 0px, 0px, 0px)" || style.clipPath === "inset(50%)") return false;
+  return true;
+}
+
+const HONEYPOT = /honey ?pot|\bhp[_-]|leave (this )?(field )?(blank|empty)|do ?not ?fill|bot[_-]?(check|trap|field)|\btrap\b/i;
+const CAPTCHA = ".g-recaptcha, .h-captcha, .cf-turnstile, [class*='captcha' i], [id*='captcha' i], iframe[src*='recaptcha'], iframe[src*='hcaptcha'], iframe[src*='turnstile']";
+const AUTH_AC = /\b(current-password|new-password|one-time-code|username|webauthn)\b/;
+
+function excluded(el: Control): string | null {
+  const i = el as HTMLInputElement;
+  const type = (i.type ?? "").toLowerCase();
+  if (el instanceof HTMLInputElement && ["hidden", "password", "submit", "button", "reset", "image", "search"].includes(type)) return type;
+  if ((el as HTMLInputElement).disabled || (el as HTMLInputElement).readOnly) return "disabled";
+  if (el.closest(CAPTCHA) || /captcha|recaptcha|turnstile/i.test(`${i.name ?? ""} ${el.id}`)) return "captcha";
+  const ac = (el.getAttribute("autocomplete") ?? "").toLowerCase();
+  if (AUTH_AC.test(ac)) return "auth";
+  if (/\b(user ?name|login|log ?in|password|passcode|otp|verification code)\b/i.test(`${i.name ?? ""} ${el.id} ${el.getAttribute("aria-label") ?? ""}`)) return "auth";
+  if (HONEYPOT.test(`${i.name ?? ""} ${el.id} ${el.className} ${el.getAttribute("aria-label") ?? ""}`)) return "honeypot";
+  if (type !== "file" && el.getAttribute("tabindex") === "-1" && !isVisible(el)) return "honeypot";
+  return null;
+}
+
+function labelsOf(el: Control, adapter: Adapter | null) {
+  const out: FieldDescriptor["labels"] = {};
+  const labels = (el as HTMLInputElement).labels;
+  if (labels?.length) out.html = clip([...labels].map((l) => text(l)).join(" "), 500);
+  const by = el.getAttribute("aria-labelledby");
+  if (by) out.aria = clip(by.split(/\s+/).map((id) => text(el.ownerDocument.getElementById(id))).join(" "), 500);
+  else if (el.getAttribute("aria-label")) out.aria = clip(el.getAttribute("aria-label"), 500);
+  const fs = el.closest("fieldset");
+  if (fs?.querySelector("legend")) out.legend = text(fs.querySelector("legend"));
+  if ((el as HTMLInputElement).placeholder) out.placeholder = clip((el as HTMLInputElement).placeholder, 200);
+  const desc = el.getAttribute("aria-describedby");
+  if (desc) out.describedBy = clip(desc.split(/\s+/).map((id) => text(el.ownerDocument.getElementById(id))).join(" "), 500);
+  if (!out.html && !out.aria && adapter) {
+    const q = adapter.questionContainer(el);
+    const lab = q?.querySelector("label, .application-label, [class*='label' i], legend");
+    if (lab && !lab.contains(el)) out.html = text(lab);
+  }
+  return out;
+}
+
+/** The question text of a radio/checkbox group: legend, else the first non-option text in the group container. */
+function groupQuestion(inputs: HTMLInputElement[], adapter: Adapter | null): string {
+  const first = inputs[0];
+  const box = first.closest("fieldset, [role='radiogroup'], [role='group']") ?? (adapter?.questionContainer(first) ?? null);
+  if (!box) return "";
+  const legend = box.querySelector("legend");
+  if (legend) return text(legend);
+  const by = box.getAttribute("aria-labelledby");
+  if (by) return clip(by.split(/\s+/).map((id) => text(first.ownerDocument.getElementById(id))).join(" "));
+  const optionLabels = inputs.flatMap((i) => [...(i.labels ?? [])]);
+  const cand = [...box.querySelectorAll("label, .application-label, [class*='label' i], legend, p, span, div, h3, h4")]
+    .find((n) => !optionLabels.some((o) => o === n || o.contains(n) || n.contains(o)) && !n.querySelector("input") && text(n).length > 2);
+  return cand ? text(cand) : "";
+}
+
+function sectionOf(el: Element): string | null {
+  let node: Element | null = el;
+  for (let depth = 0; node && depth < 8; depth++, node = node.parentElement) {
+    let sib = node.previousElementSibling;
+    for (let k = 0; sib && k < 12; k++, sib = sib.previousElementSibling) {
+      if (/^H[1-4]$/.test(sib.tagName) || sib.getAttribute("role") === "heading") return text(sib).slice(0, 200);
+      const h = sib.querySelector?.("h1, h2, h3, h4, [role='heading']");
+      if (h) return text(h).slice(0, 200);
+    }
+  }
+  return null;
+}
+
+function controlKind(el: Control): ControlKind | null {
+  if (el instanceof HTMLSelectElement) return "select";
+  if (el instanceof HTMLTextAreaElement) return "textarea";
+  if (el instanceof HTMLInputElement) {
+    const t = el.type.toLowerCase();
+    if (t === "radio") return "radio_group";
+    if (t === "checkbox") return "checkbox";
+    if (t === "file") return "file";
+    if (el.getAttribute("role") === "combobox" || el.getAttribute("aria-autocomplete") === "list") return "combobox";
+    if (["email", "tel", "url", "number", "date", "month"].includes(t)) return t as ControlKind;
+    return "text";
+  }
+  if (el.getAttribute("role") === "combobox") return "combobox";
+  return null;
+}
+
+const optionLabel = (o: HTMLInputElement) => clip([...(o.labels ?? [])].map((l) => text(l)).join(" ") || o.getAttribute("aria-label") || o.value, 200);
+
+function comboOptions(el: Element): FieldOption[] {
+  const id = el.getAttribute("aria-controls") ?? el.getAttribute("aria-owns");
+  const list = id ? el.ownerDocument.getElementById(id) : null;
+  if (!list) return [];
+  return [...list.querySelectorAll("[role='option']")].slice(0, 250).map((o) => ({ value: clip(o.getAttribute("data-value") ?? text(o), 200), label: text(o).slice(0, 200) }));
+}
+
+/** Scans the form. Returns descriptors plus the element handles (kept only inside the content script). */
+export function scanFields(doc: Document, adapter: Adapter | null): ScannedField[] {
+  const root = adapter?.root(doc) ?? doc;
+  const raw = deepQueryAll(root, "input, select, textarea, [role='combobox']") as Control[];
+  const out: ScannedField[] = [];
+  const seenGroups = new Set<string>();
+  const seenEls = new Set<Element>();
+  let n = 0;
+  for (const el of raw) {
+    if (out.length >= MAX_FIELDS) break;
+    if (seenEls.has(el)) continue;
+    // A combobox wrapper and its inner input are one field.
+    if (el.getAttribute("role") === "combobox" && !(el instanceof HTMLInputElement)) el.querySelectorAll("input").forEach((i) => seenEls.add(i));
+    if (el instanceof HTMLInputElement && el.closest("[role='combobox']") && el.closest("[role='combobox']") !== el) continue;
+    const kind = controlKind(el);
+    if (!kind || excluded(el)) continue;
+    const isFile = kind === "file";
+    const area = isFile && adapter ? adapter.uploadArea(el as HTMLInputElement) : null;
+    if (!isFile && !isVisible(el)) continue;
+    if (isFile && !isVisible(el) && !(area && isVisible(area))) continue;
+    const input = el as HTMLInputElement;
+    let elements: Control[] = [el];
+    let control: ControlKind = kind;
+    let options: FieldOption[] = [];
+    let label = "";
+    let currentValue: string | null = null;
+    let hasValue = false;
+    const labels = labelsOf(el, adapter);
+    if (kind === "radio_group" || kind === "checkbox") {
+      const name = input.name;
+      const scope = input.form ?? root;
+      const group = name ? ([...(scope as ParentNode).querySelectorAll(`input[type='${input.type}']`)] as HTMLInputElement[]).filter((x) => x.name === name && !excluded(x)) : [input];
+      if (name && seenGroups.has(`${input.type}:${name}`)) continue;
+      if (name) seenGroups.add(`${input.type}:${name}`);
+      group.forEach((g) => seenEls.add(g));
+      if (kind === "checkbox" && group.length > 1) control = "checkbox_group";
+      if (control !== "checkbox") {
+        elements = group;
+        options = group.map((g) => ({ value: clip(g.value, 200), label: optionLabel(g) }));
+        label = groupQuestion(group, adapter) || labels.legend || labels.html || "";
+        const checked = group.filter((g) => g.checked);
+        hasValue = checked.length > 0;
+        currentValue = checked.length ? checked.map(optionLabel).join(", ") : null;
+      } else {
+        label = labels.html || labels.aria || groupQuestion([input], adapter);
+        hasValue = input.checked;
+        currentValue = input.checked ? "checked" : null;
+      }
+    } else if (kind === "select") {
+      const s = el as HTMLSelectElement;
+      options = [...s.options].slice(0, 250).map((o) => ({ value: clip(o.value, 200), label: clip(o.text, 200) }));
+      const sel = s.selectedOptions[0];
+      hasValue = !!sel && sel.value !== "" && s.selectedIndex > 0;
+      currentValue = hasValue ? clip(sel.text, 500) : null;
+    } else if (kind === "file") {
+      hasValue = (input.files?.length ?? 0) > 0;
+      currentValue = hasValue ? clip(input.files![0].name, 200) : null;
+      if (!labels.html && !labels.aria && area) labels.html = text(area.querySelector("label, [class*='label' i], legend") ?? area).slice(0, 200);
+    } else if (kind === "combobox") {
+      options = comboOptions(el);
+      const v = el instanceof HTMLInputElement ? el.value : text(el);
+      hasValue = !!v && !/^(select|choose|start typing)/i.test(v);
+      currentValue = hasValue ? clip(v, 500) : null;
+    } else {
+      const v = (el as HTMLInputElement | HTMLTextAreaElement).value ?? "";
+      hasValue = v.trim().length > 0;
+      currentValue = hasValue ? clip(v, 500) : null;
+    }
+    label = clip(label || labels.html || labels.aria || labels.legend || labels.placeholder || "", 500);
+    if (!label && !input.name && !el.id) continue; // nothing to identify it by
+    seenEls.add(el);
+    const name = (input.name ?? null) || null;
+    const rep = name?.match(/^(.*?)\[(\d+)\]/);
+    const max = (el as HTMLInputElement).maxLength;
+    out.push({
+      elements,
+      descriptor: {
+        id: `f${n++}`, control, label, labels, name: name ? clip(name, 200) : null, domId: el.id ? clip(el.id, 200) : null,
+        autocomplete: clip(el.getAttribute("autocomplete"), 60) || null, section: sectionOf(el), options,
+        required: !!((el as HTMLInputElement).required || el.getAttribute("aria-required") === "true" || /\*\s*$/.test(label)),
+        maxLength: typeof max === "number" && max > 0 && max < 1_000_000 ? max : null,
+        hasValue, currentValue, providerKey: name ? clip(name, 200) : el.id ? clip(el.id, 200) : null,
+        repeat: rep ? { group: clip(rep[1], 100), index: Number(rep[2]) } : null,
+        accept: kind === "file" ? clip(input.accept, 200) || null : null,
+      },
+    });
+  }
+  return out;
+}

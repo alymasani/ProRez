@@ -1,0 +1,268 @@
+/**
+ * ProRez Autofill service worker: the only component that talks to the ProRez backend and the only holder of the
+ * device token. Session state lives in chrome.storage.session so it survives service-worker suspension (POC E8);
+ * the token lives in the extension origin's IndexedDB. Content scripts never receive credentials.
+ */
+import { CHUNK_BYTES, MAX_DOCUMENT_BYTES, type AttachResult, type DocumentKind, type FieldDescriptor, type FillPlan, type SessionInfo } from "../../../lib/autofill/protocol";
+import type { ContentReply, ContentRequest, PanelRequest, PanelState } from "../messages";
+import { clearToken, getToken, setToken } from "./keystore";
+
+declare const __PROREZ_BACKEND__: string;
+const BACKEND = __PROREZ_BACKEND__;
+const SUPPORTED_HOSTS = new Set(["job-boards.greenhouse.io", "boards.greenhouse.io", "jobs.lever.co", "jobs.ashbyhq.com"]);
+
+chrome.sidePanel?.setPanelBehavior?.({ openPanelOnActionClick: true }).catch(() => undefined);
+
+// ---------------------------------------------------------------------------------------------------------------
+// Persistent state (chrome.storage.session: trusted contexts only by default)
+// ---------------------------------------------------------------------------------------------------------------
+
+interface Stored extends PanelState { boundTabId: number | null; nonce: string; seq: number }
+const EMPTY: Stored = { paired: false, backend: BACKEND, tab: null, packages: null, session: null, sessionStatus: "none", sessionMessage: null, fields: [], plan: null, results: {}, attachments: {}, contamination: [], blockedSubmits: 0, busy: null, error: null, notice: null, boundTabId: null, nonce: "", seq: 0 };
+
+async function load(): Promise<Stored> {
+  const r = await chrome.storage.session.get("state");
+  return { ...EMPTY, ...(r.state as Partial<Stored> | undefined) };
+}
+async function save(s: Stored, broadcast = true) {
+  await chrome.storage.session.set({ state: s });
+  // The panel answers "state_changed" with a "state" request; that request must not broadcast again (no ping-pong).
+  if (broadcast) chrome.runtime.sendMessage({ type: "state_changed" }).catch(() => undefined); // side panel may be closed
+}
+
+// One operation at a time (sequence numbers, scans and fills must not interleave).
+let queue: Promise<unknown> = Promise.resolve();
+const serial = <T>(fn: () => Promise<T>): Promise<T> => { const p = queue.then(fn, fn); queue = p.catch(() => undefined); return p; };
+
+// ---------------------------------------------------------------------------------------------------------------
+// Backend client
+// ---------------------------------------------------------------------------------------------------------------
+
+class ApiError extends Error { constructor(public code: string, message: string, public status: number) { super(message); } }
+
+async function api<T>(path: string, body: unknown, opts: { auth?: boolean; binary?: boolean } = {}): Promise<T> {
+  const headers: Record<string, string> = { "content-type": "application/json" };
+  if (opts.auth !== false) {
+    const token = await getToken();
+    if (!token) throw new ApiError("unpaired", "Pair the extension with ProRez first.", 401);
+    headers.authorization = `Bearer ${token}`;
+  }
+  let res: Response;
+  try {
+    res = await fetch(`${BACKEND}${path}`, { method: "POST", credentials: "omit", cache: "no-store", headers, body: JSON.stringify(body) });
+  } catch {
+    throw new ApiError("offline", `ProRez is not reachable at ${BACKEND}. Start the web app and try again.`, 0);
+  }
+  if (opts.binary && res.ok) return res as unknown as T;
+  const data = await res.json().catch(() => ({ ok: false, code: "bad_response", message: "Unexpected response from ProRez." }));
+  if (!res.ok || data.ok === false) throw new ApiError(data.code ?? "error", data.message ?? `ProRez error ${res.status}`, res.status);
+  return data as T;
+}
+
+const nextSeq = async (s: Stored) => { s.seq += 1; await chrome.storage.session.set({ state: s }); return s.seq; };
+
+// ---------------------------------------------------------------------------------------------------------------
+// Tab binding
+// ---------------------------------------------------------------------------------------------------------------
+
+function inBinding(url: string | undefined, session: SessionInfo | null): boolean {
+  if (!url || !session) return false;
+  try {
+    const u = new URL(url);
+    const b = session.binding;
+    if (u.origin !== b.origin) return false;
+    if (b.pathPrefix === "/embed/job_app") return u.pathname === "/embed/job_app" && u.searchParams.get("token") === b.postingId && (u.searchParams.get("for") ?? "").toLowerCase() === b.boardToken;
+    const path = u.pathname.toLowerCase(), prefix = b.pathPrefix.toLowerCase();
+    return path === prefix || path.startsWith(`${prefix}/`);
+  } catch { return false; }
+}
+
+/** The page the owner is looking at: the active tab of the last focused window, ignoring extension pages (when the
+ * panel is opened in its own window, e.g. in automated tests, the application tab is the other window's active tab). */
+async function activeTab() {
+  const own = chrome.runtime.getURL("");
+  const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+  if (tab && !tab.url?.startsWith(own)) return tab;
+  const all = (await chrome.tabs.query({ active: true })).filter((t) => !t.url?.startsWith(own));
+  return all.sort((a, b) => (b.lastAccessed ?? 0) - (a.lastAccessed ?? 0))[0] ?? null;
+}
+
+/** The bound tab, still on the approved posting (checked locally from the browser's own tab URL). */
+async function boundTab(s: Stored): Promise<chrome.tabs.Tab> {
+  if (!s.session || s.boundTabId == null || s.sessionStatus !== "active") throw new ApiError("no_session", s.sessionMessage ?? "Start assistance for this application first.", 0);
+  const tab = await chrome.tabs.get(s.boundTabId).catch(() => null);
+  if (!tab) throw new ApiError("tab_closed", "The application tab was closed.", 0);
+  if (!inBinding(tab.url, s.session)) { s.sessionStatus = "suspended"; s.sessionMessage = "This tab is no longer on the approved job's application page."; throw new ApiError("url_mismatch", s.sessionMessage, 0); }
+  return tab;
+}
+
+async function toContent(tabId: number, msg: ContentRequest): Promise<ContentReply & { formChanged?: boolean }> {
+  const r = await chrome.tabs.sendMessage(tabId, msg, { frameId: 0 }).catch((e: unknown) => ({ ok: false as const, error: `The page did not answer (${String((e as Error)?.message ?? e).slice(0, 80)}). Rescan.` }));
+  return (r ?? { ok: false, error: "No answer from the page" }) as ContentReply & { formChanged?: boolean };
+}
+
+chrome.tabs.onUpdated.addListener((tabId, info) => {
+  if (!info.url && info.status !== "loading") return;
+  void serial(async () => {
+    const s = await load();
+    if (s.boundTabId !== tabId || s.sessionStatus !== "active") return;
+    // Without host permission for the new site the URL is hidden from us: that alone means "left the posting".
+    const url = info.url ?? (await chrome.tabs.get(tabId).catch(() => null))?.url;
+    if (!inBinding(url, s.session)) {
+      s.sessionStatus = "suspended";
+      s.sessionMessage = "You navigated away from the approved job's application page. Assistance is paused; return to it and rescan.";
+      s.fields = []; s.plan = null;
+      await save(s);
+    }
+  });
+});
+
+chrome.tabs.onRemoved.addListener((tabId) => {
+  void serial(async () => {
+    const s = await load();
+    if (s.boundTabId !== tabId || !s.session) return;
+    await api(`/api/extension/sessions/${s.session.sessionId}/close`, { seq: await nextSeq(s), reason: "tab closed" }).catch(() => undefined);
+    await save({ ...EMPTY, paired: s.paired });
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------------------
+// Operations
+// ---------------------------------------------------------------------------------------------------------------
+
+const randomId = () => [...crypto.getRandomValues(new Uint8Array(12))].map((b) => b.toString(16).padStart(2, "0")).join("");
+const hex = async (b: ArrayBuffer) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", b))].map((x) => x.toString(16).padStart(2, "0")).join("");
+
+async function refreshTab(s: Stored) {
+  const tab = await activeTab();
+  let supported = false;
+  try { supported = !!tab?.url && SUPPORTED_HOSTS.has(new URL(tab.url).hostname); } catch { /* not a URL we can read */ }
+  s.tab = tab?.id != null ? { id: tab.id, url: tab.url ?? null, supported } : null;
+  s.paired = !!(await getToken());
+}
+
+async function scan(s: Stored) {
+  const tab = await boundTab(s);
+  await chrome.scripting.executeScript({ target: { tabId: tab.id!, frameIds: [0] }, files: ["content.js"] });
+  s.nonce = randomId();
+  const r = await toContent(tab.id!, { type: "scan", nonce: s.nonce });
+  if (!r.ok || !("fields" in r)) throw new ApiError("scan_failed", r.ok ? "Scan failed" : r.error, 0);
+  const data = await api<{ plan: FillPlan }>(`/api/extension/sessions/${s.session!.sessionId}/resolve`, { url: tab.url, seq: await nextSeq(s), fields: r.fields });
+  s.fields = r.fields; s.plan = data.plan; s.results = {}; s.contamination = [];
+  s.notice = r.embeddedFrames ? `Part of this page is inside ${r.embeddedFrames} embedded frame(s) ProRez does not read or fill: complete those fields yourself.` : null;
+}
+
+async function fill(s: Stored, fieldIds: string[], replace: string[]) {
+  const tab = await boundTab(s);
+  // Re-validate right before acting (approval withdrawn, revision changed, session expired → refused).
+  await api(`/api/extension/sessions/${s.session!.sessionId}/status`, { url: tab.url });
+  const want = new Set(fieldIds), rep = new Set(replace);
+  const items = (s.plan?.items ?? [])
+    .filter((i) => i.value && i.value.kind !== "document" && ((i.kind === "fill" && want.has(i.fieldId)) || (i.kind === "existing" && rep.has(i.fieldId))))
+    .map((i) => ({ fieldId: i.fieldId, value: i.value!, replace: i.kind === "existing" }));
+  if (!items.length) { s.notice = "Nothing selected to fill."; return; }
+  const r = await toContent(tab.id!, { type: "fill", nonce: s.nonce, items });
+  if (!r.ok || !("results" in r)) throw new ApiError("fill_failed", r.ok ? "Fill failed" : r.error, 0);
+  for (const x of r.results) s.results[x.fieldId] = x;
+  s.contamination = r.contamination; s.blockedSubmits += r.blockedSubmits;
+  if (r.formChanged) s.notice = "The form changed (new questions may have appeared): rescan before continuing.";
+  await api(`/api/extension/sessions/${s.session!.sessionId}/report`, { url: tab.url, seq: await nextSeq(s), fields: r.results, contamination: r.contamination.length, blockedSubmits: r.blockedSubmits });
+}
+
+async function attach(s: Stored, fieldId: string, kind: DocumentKind, replace: boolean): Promise<AttachResult> {
+  const tab = await boundTab(s);
+  const doc = s.session!.documents.find((d) => d.kind === kind && d.format === "pdf");
+  if (!doc) return { fieldId, document: kind, status: "manual_required", detail: "No exported approved PDF: export it in ProRez, or attach it yourself" };
+  const res = await api<Response>(`/api/extension/sessions/${s.session!.sessionId}/document`, { url: tab.url, seq: await nextSeq(s), kind, format: "pdf" }, { binary: true });
+  const buf = await res.arrayBuffer();
+  const digest = await hex(buf);
+  // Three-way check: bytes received == server header == hash bound to the session at creation.
+  if (buf.byteLength > MAX_DOCUMENT_BYTES || buf.byteLength !== doc.sizeBytes || digest !== doc.sha256 || res.headers.get("x-prorez-sha256") !== doc.sha256) {
+    return { fieldId, document: kind, status: "integrity_failed", detail: "The downloaded file did not match the approved file; nothing was attached", sha256: digest };
+  }
+  const bytes = new Uint8Array(buf);
+  const transferId = randomId();
+  let count = 0;
+  for (let off = 0; off < bytes.length; off += CHUNK_BYTES) {
+    const part = bytes.subarray(off, Math.min(bytes.length, off + CHUNK_BYTES));
+    let bin = ""; for (let i = 0; i < part.length; i++) bin += String.fromCharCode(part[i]);
+    const r = await toContent(tab.id!, { type: "chunk", nonce: s.nonce, transferId, index: count++, data: btoa(bin) });
+    if (!r.ok) return { fieldId, document: kind, status: "integrity_failed", detail: r.error };
+  }
+  const r = await toContent(tab.id!, { type: "attach", nonce: s.nonce, transferId, count, sha256: doc.sha256, size: doc.sizeBytes, fieldId, name: doc.filename, mime: doc.mimeType, document: kind, replace });
+  if (!r.ok || !("attach" in r)) throw new ApiError("attach_failed", r.ok ? "Attach failed" : r.error, 0);
+  s.blockedSubmits += r.blockedSubmits;
+  await api(`/api/extension/sessions/${s.session!.sessionId}/report`, { url: tab.url, seq: await nextSeq(s), attachments: [r.attach], blockedSubmits: r.blockedSubmits });
+  return r.attach;
+}
+
+async function handle(req: PanelRequest): Promise<void> {
+  const s = await load();
+  s.error = null;
+  await refreshTab(s);
+  try {
+    switch (req.type) {
+      case "state": break;
+      case "pair": {
+        const r = await api<{ token: string }>("/api/extension/pair", { code: req.code, label: "Chromium extension" }, { auth: false });
+        await setToken(r.token);
+        s.paired = true; s.notice = "Paired with ProRez.";
+        break;
+      }
+      case "unpair": {
+        await clearToken();
+        Object.assign(s, { ...EMPTY, paired: false, tab: s.tab, notice: "Unpaired. Revoke the device in ProRez too if you no longer use it." });
+        break;
+      }
+      case "match": {
+        if (!s.tab?.url) throw new ApiError("unsupported", "Open a Greenhouse, Lever or Ashby application page.", 0);
+        const r = await api<{ supported: boolean; packages: Stored["packages"] }>("/api/extension/match", { url: s.tab.url });
+        s.packages = r.supported ? r.packages : [];
+        if (!r.supported) s.notice = "This page is not a supported application page (Wave 1: Greenhouse, Lever, Ashby).";
+        break;
+      }
+      case "start": {
+        if (!s.tab?.url || s.tab.id == null) throw new ApiError("unsupported", "No application tab.", 0);
+        const r = await api<{ session: SessionInfo }>("/api/extension/sessions", { packageId: req.packageId, url: s.tab.url, tabId: s.tab.id, frameId: 0 });
+        Object.assign(s, { session: r.session, boundTabId: s.tab.id, sessionStatus: "active", sessionMessage: null, seq: 0, fields: [], plan: null, results: {}, attachments: {}, contamination: [], blockedSubmits: 0 });
+        await scan(s);
+        break;
+      }
+      case "scan": await scan(s); break;
+      case "fill": await fill(s, req.fieldIds, req.replace); break;
+      case "attach": { const a = await attach(s, req.fieldId, req.document, req.replace); s.attachments[req.fieldId] = a; break; }
+      case "save_answer": {
+        const tab = await boundTab(s);
+        const d = s.fields.find((f: FieldDescriptor) => f.id === req.fieldId);
+        if (!d) throw new ApiError("not_found", "Rescan first.", 0);
+        await api(`/api/extension/sessions/${s.session!.sessionId}/answers`, { url: tab.url, seq: await nextSeq(s), question: d.label, answer: req.answer, scope: req.scope, options: d.options.map((o) => o.label) });
+        s.notice = "Saved to your Answer Bank. Rescan to use it.";
+        break;
+      }
+      case "stop": {
+        if (s.boundTabId != null) await toContent(s.boundTabId, { type: "teardown" }).catch(() => undefined);
+        if (s.session) await api(`/api/extension/sessions/${s.session.sessionId}/close`, { seq: await nextSeq(s), reason: "stopped by owner" }).catch(() => undefined);
+        Object.assign(s, { ...EMPTY, paired: s.paired, tab: s.tab, notice: "Assistance stopped. Nothing was submitted." });
+        break;
+      }
+    }
+  } catch (e) {
+    const err = e as ApiError;
+    s.error = err.message ?? String(e);
+    if (["session_ended", "session_expired", "approval_changed", "package_gone", "url_mismatch", "job_mismatch"].includes(err.code)) {
+      s.sessionStatus = err.code === "url_mismatch" ? "suspended" : "ended";
+      s.sessionMessage = err.message;
+    }
+    if (err.code === "unauthenticated" || err.code === "device_expired") { await clearToken(); s.paired = false; }
+  }
+  await save(s, req.type !== "state");
+}
+
+chrome.runtime.onMessage.addListener((msg: PanelRequest, sender, reply) => {
+  // Only this extension's own panel page. Content scripts report the web page's URL as sender.url, so the exact
+  // extension URL check excludes them (the panel may also be opened as a tab/window, which sets sender.tab).
+  if (sender.id !== chrome.runtime.id || sender.url?.split(/[?#]/)[0] !== chrome.runtime.getURL("panel.html")) return false;
+  if (!msg || typeof msg !== "object" || typeof (msg as { type?: unknown }).type !== "string" || (msg as { type: string }).type === "state_changed") return false;
+  void serial(() => handle(msg)).then(async () => reply(await load()), async () => reply(await load()));
+  return true;
+});

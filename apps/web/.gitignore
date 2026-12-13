@@ -16,7 +16,7 @@
 # next.js
 /.next/
 /.next-*/
-/tsconfig.isolated.json
+# tsconfig.isolated.json is tracked: isolated test/dev servers (PROREZ_NEXT_DIST_DIR) use it; it extends tsconfig.json.
 /out/
 
 # production
@@ -61,3 +61,6 @@ next-env.d.ts
 
 # Chromium/Playwright runtime debug log (M18A)
 debug.log
+
+# M20 extension build output
+/extension/dist/

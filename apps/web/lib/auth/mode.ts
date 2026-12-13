@@ -11,7 +11,9 @@ export const SESSION_COOKIES = { access: "prorez_at", refresh: "prorez_rt", expi
 
 /** Paths reachable without a session in supabase mode. */
 export function isPublicPath(pathname: string): boolean {
-  return pathname === "/login" || pathname.startsWith("/_next/") || pathname === "/favicon.ico" || pathname === "/api/health";
+  return pathname === "/login" || pathname.startsWith("/_next/") || pathname === "/favicon.ico" || pathname === "/api/health" ||
+    // M20 extension API: authenticated per request by device token + extension origin (never by cookie).
+    pathname.startsWith("/api/extension/");
 }
 
 /**

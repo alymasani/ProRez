@@ -1,0 +1,140 @@
+{
+  "E1_mv3_unpacked_loads": {
+    "ok": true,
+    "url": "chrome-extension://<id>/sw.js"
+  },
+  "E2_sw_to_local_backend": {
+    "fetched": {
+      "status": 200,
+      "body": {
+        "ok": true
+      },
+      "second": 200
+    },
+    "headersSeen": [
+      {
+        "origin": "chrome-extension://<id>",
+        "auth": "present",
+        "secFetchSite": "none"
+      },
+      {
+        "cookie": "probe=1",
+        "auth": "absent",
+        "secFetchSite": "none"
+      }
+    ]
+  },
+  "E7_messaging_serialization": {
+    "contentToSw": [
+      {
+        "u8": "[object Object]:{\"0\":1,\"1\":2,\"2\":3}",
+        "ab": "[object Object]:{}",
+        "blob": "[object Object]:{}",
+        "date": "[object String]:\"1970-01-01T00:00:00.000Z\"",
+        "map": "[object Object]:{}",
+        "senderUrl": "https://job-boards.greenhouse.io/pocco/jobs/123",
+        "frameId": 0,
+        "tabId": 1568582547,
+        "origin": "https://job-boards.greenhouse.io"
+      }
+    ],
+    "swReplyToContent": {
+      "ok": true,
+      "u8back": {
+        "0": 9,
+        "1": 8,
+        "2": 7
+      }
+    },
+    "testHarnessToContent": {
+      "u8": "[object Object]:{\"0\":1,\"1\":2,\"2\":3}",
+      "size": 3,
+      "senderId": "mjdeodmonmggoodafnmmgangbnodnppd"
+    },
+    "swToContentLargeU8": {
+      "u8": "[object Object]:{\"0\":0,\"1\":0,\"2\":0,\"3\":0,\"4\":0,\"5\":0,\"6\":0,\"7\":0,\"8\":0,\"9\":0",
+      "size": 2000000,
+      "senderId": "mjdeodmonmggoodafnmmgangbnodnppd"
+    }
+  },
+  "E3_react_controlled_text": {
+    "dom": "Synthetic",
+    "textarea": "Line one\nLine two",
+    "reactState": {
+      "first": "Synthetic",
+      "about": "Line one\nLine two"
+    }
+  },
+  "E4_widgets": {
+    "select": {
+      "dom": "Canada",
+      "react": "Canada"
+    },
+    "radioViaCheckedSetter": {
+      "domChecked": true,
+      "react": ""
+    },
+    "radioViaClick": {
+      "domChecked": true,
+      "react": "yes"
+    },
+    "checkboxViaClick": {
+      "domChecked": true,
+      "react": true
+    },
+    "customCombobox": {
+      "found": true,
+      "shown": "University of Calgary",
+      "react": "University of Calgary"
+    }
+  },
+  "E5_dynamic_field_appears": {
+    "where": true
+  },
+  "E6_file_attach_datatransfer": {
+    "expected": "955c42ecf62cce61b2e6b9dd408d2ddee0485cd1fa019eb8c8a0f0ee7f2b15e4",
+    "chunks": 6,
+    "ms": 155,
+    "result": {
+      "ok": true,
+      "digest": "955c42ecf62cce61b2e6b9dd408d2ddee0485cd1fa019eb8c8a0f0ee7f2b15e4",
+      "fileListName": "Synthetic_Resume.pdf",
+      "fileListSize": 1500000,
+      "readBack": "955c42ecf62cce61b2e6b9dd408d2ddee0485cd1fa019eb8c8a0f0ee7f2b15e4"
+    },
+    "corrupt": {
+      "ok": false,
+      "reason": "hash mismatch",
+      "digest": "772e9a29dab96090ec0faa9252dd0be80957c6cddfb8c29cd90b84779cf37739"
+    },
+    "reactSawFiles": "Synthetic_Resume.pdf:1500000:application/pdf"
+  },
+  "E10_submit_guard": {
+    "blockedDuringFill": 1,
+    "submitsBefore": 0,
+    "submitsAfterGuardedFill": 0,
+    "submitsAfterUnguardedControl": 1
+  },
+  "E8_sw_suspension": {
+    "stopped": "ServiceWorker.stopAllWorkers sent",
+    "bootBefore": {
+      "bootId": "mlje9uzq49i"
+    },
+    "bootAfter": {
+      "bootId": "jbmrmc3n0wb"
+    },
+    "restarted": true,
+    "sessionStorageSurvived": {
+      "binding": {
+        "sessionId": "s-1",
+        "tabId": 1
+      }
+    },
+    "inMemoryGlobalsAfterRestart": 0
+  },
+  "E9_playwright_persistent_context": {
+    "ok": true,
+    "headless": true,
+    "channel": "chromium"
+  }
+}

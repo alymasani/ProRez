@@ -378,6 +378,10 @@ export const APPLICATION_EVENT_TYPES = [
   "package_approval_invalidated",
   "package_cancelled",
   "employer_application_opened",
+  "autofill_session_started",
+  "autofill_fields_filled",
+  "autofill_document_attached",
+  "autofill_session_ended",
 ] as const;
 export type ApplicationEventType = (typeof APPLICATION_EVENT_TYPES)[number];
 

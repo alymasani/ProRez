@@ -16,6 +16,10 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Generated Prisma client (npm run db:generate).
     "lib/generated/**",
+    // M20 extension build output (scripts/m20/build-extension.mts).
+    "extension/dist/**",
+    // Owner-only private research scripts (git-ignored; never part of the app or its checks).
+    "docs/**/private/**",
   ]),
 ]);
 

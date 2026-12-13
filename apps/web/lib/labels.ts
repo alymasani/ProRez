@@ -257,6 +257,10 @@ export const APPLICATION_EVENT_LABELS: Record<ApplicationEventType, string> = {
   package_approval_invalidated: "Package approval withdrawn (documents changed)",
   package_cancelled: "Package preparation cancelled",
   employer_application_opened: "Employer application opened (not a submission)",
+  autofill_session_started: "ProRez Autofill opened (not a submission)",
+  autofill_fields_filled: "Fields filled by ProRez Autofill (not a submission)",
+  autofill_document_attached: "Approved document attached (not a submission)",
+  autofill_session_ended: "ProRez Autofill closed",
 };
 
 /**

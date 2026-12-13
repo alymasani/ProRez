@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 import { PageHeader } from "@/components/page-header";
 import { FormSkeleton } from "@/components/page-skeletons";
@@ -21,6 +22,9 @@ export default function SettingsPage() {
         actions={authMode(process.env) === "supabase" ? <form action={signOutAction}><Button variant="outline" type="submit">Sign out</Button></form> : null}
         description="Persistent search defaults, notification preferences, workflow defaults, and enabled job sources."
       />
+      <p className="text-sm text-muted-foreground">
+        Application autofill: <Link className="underline" href="/settings/extension">ProRez Autofill extension</Link> · <Link className="underline" href="/settings/answers">Answer Bank</Link>
+      </p>
       <Suspense fallback={<FormSkeleton label="Loading settings…" />}>
         <SettingsContent />
       </Suspense>

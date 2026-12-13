@@ -1,0 +1,203 @@
+/**
+ * M20 deterministic resolution: field descriptors + verified facts + confirmed Answer Bank answers → fill plan.
+ * Zero model calls. Order per field: document upload → sensitive declaration (never filled) → intent rules (profile
+ * facts, then confirmed answers for that intent with identical context) → exact normalized question in the Answer
+ * Bank → abstain. A value is filled only when it fits the control (an option that exists, a length that fits);
+ * otherwise the field is left for the owner with the reason.
+ */
+import type { ControlKind, FieldDescriptor, FieldOption, FillPlan, FillValue, PlanItem, PlanKind, Provenance } from "./protocol";
+import { EMPLOYER_TOKEN, PROFILE_INTENTS, extractFacets, fieldText, matchIntent, normalizeQuestion, sensitiveCategory, type Facets, type Intent } from "./intents";
+import { formatMonth, type Fact, type ProfileFacts } from "./facts";
+
+export interface BankEntry {
+  id: string;
+  intent: string;
+  questionNormalized: string;
+  answerType: string;
+  answer: { value: unknown } | null;
+  status: string;
+  sensitivity: string;
+  scope: string;
+  employerKey: string | null;
+  jobId: string | null;
+  jurisdiction: string | null;
+  temporal: string | null;
+  polarity: string | null;
+  confirmedAt: Date | null;
+  expiresAt: Date | null;
+}
+
+export interface ResolveContext {
+  company: string;
+  employerKey: string;
+  jobId: string;
+  now: Date;
+  documents: { resume: boolean; cover_letter: boolean };
+}
+
+const SCOPE_RANK: Record<string, number> = { job: 0, employer: 1, global: 2 };
+const TEXT_CONTROLS: ControlKind[] = ["text", "email", "tel", "url", "number", "textarea", "month", "date"];
+const CHOICE_CONTROLS: ControlKind[] = ["select", "radio_group", "combobox"];
+
+const norm = (s: string) => normalizeQuestion(s);
+
+/** The one option whose text equals the value (normalized), or a unique yes/no option for a boolean. */
+export function matchOption(value: unknown, options: FieldOption[]): FieldOption | null {
+  const real = options.filter((o) => o.label.trim() && !/^(select|choose|please select|--)/i.test(o.label.trim()));
+  if (typeof value === "boolean") {
+    const want = value ? /^(yes|y|true)$/ : /^(no|n|false)$/;
+    const hits = real.filter((o) => want.test(norm(o.label)));
+    return hits.length === 1 ? hits[0] : null;
+  }
+  const v = norm(String(value ?? ""));
+  if (!v) return null;
+  const hits = real.filter((o) => norm(o.label) === v || norm(o.value) === v);
+  return hits.length === 1 ? hits[0] : null;
+}
+
+export interface BankMatch { entry: BankEntry; via: "intent" | "question" }
+
+function facetsEqual(e: BankEntry, f: Facets) {
+  return (e.jurisdiction ?? null) === f.jurisdiction && (e.temporal ?? null) === f.temporal && (e.polarity ?? "affirmative") === f.polarity;
+}
+
+function inScope(e: BankEntry, ctx: ResolveContext) {
+  return e.scope === "global" || (e.scope === "employer" && e.employerKey === ctx.employerKey) || (e.scope === "job" && e.jobId === ctx.jobId);
+}
+
+/**
+ * Confirmed, unexpired, in-scope answer for this question. Sensitive entries match only by the exact normalized
+ * question with identical facets (never by intent). A question that names the employer never takes a global answer by
+ * its text (employer-specific motivation must not leak across employers).
+ */
+export function findAnswer(bank: BankEntry[], q: { intent: Intent | null; normalized: string; facets: Facets; sensitive: boolean }, ctx: ResolveContext): { match: BankMatch | null; expired: BankEntry | null } {
+  const usable = (e: BankEntry) => e.status === "confirmed" && e.answer != null && inScope(e, ctx) && facetsEqual(e, q.facets) && (q.sensitive ? e.sensitivity === "sensitive" : e.sensitivity !== "sensitive");
+  const employerSpecific = q.normalized.includes(EMPLOYER_TOKEN);
+  const byQuestion = (e: BankEntry) => e.questionNormalized === q.normalized && !(employerSpecific && e.scope === "global");
+  const byIntent = (e: BankEntry) => !q.sensitive && !!q.intent && e.intent === q.intent;
+  const rank = (a: BankEntry, b: BankEntry) => SCOPE_RANK[a.scope] - SCOPE_RANK[b.scope] || (b.confirmedAt?.getTime() ?? 0) - (a.confirmedAt?.getTime() ?? 0);
+  const live = bank.filter((e) => !e.expiresAt || e.expiresAt > ctx.now);
+  const hit = live.filter((e) => usable(e) && (byQuestion(e) || byIntent(e))).sort(rank)[0];
+  if (hit) return { match: { entry: hit, via: byQuestion(hit) ? "question" : "intent" }, expired: null };
+  const expired = bank.filter((e) => e.expiresAt && e.expiresAt <= ctx.now && usable(e) && (byQuestion(e) || byIntent(e))).sort(rank)[0] ?? null;
+  return { match: null, expired };
+}
+
+const bankProvenance = (e: BankEntry): Provenance => ({
+  source: "answer_bank", ref: e.id,
+  label: `Answer Bank (${e.scope}${e.jurisdiction ? `, ${e.jurisdiction}` : ""}${e.temporal ? `, ${e.temporal}` : ""}; confirmed ${e.confirmedAt ? e.confirmedAt.toISOString().slice(0, 10) : "?"})`,
+});
+
+export function displayAnswer(value: unknown): string {
+  if (typeof value === "boolean") return value ? "Yes" : "No";
+  return String(value ?? "");
+}
+
+/** Adapts a verified value to the control, or explains why it cannot be filled. */
+function fitValue(d: FieldDescriptor, raw: unknown, fact?: Fact): { value: FillValue; display: string } | { reason: string } {
+  if (CHOICE_CONTROLS.includes(d.control)) {
+    if (d.control === "combobox" && d.options.length === 0) {
+      // Searchable combobox: the content script types the value and accepts only an exactly matching option.
+      if (typeof raw === "boolean") return { reason: "Yes/no answer for a searchable list: choose it yourself" };
+      const text = fact?.format === "month" ? formatMonth(String(raw), "text", null) : String(raw);
+      return text ? { value: { kind: "option", option: text }, display: text } : { reason: "No usable value" };
+    }
+    const candidates = fact?.format === "month" ? monthCandidates(String(raw)) : [raw];
+    for (const c of candidates) {
+      const o = matchOption(c, d.options);
+      if (o) return { value: { kind: "option", option: o.label }, display: o.label };
+    }
+    return { reason: "None of the field's choices matches the verified answer exactly (choices may have changed)" };
+  }
+  if (TEXT_CONTROLS.includes(d.control)) {
+    if (typeof raw === "boolean") return { reason: "Yes/no answer for a text field" };
+    const text = fact?.format === "month" ? formatMonth(String(raw), d.control, d.labels.placeholder) : String(raw ?? "");
+    if (!text) return { reason: "The expected date format is unclear" };
+    if (d.maxLength && text.length > d.maxLength) return { reason: `Answer is longer than the field allows (${d.maxLength} characters)` };
+    return { value: { kind: "text", text }, display: text };
+  }
+  return { reason: `Unsupported control (${d.control})` };
+}
+
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+function monthCandidates(ym: string): string[] {
+  const [y, m] = ym.split("-").map(Number);
+  return [`${MONTHS[m - 1]} ${y}`, `${MONTHS[m - 1].slice(0, 3)} ${y}`, `${String(m).padStart(2, "0")}/${y}`, String(y)];
+}
+
+const DOC_RESUME = /\b(resume|cv|curriculum vitae)\b/;
+const DOC_LETTER = /\bcover ?letter\b/;
+
+export function resolveField(d: FieldDescriptor, facts: ProfileFacts, bank: BankEntry[], ctx: ResolveContext): PlanItem {
+  const base = { fieldId: d.id, intent: null, value: null, display: null, provenance: null } as const;
+  const t = fieldText(d);
+
+  if (d.control === "file") {
+    const isLetter = DOC_LETTER.test(t.hay), isResume = !isLetter && DOC_RESUME.test(t.hay);
+    const kind = isLetter ? "cover_letter" : isResume ? "resume" : null;
+    if (!kind) return { ...base, kind: "manual", reason: "File field that is not a résumé or cover letter upload" };
+    if (!ctx.documents[kind]) return { ...base, kind: "manual", reason: kind === "cover_letter" ? "The approved package has no cover letter" : "No approved résumé file is available" };
+    return { ...base, kind: "document", intent: kind, value: { kind: "document", document: kind }, display: kind === "resume" ? "Approved résumé" : "Approved cover letter", provenance: { source: "package", ref: kind, label: "Approved application package" }, reason: d.hasValue ? "A file is already selected; replacing it needs your confirmation" : "Attach on your request" };
+  }
+
+  const normalized = normalizeQuestion(d.label, ctx.company);
+  const facets = extractFacets(d.label);
+  const cat = sensitiveCategory(d);
+  if (cat) {
+    const { match, expired } = findAnswer(bank, { intent: null, normalized, facets, sensitive: true }, ctx);
+    return {
+      ...base, kind: "sensitive", reason: `Sensitive (${cat.replace(/_/g, " ")}): you answer this yourself`,
+      suggestion: match ? `Your confirmed answer for exactly this question: ${displayAnswer(match.entry.answer?.value)}` : expired ? "Your saved answer has expired: reconfirm it in ProRez before relying on it" : null,
+      provenance: match ? bankProvenance(match.entry) : null,
+    };
+  }
+
+  if (d.control === "checkbox_group") return { ...base, kind: "manual", reason: "Multiple-choice checkboxes are left for you" };
+
+  const m = matchIntent(d);
+  if (!m.intent && m.ambiguous.length) return { ...base, kind: "abstain", reason: `Ambiguous field (could be ${m.ambiguous.join(" or ")})` };
+
+  // Repeated sections (education[1], employment[2], ...): ProRez holds one verified fact per intent, so only the
+  // first entry of a repeated group may take it; later entries are the owner's to fill (never duplicated).
+  if (d.repeat && d.repeat.index > 0 && m.intent && PROFILE_INTENTS.has(m.intent)) {
+    return { ...base, kind: "abstain", intent: m.intent, reason: `Entry ${d.repeat.index + 1} of a repeated section: fill it yourself` };
+  }
+  if (d.control === "date" || d.control === "month") {
+    return { ...base, kind: "manual", intent: m.intent, reason: "Date pickers are left for you (format and widget vary by site)" };
+  }
+
+  let raw: unknown = undefined, provenance: Provenance | null = null, fact: Fact | undefined, intent: Intent | null = m.intent;
+  if (intent && PROFILE_INTENTS.has(intent)) {
+    fact = facts[intent as keyof ProfileFacts];
+    if (fact) { raw = fact.value; provenance = fact.provenance; }
+  }
+  let expiredNote = "";
+  if (raw === undefined) {
+    const { match, expired } = findAnswer(bank, { intent, normalized, facets, sensitive: false }, ctx);
+    if (match) { raw = match.entry.answer!.value; provenance = bankProvenance(match.entry); if (!intent) intent = (match.entry.intent as Intent) ?? null; }
+    else if (expired) expiredNote = " (a saved answer expired: reconfirm it)";
+  }
+  if (raw === undefined) {
+    return { ...base, intent, kind: "abstain", reason: intent ? `No verified value for ${intent}${expiredNote}` : `New question: answer it yourself${expiredNote}`, learnable: true };
+  }
+  const fitted = fitValue(d, raw, fact);
+  if ("reason" in fitted) return { ...base, intent, kind: "abstain", reason: fitted.reason, provenance };
+  if (d.hasValue && d.currentValue != null && norm(d.currentValue) !== norm(fitted.display)) {
+    return { ...base, intent, kind: "existing", value: fitted.value, display: fitted.display, provenance, reason: "The field already holds a different value; replace only if you confirm" };
+  }
+  return { ...base, intent, kind: "fill", value: fitted.value, display: fitted.display, provenance, reason: m.via === "autocomplete" ? "Matched by the field's autocomplete type" : intent ? `Matched ${intent}` : "Exact question in your Answer Bank" };
+}
+
+export function resolveFields(sessionId: string, descriptors: FieldDescriptor[], facts: ProfileFacts, bank: BankEntry[], ctx: ResolveContext): FillPlan {
+  const items = descriptors.map((d) => resolveField(d, facts, bank, ctx));
+  // One document per kind: the first matching upload field gets it, any other is manual.
+  const seen = new Set<string>();
+  for (const it of items) {
+    if (it.kind !== "document" || !it.intent) continue;
+    if (seen.has(it.intent)) Object.assign(it, { kind: "manual", value: null, reason: "Another upload field already takes this document" });
+    seen.add(it.intent);
+  }
+  const counts = { fill: 0, sensitive: 0, abstain: 0, existing: 0, document: 0, manual: 0 } as Record<PlanKind, number>;
+  for (const it of items) counts[it.kind]++;
+  return { sessionId, items, counts };
+}

@@ -263,6 +263,8 @@ model JobPosting {
   recommendationFeedback RecommendationFeedback[]
   notifications          NotificationOutbox[]
   packages               ApplicationPackage[]
+  autofillSessions       AutofillSession[]
+  answerBankEntries      AnswerBankEntry[]
 
   @@index([discoveryStatus])
   @@index([origin])
@@ -652,6 +654,7 @@ model Application {
 
   careerDocuments CareerDocument[]
   packages        ApplicationPackage[]
+  autofillSessions AutofillSession[]
 
   @@index([preparationStatus])
   @@index([submissionStatus])
@@ -676,6 +679,11 @@ enum ApplicationEventType {
   package_approval_invalidated
   package_cancelled
   employer_application_opened
+  /// M20 browser-extension assistance (observed preparation only; never a submission).
+  autofill_session_started
+  autofill_fields_filled
+  autofill_document_attached
+  autofill_session_ended
 
   @@map("application_event_type")
 }
@@ -785,9 +793,155 @@ model ApplicationPackage {
   approvedResume      ResumeArtifact?      @relation("PackageApprovedResume", fields: [approvedResumeId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "application_packages_approved_resume_fkey")
   approvedCoverLetter CoverLetterArtifact? @relation("PackageApprovedCoverLetter", fields: [approvedCoverLetterId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "application_packages_approved_cover_letter_fkey")
 
+  autofillSessions AutofillSession[]
+
   @@unique([applicationId, generation], map: "application_packages_generation_key")
+  @@unique([id, userId], map: "application_packages_id_owner_key")
   @@index([userId, createdAt(sort: Desc)], map: "application_packages_user_idx")
   @@map("application_packages")
+}
+
+/// M20: a paired ProRez browser extension install. Pairing uses a one-time code shown in ProRez (hash stored, 10 min);
+/// the extension then holds a random device token (hash stored here, never the token). Revocable; expires.
+model ExtensionDevice {
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId           String    @map("user_id") @db.Uuid
+  label            String    @default("Browser extension")
+  /// pending · active · revoked
+  status           String    @default("pending")
+  pairingCodeHash  String?   @unique(map: "extension_devices_pairing_code_key") @map("pairing_code_hash")
+  pairingExpiresAt DateTime? @map("pairing_expires_at") @db.Timestamptz(3)
+  tokenHash        String?   @unique(map: "extension_devices_token_key") @map("token_hash")
+  /// The chrome-extension:// id that completed pairing (requests from another id are refused).
+  extensionId      String?   @map("extension_id")
+  expiresAt        DateTime? @map("expires_at") @db.Timestamptz(3)
+  lastUsedAt       DateTime? @map("last_used_at") @db.Timestamptz(3)
+  revokedAt        DateTime? @map("revoked_at") @db.Timestamptz(3)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user     AppUser           @relation(fields: [userId], references: [id], onDelete: Cascade, map: "extension_devices_user_fkey")
+  sessions AutofillSession[]
+
+  @@unique([id, userId], map: "extension_devices_id_owner_key")
+  @@index([userId, createdAt(sort: Desc)], map: "extension_devices_user_idx")
+  @@map("extension_devices")
+}
+
+/// M20: one application-bound autofill session. Bound to the owner, device, approved package and revision, the exact
+/// approved artifacts and their exported files (ids + SHA-256), and the provider-specific job identity. The backend
+/// re-checks all of it on every request; any change ends the session.
+model AutofillSession {
+  id                      String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId                  String    @map("user_id") @db.Uuid
+  deviceId                String    @map("device_id") @db.Uuid
+  packageId               String    @map("package_id") @db.Uuid
+  applicationId           String    @map("application_id")
+  jobId                   String    @map("job_id")
+  packageRevision         Int       @map("package_revision")
+  approvedResumeId        String    @map("approved_resume_id")
+  approvedResumeHash      String    @map("approved_resume_hash")
+  approvedCoverLetterId   String?   @map("approved_cover_letter_id")
+  approvedCoverLetterHash String?   @map("approved_cover_letter_hash")
+  /// [{ kind, artifactId, format, versionId, sha256, sizeBytes, mimeType, filename }]
+  documents               Json      @default("[]")
+  /// greenhouse · lever · ashby (Wave 1)
+  provider                String
+  boardToken              String    @map("board_token")
+  postingId               String    @map("posting_id")
+  /// e.g. https://job-boards.greenhouse.io ; path prefix e.g. /acme/jobs/123
+  allowedOrigin           String    @map("allowed_origin")
+  allowedPathPrefix       String    @map("allowed_path_prefix")
+  /// Browser tab/frame the extension bound the session to (reported by the service worker from sender data).
+  tabId                   Int?      @map("tab_id")
+  frameId                 Int?      @map("frame_id")
+  /// active · closed · revoked · expired · invalidated
+  status                  String    @default("active")
+  statusReason            String?   @map("status_reason")
+  /// Highest request sequence number accepted (replay protection for mutating calls).
+  lastSeq                 Int       @default(0) @map("last_seq")
+  expiresAt               DateTime  @map("expires_at") @db.Timestamptz(3)
+  lastSeenAt              DateTime? @map("last_seen_at") @db.Timestamptz(3)
+  /// Counts only (no values): fields filled/abstained/manual, documents attached, timings.
+  telemetry               Json      @default("{}")
+  createdAt               DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  closedAt                DateTime? @map("closed_at") @db.Timestamptz(3)
+
+  user        AppUser            @relation(fields: [userId], references: [id], onDelete: Cascade, map: "autofill_sessions_user_fkey")
+  // Composite owner keys: a session can only reference this owner's device and package (M16 pattern).
+  device      ExtensionDevice    @relation(fields: [deviceId, userId], references: [id, userId], onDelete: Cascade, map: "autofill_sessions_device_fkey")
+  package     ApplicationPackage @relation(fields: [packageId, userId], references: [id, userId], onDelete: Cascade, map: "autofill_sessions_package_fkey")
+  application Application        @relation(fields: [applicationId], references: [id], onDelete: Cascade, map: "autofill_sessions_application_fkey")
+  job         JobPosting         @relation(fields: [jobId], references: [id], onDelete: Cascade, map: "autofill_sessions_job_fkey")
+
+  @@index([userId, createdAt(sort: Desc)], map: "autofill_sessions_user_idx")
+  @@index([packageId], map: "autofill_sessions_package_idx")
+  @@map("autofill_sessions")
+}
+
+/// M20 Answer Bank: owner answers to application questions that are not ordinary profile facts (contact details,
+/// education and experience stay in the master record). Every lookup filters by user and scope.
+model AnswerBankEntry {
+  id                 String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId             String    @map("user_id") @db.Uuid
+  /// Canonical intent (lib/autofill/intents.ts), or "custom" for a question matched only by its normalized text.
+  intent             String
+  questionOriginal   String    @map("question_original")
+  questionNormalized String    @map("question_normalized")
+  /// text · choice · boolean · number · date
+  answerType         String    @map("answer_type")
+  /// { value } (choice: the owner's option text; boolean: true/false). Null while pending.
+  answer             Json?
+  /// pending (asked, unanswered) · draft (AI or unconfirmed) · confirmed · retired
+  status             String    @default("pending")
+  /// owner · ai_draft · imported
+  source             String    @default("owner")
+  provenance         Json      @default("{}")
+  /// none · personal · sensitive (legal, immigration, self-identification, disability, criminal history: never filled automatically)
+  sensitivity        String    @default("none")
+  /// global · employer · job
+  scope              String    @default("global")
+  employerKey        String?   @map("employer_key")
+  jobId              String?   @map("job_id")
+  /// ISO country (CA, US) or country-subdivision (CA-ON); null = not jurisdiction-specific
+  jurisdiction       String?
+  /// current · future · null
+  temporal           String?
+  /// affirmative · negated · null (the question's own polarity: "do you require" vs "do you not require")
+  polarity           String?
+  roleFamily         String?   @map("role_family")
+  confirmedAt        DateTime? @map("confirmed_at") @db.Timestamptz(3)
+  expiresAt          DateTime? @map("expires_at") @db.Timestamptz(3)
+  version            Int       @default(1)
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user      AppUser              @relation(fields: [userId], references: [id], onDelete: Cascade, map: "answer_bank_entries_user_fkey")
+  job       JobPosting?          @relation(fields: [jobId], references: [id], onDelete: Cascade, map: "answer_bank_entries_job_fkey")
+  revisions AnswerBankRevision[]
+
+  @@unique([id, userId], map: "answer_bank_entries_id_owner_key")
+  @@index([userId, questionNormalized], map: "answer_bank_entries_question_idx")
+  @@index([userId, intent], map: "answer_bank_entries_intent_idx")
+  @@map("answer_bank_entries")
+}
+
+/// Append-only audit history of Answer Bank changes (a snapshot per version).
+model AnswerBankRevision {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  entryId   String   @map("entry_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  version   Int
+  /// created · answered · updated · confirmed · retired · reconfirmed · expired
+  change    String
+  snapshot  Json
+  actor     String   @default("owner")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  entry AnswerBankEntry @relation(fields: [entryId, userId], references: [id, userId], onDelete: Cascade, map: "answer_bank_revisions_entry_fkey")
+
+  @@unique([entryId, version], map: "answer_bank_revisions_version_key")
+  @@map("answer_bank_revisions")
 }
 
 enum RunKind {
@@ -1513,6 +1667,9 @@ model AppUser {
   coverLetters        CoverLetterArtifact[]
   documentChecks      DocumentCheck[]
   applicationPackages ApplicationPackage[]
+  extensionDevices    ExtensionDevice[]
+  autofillSessions    AutofillSession[]
+  answerBankEntries   AnswerBankEntry[]
   repositories        Repository[]
   contributions       Contribution[]
   evidenceSources     EvidenceSource[]
