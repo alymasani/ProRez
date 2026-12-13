@@ -36,6 +36,12 @@ These decisions are current. Each one gives its date and the record it comes fro
 - `[O]` Keep manual Simplify use possible. Don't depend on an undocumented Simplify integration.
 - `[O]` M21 (Gmail) is out of scope until it is started.
 
+## 2026-12-13 owner decisions
+- `[O]` Composition v2 activated in production with the **original** writer prompt; `structure-pref-v2` stays off. Minimum bullet counts apply only to legitimately selected entries; no filler.
+- `[O]` M20 Stage 1 scan-only approved for the six postings of hash `aae5ea64e0095e82` (done). Stage 2 needs a separate approval.
+- `[O]` Telegram: audit before redesign; no second bot without approval.
+- `[O]` Employer authentication stays human: no stored passwords, no cookie transfer, no MFA codes through ProRez, no CAPTCHA bypass.
+
 ## Project memory
 - `[O]` 2026-12-12: project memory lives in `context/` with progressive disclosure.
   - `AGENTS.md` is canonical and `CLAUDE.md` is a thin pointer to it.
