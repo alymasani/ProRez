@@ -11,6 +11,8 @@ import type { AutofillSession, ExtensionDevice, PrismaClient } from "../generate
 import { readVersion } from "../documents/service";
 import type { ObjectStore } from "../documents/store";
 import { ownedPackage, packageView } from "../quick-apply/service";
+import { NEEDS_YOU, readAssist, recordAssistState, stateFromAccess, type AssistState } from "../quick-apply/assist";
+import { isIdentityProviderHost, type AccessState } from "./access";
 import type { LetterContent, ResumeContent } from "../studio/content";
 import { identityFromUrl, sameIdentity, urlInBinding, WAVE1, type JobIdentity } from "./binding";
 import { buildFacts } from "./facts";
@@ -194,6 +196,10 @@ export async function createSession(db: PrismaClient, store: ObjectStore, device
     allowedOrigin: page.origin, allowedPathPrefix: page.pathPrefix, tabId: input.tabId, frameId: input.frameId, expiresAt: new Date(now.getTime() + SESSION_TTL_MS), lastSeenAt: now,
   } });
   await db.applicationEvent.create({ data: { applicationId: pkg.applicationId, type: "autofill_session_started", source: "manual", message: "Opened ProRez Autofill on the employer's application page (preparation only; nothing is submitted).", metadata: { sessionId: s.id, packageId: pkg.id, revision: pkg.revision, provider: page.provider, observed: true }, occurredAt: now } });
+  // M20E resume: the owner is back on the bound application page with the same approved documents (all re-verified
+  // above: owner, job identity, approval, artifact hashes). Nothing is regenerated.
+  const prev = readAssist(pkg)?.state ?? null;
+  await recordAssistState(db, device.userId, pkg.id, { state: "form_ready", event: prev && (NEEDS_YOU.has(prev) || prev === "paused") ? "resumed" : undefined, provider: page.provider, url: input.url }, now).catch(() => undefined);
   return { ok: true, value: sessionInfo(s, view.job, warnings, approval.value.letter?.text ?? null) };
 }
 
@@ -325,4 +331,37 @@ export async function recordReport(db: PrismaClient, s: AutofillSession, report:
     const doc = (s.documents as unknown as SessionDocument[]).find((d) => d.kind === a.document && d.format === "pdf");
     await db.applicationEvent.create({ data: { applicationId: s.applicationId, type: "autofill_document_attached", source: "manual", message: `Approved ${a.document === "resume" ? "résumé" : "cover letter"} attachment: ${a.status.replace(/_/g, " ")} (not submitted).`, metadata: { sessionId: s.id, document: a.document, status: a.status, artifactId: doc?.artifactId ?? null, sha256: a.sha256 ?? null, expectedSha256: doc?.sha256 ?? null, observed: true }, occurredAt: now } });
   }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// M20E: employer-site access state (sign-in, registration, verification, challenge, paused)
+// ---------------------------------------------------------------------------------------------------------------
+
+const ACCESS_ONLY: ReadonlySet<AccessState> = new Set(["authentication_required", "registration_required", "verification_required", "human_intervention_required"]);
+
+/**
+ * Records what the extension recognised on the bound tab. The server decides what the URL may claim:
+ * - the bound posting may report any state (form ready, or an auth step shown on the posting itself);
+ * - another page on the same employer origin (an ATS tenant's sign-in page) may report only an access state;
+ * - an identity-provider host may report only an access state and is never bound;
+ * - anything else is refused. "paused" (the owner left the page) needs no URL.
+ */
+export async function reportAccess(db: PrismaClient, s: AutofillSession, input: { url?: string; state: AccessState | "paused"; reasons?: string[] }, now = new Date()): Promise<Ok<{ state: AssistState | null; changed: boolean }> | Fail> {
+  if (input.state === "paused") {
+    const r = await recordAssistState(db, s.userId, s.packageId, { state: "paused", event: "paused", provider: s.provider, reason: "left the application page" }, now);
+    return r.ok ? { ok: true, value: { state: "paused", changed: r.changed } } : fail(409, r.code, r.message);
+  }
+  const next = stateFromAccess(input.state);
+  if (!next) return { ok: true, value: { state: null, changed: false } };
+  let host = "";
+  let origin = "";
+  try { const u = new URL(input.url ?? ""); host = u.hostname; origin = u.origin; } catch { return fail(400, "validation", "A page URL is required."); }
+  const bound = urlInBinding(input.url!, { provider: s.provider as JobIdentity["provider"], boardToken: s.boardToken, postingId: s.postingId });
+  const idp = isIdentityProviderHost(host);
+  if (!bound) {
+    if (!ACCESS_ONLY.has(input.state)) return fail(409, "url_mismatch", "Only the approved job's application page can be reported as ready.");
+    if (!idp && origin !== s.allowedOrigin) return fail(409, "url_mismatch", "This page is not the employer's site for the approved job.");
+  }
+  const r = await recordAssistState(db, s.userId, s.packageId, { state: next, provider: idp ? "identity_provider" : s.provider, url: idp ? `https://${host}/` : input.url, reason: (input.reasons ?? []).join("; ").slice(0, 160) || null }, now);
+  return r.ok ? { ok: true, value: { state: next, changed: r.changed } } : fail(409, r.code, r.message);
 }

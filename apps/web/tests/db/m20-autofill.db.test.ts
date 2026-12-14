@@ -8,7 +8,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { createLocalStore } from "@/lib/documents/store";
-import { authenticateDevice, autofillEnabled, closeSession, createPairingCode, createSession, matchPackages, pairDevice, recordReport, resolveForSession, revokeDevice, sessionDocument, validateSession } from "@/lib/autofill/service";
+import { authenticateDevice, autofillEnabled, closeSession, createPairingCode, createSession, matchPackages, pairDevice, recordReport, reportAccess, resolveForSession, revokeDevice, sessionDocument, validateSession } from "@/lib/autofill/service";
+import { assistQueue, readAssist, recordAssistState } from "@/lib/quick-apply/assist";
 import { confirmAnswer, retireAnswer, saveAnswer } from "@/lib/autofill/answer-bank";
 import type { FieldDescriptor } from "@/lib/autofill/protocol";
 import type { ExtensionDevice } from "@/lib/generated/prisma/client";
@@ -313,5 +314,103 @@ describe("adversarial (M20 release candidate)", () => {
     await db.autofillSession.update({ where: { id: s.value.id }, data: { documents: docs } });
     const s2 = await validateSession(db, device, info.sessionId, {});
     expect(s2.ok && (await sessionDocument(db, store, s2.value, "resume", "pdf")).ok).toBe(false);
+  });
+});
+
+describe("M20E resumable applications (no migration: state in the package's handoff JSON)", () => {
+  const seqOf = (() => { let n = 100; return () => ++n; })();
+  const access = async (device: ExtensionDevice, sessionId: string, body: Parameters<typeof reportAccess>[2]) => {
+    const s = await validateSession(db, device, sessionId, { seq: seqOf() });
+    if (!s.ok) return s;
+    return reportAccess(db, s.value, body);
+  };
+
+  it("sign-in pause and resume: same approved documents, nothing regenerated, never submitted", async () => {
+    const userId = await seedOwner(db);
+    const { device } = await paired(userId);
+    const a = await seedApprovedPackage(db, store, { userId });
+    const artifactsBefore = await db.resumeArtifact.count({ where: { userId } });
+    const tasksBefore = await db.workflowRun.count({ where: { userId } });
+    const first = await start(device, a);
+    expect(readAssist(await db.applicationPackage.findUniqueOrThrow({ where: { id: a.packageId } }))?.state).toBe("form_ready");
+    // The employer's sign-in page on the same origin: only an access state may be claimed there.
+    expect(await access(device, first.sessionId, { url: "https://job-boards.greenhouse.io/acmerobotics/login?token=SECRET", state: "authentication_required", reasons: ["password field"] })).toMatchObject({ ok: true, value: { state: "authentication_required", changed: true } });
+    expect(await access(device, first.sessionId, { url: "https://job-boards.greenhouse.io/acmerobotics/login", state: "form_ready" })).toMatchObject({ ok: false, code: "url_mismatch" });
+    // Left the page (e.g. to an identity provider): paused.
+    expect(await access(device, first.sessionId, { state: "paused" })).toMatchObject({ ok: true });
+    // Back on the posting: a new session resumes with the same approved artifacts.
+    const second = await start(device, a);
+    expect(second.documents.find((d) => d.kind === "resume" && d.format === "pdf")?.artifactId).toBe(a.resumeId);
+    const pkg = await db.applicationPackage.findUniqueOrThrow({ where: { id: a.packageId } });
+    const assist = readAssist(pkg)!;
+    expect(assist.state).toBe("form_ready");
+    expect(assist.history.map((h) => `${h.state}${h.event ? `/${h.event}` : ""}`)).toEqual(["form_ready", "authentication_required", "paused/paused", "form_ready/resumed"]);
+    // No query strings (tokens) are kept; paths are masked patterns.
+    expect(JSON.stringify(assist)).not.toMatch(/SECRET|token=/);
+    expect(pkg.status).toBe("approved");
+    expect(pkg.approvedResumeId).toBe(a.resumeId);
+    expect(await db.resumeArtifact.count({ where: { userId } })).toBe(artifactsBefore);
+    expect(await db.workflowRun.count({ where: { userId } })).toBe(tasksBefore);
+    expect(await db.applicationEvent.count({ where: { applicationId: a.applicationId, type: "submission_recorded" } })).toBe(0);
+  });
+
+  it("identity providers may only report an access state; foreign origins and other owners are refused", async () => {
+    const userId = await seedOwner(db), other = await seedOwner(db);
+    const { device } = await paired(userId);
+    const { device: foreign } = await paired(other);
+    const a = await seedApprovedPackage(db, store, { userId });
+    const info = await start(device, a);
+    expect(await access(device, info.sessionId, { url: "https://accounts.google.com/signin/v2?continue=x", state: "authentication_required" })).toMatchObject({ ok: true });
+    expect(readAssist(await db.applicationPackage.findUniqueOrThrow({ where: { id: a.packageId } }))?.history.at(-1)).toMatchObject({ provider: "identity_provider", path: "accounts.google.com/" });
+    expect(await access(device, info.sessionId, { url: "https://accounts.google.com/", state: "form_ready" })).toMatchObject({ ok: false, code: "url_mismatch" });
+    expect(await access(device, info.sessionId, { url: "https://evil.example/login", state: "authentication_required" })).toMatchObject({ ok: false, code: "url_mismatch" });
+    expect(await access(device, info.sessionId, { url: "https://accounts.google.com.evil.example/", state: "authentication_required" })).toMatchObject({ ok: false });
+    expect((await validateSession(db, foreign, info.sessionId, { seq: seqOf() })).ok).toBe(false);
+    expect(await recordAssistState(db, other, a.packageId, { state: "paused" })).toMatchObject({ ok: false, code: "not_found" });
+  });
+
+  it("a stale approval ends the session: resuming is refused until the owner re-approves", async () => {
+    const userId = await seedOwner(db);
+    const { device } = await paired(userId);
+    const a = await seedApprovedPackage(db, store, { userId });
+    const info = await start(device, a);
+    await db.applicationPackage.update({ where: { id: a.packageId }, data: { revision: { increment: 1 } } });
+    expect(await access(device, info.sessionId, { state: "paused" })).toMatchObject({ ok: false, code: "approval_changed" });
+    // Approval withdrawn (a document was edited): no new session, no state change, until the owner re-approves.
+    await db.applicationPackage.update({ where: { id: a.packageId }, data: { status: "review_ready", approvedAt: null, approvedResumeId: null, approvedResumeHash: null, approvedCoverLetterId: null, approvedCoverLetterHash: null, approvedBy: null } });
+    expect((await createSession(db, store, device, { packageId: a.packageId, url: a.url, tabId: 1, frameId: 0 })).ok).toBe(false);
+    expect(await recordAssistState(db, userId, a.packageId, { state: "form_ready" })).toMatchObject({ ok: false, code: "invalid_transition" });
+  });
+
+  it("never moves a submitted package; the queue groups packages by what they need", async () => {
+    const userId = await seedOwner(db);
+    const { device } = await paired(userId);
+    const ready = await seedApprovedPackage(db, store, { userId, postingId: "4200001" });
+    const blocked = await seedApprovedPackage(db, store, { userId, postingId: "4200002" });
+    const done = await seedApprovedPackage(db, store, { userId, postingId: "4200003" });
+    const b = await start(device, blocked);
+    await access(device, b.sessionId, { url: blocked.url, state: "verification_required" });
+    await db.applicationPackage.update({ where: { id: done.packageId }, data: { status: "submitted" } });
+    expect(await recordAssistState(db, userId, done.packageId, { state: "form_ready" })).toMatchObject({ ok: false, code: "invalid_transition" });
+    const q = await assistQueue(db, userId);
+    expect(q.ready_to_fill.map((i) => i.packageId)).toEqual([ready.packageId]);
+    expect(q.needs_you.map((i) => [i.packageId, i.state])).toEqual([[blocked.packageId, "verification_required"]]);
+    expect(q.submitted.map((i) => [i.packageId, i.state])).toEqual([[done.packageId, "manually_submitted"]]);
+  });
+
+  it("Telegram: no blocker ping by default; with notifyBlockers on, exactly one per state, never with a password or code", async () => {
+    const userId = await seedOwner(db);
+    const a = await seedApprovedPackage(db, store, { userId });
+    await db.telegramConnection.create({ data: { userId, chatId: BigInt(77), telegramUserId: BigInt(77), linkedAt: new Date() } });
+    await db.applicationPackage.update({ where: { id: a.packageId }, data: { telegramChatId: BigInt(77) } });
+    await recordAssistState(db, userId, a.packageId, { state: "authentication_required" });
+    expect(await db.notificationOutbox.count({ where: { userId } })).toBe(0);
+    await db.masterResume.upsert({ where: { userId }, update: { letterPreferences: { quickApply: { notifyBlockers: true } } }, create: { userId, letterPreferences: { quickApply: { notifyBlockers: true } } } });
+    await recordAssistState(db, userId, a.packageId, { state: "verification_required" });
+    await recordAssistState(db, userId, a.packageId, { state: "verification_required" });
+    const rows = await db.notificationOutbox.findMany({ where: { userId } });
+    expect(rows).toHaveLength(1);
+    expect((rows[0].payload as { text: string }).text).toMatch(/^Needs you on the employer's site/);
+    expect((rows[0].payload as { text: string }).text).not.toMatch(/enter (?:your )?(?:code|password) here/i);
   });
 });

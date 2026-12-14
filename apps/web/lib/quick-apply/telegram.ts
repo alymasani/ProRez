@@ -339,6 +339,11 @@ export async function runPackageCoordinator(db: PrismaClient, owner: string, api
       await releasePackage(db, owner, id);
     }
   }
+  // Panel v2: approved packages whose employer-site state changed (M20E) get their panel redrawn once.
+  if (telegramPanelV2() && api) {
+    const stale = await db.applicationPackage.findMany({ where: { status: { in: ["approved", "submitted"] }, progressMessageId: { not: null }, progressHash: null, telegramChatId: { not: null } }, take: 10 });
+    for (const pkg of stale) await notify(db, api, { package: pkg, becameReady: false, invalidated: false, failed: false }, now, signal).catch(() => undefined);
+  }
   for (const { id } of unannounced) {
     const pkg = await db.applicationPackage.findUnique({ where: { id } });
     if (pkg) await notify(db, api, { package: pkg, becameReady: false, invalidated: false, failed: true }, now, signal).catch(() => undefined);

@@ -93,10 +93,20 @@ const LIVE_LEVER = page("Lever live pattern", `
     <div class="application-field full-width required-field"><textarea class="card-field-input" name="cards[y][field0]"></textarea></div></li>
 </ul></form>`);
 
+// M20E access fixtures (synthetic markup patterns of sign-in, registration, verification and challenge pages).
+const AUTH_SIGNIN = page("Sign in", `<h1>Sign In</h1><form><label for="u">Email Address</label><input id="u" type="email" autocomplete="username"><label for="p">Password</label><input id="p" type="password" autocomplete="current-password"><button type="submit">Sign In</button><a href="#">Forgot your password?</a></form>`);
+const AUTH_REGISTER = page("Create account", `<h2>Create Account</h2><form><label for="e">Email Address</label><input id="e" type="email" autocomplete="username"><label for="p1">Password</label><input id="p1" type="password" autocomplete="new-password"><label for="p2">Verify New Password</label><input id="p2" type="password" autocomplete="new-password"><button type="submit">Create Account</button></form>`);
+const AUTH_VERIFY = page("Verify", `<h2>Check your email</h2><p>We have sent you a 6-digit verification code.</p><form><label for="c">Verification code</label><input id="c" autocomplete="one-time-code" inputmode="numeric"><button type="submit">Verify</button></form>`);
+const AUTH_CAPTCHA = page("Check", `<h1>Security check</h1><div class="h-captcha" style="width:300px;height:80px">challenge</div>`);
+
 const SITES: Record<string, string> = {
   "https://jobs.ashbyhq.com/live/uuid/application": LIVE_ASHBY,
   "https://jobs.lever.co/live/abc/apply": LIVE_LEVER,
   "https://jobs.ashbyhq.com/live2/uuid/application": LIVE_ASHBY_2,
+  "https://acme.wd3.myworkdayjobs.com/en-US/careers/login": AUTH_SIGNIN,
+  "https://acme.wd3.myworkdayjobs.com/en-US/careers/register": AUTH_REGISTER,
+  "https://acme.wd3.myworkdayjobs.com/en-US/careers/verify": AUTH_VERIFY,
+  "https://acme.wd3.myworkdayjobs.com/en-US/careers/check": AUTH_CAPTCHA,
   "https://jobs.lever.co/example/abc/apply": LEVER,
   "https://jobs.ashbyhq.com/example/uuid/application": ASHBY,
   "https://job-boards.greenhouse.io/example/jobs/1": MULTISTEP,
@@ -245,4 +255,19 @@ test("live Ashby pattern 2 (D7–D11): CSS-marked required, nested consent keeps
   expect(top.structure.unsupported.some((u) => u.fieldId === lic.id)).toBe(true);
   expect(top.plan.items.filter((i) => i.kind === "fill").map((i) => top.fields.find((f) => f.id === i.fieldId)!.label)).not.toEqual(
     expect.arrayContaining([expect.stringMatching(/consent|certify|authorize|false statements|relocate|licence/i)]));
+});
+
+test("M20E: sign-in, registration, verification and CAPTCHA pages are labelled (never filled); a real form is form_ready", async ({ page: p }) => {
+  await offline(p);
+  const label = async (url: string) => (await scanPage(p, url, bundle, { settleMs: 100 })).frames.find((f) => f.frame === "top")!;
+  const base = "https://acme.wd3.myworkdayjobs.com/en-US/careers";
+  const signin = await label(`${base}/login`);
+  expect(signin.structure.access?.state).toBe("authentication_required");
+  expect(signin.fields).toHaveLength(0); // auth fields are excluded, never planned
+  expect((await label(`${base}/register`)).structure.access?.state).toBe("registration_required");
+  const verify = await label(`${base}/verify`);
+  expect(verify.structure.access?.state).toBe("verification_required");
+  expect(verify.plan.items.filter((i) => i.kind === "fill")).toHaveLength(0);
+  expect((await label(`${base}/check`)).structure.access?.state).toBe("human_intervention_required");
+  expect((await label("https://jobs.lever.co/live/abc/apply")).structure.access?.state).toBe("form_ready");
 });

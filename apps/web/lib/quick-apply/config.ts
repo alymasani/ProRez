@@ -28,7 +28,10 @@ export const quickApplyPrefsSchema = z.object({
   dailyLimit: z.number().int().min(1).max(100).nullable().default(null),
   /** Package messages are owner-requested replies: they ignore quiet hours unless this is on. */
   respectQuietHours: z.boolean().default(false),
-}).catch({ defaultLetterMode: "auto", sendDocuments: false, waitForCritique: true, maxConcurrent: 3, dailyLimit: null, respectQuietHours: false });
+  /** M20E: one notifying Telegram line when the employer's site needs you (sign-in, verification, CAPTCHA). Off by
+   *  default: the extension sees those pages in your own browser, so you are usually already there. */
+  notifyBlockers: z.boolean().default(false),
+}).catch({ defaultLetterMode: "auto", sendDocuments: false, waitForCritique: true, maxConcurrent: 3, dailyLimit: null, respectQuietHours: false, notifyBlockers: false });
 export type QuickApplyPrefs = z.infer<typeof quickApplyPrefsSchema>;
 
 export function quickApplyPrefs(letterPreferences: unknown): QuickApplyPrefs {

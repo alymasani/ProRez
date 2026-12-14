@@ -58,7 +58,7 @@ export function styledChoiceVisible(el: Element, kind: string | null): boolean {
 }
 
 const HONEYPOT = /honey ?pot|\bhp[_-]|leave (this )?(field )?(blank|empty)|do ?not ?fill|bot[_-]?(check|trap|field)|\btrap\b/i;
-const CAPTCHA = ".g-recaptcha, .h-captcha, .cf-turnstile, [class*='captcha' i], [id*='captcha' i], iframe[src*='recaptcha'], iframe[src*='hcaptcha'], iframe[src*='turnstile']";
+export const CAPTCHA = ".g-recaptcha, .h-captcha, .cf-turnstile, [class*='captcha' i], [id*='captcha' i], iframe[src*='recaptcha'], iframe[src*='hcaptcha'], iframe[src*='turnstile']";
 const AUTH_AC = /\b(current-password|new-password|one-time-code|username|webauthn)\b/;
 
 function excluded(el: Control): string | null {

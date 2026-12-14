@@ -110,8 +110,10 @@ chrome.tabs.onUpdated.addListener((tabId, info) => {
     const url = info.url ?? (await chrome.tabs.get(tabId).catch(() => null))?.url;
     if (!inBinding(url, s.session)) {
       s.sessionStatus = "suspended";
-      s.sessionMessage = "You navigated away from the approved job's application page. Assistance is paused; return to it and rescan.";
+      s.sessionMessage = "You navigated away from the approved job's application page (for example to sign in). Assistance is paused: sign in or verify yourself, return to the application page and press Start again. The same approved documents are used.";
       s.fields = []; s.plan = null;
+      // M20E: record "paused" (no URL: it may be hidden from us and may carry tokens).
+      if (s.session) await api(`/api/extension/sessions/${s.session.sessionId}/access`, { seq: await nextSeq(s), state: "paused" }).catch(() => undefined);
       await save(s);
     }
   });
@@ -150,6 +152,12 @@ async function scan(s: Stored) {
   const data = await api<{ plan: FillPlan }>(`/api/extension/sessions/${s.session!.sessionId}/resolve`, { url: tab.url, seq: await nextSeq(s), fields: r.fields });
   s.fields = r.fields; s.structure = r.structure ?? null; s.plan = data.plan; s.results = {}; s.contamination = [];
   const notes: string[] = [];
+  const access = r.structure?.access;
+  if (access) {
+    // M20E: report what this page is (form, or a sign-in / verification / challenge step). State and reasons only.
+    await api(`/api/extension/sessions/${s.session!.sessionId}/access`, { url: tab.url, seq: await nextSeq(s), state: access.state, reasons: access.reasons.slice(0, 6).map((x) => x.slice(0, 120)) }).catch(() => undefined);
+    if (access.state !== "form_ready" && access.state !== "no_form") notes.push(`This page needs you first (${access.state.replace(/_/g, " ")}): sign in, register, verify or solve the check yourself in this browser, then rescan. ProRez never handles passwords or codes.`);
+  }
   if (r.embeddedFrames) notes.push(`Part of this page is inside ${r.embeddedFrames} embedded frame(s) ProRez does not read or fill: complete those fields yourself.`);
   if (r.structure?.multiStep.likely) notes.push("This application seems to continue on further steps. ProRez never moves to the next step: when you go on, rescan.");
   s.notice = notes.length ? notes.join(" ") : null;

@@ -2,10 +2,29 @@
  * DOM side of the form-structure report: frames, step signals and submit controls are read here (bounded text only),
  * then summarized by the pure lib/autofill/structure.ts. Used by the content script and the Stage 1 scan harness.
  */
+import { classifyAccess, type AccessReport } from "../../../lib/autofill/access";
 import type { FormStructure } from "../../../lib/autofill/protocol";
 import { multiStepSignals, summarizeStructure } from "../../../lib/autofill/structure";
 import type { Adapter } from "./adapters";
-import { isVisible, scanFields, type ScannedField } from "./scan";
+import { CAPTCHA, isVisible, scanFields, type ScannedField } from "./scan";
+
+const CODE_FIELD = /\b(otp|one[- ]?time|passcode|verification[ _-]?code|security[ _-]?code|auth[ _-]?code|2fa|mfa)\b/i;
+const SSO = /\b(sign in|log in|continue|login) with (google|microsoft|linkedin|apple|sso|indeed|facebook)\b|\bsingle sign[- ]on\b/i;
+
+/** Bounded page signals for the access classifier. Reads input types, labels and visible text only: never values. */
+export function readAccess(doc: Document, scanned: ScannedField[], texts: string[], pageText: string): AccessReport {
+  const inputs = [...doc.querySelectorAll("input")].slice(0, 500).filter((i) => isVisible(i));
+  const passwordFields = inputs.filter((i) => i.type === "password").length;
+  const codeFields = inputs.filter((i) => i.type !== "password" && (i.autocomplete === "one-time-code" || CODE_FIELD.test(`${i.name} ${i.id} ${i.getAttribute("aria-label") ?? ""} ${i.placeholder}`))).length;
+  const captcha = [...doc.querySelectorAll(CAPTCHA)].slice(0, 20).some((c) => isVisible(c));
+  const headings = [...doc.querySelectorAll("h1, h2, h3, legend, [role='heading']")].slice(0, 40).map((h) => ((h as HTMLElement).innerText ?? h.textContent ?? "").slice(0, 120));
+  return classifyAccess({
+    host: doc.location?.hostname ?? "", passwordFields, codeFields, captcha,
+    ssoButtons: texts.filter((t) => SSO.test(t)).length,
+    texts: [...headings, ...texts].slice(0, 120), pageText: pageText.slice(0, 4000),
+    applicationFields: scanned.length,
+  });
+}
 
 const FRAME_SKIP = /captcha|turnstile/i;
 
@@ -26,14 +45,15 @@ export function readStructure(doc: Document, adapter: Adapter | null, scanned: S
   const stepIndicators = doc.querySelectorAll("[aria-current='step'], [data-automation-id*='progressBar' i], ol[class*='step' i] > li, [class*='stepper' i] [class*='step' i]").length;
   const pageText = (doc.body?.innerText ?? "").slice(0, 20_000);
   const submitControls = [...root.querySelectorAll("button[type='submit'], input[type='submit'], form button:not([type])")].filter((b) => isVisible(b)).length;
-  return summarizeStructure({
+  const access = readAccess(doc, scanned, texts, pageText);
+  return { ...summarizeStructure({
     provider: adapter?.id ?? null,
     fields: scanned.map((s) => s.descriptor),
     excluded,
     multiStep: multiStepSignals(texts, pageText, stepIndicators),
     frames: embeddedFrames(doc),
     submitControls,
-  });
+  }), access };
 }
 
 /** One read-only scan: descriptors (with element handles) plus the structure report. */

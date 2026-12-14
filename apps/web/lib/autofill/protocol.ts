@@ -50,6 +50,8 @@ export interface FieldDescriptor {
  */
 export interface FormStructure {
   provider: Provider | null;
+  /** M20E: is this the application form, or a sign-in / registration / verification / challenge page? */
+  access?: import("./access").AccessReport;
   fields: number;
   required: number;
   optional: number;

@@ -109,3 +109,33 @@ Owner approval needed.
 5. **Live validation:** Stage 1-style read-only observation of one Workday tenant's sign-in page. This needs separate approval: no account creation, no sign-in.
 
 **Estimate:** 4–6 days for steps 1–4. No live employer interaction is needed until step 5.
+
+## 7. Implemented (2026-12-14) `[V]` offline; no live sign-in was performed
+
+The owner approved starting M20E. Everything below runs behind Autofill (`PROREZ_AUTOFILL_ENABLED`, still off) and Quick Apply.
+
+| Piece | Where | Notes |
+|---|---|---|
+| Page classifier | `lib/autofill/access.ts` (pure) and `extension/src/content/structure.ts` `readAccess` | `form_ready`, `authentication_required`, `registration_required`, `verification_required`, `human_intervention_required`, `no_form`. It also flags an expired session and identity-provider hosts. It reads only input types, autocomplete tokens, names and labels, headings, button text and a bounded page excerpt. It never reads values, cookies or storage. A form with a CAPTCHA under it (Lever) stays `form_ready`. |
+| States | `lib/quick-apply/assist.ts` | The §3.1 states plus `paused`. They are stored in the package's existing `handoff.assist` JSON with a 20-entry history, updated atomically through `jsonb_set`. **No migration.** This deviates from §6.2 to avoid a third pending production migration. Only `approved` packages move. `manually_submitted` comes only from the existing explicit confirmation and is never set here. |
+| Reporting | `POST /api/extension/sessions/:id/access`, `reportAccess` in `lib/autofill/service.ts` | The device token and sequence number are validated. The bound posting may report any state. Another page on the same employer origin, or an identity-provider host, may report **only** an access state, and the IdP is stored as `identity_provider` with no path. Any other origin is refused. Paths are masked and query strings dropped. |
+| Pause and resume | The service worker reports `paused` when the bound tab leaves the posting. `createSession` re-verifies the owner, job identity, approval and artifact hashes, then records `form_ready` with event `resumed` | No regeneration and no new tasks or artifacts (tested). A stale or withdrawn approval refuses the resume. |
+| Telegram | The panel shows an "Employer site: …" line, redrawn by the v2 coordinator. `quickApply.notifyBlockers` (off by default) sends **one** notifying line per blocker state | It never mentions or asks for passwords or codes. |
+| Queue | `assistQueue` | Groups: ready to fill, needs you, review before submitting, submitted. The dashboard UI is `[P]`. |
+
+**Tests:**
+- `lib/autofill/access.test.ts` (6, minimal pairs).
+- `tests/db/m20-autofill.db.test.ts` "M20E resumable applications" (5):
+  - pause and resume with the same documents and nothing regenerated;
+  - IdP and foreign-origin rules;
+  - another owner refused;
+  - stale approval;
+  - submitted package immutable;
+  - queue;
+  - Telegram blocker policy.
+- `e2e-stage1/stage1-scan.spec.ts` M20E fixtures (sign-in, registration, verification, CAPTCHA, and a real form).
+
+**Limits:**
+- The extension has host permission only for Wave 1 ATS hosts, so it can't read an identity-provider page. Leaving the posting is reported as `paused`, and the owner resumes by returning and pressing Start.
+- Workday tenant sign-in pages need Wave 2 host permissions.
+- No live sign-in page has been observed: §6.5 still needs approval.

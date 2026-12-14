@@ -39,6 +39,11 @@ export const reportSchema = z.object({
   contamination: z.number().int().min(0).max(MAX_FIELDS).optional(),
   blockedSubmits: z.number().int().min(0).max(1000).optional(),
 }).strict();
+export const accessSchema = z.object({
+  url: urlSchema.optional(), seq: seqSchema,
+  state: z.enum(["form_ready", "authentication_required", "registration_required", "verification_required", "human_intervention_required", "no_form", "paused"]),
+  reasons: z.array(z.string().max(120)).max(6).optional(),
+}).strict();
 export const closeSchema = z.object({ url: urlSchema.optional(), seq: seqSchema, reason: z.string().max(200).optional() }).strict();
 export const matchSchema = z.object({ url: urlSchema }).strict();
 export const pairSchema = z.object({ code: z.string().min(6).max(20), label: z.string().max(80).optional() }).strict();

@@ -10,6 +10,7 @@ import { packageCallback, startCallback, type PackageAction } from "./callbacks"
 import type { LetterMode } from "./config";
 import type { Concern } from "./preflight";
 import type { PackageView, Stage } from "./service";
+import { assistLabel, readAssist } from "./assist";
 
 const STAGE_TEXT: Record<Stage["status"], string> = {
   pending: "waiting", queued: "queued", running: "running", succeeded: "complete", failed: "failed", cancelled: "cancelled", skipped: "not requested", not_reviewed: "not reviewed for this version",
@@ -68,6 +69,7 @@ export function readyText(v: PackageView): string {
     v.blocking.length ? `Blocking:\n${v.blocking.map((b) => `• ${b}`).join("\n")}` : "Blocking issues: none",
     v.warnings.length ? `Warnings:\n${v.warnings.map((w) => `• ${w}`).join("\n")}` : "",
     v.risks.length ? `Gaps to check (not blocking):\n${v.risks.slice(0, 3).map((r) => `• ${r.length > 220 ? `${r.slice(0, 219)}…` : r}`).join("\n")}` : "",
+    p.status === "approved" && readAssist(p) ? `Employer site: ${assistLabel(readAssist(p)!.state)}.` : "",
     v.stages.some((st) => st.status === "failed") ? `Failed steps: ${v.stages.filter((st) => st.status === "failed").map((st) => st.label.toLowerCase()).join(", ")} (retry keeps everything that succeeded).` : "",
     "",
     "Nothing has been sent to the employer.",
