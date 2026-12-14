@@ -2,6 +2,7 @@ import type { Prisma, PrismaClient } from "../generated/prisma/client";
 import { TelegramError, type InlineKeyboard, type TelegramApi } from "./api";
 import { afterQuietHours } from "./time";
 import { jobKeyboard } from "./job-actions";
+import { notifyWorkerLane } from "../worker/pg-wakeup";
 
 export const projectNotificationTypes = [
   "project_proposed", "project_awaiting_approval", "project_implementation_started", "project_milestone_completed",
@@ -21,7 +22,9 @@ export async function enqueueNotification(db: Db, input: {
   silent?: boolean;
 }): Promise<boolean> {
   const { text, jobIds, keyboard, extra, silent, ...rest } = input;
-  return (await db.notificationOutbox.createMany({ data: { ...rest, payload: { ...(extra ?? {}), text: text.slice(0, 3900), jobIds: jobIds ?? [], ...(keyboard ? { keyboard } : {}), ...(silent ? { silent: true } : {}) } as object }, skipDuplicates: true })).count === 1;
+  const inserted = (await db.notificationOutbox.createMany({ data: { ...rest, payload: { ...(extra ?? {}), text: text.slice(0, 3900), jobIds: jobIds ?? [], ...(keyboard ? { keyboard } : {}), ...(silent ? { silent: true } : {}) } as object }, skipDuplicates: true })).count === 1;
+  if (inserted) notifyWorkerLane(db, "delivery");
+  return inserted;
 }
 
 /** Owner-requested messages: delivered even while alerts are paused (like command replies). */
@@ -41,8 +44,21 @@ function storedKeyboard(payload: unknown): InlineKeyboard | undefined {
   return ok ? k : undefined;
 }
 
-export async function claimNotifications(db: PrismaClient, owner: string, now: Date, limit = 8) {
+export async function claimNotifications(db: PrismaClient, owner: string, now: Date, limit = 8, opts: { sweepStale?: boolean } = {}) {
   const expires = new Date(now.getTime() + 180_000);
+  const capped = Math.min(8, Math.max(1, limit));
+  // Fast path (M20.1F): on non-sweep idle ticks, execute the single atomic claim UPDATE without
+  // opening a BEGIN/COMMIT transaction or issuing a 0-row dead-letter UPDATE.
+  if (opts.sweepStale === false) {
+    return db.$queryRaw<{ id: string }[]>`
+      UPDATE notification_outbox SET status = 'sending', attempts = attempts + 1, lease_owner = ${owner}, lease_expires_at = ${expires}
+      WHERE id IN (SELECT id FROM notification_outbox WHERE
+        (((status IN ('pending', 'failed')) AND scheduled_at <= ${now}) OR (status = 'sending' AND lease_expires_at <= ${now}))
+        AND attempts < ${attemptsLimit}
+        ORDER BY scheduled_at, id FOR UPDATE SKIP LOCKED LIMIT ${capped})
+      RETURNING id
+    `;
+  }
   return db.$transaction(async (tx) => {
     await tx.notificationOutbox.updateMany({
       where: { attempts: { gte: attemptsLimit }, status: "sending", leaseExpiresAt: { lte: now } },
@@ -53,14 +69,14 @@ export async function claimNotifications(db: PrismaClient, owner: string, now: D
       WHERE id IN (SELECT id FROM notification_outbox WHERE
         (((status IN ('pending', 'failed')) AND scheduled_at <= ${now}) OR (status = 'sending' AND lease_expires_at <= ${now}))
         AND attempts < ${attemptsLimit}
-        ORDER BY scheduled_at, id FOR UPDATE SKIP LOCKED LIMIT ${Math.min(8, Math.max(1, limit))})
+        ORDER BY scheduled_at, id FOR UPDATE SKIP LOCKED LIMIT ${capped})
       RETURNING id
     `;
   });
 }
 
-export async function deliverNotifications(db: PrismaClient, api: TelegramApi, owner: string, now = new Date(), signal?: AbortSignal, hooks: DeliveryHooks = {}) {
-  const claims = await claimNotifications(db, owner, now);
+export async function deliverNotifications(db: PrismaClient, api: TelegramApi, owner: string, now = new Date(), signal?: AbortSignal, hooks: DeliveryHooks = {}, opts: { sweepStale?: boolean } = {}) {
+  const claims = await claimNotifications(db, owner, now, 8, opts);
   for (const { id } of claims) {
     if (signal?.aborted) break;
     const row = await db.notificationOutbox.findFirst({

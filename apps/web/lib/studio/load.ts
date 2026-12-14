@@ -61,17 +61,13 @@ export async function loadWorkspace(db: PrismaClient, userId: string, jobId: str
   // selected versions and their checks (two round trips instead of a dozen sequential ones).
   const owned = { application: { jobId, userId }, userId };
   const config = studioAiConfigFromEnv();
-  const resumeContentById = new Map<string, unknown>();
-  const [job, posting, app, resumes, letters, runs, events, exports, spend, evidence] = await Promise.all([
+  const [job, posting, app, resumeRows, letters, runs, events, exports, spend, evidence] = await Promise.all([
     loadJobContext(db, jobId),
     db.jobPosting.findUnique({ where: { id: jobId }, select: { version: true, postingUrl: true, discoveryStatus: true } }),
     db.application.findFirst({ where: { jobId, userId } }),
-    db.resumeArtifact.findMany({ where: owned, orderBy: { createdAt: "desc" }, take: 40, select: { ...VERSION_FIELDS, content: true } })
-      .then((rows) => rows.map(({ content, ...r }) => {
-        resumeContentById.set(r.id, content);
-        const c = content as { entries?: { bullets: unknown[] }[]; summary?: { text: string } } | null;
-        return { ...r, entries: c?.entries?.length ?? 0, bullets: c?.entries?.reduce((n, e) => n + e.bullets.length, 0) ?? 0 };
-      })),
+    // M20.1F: omit full `content` JSON for up to 40 historical versions; counts are computed in SQL below
+    // and only the selected version + its immediate parent load full content.
+    db.resumeArtifact.findMany({ where: owned, orderBy: { createdAt: "desc" }, take: 40, select: VERSION_FIELDS }),
     db.coverLetterArtifact.findMany({ where: owned, orderBy: { createdAt: "desc" }, take: 40, select: { ...VERSION_FIELDS, tone: true, wordCount: true } }),
     db.workflowRun.findMany({ where: { ...owned, task: { not: null } }, orderBy: { createdAt: "desc" }, take: 25 }),
     db.applicationEvent.findMany({ where: { application: { jobId, userId } }, orderBy: { occurredAt: "desc" }, take: 50 }),
@@ -83,7 +79,8 @@ export async function loadWorkspace(db: PrismaClient, userId: string, jobId: str
   const providers = providerAvailability(config, !!consent);
   if (!job || !posting) return null;
   if (!app) return { job, posting, app: null, providers } as const;
-  const resumeId = select.resume && resumes.some((r) => r.id === select.resume) ? select.resume : resumes[0]?.id;
+  const resumeId = select.resume && resumeRows.some((r) => r.id === select.resume) ? select.resume : resumeRows[0]?.id;
+  const selectedParentId = resumeId ? (resumeRows.find((r) => r.id === resumeId)?.parentId ?? null) : null;
   const letterId = select.letter && letters.some((l) => l.id === select.letter) ? select.letter : letters[0]?.id;
   // Ancestors (parent chain, nearest first): their checks give the stale context after an edit and the
   // baseline for the version comparison (never a current result).
@@ -97,13 +94,26 @@ export async function loadWorkspace(db: PrismaClient, userId: string, jobId: str
     }
     return out;
   };
-  const resumeAncestors = ancestry(resumes, resumeId), letterAncestors = ancestry(letters, letterId);
-  const [resume, letter, checks, atsContext] = await Promise.all([
+  const resumeAncestors = ancestry(resumeRows, resumeId), letterAncestors = ancestry(letters, letterId);
+  const resumeIds = resumeRows.map((r) => r.id);
+  const [resume, parentResumeRow, resumeCounts, letter, checks, atsContext] = await Promise.all([
     resumeId ? ownedResume(db, userId, resumeId) : null,
+    selectedParentId ? db.resumeArtifact.findFirst({ where: { id: selectedParentId, userId }, select: { content: true } }) : null,
+    resumeIds.length
+      ? db.$queryRaw<{ id: string; entries: number; bullets: number }[]>`
+          SELECT r.id,
+                 COALESCE(jsonb_array_length(r.content->'entries'), 0)::int AS entries,
+                 COALESCE((SELECT sum(jsonb_array_length(e->'bullets')) FROM jsonb_array_elements(COALESCE(r.content->'entries', '[]'::jsonb)) e), 0)::int AS bullets
+          FROM resume_artifacts r
+          WHERE r.id = ANY(${resumeIds}::text[])
+        `.catch(() => [])
+      : Promise.resolve([]),
     letterId ? ownedLetter(db, userId, letterId) : null,
     db.documentCheck.findMany({ where: { userId, applicationId: app.id, artifactId: { in: [resumeId, letterId, ...resumeAncestors.map((a) => a.id), ...letterAncestors.map((a) => a.id)].filter((x): x is string => !!x) } } }),
     latestAtsContext(db, { userId, jobHash: job.hash, evidenceHash: evidence.hash, ats: atsVersionFor(reviewEngineFromEnv()) }).catch(() => null),
   ]);
+  const countsById = new Map(resumeCounts.map((c) => [c.id, c]));
+  const resumes = resumeRows.map((r) => ({ ...r, entries: countsById.get(r.id)?.entries ?? 0, bullets: countsById.get(r.id)?.bullets ?? 0 }));
   // M13D hierarchy: global default → application format → approved version snapshot.
   const prefs = evidence.letterPreferences as FormatPreferences;
   const appFormat = resolveFormat(prefs, app.id);
@@ -137,7 +147,7 @@ export async function loadWorkspace(db: PrismaClient, userId: string, jobId: str
     });
     const writingQuality = assessWritingQuality(resume.parsed);
     const parentMeta = resume.parentId ? resumes.find((r) => r.id === resume.parentId) ?? null : null;
-    const parentRaw = resume.parentId ? resumeContentById.get(resume.parentId) : undefined;
+    const parentRaw = resume.parentId ? parentResumeRow?.content : undefined;
     const parentParsed = parentRaw ? resumeContentSchema.safeParse(parentRaw) : null;
     const recentChanges = parentParsed?.success ? diffResumeVersions(parentParsed.data, resume.parsed) : null;
 

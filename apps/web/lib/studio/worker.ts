@@ -19,6 +19,7 @@ import { resumeText, SECTION_TITLES, type LetterContent, type ResumeContent } fr
 import { buildDocx, crossValidateDocx, docxText } from "./docx";
 import { loadEvidence, type Evidence } from "./master";
 import { createChromiumRenderer, crossValidatePdf, extractPdf, inlineFonts, type PdfRenderer } from "./pdf";
+import { getOrRenderCachedPdf } from "./pdf-cache";
 import {
   ALIGNMENT_SYSTEM, LETTER_SYSTEM, PLAN_SYSTEM, RESUME_SYSTEM, alignmentOutputSchema, alignmentPrompt, evidenceBlock, letterOutputSchema, letterPrompt, paragraphOutputSchema,
   RECOMMEND_SCHEMA_VERSION, RECOMMEND_SYSTEM, planOutputSchema, recommendOutputSchema, renderPlan, selectRelevantEvidence, tailorOutputSchema, tailorPrompt, toParagraphs, toProposal, type LetterOptions, type PlanOutput, type TailorScope,
@@ -32,6 +33,7 @@ import { isIntelPayload, runIntelTask } from "../intelligence/tasks";
 import { createLetterVersion, hasGeminiConsent, letterScaffold, loadJobContext, ownedLetter, ownedResume, planFollowUpReview, saveLetterPreferences, scheduleFollowUpReview, setPreparation } from "./service";
 import { intelConfigFromEnv } from "../intelligence/config";
 import { currentBuildId, isTaskProtocolCompatible, STUDIO_TASK_PROTOCOL } from "./protocol";
+import { createIdleBackoff, createIntervalGate, type LaneWakeup, type WorkerLane } from "../worker/backoff";
 
 type Log = (event: string, fields: Record<string, unknown>) => void;
 const MAX_ATTEMPTS = 3;
@@ -48,6 +50,12 @@ export interface StudioDeps {
   buildId?: string;
   /** Structured logger (set by the worker; used for the schema-compatibility report). */
   log?: Log;
+  /** M20.1F: skip stale-lease cleanup UPDATE on ticks where the periodic sweep is not due. Default true. */
+  sweepStale?: boolean;
+  /** M20.1F: shared worker wake-up bus for instant cross-lane activation. */
+  wakeup?: LaneWakeup<WorkerLane>;
+  /** M20.1F: callback fired when a Studio task finishes (wakes Quick Apply coordinator). */
+  onTaskFinished?: () => void;
 }
 
 export async function claimStudioTask(
@@ -75,9 +83,11 @@ export async function processNextStudioTask(db: PrismaClient, owner: string, log
   const now = new Date();
   const protocol = deps.protocol ?? STUDIO_TASK_PROTOCOL;
   const buildId = deps.buildId ?? currentBuildId();
-  // Interrupted too many times, or cancelled while its worker was gone: finish them.
-  await db.workflowRun.updateMany({ where: { task: { not: null }, status: "running", leaseExpiresAt: { lt: now }, OR: [{ attempts: { gte: MAX_ATTEMPTS } }, { cancelRequested: true }] },
-    data: { status: "failed", finishedAt: now, errorMessage: "Stopped: interrupted repeatedly or cancelled while the worker was offline.", leaseOwner: null, leaseExpiresAt: null } });
+  // Interrupted too many times, or cancelled while its worker was gone: finish them (gated in long-running loops, M20.1F).
+  if (deps.sweepStale !== false) {
+    await db.workflowRun.updateMany({ where: { task: { not: null }, status: "running", leaseExpiresAt: { lt: now }, OR: [{ attempts: { gte: MAX_ATTEMPTS } }, { cancelRequested: true }] },
+      data: { status: "failed", finishedAt: now, errorMessage: "Stopped: interrupted repeatedly or cancelled while the worker was offline.", leaseOwner: null, leaseExpiresAt: null } });
+  }
   const leaseMs = deps.leaseMs ?? 15 * 60_000;
   const id = await claimStudioTask(db, owner, leaseMs, now, { protocol });
   if (!id) return false;
@@ -118,6 +128,7 @@ export async function processNextStudioTask(db: PrismaClient, owner: string, log
     }
   });
   log("studio_task_finished", { runId: id, task: run.task, ok: outcome.ok, cancelled, leaseLost, workerProtocol: protocol, workerBuild: buildId });
+  deps.onTaskFinished?.();
   return true;
 }
 
@@ -390,18 +401,24 @@ async function exportTask(db: PrismaClient, userId: string, applicationId: strin
   const name = content.header.name;
   const title = documentTitle(name, kind, job.company);
   const pageLimit = content.kind === "resume" ? content.pageLimit : 1;
-  const fonts = await inlineFonts(template);
-  const renderer = await (deps.renderer ?? createChromiumRenderer)();
-  let pdf: Uint8Array;
-  let info: Awaited<ReturnType<typeof extractPdf>>;
-  try {
-    if (signal.aborted) return { ok: false, error: "Cancelled.", cancelled: true };
-    // No silent fallback: the format is exactly the recorded one (the former automatic compact retry is gone).
-    pdf = await renderer.render(blocksToHtml(blocks, { title, kind, format: fmt, fonts }));
-    info = await extractPdf(pdf);
-  } finally {
-    await renderer.close().catch(() => undefined);
-  }
+  if (signal.aborted) return { ok: false, error: "Cancelled.", cancelled: true };
+  // Reuse cached deterministic PDF bytes (when PROREZ_PDF_CACHE_ENABLED=true) keyed by exact version/hash/template/format.
+  const rendered = await getOrRenderCachedPdf(
+    { kind, artifactId: artifact.id, contentHash: artifact.contentHash ?? `v${artifact.version}`, template, formatKey: key, title },
+    async () => {
+      const fonts = await inlineFonts(template);
+      const renderer = await (deps.renderer ?? createChromiumRenderer)();
+      try {
+        // No silent fallback: the format is exactly the recorded one (the former automatic compact retry is gone).
+        return await renderer.render(blocksToHtml(blocks, { title, kind, format: fmt, fonts }));
+      } finally {
+        await renderer.close().catch(() => undefined);
+      }
+    },
+  );
+  const pdf = rendered.bytes;
+  if (signal.aborted) return { ok: false, error: "Cancelled.", cancelled: true };
+  const info = await extractPdf(pdf);
   const docx = buildDocx(blocks, { title, author: name, kind, format: fmt });
   const expectedText = blocksText(blocks);
   const [pdfCross, docxCross] = await Promise.all([crossValidatePdf(pdf, expectedText), crossValidateDocx(docx, expectedText)]);
@@ -442,21 +459,39 @@ export function localAlignmentFor(evidence: Evidence, job: Parameters<typeof loc
 }
 
 export function startStudioWorker(db: PrismaClient, owner: string, log: Log, deps: StudioDeps = {}) {
-  let stopped = false;
-  let current: Promise<unknown> = Promise.resolve();
-  const intervalMs = Number(process.env.PROREZ_STUDIO_POLL_SECONDS ?? 3) * 1000;
-  const tick = async () => {
-    if (stopped) return;
-    try {
-      while (!stopped && (await processNextStudioTask(db, owner, log, deps))) { /* drain */ }
-    } catch (e) {
-      log("studio_worker_error", { error: e instanceof Error ? e.message : String(e) });
+  const controller = new AbortController();
+  const baseMs = Math.max(1_000, Number(process.env.PROREZ_STUDIO_POLL_SECONDS ?? 3) * 1000);
+  const maxMs = Math.max(baseMs, Number(process.env.PROREZ_STUDIO_IDLE_MAX_SECONDS ?? 20) * 1000);
+  const backoff = createIdleBackoff({ baseMs, maxMs });
+  const staleGate = createIntervalGate(60_000);
+  const wakeup = deps.wakeup;
+  const sleep = (ms: number) =>
+    wakeup
+      ? wakeup.wait("studio", ms, controller.signal)
+      : new Promise<boolean>((resolve) => {
+          const onAbort = () => { clearTimeout(t); resolve(false); };
+          const t = setTimeout(() => { controller.signal.removeEventListener("abort", onAbort); resolve(false); }, ms);
+          t.unref?.();
+          controller.signal.addEventListener("abort", onAbort, { once: true });
+        });
+  const current = (async () => {
+    await sleep(500);
+    while (!controller.signal.aborted) {
+      let worked = false;
+      try {
+        while (!controller.signal.aborted && (await processNextStudioTask(db, owner, log, { ...deps, sweepStale: staleGate.due() }))) {
+          worked = true;
+        }
+      } catch (e) {
+        log("studio_worker_error", { error: e instanceof Error ? e.message : String(e) });
+      }
+      if (controller.signal.aborted) break;
+      const woken = await sleep(backoff.next(worked));
+      if (woken) backoff.reset();
     }
-    if (!stopped) timer = setTimeout(() => { current = tick(); }, intervalMs);
-  };
-  let timer: NodeJS.Timeout = setTimeout(() => { current = tick(); }, 500);
+  })();
   const protocol = deps.protocol ?? STUDIO_TASK_PROTOCOL;
   const buildId = deps.buildId ?? currentBuildId();
-  log("studio_worker_started", { owner, intervalSeconds: intervalMs / 1000, protocol, buildId, pid: process.pid });
-  return { stop: async () => { stopped = true; clearTimeout(timer); await current.catch(() => undefined); } };
+  log("studio_worker_started", { owner, intervalSeconds: baseMs / 1000, idleMaxSeconds: maxMs / 1000, protocol, buildId, pid: process.pid });
+  return { stop: async () => { controller.abort(); await current.catch(() => undefined); } };
 }

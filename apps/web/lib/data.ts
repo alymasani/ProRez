@@ -65,8 +65,18 @@ export async function getJobs(): Promise<JobPosting[]> {
   return (await repository()).listJobs();
 }
 
+export async function getJobsSummary(): Promise<JobPosting[]> {
+  const repo = await repository();
+  return repo.listJobsSummary ? repo.listJobsSummary() : repo.listJobs();
+}
+
 export async function getJobsWithMatches(): Promise<JobWithMatch[]> {
   return (await repository()).listJobsWithMatches();
+}
+
+export async function getJobsWithMatchesSummary(): Promise<JobWithMatch[]> {
+  const repo = await repository();
+  return repo.listJobsWithMatchesSummary ? repo.listJobsWithMatchesSummary() : repo.listJobsWithMatches();
 }
 
 export async function getJobWithMatch(id: string): Promise<JobWithMatch | null> {

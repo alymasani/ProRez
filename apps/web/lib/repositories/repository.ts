@@ -30,8 +30,12 @@ export interface DataRepository {
   listJobSources(): Promise<JobSource[]>;
   /** Ordered by id. */
   listJobs(): Promise<JobPosting[]>;
+  /** Slim list without full descriptions/arrays, for list pages (M20.1F). */
+  listJobsSummary?(): Promise<JobPosting[]>;
   /** Ordered by job id. */
   listJobsWithMatches(): Promise<JobWithMatch[]>;
+  /** Slim list with matches, omitting full descriptions/arrays (M20.1F). */
+  listJobsWithMatchesSummary?(): Promise<JobWithMatch[]>;
   getJobWithMatch(id: string): Promise<JobWithMatch | null>;
 
   listApplications(): Promise<Application[]>;

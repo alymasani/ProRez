@@ -59,10 +59,81 @@ const calendar = (d: Date) => d.toISOString().slice(0, 10);
 
 export const jobInclude = {
   locations: { orderBy: { position: "asc" } },
-  observations: { orderBy: { firstSeenAt: "asc" } },
+  observations: { orderBy: { firstSeenAt: "asc" }, select: { sourceId: true, externalId: true } },
   match: true,
 } satisfies Prisma.JobPostingInclude;
 type JobRow = Prisma.JobPostingGetPayload<{ include: typeof jobInclude }>;
+
+/** Slim projection for list pages (Jobs, Overview, Applications): omits multi-KB descriptions and arrays (M20.1F). */
+export const jobSummarySelect = {
+  id: true,
+  company: true,
+  title: true,
+  jobType: true,
+  durationMonths: true,
+  term: true,
+  disciplines: true,
+  summary: true,
+  postingUrl: true,
+  postedAt: true,
+  firstDiscoveredAt: true,
+  discoveryStatus: true,
+  origin: true,
+  version: true,
+  experienceRequirement: true,
+  salaryMin: true,
+  salaryMax: true,
+  salaryCurrency: true,
+  salaryPeriod: true,
+  notes: true,
+  primarySourceId: true,
+  isDemo: true,
+  createdAt: true,
+  updatedAt: true,
+  locations: { orderBy: { position: "asc" } },
+  observations: { orderBy: { firstSeenAt: "asc" }, select: { sourceId: true, externalId: true } },
+  match: true,
+} satisfies Prisma.JobPostingSelect;
+type JobSummaryRow = Prisma.JobPostingGetPayload<{ select: typeof jobSummarySelect }>;
+
+export const applicationRunSelect = {
+  id: true,
+  applicationId: true,
+  kind: true,
+  status: true,
+  startedAt: true,
+  finishedAt: true,
+  summary: true,
+  isDemo: true,
+} satisfies Prisma.WorkflowRunSelect;
+
+export const resumeSummarySelect = {
+  id: true,
+  applicationId: true,
+  jobId: true,
+  version: true,
+  title: true,
+  createdAt: true,
+  generationStatus: true,
+  baseTemplate: true,
+  highlightedSkills: true,
+  pageCount: true,
+  isDemo: true,
+} satisfies Prisma.ResumeArtifactSelect;
+
+export const coverLetterSummarySelect = {
+  id: true,
+  applicationId: true,
+  jobId: true,
+  version: true,
+  title: true,
+  createdAt: true,
+  generationStatus: true,
+  baseTemplate: true,
+  tone: true,
+  wordCount: true,
+  isDemo: true,
+} satisfies Prisma.CoverLetterArtifactSelect;
 
 export const profileInclude = { criteria: true } satisfies Prisma.SearchProfileInclude;
 type ProfileRow = Prisma.SearchProfileGetPayload<{ include: typeof profileInclude }>;
@@ -89,6 +160,42 @@ export function toJobSource(row: Prisma.JobSourceGetPayload<object>): JobSource 
     enabled: row.enabled,
     integrationStatus: row.integrationStatus,
     lastCheckedAt: isoOrNull(row.lastCheckedAt),
+  };
+}
+
+export function toJobPostingSummary(row: JobSummaryRow): JobPosting {
+  const primary =
+    row.observations.find((o) => o.sourceId === row.primarySourceId) ?? row.observations[0] ?? null;
+  return {
+    id: row.id,
+    sourceId: primary?.sourceId ?? row.primarySourceId ?? "",
+    externalId: primary?.externalId ?? null,
+    company: row.company,
+    title: row.title,
+    locations: row.locations.map(mapJobLocation),
+    jobType: row.jobType,
+    durationMonths: row.durationMonths,
+    term: row.term,
+    disciplines: row.disciplines,
+    summary: row.summary,
+    responsibilities: [],
+    qualifications: [],
+    postingUrl: row.postingUrl,
+    postedAt: isoOrNull(row.postedAt),
+    discoveredAt: iso(row.firstDiscoveredAt),
+    discoveryStatus: row.discoveryStatus,
+    origin: row.origin,
+    version: row.version,
+    description: null,
+    experienceRequirement: row.experienceRequirement,
+    salary:
+      row.salaryCurrency && row.salaryPeriod
+        ? { min: row.salaryMin, max: row.salaryMax, currency: row.salaryCurrency, period: row.salaryPeriod }
+        : null,
+    notes: row.notes,
+    createdAt: iso(row.createdAt),
+    updatedAt: iso(row.updatedAt),
+    isDemo: row.isDemo,
   };
 }
 
@@ -229,7 +336,7 @@ export function toApplication(row: Prisma.ApplicationGetPayload<object>): Applic
   };
 }
 
-export function toApplicationRun(row: Prisma.WorkflowRunGetPayload<object>): ApplicationRun {
+export function toApplicationRun(row: Prisma.WorkflowRunGetPayload<{ select: typeof applicationRunSelect }>): ApplicationRun {
   return {
     id: row.id,
     applicationId: row.applicationId,
@@ -254,7 +361,7 @@ export function toApprovalRequest(row: Prisma.ApprovalRequestGetPayload<object>)
   };
 }
 
-export function toResume(row: Prisma.ResumeArtifactGetPayload<object>): ResumeArtifact {
+export function toResume(row: Prisma.ResumeArtifactGetPayload<{ select: typeof resumeSummarySelect }>): ResumeArtifact {
   return {
     kind: "resume",
     id: row.id,
@@ -271,7 +378,7 @@ export function toResume(row: Prisma.ResumeArtifactGetPayload<object>): ResumeAr
   };
 }
 
-export function toCoverLetter(row: Prisma.CoverLetterArtifactGetPayload<object>): CoverLetterArtifact {
+export function toCoverLetter(row: Prisma.CoverLetterArtifactGetPayload<{ select: typeof coverLetterSummarySelect }>): CoverLetterArtifact {
   return {
     kind: "cover_letter",
     id: row.id,

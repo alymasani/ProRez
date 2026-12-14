@@ -7,11 +7,12 @@
  * version the package binds (a superseded version is never sent).
  */
 import type { PrismaClient } from "../generated/prisma/client";
-import { applicationFormat, approvedFormat, type FormatPreferences, type FormatSettings } from "../studio/format";
+import { applicationFormat, approvedFormat, formatKey, type FormatPreferences, type FormatSettings } from "../studio/format";
 import type { LetterContent, ResumeContent } from "../studio/content";
 import { ownedLetter, ownedResume, loadJobContext } from "../studio/service";
 import { blocksToHtml, documentTitle, exportFilename, letterBlocks, resumeBlocks } from "../studio/render";
 import type { PdfRenderer } from "../studio/pdf";
+import { getOrRenderCachedPdf } from "../studio/pdf-cache";
 
 export interface PackageDocumentRef { packageId: string; artifactKind: "resume" | "cover_letter"; artifactId: string }
 export type RenderedDocument = { ok: true; filename: string; bytes: Uint8Array } | { ok: false; reason: string };
@@ -36,13 +37,26 @@ export async function renderPackageDocument(db: PrismaClient, userId: string, re
   const fmt: FormatSettings = artifact.approvedAt ? approvedFormat(artifact.approval, appFormat) : appFormat;
   const content = artifact.parsed as ResumeContent | LetterContent;
   const blocks = content.kind === "resume" ? resumeBlocks(content, { technologies: fmt.technologies, compactSingleBulletProjects: fmt.compactProjects }) : letterBlocks(content);
-  const { createChromiumRenderer, inlineFonts } = await import("../studio/pdf");
-  const r = await (renderer ?? createChromiumRenderer)();
-  try {
-    const bytes = await r.render(blocksToHtml(blocks, { title: documentTitle(content.header.name, ref.artifactKind, job.company), kind: ref.artifactKind, format: fmt, fonts: await inlineFonts(fmt.template) }));
-    const base = exportFilename(content.header.name, ref.artifactKind, job.company, "pdf");
-    return { ok: true, bytes, filename: artifact.approvedAt ? base : base.replace(/\.pdf$/i, `-v${artifact.version}-draft.pdf`) };
-  } finally {
-    await r.close().catch(() => undefined);
-  }
+  const title = documentTitle(content.header.name, ref.artifactKind, job.company);
+  const { bytes } = await getOrRenderCachedPdf(
+    {
+      kind: ref.artifactKind,
+      artifactId: artifact.id,
+      contentHash: artifact.contentHash ?? `v${artifact.version}`,
+      template: fmt.template,
+      formatKey: formatKey(fmt),
+      title,
+    },
+    async () => {
+      const { createChromiumRenderer, inlineFonts } = await import("../studio/pdf");
+      const r = await (renderer ?? createChromiumRenderer)();
+      try {
+        return await r.render(blocksToHtml(blocks, { title, kind: ref.artifactKind, format: fmt, fonts: await inlineFonts(fmt.template) }));
+      } finally {
+        await r.close().catch(() => undefined);
+      }
+    },
+  );
+  const base = exportFilename(content.header.name, ref.artifactKind, job.company, "pdf");
+  return { ok: true, bytes, filename: artifact.approvedAt ? base : base.replace(/\.pdf$/i, `-v${artifact.version}-draft.pdf`) };
 }

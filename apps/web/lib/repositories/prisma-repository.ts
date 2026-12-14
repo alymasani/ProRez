@@ -1,10 +1,14 @@
 /** PostgreSQL-backed repository. Read-only in Milestone 2A. */
 import type { PrismaClient } from "../generated/prisma/client";
 import {
+  applicationRunSelect,
+  coverLetterSummarySelect,
   evaluationInclude,
   jobInclude,
+  jobSummarySelect,
   profileInclude,
   projectInclude,
+  resumeSummarySelect,
   toApplication,
   toApplicationRun,
   toEmployerBoard,
@@ -14,6 +18,7 @@ import {
   toCoverLetter,
   toJobMatch,
   toJobPosting,
+  toJobPostingSummary,
   toJobProfileMatch,
   toJobSource,
   toProject,
@@ -59,9 +64,19 @@ export function createPrismaRepository(prisma: PrismaClient): DataRepository {
       return rows.map(toJobPosting);
     },
 
+    async listJobsSummary() {
+      const rows = await prisma.jobPosting.findMany({ select: jobSummarySelect, orderBy: { id: "asc" } });
+      return rows.map(toJobPostingSummary);
+    },
+
     async listJobsWithMatches() {
       const rows = await prisma.jobPosting.findMany({ include: jobInclude, orderBy: { id: "asc" } });
       return rows.map((row) => ({ job: toJobPosting(row), match: row.match ? toJobMatch(row.match) : null }));
+    },
+
+    async listJobsWithMatchesSummary() {
+      const rows = await prisma.jobPosting.findMany({ select: jobSummarySelect, orderBy: { id: "asc" } });
+      return rows.map((row) => ({ job: toJobPostingSummary(row), match: row.match ? toJobMatch(row.match) : null }));
     },
 
     async getJobWithMatch(id) {
@@ -80,7 +95,7 @@ export function createPrismaRepository(prisma: PrismaClient): DataRepository {
     },
 
     async listApplicationRuns() {
-      const rows = await prisma.workflowRun.findMany({ orderBy: { id: "asc" } });
+      const rows = await prisma.workflowRun.findMany({ select: applicationRunSelect, orderBy: { id: "asc" } });
       return rows.map(toApplicationRun);
     },
 
@@ -91,12 +106,12 @@ export function createPrismaRepository(prisma: PrismaClient): DataRepository {
 
     async listResumes() {
       // Legacy metadata rows only; Milestone 6 studio versions (user_id set) are listed by the Studio library.
-      const rows = await prisma.resumeArtifact.findMany({ where: { userId: null }, orderBy: { id: "asc" } });
+      const rows = await prisma.resumeArtifact.findMany({ where: { userId: null }, select: resumeSummarySelect, orderBy: { id: "asc" } });
       return rows.map(toResume);
     },
 
     async listCoverLetters() {
-      const rows = await prisma.coverLetterArtifact.findMany({ where: { userId: null }, orderBy: { id: "asc" } });
+      const rows = await prisma.coverLetterArtifact.findMany({ where: { userId: null }, select: coverLetterSummarySelect, orderBy: { id: "asc" } });
       return rows.map(toCoverLetter);
     },
 

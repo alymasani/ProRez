@@ -73,7 +73,14 @@ async function Content({ params, searchParams }: Props) {
         description={`${ws.job.company}${ws.job.locations ? ` · ${ws.job.locations}` : ""}`}
         actions={ws.posting.postingUrl ? <Button asChild variant="outline"><a href={ws.posting.postingUrl} target="_blank" rel="noopener noreferrer nofollow">Employer posting <ExternalLink /></a></Button> : null}
       />
-      <QuickApplyPanel userId={userId} jobId={ws.job.id} applicationId={ws.app?.id ?? null} writable={mutation.enabled} />
+      <QuickApplyPanel
+        userId={userId}
+        jobId={ws.job.id}
+        applicationId={ws.app?.id ?? null}
+        writable={mutation.enabled}
+        preloadedEvidence={full?.evidence}
+        preloadedJob={ws.job}
+      />
       {!ws.app ? (
         <Card>
           <CardHeader><CardTitle>Prepare this application</CardTitle><CardDescription>Creates an application workspace for this job. From there, you can generate an independent job-specific résumé directly from your verified evidence, start a manual draft, write a cover letter, check and export both.</CardDescription></CardHeader>

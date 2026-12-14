@@ -10,6 +10,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { getPrisma } from "@/lib/db/client";
 import { quickApplyEnabled } from "@/lib/quick-apply/config";
 import { packageView, type Stage } from "@/lib/quick-apply/service";
+import type { Evidence } from "@/lib/studio/master";
+import type { loadJobContext } from "@/lib/studio/service";
 import { quickApplyAction } from "@/app/jobs/[jobId]/apply/quick-apply-actions";
 
 const STAGE: Record<Stage["status"], { label: string; variant: "success" | "warning" | "danger" | "muted" | "progress" | "neutral" }> = {
@@ -20,7 +22,21 @@ const STAGE: Record<Stage["status"], { label: string; variant: "success" | "warn
 const STATUS: Record<string, string> = { preparing: "Preparing", review_ready: "Ready for your review", approved: "Approved", submitted: "Recorded as submitted", failed: "Could not be prepared", cancelled: "Cancelled", superseded: "Replaced" };
 const VERDICT: Record<string, string> = { ready: "ready", ready_after_fixes: "ready after fixes", not_ready: "not ready" };
 
-export async function QuickApplyPanel({ userId, jobId, applicationId, writable }: { userId: string; jobId: string; applicationId: string | null; writable: boolean }) {
+export async function QuickApplyPanel({
+  userId,
+  jobId,
+  applicationId,
+  writable,
+  preloadedEvidence,
+  preloadedJob,
+}: {
+  userId: string;
+  jobId: string;
+  applicationId: string | null;
+  writable: boolean;
+  preloadedEvidence?: Evidence;
+  preloadedJob?: Awaited<ReturnType<typeof loadJobContext>>;
+}) {
   if (!quickApplyEnabled()) return null;
   const db = getPrisma();
   const pkg = applicationId ? await db.applicationPackage.findFirst({ where: { userId, applicationId }, orderBy: { generation: "desc" } }) : null;
@@ -37,7 +53,7 @@ export async function QuickApplyPanel({ userId, jobId, applicationId, writable }
       </Card>
     );
   }
-  const v = await packageView(db, pkg);
+  const v = await packageView(db, pkg, { evidence: preloadedEvidence, job: preloadedJob });
   const ids = () => <>{hidden("packageId", pkg.id)}{hidden("revision", pkg.revision)}</>;
   return (
     <Card className="border-indigo-300/60 dark:border-indigo-500/40">

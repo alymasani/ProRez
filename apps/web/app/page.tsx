@@ -23,7 +23,7 @@ import {
   getApplicationRuns,
   getApplications,
   getApprovals,
-  getJobsWithMatches,
+  getJobsWithMatchesSummary,
   toJobIndex,
 } from "@/lib/data";
 import { formatDate, formatDateTime, formatPrimaryLocation } from "@/lib/format";
@@ -92,7 +92,7 @@ const TIMELINE_DOT: Record<string, string> = {
 
 export default async function OverviewPage() {
   const [jobs, approvals, applications, runs] = await Promise.all([
-    getJobsWithMatches(),
+    getJobsWithMatchesSummary(),
     getApprovals(),
     getApplications(),
     getApplicationRuns(),

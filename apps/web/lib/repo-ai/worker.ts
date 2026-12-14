@@ -14,6 +14,7 @@ import { intelConfigFromEnv, OPERATION_POLICY, isReasoningEffort } from "../inte
 import { claudeCodeProvider, codexProvider, openAiProvider, providerUnavailable, studioAiConfigFromEnv, type ProviderName, type StudioProvider } from "../studio/providers";
 import { processAnalysisJob, type AnalysisDeps } from "./analyze";
 import { claimNextAnalysisJob, createPrismaAnalysisStore } from "./store";
+import { createIdleBackoff, createIntervalGate, createLaneWakeup, type LaneWakeup, type WorkerLane } from "../worker/backoff";
 
 export interface RepoAiLane { stop(): Promise<void> }
 
@@ -28,24 +29,41 @@ export function productionProvider(name: string, env: Readonly<Record<string, st
   return name === "gemini" ? geminiProvider(config.gemini) : name === "openai" ? openAiProvider(config) : name === "codex" ? codexProvider(codex) : claudeCodeProvider(config);
 }
 
-export function startRepositoryAnalysisWorker(db: PrismaClient, owner: string, log: AnalysisDeps["log"], env: Readonly<Record<string, string | undefined>> = process.env): RepoAiLane | null {
+export function startRepositoryAnalysisWorker(
+  db: PrismaClient,
+  owner: string,
+  log: AnalysisDeps["log"],
+  env: Readonly<Record<string, string | undefined>> = process.env,
+  opts: { wakeup?: LaneWakeup<WorkerLane> } = {},
+): RepoAiLane | null {
   if (env.PROREZ_REPO_AI_ENABLED !== "true") return null;
   const pollMs = Math.max(5_000, Number(env.PROREZ_REPO_AI_POLL_MS) || 20_000);
-  let stopping = false;
+  const maxMs = Math.max(pollMs, Number(env.PROREZ_REPO_AI_IDLE_MAX_MS) || 120_000);
+  const abort = new AbortController();
+  const wakeup = opts.wakeup ?? createLaneWakeup<WorkerLane>();
+  const backoff = createIdleBackoff({ baseMs: pollMs, maxMs });
+  const staleGate = createIntervalGate(60_000);
   const connections = () => loadGithubConnections(env);
   const known = () => [...knownSecretValues(env), ...connections().map((c) => c.token)];
   const reader = (name: string): Pick<GithubReader, "getBlob"> | null => { const c = connections().find((x) => x.name === name); return c ? (createGithubClient(c, (url, init) => fetch(url, init)) as unknown as GithubReader) : null; };
   const deps: AnalysisDeps = { store: createPrismaAnalysisStore(db, owner), reader, provider: (n) => productionProvider(n, env), now: () => new Date(), log, knownSecrets: known };
   const tick = async () => {
-    if (stopping) return false;
+    if (abort.signal.aborted) return false;
     try {
-      const job = await claimNextAnalysisJob(db, owner, new Date());
+      const job = await claimNextAnalysisJob(db, owner, new Date(), { sweepStale: staleGate.due() });
       if (!job) return false;
       log("repo_ai_start", { job: job.id, repository: job.repositoryId, attempt: job.attempts });
       log("repo_ai_result", { job: job.id, result: await processAnalysisJob(deps, job) });
       return true;
     } catch (e) { log("repo_ai_error", { error: e instanceof Error ? e.message.slice(0, 200) : "error" }); return false; }
   };
-  const current = (async () => { while (!stopping) { if (!(await tick()) && !stopping) await new Promise((r) => setTimeout(r, pollMs)); } })();
-  return { stop: async () => { stopping = true; await current; } };
+  const current = (async () => {
+    while (!abort.signal.aborted) {
+      if (await tick()) { backoff.reset(); continue; }
+      if (abort.signal.aborted) break;
+      const woken = await wakeup.wait("repoAi", backoff.next(false), abort.signal);
+      if (woken) backoff.reset();
+    }
+  })();
+  return { stop: async () => { abort.abort(); await current; } };
 }

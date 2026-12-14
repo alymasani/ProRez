@@ -177,7 +177,7 @@ export async function handleTelegramUpdate(db: PrismaClient, update: TelegramUpd
   });
 }
 
-export async function pollTelegram(db: PrismaClient, api: TelegramApi, owner: string, signal?: AbortSignal) {
+export async function pollTelegram(db: PrismaClient, api: TelegramApi, owner: string, signal?: AbortSignal, opts: { onUpdates?: (count: number) => void } = {}) {
   const now = new Date();
   const until = new Date(now.getTime() + 120_000);
   const claim = await db.telegramState.updateMany({
@@ -196,6 +196,7 @@ export async function pollTelegram(db: PrismaClient, api: TelegramApi, owner: st
       else if (direct && "callback" in direct && direct.callback) await answerJobCallback(db, api, direct.callback, update.update_id, signal);
       else if (direct && "chatId" in direct && direct.chatId !== undefined && direct.text) await api.send(direct.chatId, direct.text, signal).catch(() => undefined);
     }
+    if (updates.length > 0) opts.onUpdates?.(updates.length);
     return true;
   } finally {
     await db.telegramState.updateMany({ where: { id: "default", leaseOwner: owner }, data: { leaseOwner: null, leaseExpiresAt: null } });

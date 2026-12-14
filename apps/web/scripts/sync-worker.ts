@@ -25,11 +25,13 @@ import { revalidationConfigFromEnv, runDueRevalidations } from "../lib/careers/r
 import { startCareerAutomation } from "../lib/telegram/worker";
 import { startProjectWorker } from "../lib/projects/runner";
 import { startStudioWorker } from "../lib/studio/worker";
-import { startSingletonLane } from "../lib/studio/singleton";
+import { startSingletonLane, transactionPooled } from "../lib/studio/singleton";
 import { currentBuildId, INTEL_REVIEW_CONTRACT, STUDIO_TASK_PROTOCOL } from "../lib/studio/protocol";
 import { createSafeSiteFetcher } from "../lib/discovery/net";
 import { startRepositorySyncWorker } from "../lib/repo-index/worker";
 import { startRepositoryAnalysisWorker } from "../lib/repo-ai/worker";
+import { createLaneWakeup, type WorkerLane } from "../lib/worker/backoff";
+import { PROREZ_WAKE_CHANNEL, startPgWakeupListener } from "../lib/worker/pg-wakeup";
 
 async function main() {
   if (process.env.PROREZ_WRITE_FREEZE === "true") throw new Error("The worker is paused for database cutover.");
@@ -63,19 +65,43 @@ async function main() {
     return;
   }
 
-  const worker = startWorker(deps);
-  const career = startCareerAutomation(prisma, owner, consoleLogger);
+  const wakeup = createLaneWakeup<WorkerLane>();
+  const directUrl = process.env.DIRECT_URL?.trim() || "";
+  const validLanes = new Set<WorkerLane>(["boards", "automation", "packages", "delivery", "studio", "projects", "repoSync", "repoAi"]);
+  // Cross-process LISTEN/NOTIFY wake-up on session-mode DIRECT_URL so tasks enqueued by `web:cloud`
+  // wake backed-off worker lanes in ~100-200ms while keeping polling as the authoritative fallback.
+  const pgWakeup = process.env.PROREZ_PG_WAKEUP !== "off" && directUrl && !transactionPooled(directUrl)
+    ? startPgWakeupListener({
+        url: directUrl,
+        channel: PROREZ_WAKE_CHANNEL,
+        coalesceMs: 100,
+        reconcileMs: 5 * 60_000,
+        log: (event, fields) => consoleLogger(event, fields ?? {}),
+        onWakeup: (scopes) => {
+          if (scopes.has("all")) {
+            wakeup.notify("studio", "packages", "delivery", "projects", "repoSync", "repoAi", "automation");
+            return;
+          }
+          for (const s of scopes) {
+            if (validLanes.has(s as WorkerLane)) wakeup.notify(s as WorkerLane);
+          }
+        },
+      })
+    : null;
+  const worker = startWorker({ ...deps, onJobsChanged: () => wakeup.notify("automation") });
+  const career = startCareerAutomation(prisma, owner, consoleLogger, { wakeup });
   // Milestone 5 Project Builder lane: planning tasks, sandboxed executions, publication (acts only on queued work).
-  const projects = process.env.PROREZ_PROJECT_BUILDER_ENABLED === "false" ? null : startProjectWorker(prisma, owner, consoleLogger);
+  const projects = process.env.PROREZ_PROJECT_BUILDER_ENABLED === "false" ? null : startProjectWorker(prisma, owner, consoleLogger, { wakeup });
   // Milestone 6 Application Studio lane: user-initiated tailoring, cover letters, alignment, PDF/DOCX export.
   // One Studio lane per database (advisory lock on a session connection: DIRECT_URL, else DATABASE_URL). A second
   // worker process keeps every other lane and stays on standby for Studio; PROREZ_STUDIO_SINGLETON=off disables this.
+  const studioDeps = { wakeup, onTaskFinished: () => wakeup.notify("packages") };
   const studio = process.env.PROREZ_STUDIO_ENABLED === "false" ? null
-    : process.env.PROREZ_STUDIO_SINGLETON === "off" ? startStudioWorker(prisma, owner, consoleLogger)
-    : startSingletonLane({ url: process.env.DIRECT_URL?.trim() || process.env.DATABASE_URL || "", start: () => startStudioWorker(prisma, owner, consoleLogger), log: consoleLogger });
+    : process.env.PROREZ_STUDIO_SINGLETON === "off" ? startStudioWorker(prisma, owner, consoleLogger, studioDeps)
+    : startSingletonLane({ url: process.env.DIRECT_URL?.trim() || process.env.DATABASE_URL || "", start: () => startStudioWorker(prisma, owner, consoleLogger, studioDeps), log: consoleLogger });
   // M16E repository sync lane: opt-in (PROREZ_REPO_SYNC_ENABLED=true); scheduled polling needs PROREZ_REPO_SYNC_SCHEDULE=on.
-  const repoSync = startRepositorySyncWorker(prisma, owner, consoleLogger);
-  const repoAi = startRepositoryAnalysisWorker(prisma, owner, consoleLogger);
+  const repoSync = startRepositorySyncWorker(prisma, owner, consoleLogger, process.env, { wakeup });
+  const repoAi = startRepositoryAnalysisWorker(prisma, owner, consoleLogger, process.env, { wakeup });
   const startedAt = new Date().toISOString();
   // Start-up schema report (logged; AI tasks are also gated per run, cached). Never blocks the other lanes.
   void checkSchemaCompat(prisma).then((r) => consoleLogger("schema_compat", { ok: r.ok, essential: describeGaps(r.essential) || "ok", optional: describeGaps(r.optional) || "ok", note: r.unavailable ?? null }))
@@ -91,7 +117,7 @@ async function main() {
     if (signals > 1) process.exit(1); // second Ctrl+C: leave now; leases expire on their own
     clearInterval(heartbeat);
     consoleLogger("signal", { signal, owner, pid: process.pid });
-    void Promise.all([worker.stop(), career.stop(), projects?.stop(), studio?.stop(), repoSync?.stop(), repoAi?.stop()]).finally(() => prisma.$disconnect().finally(() => process.exit(0)));
+    void Promise.all([pgWakeup?.stop(), worker.stop(), career.stop(), projects?.stop(), studio?.stop(), repoSync?.stop(), repoAi?.stop()]).finally(() => prisma.$disconnect().finally(() => process.exit(0)));
   };
   process.on("SIGINT", () => shutdown("SIGINT"));
   process.on("SIGTERM", () => shutdown("SIGTERM"));

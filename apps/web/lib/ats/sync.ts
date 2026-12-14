@@ -328,6 +328,7 @@ export async function syncBoard(prisma: PrismaClient, boardId: string, options: 
 
     // --- 3. Ingest
     const seen = new Set<string>();
+    const batchedUnchanged: { obsId: string; posting: ProviderPosting; job: ImportedJob; descComplete: boolean }[] = [];
     for (const posting of result.postings) {
       if (signal.aborted) throw new AtsError("cancelled", "The sync was cancelled.");
       seen.add(posting.postingId);
@@ -346,6 +347,13 @@ export async function syncBoard(prisma: PrismaClient, boardId: string, options: 
           }
           continue;
         }
+        // M20.1F batched fast path: an already-active sighting on this board with matching contentHash
+        // only needs lastSeenAt/counters refreshed; accumulate and flush in one batched UPDATE.
+        const cached = posting.descriptionFetched !== false ? boardObs.active.get(posting.postingId.toLowerCase()) : undefined;
+        if (cached && cached.boardId === boardId && cached.contentHash === normalized.job.contentHash) {
+          batchedUnchanged.push({ obsId: cached.id, posting, job: normalized.job, descComplete: cached.descComplete });
+          continue;
+        }
         const outcome = await ingestPosting(prisma, { boardId, provider, boardToken: board.boardToken, posting, job: normalized.job, now: now() });
         counts[outcome.outcome]++;
         counts.eligible++;
@@ -360,6 +368,39 @@ export async function syncBoard(prisma: PrismaClient, boardId: string, options: 
         counts.errorCount++;
         counts.ingestErrors++;
         details.push({ postingId: posting.postingId, kind: "error", message: error instanceof Error ? error.message.slice(0, 300) : "Unknown error" });
+      }
+    }
+    if (batchedUnchanged.length > 0) {
+      const uniqueIds = [...new Set(batchedUnchanged.map((u) => u.obsId))];
+      const touched = await prisma.sourceObservation.updateMany({
+        where: { id: { in: uniqueIds }, closedAt: null, freshness: "active", boardId },
+        data: { lastSeenAt: now(), missingCount: 0, ambiguousChecks: 0 },
+      });
+      if (touched.count === uniqueIds.length) {
+        for (const u of batchedUnchanged) {
+          counts.unchanged++;
+          counts.eligible++;
+          if (!u.descComplete) counts.enrichmentIncomplete++;
+        }
+      } else {
+        // Concurrent state change on one of the batched rows: fall back to per-posting ingest for exact consistency.
+        for (const u of batchedUnchanged) {
+          try {
+            const outcome = await ingestPosting(prisma, { boardId, provider, boardToken: board.boardToken, posting: u.posting, job: u.job, now: now() });
+            counts[outcome.outcome]++;
+            counts.eligible++;
+            const description = assessDescription(outcome.description);
+            if (description.status !== "complete") counts.enrichmentIncomplete++;
+            if (description.status !== "complete" && outcome.outcome !== "unchanged") {
+              details.push({ postingId: u.posting.postingId, kind: "warning", message: `${u.job.title}: ${description.message}` });
+            }
+            if (outcome.evaluate) toEvaluate.add(outcome.jobId);
+          } catch (error) {
+            counts.errorCount++;
+            counts.ingestErrors++;
+            details.push({ postingId: u.posting.postingId, kind: "error", message: error instanceof Error ? error.message.slice(0, 300) : "Unknown error" });
+          }
+        }
       }
     }
 
@@ -437,14 +478,37 @@ async function recordSkipped(
   };
 }
 
-/** Known and enriched posting ids of this board in one lightweight query (avoids per-skipped-posting no-op UPDATEs). */
+interface ActiveBoardObs {
+  id: string;
+  boardId: string | null;
+  contentHash: string | null;
+  descComplete: boolean;
+}
+
+/** Known, enriched, and active unchanged-eligible posting ids of this board in one lightweight query (M20.1A/F). */
 async function boardObservationIndex(
   prisma: PrismaClient,
   provider: AtsProvider,
   boardToken: string,
-): Promise<{ known: Set<string>; enriched: Set<string> }> {
-  const rows = await prisma.$queryRaw<{ ats_posting_id: string; has_desc: boolean }[]>`
-    SELECT o."ats_posting_id", (j."description" IS NOT NULL) AS "has_desc"
+): Promise<{ known: Set<string>; enriched: Set<string>; active: Map<string, ActiveBoardObs> }> {
+  const rows = await prisma.$queryRaw<{
+    id: string;
+    ats_posting_id: string;
+    board_id: string | null;
+    content_hash: string | null;
+    closed_at: Date | null;
+    freshness: string;
+    has_desc: boolean;
+    desc_complete: boolean;
+  }[]>`
+    SELECT o."id"::text AS "id",
+           o."ats_posting_id",
+           o."board_id"::text AS "board_id",
+           o."content_hash",
+           o."closed_at",
+           o."freshness"::text AS "freshness",
+           (j."description" IS NOT NULL) AS "has_desc",
+           (LENGTH(BTRIM(COALESCE(j."description", ''))) >= 300) AS "desc_complete"
     FROM "source_observations" o
     JOIN "job_postings" j ON j."id" = o."job_id"
     WHERE o."ats_provider" = ${provider}::"source_provider"
@@ -453,12 +517,16 @@ async function boardObservationIndex(
   `;
   const known = new Set<string>();
   const enriched = new Set<string>();
+  const active = new Map<string, ActiveBoardObs>();
   for (const r of rows) {
     const id = r.ats_posting_id.toLowerCase();
     known.add(id);
     if (r.has_desc) enriched.add(r.ats_posting_id);
+    if (r.closed_at === null && r.freshness === "active") {
+      active.set(id, { id: r.id, boardId: r.board_id, contentHash: r.content_hash, descComplete: r.desc_complete });
+    }
   }
-  return { known, enriched };
+  return { known, enriched, active };
 }
 
 const identity = (provider: AtsProvider, boardToken: string, postingId: string) => ({

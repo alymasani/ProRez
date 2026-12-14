@@ -14,6 +14,7 @@ import { claudePlanner, localPlanner, type PlanningProvider } from "./providers/
 import { projectConfigFromEnv, type ProjectConfig } from "./config";
 import { checkBudget, recordAiUsage } from "./usage";
 import { PROPOSAL_PROMPT_VERSION } from "./ideation";
+import { notifyWorkerLane } from "../worker/pg-wakeup";
 
 type Db = PrismaClient;
 const ok = <T>(value: T) => ({ ok: true as const, value });
@@ -224,12 +225,14 @@ export async function queueBuild(db: Db, userId: string, buildId: string, option
   if (bp.status !== "approved") return fail("invalid_transition", "Approve the blueprint before building.");
   const config = projectConfigFromEnv();
   try {
-    return await db.$transaction(async (tx) => {
+    const res = await db.$transaction(async (tx) => {
       const moved = await transitionBuild(tx as unknown as Db, buildId, "approved", "queued");
       if (!moved.ok) return moved;
       const exec = await tx.projectExecution.create({ data: { buildId, blueprintId: bp.id, userId, agentProvider: options.agent ?? config.agent, agentModel: config.agentModel, usage: options.milestoneLimit ? { milestoneLimit: options.milestoneLimit } : {} }, select: { id: true } });
       return ok({ executionId: exec.id });
     });
+    if (res.ok) notifyWorkerLane(db, "projects");
+    return res;
   } catch (e) {
     if ((e as { code?: string }).code === "P2002") return fail("duplicate", "This project is already queued or running.");
     throw e;
@@ -269,6 +272,7 @@ export async function resumeBuild(db: Db, userId: string, buildId: string): Prom
   const exec = await activeExecution(db, userId, buildId);
   if (!exec || exec.status !== "paused") return fail("invalid_transition", "This build is not paused.");
   await db.projectExecution.updateMany({ where: { id: exec.id, status: "paused" }, data: { status: "queued", pauseRequested: false, leaseOwner: null, leaseExpiresAt: null } });
+  notifyWorkerLane(db, "projects");
   return ok({ id: exec.id });
 }
 
@@ -335,5 +339,6 @@ export async function enqueuePlanningTask(db: Db, userId: string, buildId: strin
     INSERT INTO project_tasks (id, build_id, user_id, kind, payload) VALUES (gen_random_uuid(), ${buildId}::uuid, ${userId}::uuid, ${kind}, ${JSON.stringify(payload)}::jsonb)
     ON CONFLICT (build_id, kind) WHERE status IN ('queued', 'running') DO NOTHING RETURNING id`;
   if (!rows.length) return fail("duplicate", "This planning step is already queued.");
+  notifyWorkerLane(db, "projects");
   return ok({ id: rows[0].id });
 }

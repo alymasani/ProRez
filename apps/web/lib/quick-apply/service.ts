@@ -19,10 +19,11 @@ import { intelConfigFromEnv } from "../intelligence/config";
 import type { LetterContent } from "../studio/content";
 import { freshGenerationRequest, letterRequest } from "../studio/generation-request";
 import { letterSettings } from "../studio/letter-settings";
-import { loadEvidence } from "../studio/master";
+import { loadEvidence, type Evidence } from "../studio/master";
 import type { LetterOptions } from "../studio/proposals";
 import { approveVersion, cancelTask, enqueueTask, letterReview, loadJobContext, markSubmitted, ownedLetter, startWorkspace } from "../studio/service";
 import { quickApplyEnabled, quickApplyPrefs, type LetterMode } from "./config";
+import { notifyWorkerLane } from "../worker/pg-wakeup";
 import { quickApplyPreflight, type Concern } from "./preflight";
 
 type Db = PrismaClient | Prisma.TransactionClient;
@@ -111,6 +112,7 @@ export async function requestPackage(db: PrismaClient, userId: string, input: Re
   }
   if (!created.isNew) return { kind: "existing", package: created.pkg };
   const advanced = await advancePackage(db, created.pkg.id, now);
+  notifyWorkerLane(db, "packages", "studio");
   return { kind: "started", package: advanced?.package ?? created.pkg, concerns: pre.concerns };
 }
 class PackageConflict extends Error {}
@@ -327,9 +329,13 @@ export interface PackageView {
   submitted: boolean;
 }
 
-export async function packageView(db: PrismaClient, pkg: Package): Promise<PackageView> {
+export async function packageView(
+  db: PrismaClient,
+  pkg: Package,
+  preloaded?: { evidence?: Evidence; job?: Awaited<ReturnType<typeof loadJobContext>> },
+): Promise<PackageView> {
   const [job, app, runs] = await Promise.all([
-    loadJobContext(db, pkg.jobId),
+    preloaded?.job !== undefined ? Promise.resolve(preloaded.job) : loadJobContext(db, pkg.jobId),
     db.application.findUnique({ where: { id: pkg.applicationId }, select: { applicationUrl: true, submittedResumeId: true } }),
     loadRuns(db, pkg),
   ]);
@@ -352,7 +358,7 @@ export async function packageView(db: PrismaClient, pkg: Package): Promise<Packa
     const writtenFor = basis?.resumeVersionId ?? null;
     let blockingN = 0, semantic = 0;
     if (job) {
-      const evidence = await loadEvidence(db, pkg.userId);
+      const evidence = preloaded?.evidence ?? await loadEvidence(db, pkg.userId);
       const settings = letterSettings(evidence, pkg.applicationId, { company: job.company });
       const rev = letterReview(letterRow.parsed as LetterContent, evidence, { title: job.title, company: job.company, text: job.description }, settings.guard);
       blockingN = rev.blockingIssues.length;

@@ -17,8 +17,9 @@ import { refreshRecommendations } from "@/lib/recommend/service";
 import { enqueueJobNotifications, saveNotificationPreferences } from "@/lib/telegram/alerts";
 import type { TelegramApi } from "@/lib/telegram/api";
 import { runPackageCoordinator } from "@/lib/quick-apply/telegram";
-import { approvePackage, claimPackages, releasePackage } from "@/lib/quick-apply/service";
-import { importMasterResume, parseMasterMarkdown } from "@/lib/studio/master";
+import { approvePackage, claimPackages, packageView, releasePackage } from "@/lib/quick-apply/service";
+import { importMasterResume, loadEvidence, parseMasterMarkdown } from "@/lib/studio/master";
+import { claimNotifications } from "@/lib/telegram/outbox";
 import { saveResumeEdit } from "@/lib/studio/service";
 import { createSourceAndJob, truncateAll } from "./helpers";
 import { requireTestDatabaseUrl } from "./test-database";
@@ -333,5 +334,90 @@ describe("M20.1A egress mitigations", () => {
       stretchAlerts: false, technicalInternships: true, quietStart: "", quietEnd: "", timeZone: "America/Edmonton",
     });
     expect(await enqueueJobNotifications(db, user.id, now)).toBe(1); // immediately alerted once region expanded
+  });
+
+  it("Phase 1 (M20.1F): batches unchanged ATS observation touches into 1 UPDATE, reuses preloaded evidence in packageView, and gates stale outbox sweeps", async () => {
+    await db.jobSource.upsert({
+      where: { id: "src-greenhouse" },
+      create: { id: "src-greenhouse", provider: "greenhouse", label: "Greenhouse", description: "Greenhouse ATS", enabled: true, integrationStatus: "connected" },
+      update: {},
+    });
+    const board = await db.employerBoard.create({
+      data: {
+        provider: "greenhouse", employerName: "BatchCo", boardToken: "batchco", boardUrl: "https://boards.greenhouse.io/batchco",
+        enabled: true, pollIntervalMinutes: 360,
+      },
+    });
+
+    const postings: ProviderPosting[] = Array.from({ length: 10 }, (_, i) => ({
+      postingId: `ca-${i}`,
+      title: `Software Developer Intern ${i}`,
+      locationTexts: ["Calgary, AB, Canada"],
+      structuredLocations: [],
+      workplace: "hybrid" as const,
+      url: `https://boards.greenhouse.io/batchco/jobs/ca-${i}`,
+      descriptionText: "Entry-level Canadian software internship building TypeScript and PostgreSQL services.",
+      publishedAt: null,
+      publishedAtKind: "none" as const,
+      metadata: {},
+      employmentType: "intern",
+      department: "Engineering",
+    }));
+
+    const adapter: AtsAdapter = {
+      provider: "greenhouse",
+      documentation: "test",
+      fetchPostings: async () => ({ postings, complete: true, incompleteReason: null, requests: 1, warnings: [] }),
+    };
+    const { transport } = fakeTransport({});
+
+    // First sync: ingests all 10 jobs
+    const first = await syncBoard(db, board.id, { transport, adapter, trigger: "scheduled" });
+    expect(first.ok).toBe(true);
+    if (first.ok) expect(first.value.created).toBe(10);
+
+    // Second sync with identical postings: must batch all 10 unchanged observation touches into ONE UPDATE!
+    diag.reset();
+    const second = await syncBoard(db, board.id, { transport, adapter, trigger: "scheduled" });
+    expect(second.ok).toBe(true);
+    if (second.ok) {
+      expect(second.value.unchanged).toBe(10);
+      expect(second.value.created).toBe(0);
+    }
+    const batchSnap = diag.snapshot(50);
+    const obsUpdates = batchSnap.topByCalls
+      .filter((q) => q.fingerprint.startsWith('UPDATE "public"."source_observations"'))
+      .reduce((sum, q) => sum + q.calls, 0);
+    expect(obsUpdates).toBe(1);
+
+    // packageView with preloaded evidence performs ZERO evidence-table queries
+    const user = await db.appUser.create({ data: { authSubject: randomUUID(), role: "owner" } });
+    await importMasterResume(db, user.id, parseMasterMarkdown(MD));
+    const preloadedEvidence = await loadEvidence(db, user.id);
+    const firstJob = await db.jobPosting.findFirstOrThrow();
+    const app = await db.application.create({ data: { id: "app-m201-p1", jobId: firstJob.id, mode: "quick_apply", userId: user.id } });
+    const pkg = await db.applicationPackage.create({
+      data: {
+        userId: user.id, applicationId: app.id, jobId: firstJob.id, generation: 1,
+        status: "review_ready", letterMode: "resume_only", source: "web", revision: 1,
+      },
+    });
+
+    diag.reset();
+    const view = await packageView(db, pkg, { evidence: preloadedEvidence });
+    expect(view.package.id).toBe(pkg.id);
+    const viewSnap = diag.snapshot(50);
+    expect(viewSnap.topByCalls.some((q) => q.fingerprint.includes("resume_accomplishments"))).toBe(false);
+    expect(viewSnap.topByCalls.some((q) => q.fingerprint.includes("evidence_claims"))).toBe(false);
+    expect(viewSnap.topByCalls.some((q) => q.fingerprint.includes("experiences"))).toBe(false);
+
+    // claimNotifications with sweepStale=false skips the stale-reset UPDATE query
+    diag.reset();
+    expect(await claimNotifications(db, "worker-nosweep", new Date(), 5, { sweepStale: false })).toEqual([]);
+    const outboxSnap = diag.snapshot(50);
+    const staleResetUpdates = outboxSnap.topByCalls.filter(
+      (q) => q.fingerprint.startsWith('UPDATE "public"."notification_outbox"') && q.fingerprint.includes("pending"),
+    );
+    expect(staleResetUpdates.length).toBe(0);
   });
 });

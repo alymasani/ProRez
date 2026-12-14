@@ -24,6 +24,7 @@ import { runDiscoveryIfDue, type DiscoveryDeps } from "../discovery/run";
 import { runDueRevalidations, type RevalidationConfig } from "../careers/revalidate";
 import type { SiteFetcher } from "../discovery/net";
 import type { AtsAdapter } from "./types";
+import { createIdleBackoff } from "../worker/backoff";
 
 export interface ClaimedBoard {
   id: string;
@@ -107,6 +108,8 @@ export interface WorkerDeps {
   revalidation?: { config: RevalidationConfig; site: () => SiteFetcher };
   /** Milestone 3D: Workday / generic extraction limits (lib/careers/limits.ts). */
   limits?: SyncOptions["limits"];
+  /** M20.1F: callback fired when synced boards create, update, or reactivate jobs (wakes recommendations/alerts). */
+  onJobsChanged?: () => void;
 }
 
 /**
@@ -279,19 +282,28 @@ export function startWorker(deps: WorkerDeps, options: { graceMs?: number } = {}
       });
   };
 
+  const backoff = createIdleBackoff({ baseMs: config.pollIntervalMs, maxMs: Math.max(config.pollIntervalMs, 90_000) });
   const loop = (async () => {
     while (!stopping) {
       maybeStartDiscovery();
       maybeStartRevalidation();
+      let worked = false;
       try {
         const results = await drainDueBoards({ ...deps, owner, config, log }, controller.signal);
-        if (results.length > 0) log("tick_done", { synced: results.length });
+        if (results.length > 0) {
+          worked = true;
+          log("tick_done", { synced: results.length });
+          if (results.some((r) => r.created > 0 || r.updated > 0 || r.reactivated > 0)) {
+            deps.onJobsChanged?.();
+          }
+        }
       } catch (error) {
         log("tick_failed", { error: error instanceof Error ? error.message : String(error) });
       }
       if (stopping) break;
+      const waitMs = backoff.next(worked);
       await new Promise<void>((resolve) => {
-        const timer = setTimeout(resolve, config.pollIntervalMs);
+        const timer = setTimeout(resolve, waitMs);
         wake = () => {
           clearTimeout(timer);
           resolve();

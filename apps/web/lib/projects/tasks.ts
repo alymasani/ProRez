@@ -19,9 +19,11 @@ export async function claimTask(db: PrismaClient, owner: string, leaseMs: number
   return rows[0]?.id ?? null;
 }
 
-export async function processNextTask(db: PrismaClient, owner: string, config: ProjectConfig, log: (e: string, f: Record<string, unknown>) => void, deps: { github?: GitHub; planner?: PlanningProvider } = {}): Promise<boolean> {
-  // Tasks that exhausted their attempts are failed rather than retried forever.
-  await db.projectTask.updateMany({ where: { status: { in: ["queued", "running"] }, attempts: { gte: MAX_ATTEMPTS }, leaseExpiresAt: { lt: new Date() } }, data: { status: "failed", error: "Gave up after repeated interruptions." } });
+export async function processNextTask(db: PrismaClient, owner: string, config: ProjectConfig, log: (e: string, f: Record<string, unknown>) => void, deps: { github?: GitHub; planner?: PlanningProvider; sweepStale?: boolean } = {}): Promise<boolean> {
+  // Tasks that exhausted their attempts are failed rather than retried forever (gated on idle loops, M20.1F).
+  if (deps.sweepStale !== false) {
+    await db.projectTask.updateMany({ where: { status: { in: ["queued", "running"] }, attempts: { gte: MAX_ATTEMPTS }, leaseExpiresAt: { lt: new Date() } }, data: { status: "failed", error: "Gave up after repeated interruptions." } });
+  }
   const id = await claimTask(db, owner, config.leaseMs);
   if (!id) return false;
   const task = await db.projectTask.findUniqueOrThrow({ where: { id } });

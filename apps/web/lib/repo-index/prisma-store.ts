@@ -5,6 +5,7 @@
  */
 import { createHash, randomUUID } from "node:crypto";
 import { Prisma, type PrismaClient } from "../generated/prisma/client";
+import { notifyWorkerLane } from "../worker/pg-wakeup";
 import type { BuildResult } from "./build";
 import { LEASE_MS, LeaseLostError, MAX_ATTEMPTS, type JobRow, type SyncStore } from "./sync";
 import { PIPELINE_VERSION, type FileAnalysis, type IndexedFile, type RepositoryIndex } from "./types";
@@ -25,8 +26,15 @@ export function joinIndex(row: { commitSha: string; branch: string; treeHash: st
 const toJob = (r: { id: string; userId: string; repositoryId: string; kind: string; trigger: string; branch: string | null; attempts: number }): JobRow => ({ id: r.id, userId: r.userId, repositoryId: r.repositoryId, kind: r.kind, trigger: r.trigger === "scheduled" ? "scheduled" : "manual", branch: r.branch, attempts: r.attempts });
 const asRecord = (v: unknown): Record<string, string[]> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, string[]>) : {});
 
-/** Claims the next runnable job. Manual before scheduled, then FIFO. Recovers expired leases and sweeps cancelled queued jobs first. */
-export async function claimNextSyncJob(db: PrismaClient, owner: string, now: Date): Promise<JobRow | null> {
+/** Claims the next runnable job. Manual before scheduled, then FIFO. Recovers expired leases and sweeps cancelled queued jobs periodically. */
+export async function claimNextSyncJob(db: PrismaClient, owner: string, now: Date, opts: { sweepStale?: boolean } = {}): Promise<JobRow | null> {
+  if (opts.sweepStale === false) {
+    const rows = await db.$queryRaw<{ id: string; user_id: string; repository_id: string; kind: string; trigger: string; branch: string | null; attempts: number }[]>`
+      UPDATE repository_sync_jobs j SET status='running', lease_owner=${owner}, lease_expires_at=${new Date(now.getTime() + LEASE_MS)}, attempts=j.attempts+1, started_at=COALESCE(j.started_at, ${now}), updated_at=${now}
+      WHERE j.id = (SELECT id FROM repository_sync_jobs WHERE status='queued' AND kind <> 'analyze' AND NOT cancel_requested AND (run_after IS NULL OR run_after <= ${now}) ORDER BY (trigger='manual') DESC, created_at LIMIT 1 FOR UPDATE SKIP LOCKED)
+      RETURNING j.id, j.user_id, j.repository_id, j.kind, j.trigger, j.branch, j.attempts`;
+    const r = rows[0]; return r ? toJob({ id: r.id, userId: r.user_id, repositoryId: r.repository_id, kind: r.kind, trigger: r.trigger, branch: r.branch, attempts: r.attempts }) : null;
+  }
   return db.$transaction(async (tx) => {
     await tx.$executeRaw`UPDATE repository_sync_jobs SET status='cancelled', finished_at=${now}, error='cancelled before start', lease_owner=NULL, lease_expires_at=NULL WHERE status IN ('queued') AND cancel_requested`;
     await tx.$executeRaw`UPDATE repository_sync_jobs SET status='failed', finished_at=${now}, error='worker lease expired after the maximum number of attempts', lease_owner=NULL, lease_expires_at=NULL WHERE status='running' AND lease_expires_at < ${now} AND attempts >= ${MAX_ATTEMPTS}`;
@@ -55,6 +63,7 @@ export async function enqueueRepositorySync(db: PrismaClient, input: { userId: s
   const key = input.trigger === "scheduled" ? `scheduled:${input.bucket ?? (input.now ?? new Date()).toISOString().slice(0, 13)}` : `manual:${randomUUID()}`;
   try {
     const j = await db.repositorySyncJob.create({ data: { userId: input.userId, repositoryId: repo.id, kind: "sync", trigger: input.trigger, branch: input.branch ?? null, idempotencyKey: key } });
+    notifyWorkerLane(db, "repoSync");
     return { ok: true, jobId: j.id, existing: false };
   } catch (e) {
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {

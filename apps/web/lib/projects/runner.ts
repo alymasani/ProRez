@@ -20,6 +20,7 @@ import { checkBudget, recordAiUsage } from "./usage";
 import { commitAll, listFiles, prepareWorkspace, resetTo, workspacePath, workspaceSizeMb } from "./workspace";
 import { resolveClaudeBinary } from "./providers/claude-cli";
 import type { RunProcess } from "./process";
+import { createIdleBackoff, createIntervalGate, createLaneWakeup, type LaneWakeup, type WorkerLane } from "../worker/backoff";
 
 export type Log = (event: string, fields: Record<string, unknown>) => void;
 
@@ -358,30 +359,50 @@ export async function runExecution(deps: RunnerDeps, executionId: string, recove
 }
 
 /** Desktop worker lane: planning tasks and executions (one at a time by default). */
-export function startProjectWorker(db: PrismaClient, owner: string, log: Log, deps: Partial<RunnerDeps> = {}) {
+export function startProjectWorker(
+  db: PrismaClient,
+  owner: string,
+  log: Log,
+  deps: Partial<RunnerDeps> & { wakeup?: LaneWakeup<WorkerLane> } = {},
+) {
   const config = deps.config ?? projectConfigFromEnv();
   const abort = new AbortController();
+  const wakeup = deps.wakeup ?? createLaneWakeup<WorkerLane>();
   const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const execBackoff = createIdleBackoff({ baseMs: 5_000, maxMs: 60_000 });
+  const taskBackoff = createIdleBackoff({ baseMs: 5_000, maxMs: 60_000 });
+  const taskStaleGate = createIntervalGate(60_000);
   const execLoop = (async () => {
     while (!abort.signal.aborted) {
+      let worked = false;
       try {
         const claim = await claimExecution(db, owner, config);
         if (claim) {
+          worked = true;
           log("project_execution_claimed", { executionId: claim.id, recovered: claim.recovered });
           const outcome = await runExecution({ db, owner, config, log, ...deps, shutdown: abort.signal }, claim.id, claim.recovered);
           log("project_execution_finished", { executionId: claim.id, outcome });
+          execBackoff.reset();
           continue;
         }
       } catch (e) { log("project_execution_loop_error", { error: e instanceof Error ? e.message.slice(0, 200) : String(e) }); }
-      await sleep(5000);
+      const woken = await wakeup.wait("projects", execBackoff.next(worked), abort.signal);
+      if (woken) execBackoff.reset();
     }
   })();
   const taskLoop = (async () => {
     const { processNextTask } = await import("./tasks");
     while (!abort.signal.aborted) {
-      try { if (await processNextTask(db, owner, config, log)) continue; }
-      catch (e) { log("project_task_loop_error", { error: e instanceof Error ? e.message.slice(0, 200) : String(e) }); }
-      await sleep(5000);
+      let worked = false;
+      try {
+        if (await processNextTask(db, owner, config, log, { sweepStale: taskStaleGate.due() })) {
+          worked = true;
+          taskBackoff.reset();
+          continue;
+        }
+      } catch (e) { log("project_task_loop_error", { error: e instanceof Error ? e.message.slice(0, 200) : String(e) }); }
+      const woken = await wakeup.wait("projects", taskBackoff.next(worked), abort.signal);
+      if (woken) taskBackoff.reset();
     }
   })();
   return { async stop() { abort.abort(); await Promise.race([Promise.all([execLoop, taskLoop]), sleep(10_000)]); } };

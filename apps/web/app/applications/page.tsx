@@ -10,7 +10,7 @@ import {
   getApplicationInterviews,
   getApplications,
   getCoverLetters,
-  getJobs,
+  getJobsSummary,
   getProjects,
   getResumes,
 } from "@/lib/data";
@@ -35,7 +35,7 @@ export default function ApplicationsPage() {
 async function ApplicationsContent() {
   const [applications, jobs, resumes, coverLetters, projects, runs, events, interviews] = await Promise.all([
     getApplications(),
-    getJobs(),
+    getJobsSummary(),
     getResumes(),
     getCoverLetters(),
     getProjects(),

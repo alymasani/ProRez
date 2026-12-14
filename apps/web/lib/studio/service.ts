@@ -10,6 +10,7 @@
  */
 import { applicationFormat, FORMAT_VERSION, formatKey, formatSchema, type FormatPreferences, type FormatSettings } from "./format";
 import { intelTaskContract } from "./protocol";
+import { notifyWorkerLane } from "../worker/pg-wakeup";
 import type { TemplateId } from "./render";
 import { createHash, randomUUID } from "node:crypto";
 import type { Prisma, PrismaClient } from "../generated/prisma/client";
@@ -451,6 +452,7 @@ export async function enqueueTask(db: PrismaClient, userId: string, input: { app
     }
     throw error;
   }
+  notifyWorkerLane(db, "studio");
   return { ok: true, value: { id, existing: false } };
 }
 

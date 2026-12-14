@@ -6,7 +6,7 @@ import { JobsExplorer } from "@/components/jobs/jobs-explorer";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { ExplorerSkeleton } from "@/components/page-skeletons";
-import { getJobsWithMatches } from "@/lib/data";
+import { getJobsWithMatchesSummary } from "@/lib/data";
 import { resolveDataSource } from "@/lib/repositories/source";
 
 export const metadata: Metadata = { title: "Job discovery" };
@@ -38,5 +38,5 @@ export default function JobsPage() {
 }
 
 async function JobsResults() {
-  return <JobsExplorer items={await getJobsWithMatches()} />;
+  return <JobsExplorer items={await getJobsWithMatchesSummary()} />;
 }
