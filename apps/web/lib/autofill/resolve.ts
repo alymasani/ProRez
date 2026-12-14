@@ -153,6 +153,7 @@ export function resolveField(d: FieldDescriptor, facts: ProfileFacts, bank: Bank
   }
 
   if (d.control === "checkbox_group") return { ...base, kind: "manual", reason: "Multiple-choice checkboxes are left for you" };
+  if (d.control === "custom") return { ...base, kind: "manual", reason: "Custom button control (e.g. Yes/No buttons): answer it yourself" };
 
   const m = matchIntent(d);
   if (!m.intent && m.ambiguous.length) return { ...base, kind: "abstain", reason: `Ambiguous field (could be ${m.ambiguous.join(" or ")})` };

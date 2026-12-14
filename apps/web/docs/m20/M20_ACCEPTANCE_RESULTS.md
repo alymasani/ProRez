@@ -29,7 +29,7 @@ These results are of different kinds and must not be mixed up.
 | Magnet Forensics, SWE Co-op | Lever | 11 (2) | 6 / 1 / 0 / 4 / 0 | 0 | hCaptcha + Cloudflare challenge on page (submission needs a human) |
 | EQ Bank, SWE Intern | Lever | 14 (6) | 5 / 1 / 6 / 2 / 0 | 0 | Work authorization, background check, 4 self-identification questions left to owner; hCaptcha |
 
-\* Ashby marks required radios only by an asterisk in the question text, so the count is low (defect D7). No multi-step forms were seen, and no form fields were in child frames on these hosts.
+\* Ashby marks required questions with a CSS asterisk, so the count was low (defect D7, fixed 2026-12-14). No multi-step forms were seen, and no form fields were in child frames on these hosts.
 
 ### Defects found and fixed in this run
 
@@ -43,16 +43,20 @@ These results are of different kinds and must not be mixed up.
 | D6 | Medium | Lever | Résumé upload not detected: the hidden input matched its own upload-area selector. Custom questions were read without their text (labels such as "First" or empty) | Upload area is an ancestor; question container is `li.application-question` | live Lever pattern fixture |
 | D0 | Low | all | The scan could run before a client-rendered form existed | Wait for a visible control before scanning | — |
 
-### Open defects (not fixed, safe: nothing is filled wrongly)
+### Adapter defects after the 2026-12-14 rerun `[V]`
 
-| # | Severity | Provider | Defect |
-|---|---|---|---|
-| D7 | Medium | Ashby | Required state of radio questions is not read (asterisk is in the label text only) |
-| D8 | Medium | Ashby | The SMS-consent radio group is labelled "Phone" (question text sits above the group); it is still classified as consent and left to the owner |
-| D9 | Low | Ashby | Two attestation checkboxes are merged into one checkbox group; both are left to the owner |
-| D10 | Low | Ashby | The "I authorize … other job opportunities" consent radio is planned as `abstain` rather than `sensitive` (not filled either way) |
-| D11 | Known limitation | Greenhouse, Ashby | Custom dropdowns and type-aheads whose options load only when opened (country, city, yes/no questions) stay manual; Ashby's Yes/No button pair is unsupported |
-| D12 | Known limitation | Lever | hCaptcha and Cloudflare challenge on the apply page: submission is always the owner's |
+Fixed and covered by `e2e-stage1/stage1-scan.spec.ts` "live Ashby pattern 2" plus a unit regression in `lib/autofill/resolve.test.ts`. The approved list (hash `aae5ea64e0095e82`, unchanged) was rescanned read-only on 2026-12-14. There were no fills, no uploads and no clicks; output is in `docs/m20/private/stage1/2026-12-14T19-12-26-835Z/`.
+
+| ID | Status | Fix |
+|---|---|---|
+| D7 | Fixed | Required is read from the question heading as well: a `required` class, a CSS `::after "*"` or a required descendant. Rivian went from 4 to 14 required of 19 fields. |
+| D8 | Fixed | The group question is taken from the nearest ancestor holding non-option text, so the SMS-consent radios read "Check Yes or No to indicate your agreement to receive text messages…" instead of "Phone". |
+| D9 | Fixed | Checkboxes group only by the same name *and* the same question container. Ashby reuses `name="Yes"`; each attestation is now a single checkbox with its own question, and both are sensitive. |
+| D10 | Fixed | The consent rule also matches "I authorize…", "permission to contact", "contact me", "talent community/pool" and "other/future opportunities". |
+| D11 | Partly fixed | The Ashby Yes/No button pair is now reported as a `custom` control that is never operated. Its backing `tabindex=-1` checkbox had been excluded as a honeypot. Greenhouse react-select and type-ahead lists whose options load on open stay manual, which is a known limitation. |
+| D12 | Known limitation | Lever hCaptcha and Cloudflare challenge: submission is always the owner's. |
+
+Rerun totals: AON3D 14 (11 required); PlayStation 18 (11); Rivian 19 (14), with fill 5, sensitive 7, abstain 6 and 2 unsupported; Feathery 6 (5); Magnet 11 (3); EQ Bank 14 (7). Every planned fill was checked against its label, and none was wrong.
 
 ### Fixture versus live
 

@@ -11,7 +11,9 @@ export type Provider = "greenhouse" | "lever" | "ashby";
 
 export type ControlKind =
   | "text" | "email" | "tel" | "url" | "number" | "date" | "month" | "textarea"
-  | "select" | "radio_group" | "checkbox" | "checkbox_group" | "combobox" | "file";
+  | "select" | "radio_group" | "checkbox" | "checkbox_group" | "combobox" | "file"
+  /** A site-specific widget ProRez reports but never operates (e.g. Ashby Yes/No button pair). */
+  | "custom";
 
 export interface FieldOption { value: string; label: string }
 

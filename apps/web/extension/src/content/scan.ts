@@ -39,6 +39,12 @@ export function isVisible(el: Element): boolean {
  * and draw a visible label instead; dropping them hid the form's work-authorization and sponsorship questions from the
  * review. Such an input counts as visible only when its own label is visible. Honeypots are excluded before this.
  */
+/** Visible sibling Yes/No buttons that drive a hidden checkbox (Ashby). Reported as a custom control, never operated. */
+function yesNoButtons(input: Element): HTMLElement[] {
+  if (!(input instanceof HTMLInputElement) || input.type !== "checkbox") return [];
+  return [...(input.parentElement?.querySelectorAll<HTMLElement>(":scope > button, :scope > [role='button']") ?? [])].filter((b) => /^(yes|no)$/i.test(text(b)) && isVisible(b));
+}
+
 export function styledChoiceVisible(el: Element, kind: string | null): boolean {
   if (kind !== "radio_group" && kind !== "checkbox") return false;
   const input = el as HTMLInputElement;
@@ -46,7 +52,9 @@ export function styledChoiceVisible(el: Element, kind: string | null): boolean {
   const own = [...(input.labels ?? [])];
   const wrap = input.closest("label");
   if (wrap && !own.includes(wrap)) own.push(wrap);
-  return own.some((l) => isVisible(l));
+  if (own.some((l) => isVisible(l))) return true;
+  // A checkbox driven by visible sibling Yes/No buttons (Ashby): visible so it can be reported, never operated.
+  return kind === "checkbox" && yesNoButtons(input).length >= 2;
 }
 
 const HONEYPOT = /honey ?pot|\bhp[_-]|leave (this )?(field )?(blank|empty)|do ?not ?fill|bot[_-]?(check|trap|field)|\btrap\b/i;
@@ -63,7 +71,7 @@ function excluded(el: Control): string | null {
   if (AUTH_AC.test(ac)) return "auth";
   if (/\b(user ?name|login|log ?in|password|passcode|otp|verification code)\b/i.test(`${i.name ?? ""} ${el.id} ${el.getAttribute("aria-label") ?? ""}`)) return "auth";
   if (HONEYPOT.test(`${i.name ?? ""} ${el.id} ${el.className} ${el.getAttribute("aria-label") ?? ""}`)) return "honeypot";
-  if (type !== "file" && el.getAttribute("tabindex") === "-1" && !isVisible(el)) return "honeypot";
+  if (type !== "file" && el.getAttribute("tabindex") === "-1" && !isVisible(el) && yesNoButtons(el).length < 2) return "honeypot";
   return null;
 }
 
@@ -87,20 +95,60 @@ function labelsOf(el: Control, adapter: Adapter | null) {
   return out;
 }
 
-/** The question text of a radio/checkbox group: legend, else the first non-option text in the group container. */
-function groupQuestion(inputs: HTMLInputElement[], adapter: Adapter | null): string {
-  const first = inputs[0];
-  const box = first.closest("fieldset, [role='radiogroup'], [role='group']") ?? (adapter?.questionContainer(first) ?? null);
-  if (!box) return "";
-  const legend = box.querySelector("legend");
-  if (legend) return text(legend);
-  const by = box.getAttribute("aria-labelledby");
-  if (by) return clip(by.split(/\s+/).map((id) => text(first.ownerDocument.getElementById(id))).join(" "));
-  const optionLabels = inputs.flatMap((i) => [...(i.labels ?? [])]);
-  const cand = [...box.querySelectorAll("label, .application-label, [class*='label' i], legend, p, span, div, h3, h4")]
-    .find((n) => !optionLabels.some((o) => o === n || o.contains(n) || n.contains(o)) && !n.querySelector("input") && text(n).length > 2);
-  return cand ? text(cand) : "";
+/** True when a question heading carries a required marker: trailing "*", a required class, or a CSS "*" pseudo-element (Ashby). */
+function markedRequired(node: Element | null): boolean {
+  if (!node) return false;
+  if (/\*\s*$/.test(text(node))) return true;
+  if (/(^|[\s_-])required([\s_-]|$)/i.test(typeof node.className === "string" ? node.className : "")) return true;
+  if (node.querySelector("[class*='required' i]:not(input):not(select):not(textarea)")) return true;
+  try {
+    const view = node.ownerDocument.defaultView;
+    const after = view?.getComputedStyle(node, "::after").content ?? "";
+    if (/\*/.test(after)) return true;
+  } catch { /* no layout: ignore */ }
+  return false;
 }
+
+/** Lowest common ancestor of a set of elements. */
+function commonAncestor(els: Element[]): Element | null {
+  let a: Element | null = els[0]?.parentElement ?? null;
+  while (a && !els.every((e) => a!.contains(e))) a = a.parentElement;
+  return a;
+}
+
+/**
+ * The question of a radio/checkbox group: the nearest ancestor (walking up from the options, no further than
+ * the fieldset or adapter question container) that holds non-option text. Returns the text and its element,
+ * so a consent group nested inside another field (Ashby SMS consent under "Phone") gets its own text.
+ */
+function groupQuestionNode(inputs: HTMLInputElement[], adapter: Adapter | null): { text: string; node: Element | null } {
+  const first = inputs[0];
+  const limit = first.closest("fieldset, [role='radiogroup'], [role='group']") ?? (adapter?.questionContainer(first) ?? null);
+  if (!limit) return { text: "", node: null };
+  const optionLabels = inputs.flatMap((i) => [...(i.labels ?? [])]);
+  const isOption = (n: Element) => optionLabels.some((o) => o === n || o.contains(n) || n.contains(o));
+  const start = (inputs.length > 1 ? commonAncestor(inputs) : first.parentElement) ?? limit;
+  for (let box: Element | null = limit.contains(start) ? start : limit; box; box = box === limit ? null : box.parentElement) {
+    const legend = box.querySelector(":scope > legend") ?? (box === limit ? box.querySelector("legend") : null);
+    if (legend) return { text: text(legend), node: legend };
+    const by = box.getAttribute("aria-labelledby");
+    if (by) {
+      const node = first.ownerDocument.getElementById(by.split(/\s+/)[0]);
+      return { text: clip(by.split(/\s+/).map((id) => text(first.ownerDocument.getElementById(id))).join(" ")), node };
+    }
+    const cand = [...box.querySelectorAll("label, .application-label, [class*='label' i], legend, p, span, div, h3, h4")]
+      .find((n) => !isOption(n) && !n.querySelector("input, select, textarea") && text(n).length > 2);
+    if (cand) return { text: text(cand), node: cand };
+  }
+  return { text: "", node: null };
+}
+
+/** The question element a field's label came from (for required markers). */
+function questionContainerOf(el: Element, adapter: Adapter | null): Element | null {
+  return el.closest("fieldset") ?? adapter?.questionContainer(el) ?? null;
+}
+
+const GENERIC_OPTION = /^(yes|no|i agree|agree|true|ok|accept|confirm)\.?$/i;
 
 function sectionOf(el: Element): string | null {
   let node: Element | null = el;
@@ -146,7 +194,6 @@ export function scanFields(doc: Document, adapter: Adapter | null, stats?: Recor
   const root = adapter?.root(doc) ?? doc;
   const raw = deepQueryAll(root, "input, select, textarea, [role='combobox']") as Control[];
   const out: ScannedField[] = [];
-  const seenGroups = new Set<string>();
   const seenEls = new Set<Element>();
   let n = 0;
   for (const el of raw) {
@@ -171,23 +218,43 @@ export function scanFields(doc: Document, adapter: Adapter | null, stats?: Recor
     let currentValue: string | null = null;
     let hasValue = false;
     const labels = labelsOf(el, adapter);
+    let questionNode: Element | null = null;
     if (kind === "radio_group" || kind === "checkbox") {
       const name = input.name;
       const scope = input.form ?? root;
-      const group = name ? ([...(scope as ParentNode).querySelectorAll(`input[type='${input.type}']`)] as HTMLInputElement[]).filter((x) => x.name === name && !excluded(x)) : [input];
-      if (name && seenGroups.has(`${input.type}:${name}`)) continue;
-      if (name) seenGroups.add(`${input.type}:${name}`);
+      // Same name AND same question container: Ashby reuses names such as "Yes" across separate attestation questions.
+      const home = questionContainerOf(input, adapter);
+      const group = name ? ([...(scope as ParentNode).querySelectorAll(`input[type='${input.type}']`)] as HTMLInputElement[])
+        .filter((x) => x.name === name && !excluded(x) && !seenEls.has(x) && questionContainerOf(x, adapter) === home) : [input];
+      if (!group.includes(input)) group.unshift(input);
       group.forEach((g) => seenEls.add(g));
       if (kind === "checkbox" && group.length > 1) control = "checkbox_group";
-      if (control !== "checkbox") {
+      // Ashby-style Yes/No button pair backed by a hidden checkbox: report it, never operate it.
+      const yesNo = kind === "checkbox" && group.length === 1 ? yesNoButtons(input) : [];
+      if (yesNo.length >= 2) control = "custom";
+      if (control === "custom") {
+        const q = groupQuestionNode([input], adapter);
+        questionNode = q.node;
+        label = q.text || labels.html || labels.aria || "";
+        options = yesNo.map((b) => ({ value: text(b), label: text(b) }));
+        const pressed = yesNo.filter((b) => b.getAttribute("aria-pressed") === "true" || /\b(active|selected)\b/i.test(b.className));
+        hasValue = pressed.length > 0 || input.checked;
+        currentValue = pressed.length ? text(pressed[0]) : null;
+      } else if (control !== "checkbox") {
         elements = group;
         options = group.map((g) => ({ value: clip(g.value, 200), label: optionLabel(g) }));
-        label = groupQuestion(group, adapter) || labels.legend || labels.html || "";
+        const q = groupQuestionNode(group, adapter);
+        questionNode = q.node;
+        label = q.text || labels.legend || labels.html || "";
         const checked = group.filter((g) => g.checked);
         hasValue = checked.length > 0;
         currentValue = checked.length ? checked.map(optionLabel).join(", ") : null;
       } else {
-        label = labels.html || labels.aria || groupQuestion([input], adapter);
+        const own = labels.html || labels.aria || "";
+        const q = groupQuestionNode([input], adapter);
+        // A lone checkbox labelled only "Yes"/"I agree" takes its question from the container.
+        if (!own || GENERIC_OPTION.test(own.trim())) { label = q.text ? (own ? `${q.text} — ${own}` : q.text) : own; questionNode = q.node; }
+        else label = own;
         hasValue = input.checked;
         currentValue = input.checked ? "checked" : null;
       }
@@ -222,7 +289,9 @@ export function scanFields(doc: Document, adapter: Adapter | null, stats?: Recor
       descriptor: {
         id: `f${n++}`, control, label, labels, name: name ? clip(name, 200) : null, domId: el.id ? clip(el.id, 200) : null,
         autocomplete: clip(el.getAttribute("autocomplete"), 60) || null, section: sectionOf(el), options,
-        required: !!((el as HTMLInputElement).required || el.getAttribute("aria-required") === "true" || /\*\s*$/.test(label)),
+        required: !!((el as HTMLInputElement).required || el.getAttribute("aria-required") === "true" || /\*\s*$/.test(label)
+          || elements.some((e) => (e as HTMLInputElement).required || e.getAttribute("aria-required") === "true")
+          || (questionNode ? markedRequired(questionNode) : [...((el as HTMLInputElement).labels ?? [])].some((l) => markedRequired(l)))),
         maxLength: typeof max === "number" && max > 0 && max < 1_000_000 ? max : null,
         hasValue, currentValue, providerKey: name ? clip(name, 200) : el.id ? clip(el.id, 200) : null,
         repeat: rep ? { group: clip(rep[1], 100), index: Number(rep[2]) } : null,

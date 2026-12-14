@@ -12,7 +12,7 @@ const nullStr = (max = 300) => str(max).nullable();
 
 export const descriptorSchema = z.object({
   id: z.string().regex(/^f\d{1,4}$/),
-  control: z.enum(["text", "email", "tel", "url", "number", "date", "month", "textarea", "select", "radio_group", "checkbox", "checkbox_group", "combobox", "file"]),
+  control: z.enum(["text", "email", "tel", "url", "number", "date", "month", "textarea", "select", "radio_group", "checkbox", "checkbox_group", "combobox", "file", "custom"]),
   label: str(500),
   labels: z.object({ html: optStr(500), aria: optStr(500), legend: optStr(500), placeholder: optStr(200), describedBy: optStr(500) }).strip(),
   name: nullStr(200), domId: nullStr(200), autocomplete: nullStr(60), section: nullStr(200),

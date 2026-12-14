@@ -6,6 +6,7 @@ import type { ControlKind, FieldDescriptor, FormStructure, Provider } from "./pr
 
 export function unsupportedReason(d: FieldDescriptor): string | null {
   if (d.control === "checkbox_group") return "Multiple-choice checkboxes are left for you";
+  if (d.control === "custom") return "Custom button control (e.g. Yes/No buttons): answer it yourself";
   if (d.control === "date" || d.control === "month") return "Date pickers are left for you (format and widget vary by site)";
   if (d.repeat && d.repeat.index > 0) return `Entry ${d.repeat.index + 1} of a repeated section: fill it yourself`;
   if (d.control === "combobox" && d.options.length === 0) return "Custom dropdown whose options load only when opened: ProRez cannot check the choice in advance";

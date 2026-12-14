@@ -59,6 +59,27 @@ const LIVE_ASHBY = page("Ashby live pattern", `
     <span><input type="radio" id="rl-n" name="rl" value="No" style="opacity:0;position:absolute"><label for="rl-n">No</label></span></div>
 </form></div>`);
 
+// Second round of live Ashby patterns (Stage 1 defects D7–D11), reproduced synthetically from markup structure only.
+const LIVE_ASHBY_2 = page("Ashby live pattern 2", `
+<style>._required_x::after{content:"*"} .opt input{opacity:0;position:absolute}</style>
+<div class="ashby-application-form-container"><form>
+  <div class="_fieldEntry_1 ashby-application-form-field-entry"><label class="_heading_x _required_x" for="ph">Phone</label><input id="ph" name="_systemfield_phone" type="tel">
+    <div class="_phoneNumberConsentLegalText_x"><div>Check Yes or No to indicate your agreement to receive text messages about your application.</div>
+      <div class="_consentRadioGroup_x"><label class="opt"><input type="radio" name="communicationConsent" value="yes">Yes</label><label class="opt"><input type="radio" name="communicationConsent" value="no">No</label></div></div></div>
+  <fieldset class="_fieldEntry_2"><label class="_heading_x _required_x">Will you be able to relocate for the program?</label>
+    <div class="opt"><label><input type="radio" name="q_reloc" value="Yes">Yes</label></div><div class="opt"><label><input type="radio" name="q_reloc" value="No">No</label></div></fieldset>
+  <fieldset class="_fieldEntry_3"><label class="_heading_x">Have you worked here before?</label>
+    <div class="opt"><label><input type="radio" name="q_prev" value="Yes">Yes</label></div><div class="opt"><label><input type="radio" name="q_prev" value="No">No</label></div></fieldset>
+  <fieldset class="_fieldEntry_4"><label class="_heading_x _required_x">I authorize the company to contact me about other job opportunities.</label>
+    <div class="opt"><label><input type="radio" name="q_auth" value="Yes">Yes</label></div><div class="opt"><label><input type="radio" name="q_auth" value="No">No</label></div></fieldset>
+  <fieldset class="_fieldEntry_5"><label class="_heading_x _required_x">I certify the information provided in this application is true.</label>
+    <div class="opt"><label><input type="checkbox" name="Yes" value="on">Yes</label></div></fieldset>
+  <fieldset class="_fieldEntry_6"><label class="_heading_x _required_x">I understand that false statements may lead to dismissal.</label>
+    <div class="opt"><label><input type="checkbox" name="Yes" value="on">Yes</label></div></fieldset>
+  <div class="_fieldEntry_7 ashby-application-form-field-entry"><label class="_heading_x _required_x">Do you have a valid driver's licence?</label>
+    <div class="_yesno_x"><button type="button">Yes</button><button type="button">No</button><input type="checkbox" name="q_lic" tabindex="-1" style="opacity:0;position:absolute"></div></div>
+</form></div>`);
+
 const LIVE_LEVER = page("Lever live pattern", `
 <form id="application-form" action="/example/apply"><ul>
   <li class="application-question resume"><label><div class="application-label">Resume/CV</div><div class="application-field">
@@ -75,6 +96,7 @@ const LIVE_LEVER = page("Lever live pattern", `
 const SITES: Record<string, string> = {
   "https://jobs.ashbyhq.com/live/uuid/application": LIVE_ASHBY,
   "https://jobs.lever.co/live/abc/apply": LIVE_LEVER,
+  "https://jobs.ashbyhq.com/live2/uuid/application": LIVE_ASHBY_2,
   "https://jobs.lever.co/example/abc/apply": LEVER,
   "https://jobs.ashbyhq.com/example/uuid/application": ASHBY,
   "https://job-boards.greenhouse.io/example/jobs/1": MULTISTEP,
@@ -190,4 +212,37 @@ test("live Lever pattern: hidden résumé input inside a visible button is an up
   expect(top.plan.items.some((i) => i.kind === "document")).toBe(true);
   expect(plan(/year of studies/).kind).toBe("abstain");
   expect(plan(/name of the school/).intent).toBe("education.school");
+});
+
+test("live Ashby pattern 2 (D7–D11): CSS-marked required, nested consent keeps its own question, same-name checkboxes stay separate, Yes/No buttons reported, nothing sensitive planned", async ({ page: p }) => {
+  await offline(p);
+  const r = await scanPage(p, "https://jobs.ashbyhq.com/live2/uuid/application", bundle, { settleMs: 100 });
+  const top = r.frames.find((f) => f.frame === "top")!;
+  const field = (re: RegExp) => { const f = top.fields.filter((x) => re.test(x.label)); expect(f, String(re)).toHaveLength(1); return f[0]; };
+  const plan = (re: RegExp) => top.plan.items.find((i) => i.fieldId === field(re).id)!;
+  // D7: required comes from the heading's required class / CSS "*", not from text.
+  expect(field(/relocate/).required).toBe(true);
+  expect(field(/worked here before/).required).toBe(false);
+  // D8: the SMS consent radios carry their own question, not the enclosing "Phone" heading.
+  const consent = field(/agreement to receive text messages/);
+  expect(consent.control).toBe("radio_group");
+  expect(consent.required).toBe(false);
+  expect(plan(/agreement to receive text messages/).kind).toBe("sensitive");
+  expect(top.fields.filter((f) => f.control === "radio_group" && /^Phone$/.test(f.label))).toHaveLength(0);
+  // D9: two attestations sharing name="Yes" are two single checkboxes, each with its own question.
+  const certify = field(/I certify/), understand = field(/false statements/);
+  expect([certify.control, understand.control]).toEqual(["checkbox", "checkbox"]);
+  expect(certify.required && understand.required).toBe(true);
+  expect(plan(/I certify/).kind).toBe("sensitive");
+  expect(plan(/false statements/).kind).toBe("sensitive");
+  // D10: "I authorize ... contact me about other job opportunities" is consent, left to the owner.
+  expect(plan(/I authorize/).kind).toBe("sensitive");
+  // D11: a Yes/No button pair is a custom control: reported as unsupported, never planned as a fill.
+  const lic = field(/driver's licence/);
+  expect(lic.control).toBe("custom");
+  expect(lic.options.map((o) => o.label)).toEqual(["Yes", "No"]);
+  expect(plan(/driver's licence/).kind).toBe("manual");
+  expect(top.structure.unsupported.some((u) => u.fieldId === lic.id)).toBe(true);
+  expect(top.plan.items.filter((i) => i.kind === "fill").map((i) => top.fields.find((f) => f.id === i.fieldId)!.label)).not.toEqual(
+    expect.arrayContaining([expect.stringMatching(/consent|certify|authorize|false statements|relocate|licence/i)]));
 });

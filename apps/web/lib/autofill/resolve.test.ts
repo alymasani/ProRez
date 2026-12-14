@@ -88,6 +88,12 @@ describe("sensitive declarations", () => {
   });
   it("every field in a self-identification section is sensitive", () => {
     expect(sensitiveCategory(field("Please select", { section: "Voluntary Self-Identification", control: "select" }))).not.toBeNull();
+    // Stage 1 D10: contact / talent-pool consent phrased as "I authorize" is consent, never auto-answered.
+    for (const q of ["I authorize the Rivian and Volkswagen Group to contact me about other job opportunities", "May we keep your information in our talent community?", "Do you give us permission to contact you?"]) {
+      expect(sensitiveCategory(field(q, { control: "radio_group", options: [{ value: "Yes", label: "Yes" }, { value: "No", label: "No" }] })), q).toBe("attestation");
+    }
+    // ...but ordinary questions are not swept in.
+    expect(sensitiveCategory(field("Will you be able to relocate for the program?", { control: "radio_group" }))).toBeNull();
   });
   it("a lone checkbox is never ticked", () => expect(resolve(field("Keep me updated", { control: "checkbox" })).kind).toBe("sensitive"));
   it("shows a confirmed sensitive answer only for exactly the same context", () => {
