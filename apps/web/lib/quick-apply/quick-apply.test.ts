@@ -54,7 +54,7 @@ describe("config", () => {
     expect(quickApplyEnabled({ PROREZ_QUICK_APPLY: "on" })).toBe(true);
   });
   it("defaults are safe and malformed preferences fall back", () => {
-    expect(quickApplyPrefs({})).toEqual({ defaultLetterMode: "auto", sendDocuments: false, waitForCritique: true, maxConcurrent: 3, dailyLimit: null, respectQuietHours: false });
+    expect(quickApplyPrefs({})).toEqual({ defaultLetterMode: "auto", sendDocuments: false, waitForCritique: true, maxConcurrent: 3, dailyLimit: null, respectQuietHours: false, notifyBlockers: false });
     expect(quickApplyPrefs({ quickApply: { sendDocuments: "yes" } }).sendDocuments).toBe(false);
     expect(defaultLetterMode(quickApplyPrefs({}), true)).toBe("with_letter");
     expect(defaultLetterMode(quickApplyPrefs({}), false)).toBe("resume_only");

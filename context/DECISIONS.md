@@ -42,6 +42,17 @@ These decisions are current. Each one gives its date and the record it comes fro
 - `[O]` Telegram: audit before redesign; no second bot without approval.
 - `[O]` Employer authentication stays human: no stored passwords, no cookie transfer, no MFA codes through ProRez, no CAPTCHA bypass.
 
+## 2026-12-14 owner decisions
+- `[O]` Jake's résumé is the default template for new résumés. Existing unapproved Classic drafts and approvals without a saved format snapshot are pinned per application to their current format (`apps/web/scripts/pin-drafts-set-jakes-default.ts`, applied, commit `6d095b2`).
+- `[O]` Telegram Option B is approved: one bot and one persistent panel per application, edited in place. Routine progress is silent. A notifying message is sent only for a new opportunity, for review being ready, and for a submission or a real blocker. It ships behind a flag until verified.
+- `[O]` **Long-term Quick Apply contract** `[P]` (the target architecture; **not** active):
+  - Eventually the owner's only routine input is a binary review of the *completed* application: "Everything looks good" or "Needs improvement".
+  - Before asking, ProRez does the portal preflight, prepares the documents, resolves the answers and prepares the application.
+  - Explicit approval of that specific completed package will eventually authorize submission on the owner's PC, without a second confirmation.
+  - The workflow pauses and asks for the owner whenever there is a security challenge (login, MFA, CAPTCHA), an unresolved material answer, a consent or attestation requirement, a changed application or an unsupported portal.
+  - Approval is bound to the employer, the job, the exact answers and the exact document versions (hashes). Any material change invalidates it.
+  - This does **not** authorize automatic submission now. Manual submission and every existing safeguard stay in force until the submission feature is separately implemented, security-reviewed and approved.
+
 ## Project memory
 - `[O]` 2026-12-12: project memory lives in `context/` with progressive disclosure.
   - `AGENTS.md` is canonical and `CLAUDE.md` is a thin pointer to it.

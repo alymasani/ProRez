@@ -1,6 +1,6 @@
 # Current state
 
-Last updated: 2026-12-13 · `main` at the commit that last changed this file (local; not pushed; `origin/main` is at `68b24e8`).
+Last updated: 2026-12-14 · `main` at the commit that last changed this file (local; not pushed; `origin/main` is at `68b24e8`).
 
 ## Live in production (owner's PC + Supabase)
 | Area | State | Reference |
@@ -12,37 +12,39 @@ Last updated: 2026-12-13 · `main` at the commit that last changed this file (lo
 | Attribution | `[V]` entries with every unit owner-confirmed are "units": personal wording allowed, sole-authorship wording blocked (`50f7815`) | `modules/evidence.md` |
 | Composition v2.2 (`PROREZ_INTEL_COMPOSITION=structure-v2`, original writer prompt) | `[V]` **active 2026-12-13** (owner-approved); effective config checked with the worker's env files | `modules/resume-studio.md` |
 | Schema compatibility gate | `[V]` AI Studio tasks refused before the model call if essential tables are incompatible; worker logs `schema_compat` (production: ok) | `apps/web/docs/DEPLOY_M20_TELEMETRY_MIGRATIONS.md` |
-| Worker | `[V]` one `worker:cloud` (pid 27124, restarted 2026-12-13 03:01 local after `11a8cc3`) | `modules/deployment.md` |
+| Jake's résumé default | `[V]` new résumés use Jake's; the 8 unapproved/legacy drafts were pinned to their current format first (`6d095b2`, applied 2026-12-13) | `modules/resume-studio.md` |
+| AI usage telemetry | `[V]` columns written only when the live table has them (cached check); production (unmigrated) writes base rows as before (`dcda600`) | `apps/web/docs/DEPLOY_M20_TELEMETRY_MIGRATIONS.md` |
+| Worker | `[V]` one `worker:cloud` (pid 34584) and `web:cloud`, restarted 2026-12-14 13:47 local; `schema_compat ok=true essential=ok optional=ok`; `PROREZ_TELEGRAM_PANEL` unset (legacy messages) | `modules/deployment.md` |
 
 ## Committed, off by default
 | Item | State | Reference |
 |---|---|---|
-| M20 Autofill | `[V]` off (`PROREZ_EXTENSION_IDS` unset); Stage 1 live scan done, adapters fixed | `milestones/ACTIVE.md` |
+| M20 Autofill | `[V]` off (`PROREZ_EXTENSION_IDS` unset); Stage 1 defects D7–D10 fixed and rescanned; Stage 2 offline done | `milestones/ACTIVE.md` |
+| M20E resumable applications | `[V]` offline; needs Autofill on | `apps/web/docs/m20/M20_EMPLOYER_AUTH_AND_RESUME.md` §7 |
+| Telegram Option B (panel v2) | `[V]` offline; off until `PROREZ_TELEGRAM_PANEL=v2` | `apps/web/docs/telegram/TELEGRAM_MESSAGING_AUDIT.md` §8 |
 | Structure prompt `structure-pref-v2` | `[D]` kept off (lower live qualification on 3 of 3 jobs) | `apps/web/docs/benchmarks/composition-v2.1-2026-12-13.md` |
 
-## Commits 2026-12-13 (session 2)
-`731a566` composition v2.2 · `43a35a4` M20 Stage 1 results + adapter fixes · `ebb9d98` schema compatibility gate + migration deployment plan · `11a8cc3` Telegram messaging audit + employer-auth design (+ the context commit that updated this file).
+## Commits 2026-12-14
+`d871223` M20 adapters D7–D11 · `dcda600` telemetry persistence · `267398d` Telegram Option B (flag) · `0aa2105` M20E · `31d4b9c` Stage 2 offline + live plan (+ the context commit that updated this file). Earlier: `6d095b2` Jake's default.
 
 ## Pending owner approval `[B]`
 - Push to GitHub.
 - Production migrations `20270120000000_m20_autofill` then `20270125000000_ai_usage_telemetry`: plan in `apps/web/docs/DEPLOY_M20_TELEMETRY_MIGRATIONS.md`.
-- New résumés default to Jake's: the owner's global template preference is still `classic` in production; switching it re-renders 8 unapproved drafts unless their applications are pinned to Classic first (approved versions are pinned and unaffected).
-- M20 Stage 2 (live fill and attach, no submit); `PROREZ_EXTENSION_IDS`.
-- Telegram redesign: Option B (optimized single bot) recommended, `apps/web/docs/telegram/TELEGRAM_MESSAGING_AUDIT.md`. No second bot.
-- M20E resumable applications (employer authentication states): `apps/web/docs/m20/M20_EMPLOYER_AUTH_AND_RESUME.md`.
-- Optional: apply the CL-B evidence reconciliation to production (ParaGuardian sole developer).
+- Turn on Telegram Option B (`PROREZ_TELEGRAM_PANEL=v2`, then restart the worker).
+- Live M20 Stage 2 (`apps/web/docs/m20/M20_OWNER_ACTIONS.md` §4) and `PROREZ_EXTENSION_IDS`.
+- Optional: `quickApply.notifyBlockers` (Telegram line when the employer's site needs you); the CL-B evidence reconciliation (ParaGuardian sole developer).
 
-## Tests (latest full runs, 2026-12-13 · `11a8cc3`)
+## Tests (latest full runs, 2026-12-14, at `31d4b9c` plus the default-prefs test fix)
 | Suite | Result |
 |---|---|
 | tsc | clean |
-| ESLint | 0 errors, 10 warnings |
-| Unit | 1,458 / 1,458 |
-| DB (`test:db`) | 337 passed, 5 skipped |
+| ESLint | 0 errors, 10 warnings (unchanged) |
+| Unit | 1,468 / 1,468 (the first run had 1 failure, the default-prefs expectation without `notifyBlockers`; fixed and rerun) |
+| DB (`test:db`) | 352 passed, 5 skipped |
 | Fixture e2e (includes `next build`) | 124 passed, 106 skipped |
 | DB e2e | 156 passed, 74 skipped |
-| Render / extension / Stage 1 e2e | 3 / 9 / 8 passed |
+| Render / extension / Stage 1 e2e | 3 / 10 / 10 passed |
 
 ## Next
-1. Owner decisions above (template default, migrations, Telegram Option B, Stage 2).
-2. M20: Stage 2 plan per `apps/web/docs/m20/M20_OWNER_ACTIONS.md` §4; open Stage 1 defects D7–D10 (`M20_ACCEPTANCE_RESULTS.md`). See `milestones/ACTIVE.md`.
+1. The owner decisions above: migrations, Telegram v2, live Stage 2.
+2. Without approvals: the M20E dashboard queue view, and a reader for Greenhouse react-select options (D11). See `milestones/ACTIVE.md`.

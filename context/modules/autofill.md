@@ -10,7 +10,19 @@
 - `[V]` Committed (`baab332`); off by default (`PROREZ_EXTENSION_IDS` unset gives 404).
 - `[B]` Migration `20270120000000_m20_autofill` is not applied to production; it needs owner approval.
 - `[V]` 2026-12-13 Stage 1 live scan-only on the 6 approved postings (`43a35a4`): all forms read after fixes D1–D6 (choice controls match profile facts by own label only; yes/no questions never take profile values; Ashby read-query allowlist, best-root, styled radios; Lever upload area and question container). Open D7–D12 in `apps/web/docs/m20/M20_ACCEPTANCE_RESULTS.md`. Filling and attaching on live forms `[PEND]` Stage 2.
-- `[P]` M20E resumable applications and employer-auth states: `apps/web/docs/m20/M20_EMPLOYER_AUTH_AND_RESUME.md`.
+- `[V]` 2026-12-14 Stage 1 rerun after D7–D11 fixes (`d871223`):
+  - required read from the heading's class and CSS `*`;
+  - the nearest question text is used;
+  - same-name checkboxes are split by container;
+  - consent wording is caught;
+  - a new `custom` control kind (Ashby Yes/No buttons) is reported and never operated.
+- `[V]` Stage 2 offline: `e2e-extension/stage2.spec.ts`.
+- `[V]` M20E offline (`0aa2105`):
+  - `lib/autofill/access.ts` classifies a page as form, sign-in, registration, verification, challenge or none;
+  - the content script `readAccess` collects the page signals;
+  - `POST /api/extension/sessions/:id/access` and `reportAccess` decide which URL may claim which state; IdP pages can only report an access state;
+  - `createSession` records the resume with the same approved documents.
+  - Design and limits: `apps/web/docs/m20/M20_EMPLOYER_AUTH_AND_RESUME.md` §7.
 
 **Safety:**
 - Sensitive, legal and consent fields stay manual.
