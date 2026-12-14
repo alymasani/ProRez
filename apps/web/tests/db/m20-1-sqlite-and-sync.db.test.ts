@@ -1,22 +1,25 @@
 /**
- * M20.1B/C/D/E/F DB Integration, Freshness Policy, Fingerprint Completeness,
- * Cross-Process Wake-Up, Shadow Mode, and Two-Transaction Concurrency Proofs.
+ * M20.1 Simplified Revision-Counter Synchronization, 15-Table Trigger Coverage,
+ * Single-Writer SQLite, Rollback, Cascading Delete, Reconnection, Freshness,
+ * Event-Driven 60s Queue Wake-Up, and PDF Cache DB Integration Proofs.
  *
  * Runs against isolated local PostgreSQL (`prorez_test`, zero production impact,
- * zero AI calls, zero live Telegram requests).
+ * zero AI calls, zero live Telegram requests). Installs and cleanly tears down
+ * the exact SQL from `docs/m20-1/SYNC_REVISIONS_MIGRATION_PROPOSAL.sql`.
  */
 import { randomUUID } from "node:crypto";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { performance } from "node:perf_hooks";
 import pg from "pg";
 import { PrismaPg } from "@prisma/adapter-pg";
-import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { PrismaClient } from "@/lib/generated/prisma/client";
 import { createDbDiagnostics, instrumentPool } from "@/lib/db/diagnostics";
 import {
   addAccomplishment,
+  baseResume,
   importMasterResume,
   loadEvidence,
   loadEvidenceAuthoritative,
@@ -24,24 +27,22 @@ import {
   saveMasterHeader,
   updateAccomplishment,
 } from "@/lib/studio/master";
+import { approveVersion } from "@/lib/studio/service";
 import {
   closeAllLocalCaches,
-  fetchEvidenceRevisionFingerprint,
-  getLocalEvidenceCacheDiagnostics,
-  readEvidenceWithLocalCache,
-  reconcileEvidenceCache,
-  runBoundedEvidenceShadowCheck,
+  getEvidenceCacheMetrics,
+  resetEvidenceCacheMetrics,
+  syncEvidenceDomainToSqlite,
 } from "@/lib/cache/evidence-cache";
-import { openLocalSqlite } from "@/lib/cache/sqlite";
 import {
-  captureSnapshotCursor,
-  fetchSafeJournalBatch,
   notifyPgScope,
+  readAuthoritativeDomainRevision,
+  readAuthoritativeRevisions,
+  startDomainRevisionSyncListener,
   startPgWakeupListener,
-  type SyncCursor,
 } from "@/lib/cache/sync-protocol";
 import { createLaneWakeup, type WorkerLane } from "@/lib/worker/backoff";
-import { saveUserSkill, saveExperience, removeProfileRecord } from "@/lib/skills/service";
+import { saveExperience, saveUserSkill, saveSkillEvidence, removeProfileRecord } from "@/lib/skills/service";
 import { renderPackageDocument } from "@/lib/quick-apply/documents";
 import { createSourceAndJob, truncateAll } from "./helpers";
 import { requireTestDatabaseUrl } from "./test-database";
@@ -51,6 +52,65 @@ const pool = new pg.Pool({ connectionString: TEST_URL, max: 6 });
 const diag = createDbDiagnostics({ maxEntries: 300 });
 instrumentPool(pool, diag);
 const db = new PrismaClient({ adapter: new PrismaPg(pool) });
+
+const PROPOSAL_SQL = readFileSync(
+  path.resolve(process.cwd(), "docs/m20-1/SYNC_REVISIONS_MIGRATION_PROPOSAL.sql"),
+  "utf8",
+);
+
+const TEARDOWN_SQL = `
+DROP TRIGGER IF EXISTS sync_rev_ev_master_resumes_ins ON public.master_resumes;
+DROP TRIGGER IF EXISTS sync_rev_ev_master_resumes_upd ON public.master_resumes;
+DROP TRIGGER IF EXISTS sync_rev_ev_master_resumes_del ON public.master_resumes;
+DROP TRIGGER IF EXISTS sync_rev_ev_app_users_upd ON public.app_users;
+DROP TRIGGER IF EXISTS sync_rev_ev_user_skills_ins ON public.user_skills;
+DROP TRIGGER IF EXISTS sync_rev_ev_user_skills_upd ON public.user_skills;
+DROP TRIGGER IF EXISTS sync_rev_ev_user_skills_del ON public.user_skills;
+DROP TRIGGER IF EXISTS sync_rev_ev_skills_ins ON public.skills;
+DROP TRIGGER IF EXISTS sync_rev_ev_skills_upd ON public.skills;
+DROP TRIGGER IF EXISTS sync_rev_ev_skills_del ON public.skills;
+DROP TRIGGER IF EXISTS sync_rev_ev_skill_evidence_ins ON public.skill_evidence;
+DROP TRIGGER IF EXISTS sync_rev_ev_skill_evidence_upd ON public.skill_evidence;
+DROP TRIGGER IF EXISTS sync_rev_ev_skill_evidence_del ON public.skill_evidence;
+DROP TRIGGER IF EXISTS sync_rev_ev_experiences_ins ON public.experiences;
+DROP TRIGGER IF EXISTS sync_rev_ev_experiences_upd ON public.experiences;
+DROP TRIGGER IF EXISTS sync_rev_ev_experiences_del ON public.experiences;
+DROP TRIGGER IF EXISTS sync_rev_ev_accomplishments_ins ON public.resume_accomplishments;
+DROP TRIGGER IF EXISTS sync_rev_ev_accomplishments_upd ON public.resume_accomplishments;
+DROP TRIGGER IF EXISTS sync_rev_ev_accomplishments_del ON public.resume_accomplishments;
+DROP TRIGGER IF EXISTS sync_rev_ev_contributions_ins ON public.contributions;
+DROP TRIGGER IF EXISTS sync_rev_ev_contributions_upd ON public.contributions;
+DROP TRIGGER IF EXISTS sync_rev_ev_contributions_del ON public.contributions;
+DROP TRIGGER IF EXISTS sync_rev_ev_claims_ins ON public.evidence_claims;
+DROP TRIGGER IF EXISTS sync_rev_ev_claims_upd ON public.evidence_claims;
+DROP TRIGGER IF EXISTS sync_rev_ev_claims_del ON public.evidence_claims;
+DROP TRIGGER IF EXISTS sync_rev_ev_metrics_ins ON public.evidence_metrics;
+DROP TRIGGER IF EXISTS sync_rev_ev_metrics_upd ON public.evidence_metrics;
+DROP TRIGGER IF EXISTS sync_rev_ev_metrics_del ON public.evidence_metrics;
+DROP TRIGGER IF EXISTS sync_rev_ev_claim_sources_ins ON public.claim_sources;
+DROP TRIGGER IF EXISTS sync_rev_ev_claim_sources_upd ON public.claim_sources;
+DROP TRIGGER IF EXISTS sync_rev_ev_claim_sources_del ON public.claim_sources;
+DROP TRIGGER IF EXISTS sync_rev_ev_evidence_sources_ins ON public.evidence_sources;
+DROP TRIGGER IF EXISTS sync_rev_ev_evidence_sources_upd ON public.evidence_sources;
+DROP TRIGGER IF EXISTS sync_rev_ev_evidence_sources_del ON public.evidence_sources;
+DROP TRIGGER IF EXISTS sync_rev_ev_contrib_skills_ins ON public.contribution_skills;
+DROP TRIGGER IF EXISTS sync_rev_ev_contrib_skills_upd ON public.contribution_skills;
+DROP TRIGGER IF EXISTS sync_rev_ev_contrib_skills_del ON public.contribution_skills;
+DROP TRIGGER IF EXISTS sync_rev_ev_contrib_comp_ins ON public.contribution_competencies;
+DROP TRIGGER IF EXISTS sync_rev_ev_contrib_comp_upd ON public.contribution_competencies;
+DROP TRIGGER IF EXISTS sync_rev_ev_contrib_comp_del ON public.contribution_competencies;
+DROP TRIGGER IF EXISTS sync_rev_ev_repositories_ins ON public.repositories;
+DROP TRIGGER IF EXISTS sync_rev_ev_repositories_upd ON public.repositories;
+DROP TRIGGER IF EXISTS sync_rev_ev_repositories_del ON public.repositories;
+DROP TABLE IF EXISTS public.sync_revisions;
+DROP FUNCTION IF EXISTS public.trg_sync_rev_evidence_ins();
+DROP FUNCTION IF EXISTS public.trg_sync_rev_evidence_upd();
+DROP FUNCTION IF EXISTS public.trg_sync_rev_evidence_del();
+DROP FUNCTION IF EXISTS public.trg_sync_rev_app_users_upd();
+DROP FUNCTION IF EXISTS public.trg_sync_rev_repositories_upd();
+DROP FUNCTION IF EXISTS public.trg_sync_rev_skills_change();
+DROP FUNCTION IF EXISTS public.bump_sync_revisions_for_users(UUID[], TEXT);
+`;
 
 const tempDirs: string[] = [];
 function makeTempDir(prefix = "prorez-m201-db-cache-"): string {
@@ -87,381 +147,343 @@ const SAMPLE_MD = `# Jordan Lee
 - Designed lock-free ring buffer sustaining 120k events/sec on a single core
 `;
 
+beforeAll(async () => {
+  await pool.query(TEARDOWN_SQL);
+  await pool.query(PROPOSAL_SQL);
+});
+
 beforeEach(async () => {
   savedEnv = {};
   closeAllLocalCaches();
+  resetEvidenceCacheMetrics();
   await truncateAll(db);
+  await pool.query("DELETE FROM public.sync_revisions");
   diag.reset();
 });
 
 afterEach(() => {
   closeAllLocalCaches();
+  resetEvidenceCacheMetrics();
   for (const [k, v] of Object.entries(savedEnv)) {
     if (v === undefined) delete process.env[k];
     else process.env[k] = v;
   }
-  while (tempDirs.length) {
-    rmSync(tempDirs.pop()!, { recursive: true, force: true });
-  }
+  while (tempDirs.length) rmSync(tempDirs.pop()!, { recursive: true, force: true });
 });
 
 afterAll(async () => {
+  await pool.query(TEARDOWN_SQL);
   await db.$disconnect();
   await pool.end();
 });
 
-describe("M20.1B/C/F Freshness policies, fingerprint completeness, coalescing & shadow mode", () => {
-  it("enforces routine_display (0 remote queries when fresh), authoritative_boundary (verifies revision), exact legacy/structured parity, and refresh coalescing", async () => {
+describe("M20.1 §C/§D Authoritative sync_revisions triggers: complete 15-table coverage, bulk amortization, rollback & cascading deletes", () => {
+  it("increments evidence rev atomically on all 15 tables, amortizes bulk writes, skips heartbeats, rolls back cleanly, and catches raw SQL edits", async () => {
+    const user = await db.appUser.create({ data: { authSubject: randomUUID(), role: "owner" } });
+    let lastRev = (await readAuthoritativeDomainRevision(db, user.id, "evidence")) ?? 0;
+    expect(lastRev).toBe(0);
+
+    const expectBumped = async (label: string, exactDelta?: number) => {
+      const cur = (await readAuthoritativeDomainRevision(db, user.id, "evidence")) ?? 0;
+      expect(cur, `rev did NOT increment after: ${label}`).toBeGreaterThan(lastRev);
+      if (exactDelta !== undefined) expect(cur - lastRev, `delta mismatch for ${label}`).toBe(exactDelta);
+      lastRev = cur;
+    };
+    const expectUnchanged = async (label: string) => {
+      const cur = (await readAuthoritativeDomainRevision(db, user.id, "evidence")) ?? 0;
+      expect(cur, `rev SHOULD NOT have incremented after: ${label}`).toBe(lastRev);
+    };
+
+    // 1. Master résumé import (master_resumes + experiences + resume_accomplishments + app_users.skills_version)
+    await importMasterResume(db, user.id, parseMasterMarkdown(SAMPLE_MD));
+    await expectBumped("importMasterResume");
+
+    // 2. Unrelated app_users update does NOT bump rev; skills_version update DOES
+    await pool.query("UPDATE public.app_users SET display_name = 'Jordan L.' WHERE id = $1::uuid", [user.id]);
+    await expectUnchanged("app_users_display_name");
+    await db.appUser.update({ where: { id: user.id }, data: { skillsVersion: { increment: 1 } } });
+    await expectBumped("app_users_skills_version", 1);
+
+    // 3. Bulk insert of 10 resume_accomplishments in ONE statement -> rev increments by EXACTLY 1 (statement-level trigger!)
+    const exp = await db.experience.findFirstOrThrow({ where: { userId: user.id } });
+    await db.resumeAccomplishment.createMany({
+      data: Array.from({ length: 10 }, (_, i) => ({
+        userId: user.id,
+        experienceId: exp.id,
+        text: `Bulk bullet ${i}`,
+        verification: "verified",
+        position: 50 + i,
+        source: "manual",
+      })),
+    });
+    await expectBumped("bulk_10_accomplishments_single_increment", 1);
+
+    // 4. Raw SQL update without touching updated_at -> bumps rev
+    await pool.query("UPDATE public.resume_accomplishments SET text = 'Raw SQL bullet' WHERE user_id = $1::uuid AND position = 50", [user.id]);
+    await expectBumped("raw_sql_accomplishment_update", 1);
+
+    // 5. Transaction rollback leaves rev completely unchanged!
+    const rollbackClient = new pg.Client({ connectionString: TEST_URL });
+    await rollbackClient.connect();
+    try {
+      await rollbackClient.query("BEGIN");
+      await rollbackClient.query("UPDATE public.master_resumes SET summary = 'Should roll back' WHERE user_id = $1::uuid", [user.id]);
+      await rollbackClient.query("ROLLBACK");
+    } finally {
+      await rollbackClient.end();
+    }
+    await expectUnchanged("rolled_back_transaction");
+
+    // 6. user_skills + skill_evidence + shared skills table
+    const sk = await saveUserSkill(db, user.id, {
+      skillId: "typescript",
+      selfProficiency: 4, evidenceProficiency: "", years: 2, firstUsed: "", lastUsed: "",
+      verification: "user_confirmed", interest: 3, learningGoal: false, notes: "", version: 0,
+    });
+    expect(sk.ok).toBe(true);
+    await expectBumped("user_skills_insert");
+
+    const se = await saveSkillEvidence(db, user.id, {
+      skillId: "typescript", experienceId: exp.id, evidenceType: "employment",
+      supportingText: "Used TypeScript daily", verification: "user_confirmed",
+    });
+    expect(se.ok).toBe(true);
+    await expectBumped("skill_evidence_insert");
+
+    await pool.query("UPDATE public.skills SET name = 'TypeScript' WHERE id = 'typescript'");
+    await expectUnchanged("skills_noop_same_name");
+    await pool.query("UPDATE public.skills SET name = 'TypeScript (TS)' WHERE id = 'typescript'");
+    await expectBumped("skills_name_change", 1);
+
+    // 7. repositories: disclosure change bumps rev; sync heartbeat last_attempt_at does NOT!
+    const repo = await db.repository.create({
+      data: {
+        userId: user.id, githubRepoId: BigInt(9001), owner: "jordan", name: "telemetry",
+        visibility: "public", defaultBranch: "main", selectedBranch: "main", disclosure: "undecided", status: "linked",
+      },
+    });
+    await expectBumped("repository_insert", 1);
+    await db.repository.update({ where: { id: repo.id }, data: { lastAttemptAt: new Date() } });
+    await expectUnchanged("repository_sync_heartbeat_ignored");
+    await db.repository.update({ where: { id: repo.id }, data: { disclosure: "allowed" } });
+    await expectBumped("repository_disclosure_change", 1);
+
+    // 8. contributions, evidence_claims, evidence_metrics, evidence_sources, claim_sources, contribution_skills, contribution_competencies
+    const contrib = await db.contribution.create({
+      data: {
+        userId: user.id, experienceId: exp.id, repositoryId: repo.id, title: "Ring Buffer",
+        origin: "ai_extracted", ownership: "owner_confirmed", involvement: "implemented",
+        implementationStatus: "implemented", disclosure: "public", state: "approved",
+      },
+    });
+    await expectBumped("contribution_insert", 1);
+
+    const claim = await db.evidenceClaim.create({
+      data: {
+        userId: user.id, contributionId: contrib.id, claimType: "outcome",
+        statement: "120k eps", statementHash: "h-120k", verification: "approved", verifiedBy: "owner",
+      },
+    });
+    await expectBumped("evidence_claim_insert", 1);
+
+    const metric = await db.evidenceMetric.create({
+      data: {
+        userId: user.id, claimId: claim.id, name: "throughput", unit: "eps",
+        resultLow: 120000, resultHigh: 120000, qualifier: "exact", originalText: "120k/s", attribution: "personal",
+      },
+    });
+    await expectBumped("evidence_metric_insert", 1);
+    await db.evidenceMetric.delete({ where: { id: metric.id } });
+    await expectBumped("evidence_metric_delete", 1);
+
+    const src = await db.evidenceSource.create({
+      data: { userId: user.id, kind: "owner_statement", contentHash: "h-src", locator: {}, trust: "owner_entered", sourceKey: "sk-1" },
+    });
+    await expectBumped("evidence_source_insert", 1);
+
+    await db.claimSource.create({ data: { userId: user.id, claimId: claim.id, sourceId: src.id, role: "supports" } });
+    await expectBumped("claim_source_insert", 1);
+    await db.claimSource.deleteMany({ where: { claimId: claim.id, sourceId: src.id } });
+    await expectBumped("claim_source_delete", 1);
+
+    await db.contributionSkill.create({ data: { userId: user.id, contributionId: contrib.id, skillId: "typescript", role: "language", level: "exposure" } });
+    await expectBumped("contribution_skill_insert", 1);
+
+    await db.competency.upsert({ where: { id: "systems" }, create: { id: "systems", name: "Systems", category: "engineering", description: "Systems" }, update: {} });
+    await db.contributionCompetency.create({ data: { userId: user.id, contributionId: contrib.id, competencyId: "systems", level: "inferred" } });
+    await expectBumped("contribution_competency_insert", 1);
+
+    // 9. Cascading delete of an experience (cascades to accomplishments & skill_evidence) bumps rev
+    const exp2 = await saveExperience(db, user.id, null, {
+      kind: "project", title: "Temp Proj", organization: "", role: "Dev", location: "Calgary, AB",
+      startDate: "", endDate: "", isCurrent: false, description: "Temp", technologies: "Rust", achievements: "", url: "", completion: "",
+    });
+    expect(exp2.ok).toBe(true);
+    await expectBumped("experience_insert");
+    if (exp2.ok) {
+      await addAccomplishment(db, user.id, { experienceId: exp2.value.id, text: "Cascaded child bullet", verification: "verified" });
+      await expectBumped("child_accomplishment_insert");
+      await removeProfileRecord(db, user.id, "experience", exp2.value.id);
+      await expectBumped("cascading_experience_delete");
+    }
+
+    // 10. Single query reads all domain revisions cleanly
+    const allRevs = await readAuthoritativeRevisions(db, user.id);
+    expect(allRevs.available).toBe(true);
+    expect(allRevs.revisions.evidence).toBe(lastRev);
+  });
+});
+
+describe("M20.1 §E/§F/§G/§H Single-writer SQLite, read-after-write, generation provenance & event-driven 60s wake-up", () => {
+  it("single-writer publishes revisions, consumer reads strictly read-only with 0 remote queries, fences post-write until worker syncs, and records evidenceRevision provenance", async () => {
     const cacheDir = makeTempDir();
     setEnv({
       PROREZ_LOCAL_CACHE_ENABLED: "true",
       PROREZ_LOCAL_CACHE_DIR: cacheDir,
       PROREZ_LOCAL_CACHE_RECONCILE_MS: "120000",
-      PROREZ_INTEL_EVIDENCE: "legacy",
+      PROREZ_INTEL_EVIDENCE: "structured",
     });
 
     const user = await db.appUser.create({ data: { authSubject: randomUUID(), role: "owner" } });
     await importMasterResume(db, user.id, parseMasterMarkdown(SAMPLE_MD));
 
+    // 1. Worker (sole writer) hydrates SQLite atomically with authoritative rev
+    const sync1 = await syncEvidenceDomainToSqlite(db, user.id, (tx) => loadEvidenceAuthoritative(tx, user.id));
+    expect(sync1.refreshed).toBe(true);
+    expect(sync1.rev).toBeGreaterThan(0);
+
+    // No-op second sync skips full hydration
+    const syncNoop = await syncEvidenceDomainToSqlite(db, user.id, (tx) => loadEvidenceAuthoritative(tx, user.id));
+    expect(syncNoop.refreshed).toBe(false);
+    expect(syncNoop.rev).toBe(sync1.rev);
+
+    // 2. Consumer routine_display read: strictly READ-ONLY SQLite, 0 Supabase queries!
+    const authSnapshot = await loadEvidenceAuthoritative(db, user.id);
+    diag.reset();
+    const routine = await loadEvidence(db, user.id, { policy: "routine_display" });
+    expect(routine.hash).toBe(authSnapshot.hash);
+    expect(routine.evidenceRevision).toBe(sync1.rev);
+    expect(diag.snapshot(20).totalQueries).toBe(0);
+
+    // 3. Authoritative boundary read (generation/approval): 1 tiny sync_revisions query, exact match!
+    diag.reset();
+    const boundary = await loadEvidence(db, user.id, { policy: "authoritative_boundary" });
+    expect(boundary.hash).toBe(authSnapshot.hash);
+    expect(boundary.evidenceRevision).toBe(sync1.rev);
+    const bSnap = diag.snapshot(20);
+    expect(bSnap.totalQueries).toBe(1);
+    expect(bSnap.totalEstimatedBytes).toBeLessThan(128);
+
+    // 4. Read-after-write (§E): web commits to Supabase -> fence redirects web to Supabase immediately WITHOUT writing SQLite!
+    await saveMasterHeader(db, user.id, {
+      fullName: "Jordan R. Lee", email: "jordan@example.com", phone: "+1 403 555 0199",
+      location: "Calgary, AB", links: "github.com/jordan-lee", summary: "Fresh post-write summary",
+    });
+    const immediateAfterWrite = await loadEvidence(db, user.id, { policy: "routine_display" });
+    expect(immediateAfterWrite.header.name).toBe("Jordan R. Lee");
+    expect(immediateAfterWrite.summary).toBe("Fresh post-write summary");
+    expect(immediateAfterWrite.evidenceRevision).toBe((sync1.rev ?? 0) + 1);
+    expect(getEvidenceCacheMetrics().fencedAuthoritativeReads).toBeGreaterThanOrEqual(1);
+
+    // Worker syncs the new revision -> fence auto-clears -> next consumer read is 0 remote queries again!
+    const sync2 = await syncEvidenceDomainToSqlite(db, user.id, (tx) => loadEvidenceAuthoritative(tx, user.id));
+    expect(sync2.refreshed).toBe(true);
+    expect(sync2.rev).toBe((sync1.rev ?? 0) + 1);
+
+    diag.reset();
+    const postSyncRoutine = await loadEvidence(db, user.id, { policy: "routine_display" });
+    expect(postSyncRoutine.header.name).toBe("Jordan R. Lee");
+    expect(postSyncRoutine.evidenceRevision).toBe(sync2.rev);
+    expect(diag.snapshot(20).totalQueries).toBe(0);
+
+    // 5. §H Provenance: approveVersion records BOTH evidenceHash and evidenceRevision!
     const exp = await db.experience.findFirstOrThrow({ where: { userId: user.id } });
     const acc = await db.resumeAccomplishment.findFirstOrThrow({ where: { userId: user.id, experienceId: exp.id } });
-    const contrib = await db.contribution.create({
+    await updateAccomplishment(db, user.id, { id: acc.id, text: acc.text, verification: "verified", archived: false, note: "" });
+    const sync3 = await syncEvidenceDomainToSqlite(db, user.id, (tx) => loadEvidenceAuthoritative(tx, user.id));
+
+    await createSourceAndJob(db, "job-prov-1");
+    const app = await db.application.create({ data: { id: "app-prov-1", jobId: "job-prov-1", mode: "quick_apply", userId: user.id } });
+    const res = await db.resumeArtifact.create({
       data: {
-        userId: user.id,
-        experienceId: exp.id,
-        legacyAccomplishmentId: acc.id,
-        title: "API Latency Reduction",
-        canonicalText: "Built low-latency API endpoints cutting p95 response times by 42%",
-        origin: "owner_entered",
-        ownership: "owner_confirmed",
-        involvement: "implemented",
-        implementationStatus: "implemented",
-        disclosure: "public",
-        state: "approved",
-        enriched: true,
+        id: "res-prov-1", applicationId: app.id, jobId: "job-prov-1", userId: user.id, version: "1", title: "V1", baseTemplate: "classic",
+        content: baseResume(postSyncRoutine, []) as object,
+        contentHash: "hash-prov-1",
       },
     });
-    const claim = await db.evidenceClaim.create({
-      data: {
-        userId: user.id,
-        contributionId: contrib.id,
-        claimType: "outcome",
-        statement: "Cut p95 API latency by 42%",
-        statementHash: "hash-claim-1",
-        verification: "approved",
-        verifiedBy: "owner",
-      },
-    });
-    await db.evidenceMetric.create({
-      data: {
-        userId: user.id,
-        claimId: claim.id,
-        name: "p95 latency reduction",
-        unit: "%",
-        resultLow: 42,
-        resultHigh: 42,
-        qualifier: "exact",
-        originalText: "42%",
-        attribution: "personal",
-      },
-    });
-
-    // 1. Concurrent cold reads coalesce into ONE consistent REPEATABLE READ refresh
-    const authLegacy = await loadEvidenceAuthoritative(db, user.id);
-    const [r1, r2, r3] = await Promise.all([
-      loadEvidence(db, user.id),
-      loadEvidence(db, user.id),
-      loadEvidence(db, user.id),
-    ]);
-    expect(r1).toEqual(authLegacy);
-    expect(r2).toEqual(authLegacy);
-    expect(r3).toEqual(authLegacy);
-    expect(getLocalEvidenceCacheDiagnostics(user.id).metrics.coalesced_refreshes).toBeGreaterThanOrEqual(1);
-
-    // 2. Routine display warm read executes ZERO remote Supabase queries!
-    diag.reset();
-    const routineWarm = await loadEvidence(db, user.id, { policy: "routine_display" });
-    expect(routineWarm).toEqual(authLegacy);
-    const zeroSnap = diag.snapshot(50);
-    expect(zeroSnap.totalQueries).toBe(0);
-    expect(zeroSnap.totalRowsReturned).toBe(0);
-
-    // 3. Authoritative boundary read verifies 1 tiny fingerprint query (< 300 B) and serves SQLite on match
-    diag.reset();
-    const boundaryRead = await loadEvidence(db, user.id, { policy: "authoritative_boundary" });
-    expect(boundaryRead).toEqual(authLegacy);
-    const boundarySnap = diag.snapshot(50);
-    expect(boundarySnap.totalQueries).toBe(1);
-    expect(boundarySnap.totalRowsReturned).toBe(1);
-    expect(boundarySnap.totalEstimatedBytes).toBeLessThan(320);
-
-    // 4. Structured mode switch changes fingerprint -> authoritative_boundary refreshes with exact structured parity
-    setEnv({ PROREZ_INTEL_EVIDENCE: "structured" });
-    const authStructured = await loadEvidenceAuthoritative(db, user.id);
-    const cachedStructured = await loadEvidence(db, user.id, { policy: "authoritative_boundary" });
-    expect(cachedStructured).toEqual(authStructured);
-    expect(cachedStructured.experiences.some((e) => e.accomplishments.some((a) => (a.structured?.claimIds.length ?? 0) > 0))).toBe(true);
-
-    // 5. Immediate read-after-write consistency across master.ts & skills/service.ts mutations
-    await saveMasterHeader(db, user.id, {
-      fullName: "Jordan R. Lee",
-      email: "jordan@example.com",
-      phone: "+1 403 555 0199",
-      location: "Calgary, AB",
-      links: "github.com/jordan-lee",
-      summary: "Updated master summary",
-    });
-    expect((await loadEvidence(db, user.id)).header.name).toBe("Jordan R. Lee");
-
-    await updateAccomplishment(db, user.id, {
-      id: acc.id,
-      text: "Built low-latency API endpoints cutting p95 response times by 45%",
-      verification: "verified",
-      archived: false,
-      note: "",
-    });
-    expect((await loadEvidence(db, user.id)).experiences.flatMap((e) => e.accomplishments).find((a) => a.id === acc.id)?.text).toContain("45%");
-
-    await addAccomplishment(db, user.id, {
-      experienceId: exp.id,
-      text: "Shipped zero-downtime PostgreSQL connection pooling migration",
-      verification: "verified",
-    });
-    expect((await loadEvidence(db, user.id)).experiences.flatMap((e) => e.accomplishments).some((a) => a.text.includes("zero-downtime"))).toBe(true);
-
-    // Skill mutation via lib/skills/service.ts invalidates local cache immediately
-    const sk = await saveUserSkill(db, user.id, {
-      skillId: "typescript",
-      selfProficiency: 4,
-      evidenceProficiency: "",
-      years: 2,
-      firstUsed: "",
-      lastUsed: "",
-      verification: "user_confirmed",
-      interest: 3,
-      learningGoal: false,
-      notes: "",
-      version: 0,
-    });
-    expect(sk.ok).toBe(true);
-    expect((await loadEvidence(db, user.id)).skills.some((s) => s.skillId === "typescript")).toBe(true);
-
-    // Benchmark: 20 local routine reads vs 20 authoritative PG reads vs 20 boundary-validated reads
-    const pgT0 = performance.now();
-    for (let i = 0; i < 20; i++) await loadEvidenceAuthoritative(db, user.id);
-    const pgAvgMs = (performance.now() - pgT0) / 20;
-
-    const sqT0 = performance.now();
-    for (let i = 0; i < 20; i++) await loadEvidence(db, user.id, { policy: "routine_display" });
-    const sqAvgMs = (performance.now() - sqT0) / 20;
-
-    const valT0 = performance.now();
-    for (let i = 0; i < 20; i++) await loadEvidence(db, user.id, { policy: "authoritative_boundary" });
-    const valAvgMs = (performance.now() - valT0) / 20;
-
-    console.log(
-      JSON.stringify({
-        benchmark: "evidence_pg_vs_sqlite_policies",
-        pgAvgMs: Number(pgAvgMs.toFixed(3)),
-        sqliteRoutineAvgMs: Number(sqAvgMs.toFixed(3)),
-        sqliteBoundaryValidatedAvgMs: Number(valAvgMs.toFixed(3)),
-        routineSpeedupX: Number((pgAvgMs / Math.max(0.001, sqAvgMs)).toFixed(1)),
-      }),
-    );
-    expect(sqAvgMs).toBeLessThan(pgAvgMs);
+    const approved = await approveVersion(db, user.id, { kind: "resume", id: res.id, acknowledged: [] });
+    expect(approved.ok).toBe(true);
+    const stored = await db.resumeArtifact.findUniqueOrThrow({ where: { id: res.id } });
+    const approvalMeta = stored.approval as { evidenceHash?: string; evidenceRevision?: number };
+    expect(approvalMeta.evidenceHash).toBeTruthy();
+    expect(approvalMeta.evidenceRevision).toBe(sync3.rev);
   });
 
-  it("§C Fingerprint completeness audit: detects inserts, updates, deletions, claim/repo changes, and external raw SQL edits", async () => {
-    setEnv({ PROREZ_INTEL_EVIDENCE: "structured" });
+  it("§F/§G Notification-driven domain sync & event-driven 60s worker queue wake-up latency", async () => {
+    const cacheDir = makeTempDir();
+    setEnv({ PROREZ_LOCAL_CACHE_DIR: cacheDir, PROREZ_INTEL_EVIDENCE: "legacy" });
     const user = await db.appUser.create({ data: { authSubject: randomUUID(), role: "owner" } });
     await importMasterResume(db, user.id, parseMasterMarkdown(SAMPLE_MD));
 
-    let prevFp: string | null = null;
-    const assertChanged = async (label: string) => {
-      const fp = await fetchEvidenceRevisionFingerprint(db, user.id);
-      expect(fp, `fingerprint did NOT change after: ${label}`).not.toBe(prevFp);
-      prevFp = fp;
-    };
-
-    await assertChanged("initial");
-
-    // 1. Experience insert via skills/service.ts
-    const expRes = await saveExperience(db, user.id, null, {
-      kind: "project",
-      title: "Cache Engine",
-      organization: "",
-      role: "Author",
-      location: "Calgary, AB",
-      startDate: "",
-      endDate: "",
-      isCurrent: false,
-      description: "SQLite WAL cache",
-      technologies: "TypeScript, SQLite",
-      achievements: "",
-      url: "",
-      completion: "",
-    });
-    expect(expRes.ok).toBe(true);
-    await assertChanged("experience_insert");
-    const newExpId = expRes.ok ? expRes.value.id : "";
-
-    // 2. External raw SQL mutation bypassing app code (no updated_at bump!)
-    await pool.query("UPDATE experiences SET description = 'External SQL edit' WHERE id = $1::uuid", [newExpId]);
-    await assertChanged("external_raw_sql_experience_update");
-
-    // 3. Experience deletion
-    const delRes = await removeProfileRecord(db, user.id, "experience", newExpId);
-    expect(delRes.ok).toBe(true);
-    await assertChanged("experience_delete");
-
-    // 4. Repository disclosure change
-    const repo = await db.repository.create({
-      data: {
-        userId: user.id,
-        githubRepoId: BigInt(123456),
-        owner: "jordan",
-        name: "telemetry",
-        visibility: "public",
-        defaultBranch: "main",
-        selectedBranch: "main",
-        disclosure: "undecided",
-        status: "linked",
+    // 1. Domain sync listener: commits LISTEN BEFORE initial reconcile, then catches trigger pg_notify automatically!
+    const syncRunner = startDomainRevisionSyncListener({
+      url: TEST_URL,
+      coalesceMs: 50,
+      reconcileMs: 60_000,
+      onReconcile: async () => {
+        const r = await syncEvidenceDomainToSqlite(db, user.id, (tx) => loadEvidenceAuthoritative(tx, user.id));
+        return r.refreshed;
       },
     });
-    await assertChanged("repo_create");
-    await db.repository.update({ where: { id: repo.id }, data: { disclosure: "allowed" } });
-    await assertChanged("repo_disclosure_allowed");
 
-    // 5. Contribution + claim approval / rejection / metric insert & delete
-    const existingExp = await db.experience.findFirstOrThrow({ where: { userId: user.id } });
-    const c = await db.contribution.create({
-      data: {
-        userId: user.id,
-        experienceId: existingExp.id,
-        repositoryId: repo.id,
-        title: "Ring Buffer",
-        origin: "ai_extracted",
-        ownership: "owner_confirmed",
-        involvement: "implemented",
-        implementationStatus: "implemented",
-        disclosure: "public",
-        state: "needs_review",
+    try {
+      // Wait for initial LISTEN + initial reconcile to hydrate SQLite
+      const deadline = Date.now() + 5_000;
+      while (syncRunner.health().refreshes < 1 && Date.now() < deadline) {
+        await new Promise((r) => setTimeout(r, 25));
+      }
+      expect(syncRunner.health().connected).toBe(true);
+      expect(syncRunner.health().refreshes).toBe(1);
+
+      // Trigger an authoritative DB mutation -> DB trigger emits pg_notify('prorez_sync') -> worker refreshes automatically!
+      await pool.query("UPDATE public.master_resumes SET summary = 'Trigger-driven auto-sync' WHERE user_id = $1::uuid", [user.id]);
+      const deadline2 = Date.now() + 5_000;
+      while (syncRunner.health().refreshes < 2 && Date.now() < deadline2) {
+        await new Promise((r) => setTimeout(r, 25));
+      }
+      expect(syncRunner.health().refreshes).toBe(2);
+    } finally {
+      await syncRunner.stop();
+    }
+
+    // 2. Event-driven 60s worker queue wake-up latency test
+    const wakeCh = `prorez_wake_${randomUUID().replace(/-/g, "").slice(0, 12)}`;
+    const wakeup = createLaneWakeup<WorkerLane>();
+    const wakeListener = startPgWakeupListener({
+      url: TEST_URL,
+      channel: wakeCh,
+      coalesceMs: 30,
+      reconcileMs: 60_000,
+      onWakeup: (scopes) => {
+        for (const s of scopes) if (s === "studio") wakeup.notify("studio");
       },
     });
-    await assertChanged("contribution_insert");
-    await db.contribution.update({ where: { id: c.id }, data: { state: "approved" } });
-    await assertChanged("contribution_approved");
-
-    const cl = await db.evidenceClaim.create({
-      data: {
-        userId: user.id,
-        contributionId: c.id,
-        claimType: "outcome",
-        statement: "120k events/sec",
-        statementHash: "h-120k",
-        verification: "approved",
-        verifiedBy: "owner",
-      },
-    });
-    await assertChanged("claim_approved");
-    await db.evidenceClaim.update({ where: { id: cl.id }, data: { verification: "rejected" } });
-    await assertChanged("claim_rejected");
-
-    const met = await db.evidenceMetric.create({
-      data: {
-        userId: user.id,
-        claimId: cl.id,
-        name: "throughput",
-        unit: "eps",
-        resultLow: 120000,
-        resultHigh: 120000,
-        qualifier: "exact",
-        originalText: "120k/s",
-        attribution: "personal",
-      },
-    });
-    await assertChanged("metric_insert");
-    await db.evidenceMetric.delete({ where: { id: met.id } });
-    await assertChanged("metric_delete");
+    try {
+      const deadline = Date.now() + 5_000;
+      while (!wakeListener.connected() && Date.now() < deadline) await new Promise((r) => setTimeout(r, 20));
+      const sleep60s = wakeup.wait("studio", 60_000);
+      const t0 = performance.now();
+      await notifyPgScope(db, wakeCh, "studio");
+      expect(await sleep60s).toBe(true);
+      const wakeMs = performance.now() - t0;
+      console.log(JSON.stringify({ benchmark: "event_driven_60s_queue_wakeup", wakeMs: Number(wakeMs.toFixed(2)) }));
+      expect(wakeMs).toBeLessThan(500);
+    } finally {
+      await wakeListener.stop();
+    }
   });
 
-  it("§F Bounded Evidence-Only Shadow Mode: preserves authoritative read source, throttles sampling, detects external SQL drift, and self-heals", async () => {
-    const cacheDir = makeTempDir("prorez-m201-shadow-");
-    setEnv({ PROREZ_INTEL_EVIDENCE: "structured" });
-
-    const user = await db.appUser.create({ data: { authSubject: randomUUID(), role: "owner" } });
-    await importMasterResume(db, user.id, parseMasterMarkdown(SAMPLE_MD));
-
-    setEnv({
-      PROREZ_LOCAL_CACHE_ENABLED: "false",
-      PROREZ_LOCAL_CACHE_SHADOW: "true",
-      PROREZ_LOCAL_CACHE_DIR: cacheDir,
-    });
-
-    // Production read source remains Supabase while shadow warms & compares
-    const auth1 = await readEvidenceWithLocalCache(
-      db,
-      user.id,
-      (tx) => loadEvidenceAuthoritative(tx, user.id),
-      { enabled: false, shadow: true },
-    );
-    expect(auth1.freshness.source).toBe("supabase");
-
-    // Second immediate shadow call is throttled (bounded egress!)
-    const throttled = await runBoundedEvidenceShadowCheck(
-      db,
-      user.id,
-      auth1.evidence,
-      (tx) => loadEvidenceAuthoritative(tx, user.id),
-      { minIntervalMs: 60_000 },
-    );
-    expect(throttled.sampled).toBe(false);
-    expect(throttled.reason).toBe("throttled");
-
-    // Forced shadow check with unchanged DB -> exact parity hit
-    const parity = await runBoundedEvidenceShadowCheck(
-      db,
-      user.id,
-      auth1.evidence,
-      (tx) => loadEvidenceAuthoritative(tx, user.id),
-      { force: true },
-    );
-    expect(parity.sampled).toBe(true);
-    expect(parity.cacheHit).toBe(true);
-    expect(parity.matched).toBe(true);
-    expect(parity.reason).toBe("exact_parity");
-
-    // External raw SQL mutation bypasses app invalidation -> shadow detects drift & self-heals!
-    await pool.query("UPDATE master_resumes SET summary = 'External SQL summary change' WHERE user_id = $1::uuid", [user.id]);
-    const authAfterExternal = await loadEvidenceAuthoritative(db, user.id);
-    const drift = await runBoundedEvidenceShadowCheck(
-      db,
-      user.id,
-      authAfterExternal,
-      (tx) => loadEvidenceAuthoritative(tx, user.id),
-      { force: true },
-    );
-    expect(drift.sampled).toBe(true);
-    expect(drift.matched).toBe(false);
-    expect(drift.reason).toBe("drift_detected_and_refreshed");
-
-    // Next check after self-heal -> exact parity restored!
-    const healed = await runBoundedEvidenceShadowCheck(
-      db,
-      user.id,
-      authAfterExternal,
-      (tx) => loadEvidenceAuthoritative(tx, user.id),
-      { force: true },
-    );
-    expect(healed.matched).toBe(true);
-    expect(healed.reason).toBe("exact_parity");
-
-    // Background reconcileEvidenceCache detects no-op cleanly
-    const rec = await reconcileEvidenceCache(db, user.id, (tx) => loadEvidenceAuthoritative(tx, user.id));
-    expect(rec.updated).toBe(false);
-  });
-
-  it("Quick Apply PDF cache: reuses identical approved PDF on retry while still enforcing authoritative binding & supersession", async () => {
+  it("Quick Apply PDF cache: reuses identical approved PDF on retry while enforcing authoritative binding & supersession", async () => {
     const pdfDir = makeTempDir("prorez-m201-qa-pdf-");
     setEnv({ PROREZ_PDF_CACHE_ENABLED: "true", PROREZ_PDF_CACHE_DIR: pdfDir });
 
@@ -471,336 +493,34 @@ describe("M20.1B/C/F Freshness policies, fingerprint completeness, coalescing & 
     const now = new Date();
     const resume = await db.resumeArtifact.create({
       data: {
-        id: "res-pdf-1",
-        applicationId: app.id,
-        jobId: "job-pdf-cache",
-        userId: user.id,
-        version: "1",
-        title: "V1",
-        baseTemplate: "classic",
+        id: "res-pdf-1", applicationId: app.id, jobId: "job-pdf-cache", userId: user.id, version: "1", title: "V1", baseTemplate: "classic",
         content: {
           kind: "resume",
           header: { name: "Jordan Lee", headline: "", email: "jordan@example.com", phone: "", location: "Calgary, AB", links: [] },
           summary: { text: "", sourceIds: [], origin: "master" },
-          skills: [],
-          entries: [],
-          awards: [],
-          sectionOrder: ["experience"],
-          pageLimit: 1,
+          skills: [], entries: [], awards: [], sectionOrder: ["experience"], pageLimit: 1,
         },
-        contentHash: "hash-pdf-v1",
-        approvedAt: now,
+        contentHash: "hash-pdf-v1", approvedAt: now,
       },
     });
     const pkg = await db.applicationPackage.create({
       data: {
-        userId: user.id,
-        applicationId: app.id,
-        jobId: "job-pdf-cache",
-        generation: 1,
-        status: "approved",
-        letterMode: "resume_only",
-        source: "telegram",
-        revision: 1,
-        resumeId: resume.id,
-        approvedResumeId: resume.id,
-        approvedResumeHash: "hash-pdf-v1",
-        approvedAt: now,
-        approvedBy: user.id,
+        userId: user.id, applicationId: app.id, jobId: "job-pdf-cache", generation: 1, status: "approved",
+        letterMode: "resume_only", source: "telegram", revision: 1, resumeId: resume.id,
+        approvedResumeId: resume.id, approvedResumeHash: "hash-pdf-v1", approvedAt: now, approvedBy: user.id,
       },
     });
 
     let renderCalls = 0;
     const fakePdf = new Uint8Array(Buffer.from("%PDF-1.7\n1 0 obj\n<<>>\nendobj\n%%EOF\n"));
-    const fakeRenderer = async () => ({
-      render: async () => {
-        renderCalls++;
-        return fakePdf;
-      },
-      close: async () => undefined,
-    });
+    const fakeRenderer = async () => ({ render: async () => { renderCalls++; return fakePdf; }, close: async () => undefined });
 
-    const first = await renderPackageDocument(db, user.id, { packageId: pkg.id, artifactKind: "resume", artifactId: resume.id }, fakeRenderer);
-    expect(first.ok).toBe(true);
+    expect((await renderPackageDocument(db, user.id, { packageId: pkg.id, artifactKind: "resume", artifactId: resume.id }, fakeRenderer)).ok).toBe(true);
+    expect(renderCalls).toBe(1);
+    expect((await renderPackageDocument(db, user.id, { packageId: pkg.id, artifactKind: "resume", artifactId: resume.id }, fakeRenderer)).ok).toBe(true);
     expect(renderCalls).toBe(1);
 
-    // Retry delivery for the exact same approved version -> hits local PDF cache (0 extra Chromium renders!)
-    const retry = await renderPackageDocument(db, user.id, { packageId: pkg.id, artifactKind: "resume", artifactId: resume.id }, fakeRenderer);
-    expect(retry.ok).toBe(true);
-    if (retry.ok) expect(retry.bytes).toEqual(fakePdf);
-    expect(renderCalls).toBe(1);
-
-    // Supersede package -> authoritative check MUST still reject even though PDF is cached locally!
     await db.applicationPackage.update({ where: { id: pkg.id }, data: { status: "superseded" } });
-    const superseded = await renderPackageDocument(db, user.id, { packageId: pkg.id, artifactKind: "resume", artifactId: resume.id }, fakeRenderer);
-    expect(superseded.ok).toBe(false);
-  });
-});
-
-describe("M20.1D/E corrected synchronization protocol, cross-process wake-up & concurrency proofs", () => {
-  const JOURNAL_TABLE = "m201_test_sync_journal";
-  const ENTITY_TABLE = "m201_test_sync_entities";
-
-  beforeEach(async () => {
-    await pool.query(`DROP TABLE IF EXISTS "${JOURNAL_TABLE}"`);
-    await pool.query(`DROP TABLE IF EXISTS "${ENTITY_TABLE}"`);
-    await pool.query(`
-      CREATE TABLE "${JOURNAL_TABLE}" (
-        seq BIGSERIAL PRIMARY KEY,
-        txid xid8 NOT NULL DEFAULT pg_current_xact_id(),
-        table_name TEXT NOT NULL,
-        entity_id TEXT NOT NULL,
-        op TEXT NOT NULL
-      );
-      CREATE INDEX "${JOURNAL_TABLE}_txid_seq_idx" ON "${JOURNAL_TABLE}" (txid, seq);
-      CREATE TABLE "${ENTITY_TABLE}" (
-        id TEXT PRIMARY KEY,
-        val TEXT NOT NULL,
-        version INT NOT NULL DEFAULT 1
-      );
-    `);
-  });
-
-  afterEach(async () => {
-    await pool.query(`DROP TABLE IF EXISTS "${JOURNAL_TABLE}"`);
-    await pool.query(`DROP TABLE IF EXISTS "${ENTITY_TABLE}"`);
-  });
-
-  it("MANDATORY §4 REGRESSION: TxA (lower txid, higher seq) commits before TxB (higher txid, lower seq) — naive seq-only skips TxB, corrected (txid, seq) delivers TxB", async () => {
-    const txA = new pg.Client({ connectionString: TEST_URL });
-    const txB = new pg.Client({ connectionString: TEST_URL });
-    const reader = new pg.Client({ connectionString: TEST_URL });
-    await Promise.all([txA.connect(), txB.connect(), reader.connect()]);
-
-    try {
-      await txA.query("BEGIN");
-      const txidA = (await txA.query<{ xid: string }>("SELECT pg_current_xact_id()::text AS xid")).rows[0].xid;
-
-      await txB.query("BEGIN");
-      const txidB = (await txB.query<{ xid: string }>("SELECT pg_current_xact_id()::text AS xid")).rows[0].xid;
-      const insB = await txB.query<{ seq: string }>(
-        `INSERT INTO "${JOURNAL_TABLE}" (table_name, entity_id, op) VALUES ('entities', 'entity-B', 'upsert') RETURNING seq::text AS seq`,
-      );
-      const seqB = insB.rows[0].seq;
-
-      const insA = await txA.query<{ seq: string }>(
-        `INSERT INTO "${JOURNAL_TABLE}" (table_name, entity_id, op) VALUES ('entities', 'entity-A', 'upsert') RETURNING seq::text AS seq`,
-      );
-      const seqA = insA.rows[0].seq;
-      await txA.query("COMMIT");
-
-      expect(BigInt(txidA) < BigInt(txidB)).toBe(true);
-      expect(BigInt(seqB) < BigInt(seqA)).toBe(true);
-
-      const naiveXmin1 = (await reader.query<{ xmin: string }>("SELECT pg_snapshot_xmin(pg_current_snapshot())::text AS xmin")).rows[0].xmin;
-      const naivePoll1 = await reader.query<{ seq: string; entity_id: string }>(
-        `SELECT seq::text AS seq, entity_id FROM "${JOURNAL_TABLE}" WHERE seq > 0 AND txid < $1::xid8 ORDER BY seq ASC`,
-        [naiveXmin1],
-      );
-      expect(naivePoll1.rows.map((r) => r.entity_id)).toEqual(["entity-A"]);
-      const naiveCursorSeq = naivePoll1.rows[0].seq;
-
-      const initialCursor: SyncCursor = { txid: "0", seq: "0" };
-      const safePoll1 = await fetchSafeJournalBatch(reader, { journalTable: JOURNAL_TABLE, cursor: initialCursor });
-      expect(safePoll1.entries.map((e) => e.entityId)).toEqual(["entity-A"]);
-      expect(safePoll1.nextCursor).toEqual({ txid: txidA, seq: seqA });
-
-      await txB.query("COMMIT");
-
-      const naiveXmin2 = (await reader.query<{ xmin: string }>("SELECT pg_snapshot_xmin(pg_current_snapshot())::text AS xmin")).rows[0].xmin;
-      const naivePoll2 = await reader.query<{ seq: string; entity_id: string }>(
-        `SELECT seq::text AS seq, entity_id FROM "${JOURNAL_TABLE}" WHERE seq > $1::bigint AND txid < $2::xid8 ORDER BY seq ASC`,
-        [naiveCursorSeq, naiveXmin2],
-      );
-      expect(naivePoll2.rows).toEqual([]);
-
-      const safePoll2 = await fetchSafeJournalBatch(reader, { journalTable: JOURNAL_TABLE, cursor: safePoll1.nextCursor });
-      expect(safePoll2.entries.map((e) => e.entityId)).toEqual(["entity-B"]);
-      expect(safePoll2.nextCursor).toEqual({ txid: txidB, seq: seqB });
-    } finally {
-      await Promise.all([
-        txA.end().catch(() => undefined),
-        txB.end().catch(() => undefined),
-        reader.end().catch(() => undefined),
-      ]);
-    }
-  });
-
-  it("proves snapshot-to-incremental transition, late-event non-overwrite, deletion recovery, retention expiry, and crash-safe checkpoint rollback", async () => {
-    const dir = makeTempDir();
-    const sqlite = openLocalSqlite(path.join(dir, "sync-proto.sqlite"), { workspaceKey: "ws-proto" });
-    sqlite.db.exec(`CREATE TABLE IF NOT EXISTS cache_entities (id TEXT PRIMARY KEY, val TEXT NOT NULL, version INTEGER NOT NULL);`);
-
-    const txInFlight = new pg.Client({ connectionString: TEST_URL });
-    const snapClient = new pg.Client({ connectionString: TEST_URL });
-    const writer = new pg.Client({ connectionString: TEST_URL });
-    await Promise.all([txInFlight.connect(), snapClient.connect(), writer.connect()]);
-
-    try {
-      await writer.query(`INSERT INTO "${ENTITY_TABLE}" (id, val, version) VALUES ('e-1', 'v1', 1)`);
-
-      await txInFlight.query("BEGIN");
-      await txInFlight.query(`INSERT INTO "${ENTITY_TABLE}" (id, val, version) VALUES ('e-inflight', 'from-inflight', 1)`);
-      await txInFlight.query(`INSERT INTO "${JOURNAL_TABLE}" (table_name, entity_id, op) VALUES ('entities', 'e-inflight', 'upsert')`);
-
-      await snapClient.query("BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY");
-      const { cursor: snapCursor } = await captureSnapshotCursor(snapClient);
-      const snapRows = (await snapClient.query<{ id: string; val: string; version: number }>(`SELECT id, val, version FROM "${ENTITY_TABLE}"`)).rows;
-      await snapClient.query("COMMIT");
-
-      expect(snapRows.map((r) => r.id)).toEqual(["e-1"]);
-      sqlite.transaction(() => {
-        for (const r of snapRows) {
-          sqlite.db.prepare("INSERT OR REPLACE INTO cache_entities (id, val, version) VALUES (?, ?, ?)").run(r.id, r.val, r.version);
-        }
-        sqlite.setMeta("cursor", JSON.stringify(snapCursor));
-      });
-
-      await txInFlight.query("COMMIT");
-
-      await writer.query("BEGIN");
-      await writer.query(`UPDATE "${ENTITY_TABLE}" SET val = 'v2', version = 2 WHERE id = 'e-1'`);
-      await writer.query(`INSERT INTO "${JOURNAL_TABLE}" (table_name, entity_id, op) VALUES ('entities', 'e-1', 'upsert')`);
-      await writer.query("COMMIT");
-
-      await writer.query("BEGIN");
-      await writer.query(`UPDATE "${ENTITY_TABLE}" SET val = 'v3-latest', version = 3 WHERE id = 'e-1'`);
-      await writer.query(`INSERT INTO "${JOURNAL_TABLE}" (table_name, entity_id, op) VALUES ('entities', 'e-1', 'upsert')`);
-      await writer.query("COMMIT");
-
-      await writer.query("BEGIN");
-      await writer.query(`INSERT INTO "${ENTITY_TABLE}" (id, val, version) VALUES ('e-deleted', 'gone', 1)`);
-      await writer.query(`INSERT INTO "${JOURNAL_TABLE}" (table_name, entity_id, op) VALUES ('entities', 'e-deleted', 'upsert')`);
-      await writer.query("COMMIT");
-
-      await writer.query("BEGIN");
-      await writer.query(`DELETE FROM "${ENTITY_TABLE}" WHERE id = 'e-deleted'`);
-      await writer.query(`INSERT INTO "${JOURNAL_TABLE}" (table_name, entity_id, op) VALUES ('entities', 'e-deleted', 'delete')`);
-      await writer.query("COMMIT");
-
-      const batch = await fetchSafeJournalBatch(writer, { journalTable: JOURNAL_TABLE, cursor: snapCursor });
-      expect(batch.expired).toBe(false);
-      expect(batch.invalidations.map((i) => i.entityId).sort()).toEqual(["e-1", "e-deleted", "e-inflight"]);
-
-      const cursorBeforeCrash = sqlite.getMeta("cursor");
-      expect(() =>
-        sqlite.transaction(() => {
-          sqlite.db.prepare("INSERT OR REPLACE INTO cache_entities (id, val, version) VALUES (?, ?, ?)").run("e-inflight", "partial", 1);
-          sqlite.setMeta("cursor", JSON.stringify(batch.nextCursor));
-          throw new Error("simulated crash mid-apply");
-        }),
-      ).toThrow("simulated crash mid-apply");
-      expect(sqlite.getMeta("cursor")).toBe(cursorBeforeCrash);
-      expect(sqlite.db.prepare("SELECT * FROM cache_entities WHERE id = 'e-inflight'").get()).toBeUndefined();
-
-      const ids = batch.invalidations.map((i) => i.entityId);
-      const authoritative = (
-        await writer.query<{ id: string; val: string; version: number }>(
-          `SELECT id, val, version FROM "${ENTITY_TABLE}" WHERE id = ANY($1::text[])`,
-          [ids],
-        )
-      ).rows;
-      const byId = new Map(authoritative.map((r) => [r.id, r]));
-
-      sqlite.transaction(() => {
-        for (const id of ids) {
-          const row = byId.get(id);
-          if (!row) sqlite.db.prepare("DELETE FROM cache_entities WHERE id = ?").run(id);
-          else sqlite.db.prepare("INSERT OR REPLACE INTO cache_entities (id, val, version) VALUES (?, ?, ?)").run(row.id, row.val, row.version);
-        }
-        sqlite.setMeta("cursor", JSON.stringify(batch.nextCursor));
-      });
-
-      const finalRows = sqlite.db.prepare("SELECT id, val, version FROM cache_entities ORDER BY id ASC").all();
-      expect(finalRows).toEqual([
-        { id: "e-1", val: "v3-latest", version: 3 },
-        { id: "e-inflight", val: "from-inflight", version: 1 },
-      ]);
-
-      const expiredRes = await fetchSafeJournalBatch(writer, {
-        journalTable: JOURNAL_TABLE,
-        cursor: { txid: "1", seq: "1" },
-        minRetainedTxid: "999999999999",
-      });
-      expect(expiredRes.expired).toBe(true);
-    } finally {
-      sqlite.close();
-      await Promise.all([
-        txInFlight.end().catch(() => undefined),
-        snapClient.end().catch(() => undefined),
-        writer.end().catch(() => undefined),
-      ]);
-    }
-  });
-
-  it("§A/§E Cross-process LISTEN/NOTIFY wake-up: commits LISTEN before initial reconciliation, wakes backed-off lane in <500ms, coalesces bursts, and exposes health", async () => {
-    const channel = `prorez_wake_${randomUUID().replace(/-/g, "").slice(0, 12)}`;
-    const events: { scopes: string[]; reason: string }[] = [];
-    const wakeup = createLaneWakeup<WorkerLane>();
-    let listenCommittedBeforeReconcile = false;
-
-    const listener = startPgWakeupListener({
-      url: TEST_URL,
-      channel,
-      coalesceMs: 50,
-      reconcileMs: 1_000,
-      reconcileOnInitialConnect: true,
-      onConnected: () => {
-        listenCommittedBeforeReconcile = listener.connected();
-      },
-      onWakeup: (scopes, reason) => {
-        events.push({ scopes: [...scopes].sort(), reason });
-        for (const s of scopes) {
-          if (s === "studio" || s === "packages") wakeup.notify(s);
-        }
-      },
-    });
-
-    try {
-      const deadline = Date.now() + 5_000;
-      while (!listener.connected() && Date.now() < deadline) {
-        await new Promise((r) => setTimeout(r, 20));
-      }
-      expect(listener.connected()).toBe(true);
-      expect(listenCommittedBeforeReconcile).toBe(true);
-      expect(events.some((e) => e.reason === "connect")).toBe(true);
-
-      // Simulate a worker lane backed off for 30s; separate process sends pg_notify via Prisma
-      const sleepPromise = wakeup.wait("studio", 30_000);
-      const t0 = performance.now();
-      const sent = await notifyPgScope(db, channel, "studio");
-      expect(sent).toBe(true);
-      const woken = await sleepPromise;
-      const wakeLatencyMs = performance.now() - t0;
-      expect(woken).toBe(true);
-      expect(wakeLatencyMs).toBeLessThan(1_000);
-
-      // Burst of 10 notifications coalesces cleanly
-      for (let i = 0; i < 8; i++) await pool.query("SELECT pg_notify($1, $2)", [channel, JSON.stringify({ scope: "evidence" })]);
-      await pool.query("SELECT pg_notify($1, $2)", [channel, JSON.stringify({ scope: "jobs" })]);
-      await pool.query("SELECT pg_notify($1, $2)", [channel, "malformed payload with spaces!"]);
-      await new Promise((r) => setTimeout(r, 180));
-
-      const health = listener.health();
-      expect(health.connected).toBe(true);
-      expect(health.notificationsReceived).toBeGreaterThanOrEqual(11);
-      expect(health.coalescedFlushes).toBeLessThanOrEqual(4);
-      expect(health.lastNotifyAt).toBeTruthy();
-
-      // Periodic reconciliation still fires even while healthy
-      await new Promise((r) => setTimeout(r, 950));
-      expect(events.some((e) => e.reason === "reconcile")).toBe(true);
-
-      console.log(
-        JSON.stringify({
-          benchmark: "cross_process_pg_wakeup",
-          wakeLatencyMs: Number(wakeLatencyMs.toFixed(2)),
-          notificationsReceived: health.notificationsReceived,
-          coalescedFlushes: health.coalescedFlushes,
-        }),
-      );
-    } finally {
-      await listener.stop();
-    }
+    expect((await renderPackageDocument(db, user.id, { packageId: pkg.id, artifactKind: "resume", artifactId: resume.id }, fakeRenderer)).ok).toBe(false);
   });
 });

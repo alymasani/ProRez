@@ -50,6 +50,8 @@ export interface Evidence {
   masterVersion: number;
   /** Hash of every fact above: changes when the master record changes. */
   hash: string;
+  /** Authoritative domain revision from `sync_revisions(user_id, 'evidence', rev)` when available (M20.1 §H). */
+  evidenceRevision?: number;
 }
 
 /** Skill verification states that count as the owner's claim (rejected never does). */

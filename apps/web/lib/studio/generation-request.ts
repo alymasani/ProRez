@@ -14,7 +14,7 @@ import { followUpDedupeKey, type StudioTask } from "./service";
 
 export interface TaskRequest { applicationId: string; task: StudioTask; provider: ProviderName; payload: Record<string, unknown>; dedupeKey: string; label: string }
 
-export function freshGenerationRequest(input: { applicationId: string; evidence: Pick<Evidence, "hash" | "letterPreferences">; jobHash: string; mode: QualityMode; pageLimit: 1 | 2; instruction?: string }): TaskRequest {
+export function freshGenerationRequest(input: { applicationId: string; evidence: Pick<Evidence, "hash" | "letterPreferences" | "evidenceRevision">; jobHash: string; mode: QualityMode; pageLimit: 1 | 2; instruction?: string }): TaskRequest {
   const cfg = intelConfigFromEnv();
   const choice = modelFor(input.mode, cfg, "generate");
   const instruction = (input.instruction ?? "").trim().slice(0, 1500);
@@ -28,6 +28,7 @@ export function freshGenerationRequest(input: { applicationId: string; evidence:
     payload: {
       engine: "intel", operation: "fresh_generate", mode: input.mode, pageLimit: input.pageLimit,
       format: committedFormat, formatKey: committedFormatKey, expectedJobHash: input.jobHash, expectedEvidenceHash: input.evidence.hash,
+      ...(input.evidence.evidenceRevision !== undefined ? { expectedEvidenceRevision: input.evidence.evidenceRevision } : {}),
       requestedModel: choice, ...(instruction ? { instruction } : {}),
     },
     dedupeKey: `intel_fresh_generate:${input.applicationId}:${input.mode}:${input.pageLimit}:${committedFormatKey}:${instrTag}`,

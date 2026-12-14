@@ -1,32 +1,26 @@
 /**
- * Local-first SQLite read cache for the Evidence domain (M20.1B/C/E/F):
- * Master Résumé, Experiences, Accomplishments, Contributions, Evidence Claims,
- * Evidence Metrics, Skills, and Repositories — guaranteeing 100% read parity with
- * `loadEvidence()`.
+ * Single-Writer, Revision-Driven Local SQLite Evidence Cache (M20.1 §C / §D / §E / §H).
  *
- * Freshness policies (§B):
- *  - `routine_display` (default when cache enabled): serves local SQLite with ZERO remote
- *    queries when initialized, un-invalidated, and within `PROREZ_LOCAL_CACHE_RECONCILE_MS`
- *    (default 120s, configurable 60–300s). Reconciles via 1 lightweight revision fingerprint
- *    once expired or invalidated.
- *  - `authoritative_boundary`: verifies the authoritative revision fingerprint against
- *    Supabase at the operation boundary (résumé/cover-letter generation, Quick Apply approval).
- *  - `bypass`: reads directly from Supabase without touching SQLite.
- *
- * Correctness guarantees (§C/§D/§F):
- *  - Snapshot + revision fingerprint + `pg_snapshot_xmax` are captured inside ONE
- *    `REPEATABLE READ` transaction so cached data and fingerprint represent the exact same state.
- *  - `fetchEvidenceRevisionFingerprint` uses `count(*)` + `max(updated_at)` + order-independent
- *    `bit_xor(hashtextextended(...))` across ALL evidence tables to catch inserts, updates,
- *    deletions, and external SQL modifications.
- *  - Concurrent refreshes are coalesced in-process (`inflightRefreshes`) and guarded across
- *    processes via monotonic `snapshot_xmax` inside SQLite `BEGIN IMMEDIATE` so an older
- *    refresh can NEVER overwrite a newer committed snapshot.
- *  - Bounded evidence-only shadow mode (`PROREZ_LOCAL_CACHE_SHADOW=true`, default OFF) compares
- *    SQLite vs authoritative PostgreSQL at bounded intervals without changing production reads.
+ * Key invariants:
+ *  - ONLY the synchronization worker writes to SQLite (`syncEvidenceDomainToSqlite`).
+ *  - `web:cloud` and other consumers open strictly READ-ONLY connections
+ *    (`openLocalSqliteReadOnly`) and NEVER write to SQLite.
+ *  - Revision authority is `public.sync_revisions(user_id, 'evidence', rev)` read inside
+ *    the SAME `REPEATABLE READ` PostgreSQL transaction as `loadEvidenceAuthoritative(tx, userId)`
+ *    (replaces the superseded timestamp/count fingerprint mechanism).
+ *  - Read-after-write (§E): after an authoritative commit in `web:cloud`, `markEvidenceMutated`
+ *    records an in-process post-write fence and notifies the worker via `pg_notify('prorez_sync')`.
+ *    Web reads temporarily read authoritatively from Supabase until the worker publishes a
+ *    newer revision in SQLite — never copying writes into SQLite from the web process.
+ *  - Freshness boundaries (§H):
+ *      * `routine_display`: serves read-only SQLite (0 remote queries) when hydrated,
+ *        unfenced, matching `mode:eligibility`, and within `PROREZ_LOCAL_CACHE_RECONCILE_MS` (60–300s).
+ *      * `authoritative_boundary` (résumé / cover letter generation): verifies authoritative
+ *        `sync_revisions.rev` at the operation boundary; refreshes/fetches authoritatively on
+ *        mismatch or if `sync_revisions` is unavailable; NEVER silently serves stale offline data!
+ *  - All cache flags remain DISABLED by default (`PROREZ_LOCAL_CACHE_ENABLED=false`).
  */
-import { isDeepStrictEqual } from "node:util";
-import type { Prisma, PrismaClient } from "../generated/prisma/client";
+import type { PrismaClient } from "../generated/prisma/client";
 import { eligibilityFromEnv } from "../intelligence/eligibility";
 import { evidenceModeFromEnv } from "../profile/load";
 import type { Award, Evidence, EvidenceAccomplishment, EvidenceExperience, EvidenceSkill } from "../studio/master";
@@ -35,25 +29,26 @@ import type { StructuredEvidence } from "../profile/types";
 import { notifyPgScope, PROREZ_SYNC_CHANNEL } from "../worker/pg-wakeup";
 import {
   isLocalCacheEnabled,
-  isLocalCacheShadowEnabled,
   openLocalSqlite,
+  openLocalSqliteReadOnly,
   readGenerationPointer,
   workspaceCacheKey,
   workspaceCachePath,
-  type LocalSqliteHandle,
+  type LocalSqliteReader,
+  type LocalSqliteWriter,
 } from "./sqlite";
+import { readAuthoritativeDomainRevision } from "./sync-protocol";
 
 export type EvidenceReadPolicy = "routine_display" | "authoritative_boundary" | "bypass";
 
 export interface EvidenceFreshness {
-  source: "sqlite" | "supabase" | "sqlite_offline_fallback";
+  source: "sqlite_readonly" | "supabase" | "sqlite_offline_fallback";
   policy: EvidenceReadPolicy;
   stale: boolean;
   unverified: boolean;
   syncedAt: string;
   validatedAt: string;
-  revisionFingerprint: string;
-  snapshotXmax: string;
+  evidenceRevision: number | null;
 }
 
 export interface CachedEvidenceResult {
@@ -61,21 +56,60 @@ export interface CachedEvidenceResult {
   freshness: EvidenceFreshness;
 }
 
-export interface ShadowCompareResult {
-  sampled: boolean;
-  matched: boolean;
-  cacheHit: boolean;
-  reason: string;
-  sqliteHash: string | null;
-  authoritativeHash: string;
-  sqliteReadMs: number;
-  authoritativeReadMs: number;
-  syncLagMs: number | null;
+export interface EvidenceCacheMetrics {
+  hits: number;
+  zeroRemoteHits: number;
+  misses: number;
+  fencedAuthoritativeReads: number;
+  remoteQueries: number;
+  offlineFallbacks: number;
+  syncRefreshes: number;
+  syncNoops: number;
+  syncFailures: number;
+  staleWriteRejected: number;
+  coalescedRefreshes: number;
+  lastSyncLagMs: number | null;
 }
 
-type SqlExecutor = Pick<PrismaClient, "$queryRaw"> | Pick<Prisma.TransactionClient, "$queryRaw">;
+const inProcessMetrics: EvidenceCacheMetrics = {
+  hits: 0,
+  zeroRemoteHits: 0,
+  misses: 0,
+  fencedAuthoritativeReads: 0,
+  remoteQueries: 0,
+  offlineFallbacks: 0,
+  syncRefreshes: 0,
+  syncNoops: 0,
+  syncFailures: 0,
+  staleWriteRejected: 0,
+  coalescedRefreshes: 0,
+  lastSyncLagMs: null,
+};
 
-/** Default routine reconciliation window: 120s (clamped to 60–300s unless explicit test override). */
+export function getEvidenceCacheMetrics(): EvidenceCacheMetrics {
+  return { ...inProcessMetrics };
+}
+
+export function resetEvidenceCacheMetrics(): void {
+  inProcessMetrics.hits = 0;
+  inProcessMetrics.zeroRemoteHits = 0;
+  inProcessMetrics.misses = 0;
+  inProcessMetrics.fencedAuthoritativeReads = 0;
+  inProcessMetrics.remoteQueries = 0;
+  inProcessMetrics.offlineFallbacks = 0;
+  inProcessMetrics.syncRefreshes = 0;
+  inProcessMetrics.syncNoops = 0;
+  inProcessMetrics.syncFailures = 0;
+  inProcessMetrics.staleWriteRejected = 0;
+  inProcessMetrics.coalescedRefreshes = 0;
+  inProcessMetrics.lastSyncLagMs = null;
+}
+
+export function evidenceModeKey(env: Readonly<Record<string, string | undefined>> = process.env): string {
+  return `${evidenceModeFromEnv(env)}:${eligibilityFromEnv(env)}`;
+}
+
+/** Default routine display freshness window: 120s (clamped to 60–300s). */
 export function reconcileIntervalMsFromEnv(env: Readonly<Record<string, string | undefined>> = process.env): number {
   const raw = Number(env.PROREZ_LOCAL_CACHE_RECONCILE_MS);
   if (!Number.isFinite(raw) || raw <= 0) return 120_000;
@@ -83,159 +117,44 @@ export function reconcileIntervalMsFromEnv(env: Readonly<Record<string, string |
 }
 
 /**
- * Computes a compact (~220-byte) authoritative revision fingerprint across EVERY table
- * that influences `loadEvidence()` in ONE SQL round-trip.
- *
- * Uses `count(*)` + `max(updated_at)` + `bit_xor(hashtextextended(...))` over IDs and
- * mutable fields so inserts, updates, deletions (even same-count swap), and external SQL
- * client mutations are ALL detected deterministically.
+ * Fetches BOTH authoritative `sync_revisions.rev` (`domain = 'evidence'`) AND full `Evidence`
+ * inside ONE `REPEATABLE READ` PostgreSQL transaction so revision and snapshot come from the
+ * exact same MVCC snapshot (§D / §H).
  */
-export async function fetchEvidenceRevisionFingerprint(
-  db: SqlExecutor,
-  userId: string,
-  env: Readonly<Record<string, string | undefined>> = process.env,
-): Promise<string> {
-  const mode = evidenceModeFromEnv(env);
-  const eligibility = eligibilityFromEnv(env);
-  const rows = mode === "structured"
-    ? await db.$queryRaw<{ fp: string }[]>`
-        SELECT concat_ws('|',
-          COALESCE((
-            SELECT version::text || ':' || extract(epoch from updated_at)::text || ':' ||
-              md5(coalesce(full_name,'') || '|' || coalesce(headline,'') || '|' || coalesce(email,'') || '|' || coalesce(phone,'') || '|' || coalesce(location,'') || '|' || coalesce(summary,'') || '|' || coalesce(links::text,'') || '|' || coalesce(awards::text,'') || '|' || coalesce(letter_preferences::text,''))
-            FROM master_resumes WHERE user_id = ${userId}::uuid
-          ), '0'),
-          COALESCE((SELECT skills_version::text FROM app_users WHERE id = ${userId}::uuid), '0'),
-          COALESCE((
-            SELECT count(*)::text || ':' || COALESCE(extract(epoch from max(us.updated_at))::text, '0') || ':' ||
-              COALESCE(bit_xor(hashtextextended(us.id::text || ':' || us.skill_id || ':' || us.verification || ':' || us.version::text || ':' || s.name || ':' || s.category, 0))::text, '0')
-            FROM user_skills us JOIN skills s ON s.id = us.skill_id WHERE us.user_id = ${userId}::uuid
-          ), '0:0:0'),
-          COALESCE((
-            SELECT count(*)::text || ':' ||
-              COALESCE(bit_xor(hashtextextended(id::text || ':' || skill_id || ':' || coalesce(experience_id::text,''), 0))::text, '0')
-            FROM skill_evidence WHERE user_id = ${userId}::uuid
-          ), '0:0'),
-          COALESCE((
-            SELECT count(*)::text || ':' || COALESCE(extract(epoch from max(updated_at))::text, '0') || ':' ||
-              COALESCE(bit_xor(hashtextextended(id::text || ':' || kind || ':' || title || ':' || coalesce(organization,'') || ':' || coalesce(role,'') || ':' || coalesce(location,'') || ':' || coalesce(start_date::text,'') || ':' || coalesce(end_date::text,'') || ':' || is_current::text || ':' || description || ':' || array_to_string(technologies,',') || ':' || source, 0))::text, '0')
-            FROM experiences WHERE user_id = ${userId}::uuid
-          ), '0:0:0'),
-          COALESCE((
-            SELECT count(*)::text || ':' || COALESCE(extract(epoch from max(updated_at))::text, '0') || ':' ||
-              COALESCE(bit_xor(hashtextextended(id::text || ':' || experience_id::text || ':' || text || ':' || verification || ':' || note || ':' || archived::text || ':' || position::text, 0))::text, '0')
-            FROM resume_accomplishments WHERE user_id = ${userId}::uuid
-          ), '0:0:0'),
-          COALESCE((
-            SELECT count(*)::text || ':' || COALESCE(extract(epoch from max(updated_at))::text, '0') || ':' ||
-              COALESCE(bit_xor(hashtextextended(id::text || ':' || coalesce(experience_id::text,'') || ':' || coalesce(legacy_accomplishment_id::text,'') || ':' || title || ':' || coalesce(canonical_text,'') || ':' || origin || ':' || ownership || ':' || coalesce(ownership_basis,'') || ':' || involvement || ':' || implementation_status || ':' || disclosure || ':' || state || ':' || enriched::text || ':' || source_status || ':' || coalesce(detail::text,'') || ':' || version::text, 0))::text, '0')
-            FROM contributions WHERE user_id = ${userId}::uuid
-          ), '0:0:0'),
-          COALESCE((
-            SELECT count(*)::text || ':' || COALESCE(extract(epoch from max(updated_at))::text, '0') || ':' ||
-              COALESCE(bit_xor(hashtextextended(id::text || ':' || contribution_id::text || ':' || claim_type || ':' || statement || ':' || verification || ':' || coalesce(verified_by,'') || ':' || array_to_string(limitations,';'), 0))::text, '0')
-            FROM evidence_claims WHERE user_id = ${userId}::uuid
-          ), '0:0:0'),
-          COALESCE((
-            SELECT count(*)::text || ':' ||
-              COALESCE(bit_xor(hashtextextended(id::text || ':' || claim_id::text || ':' || name || ':' || unit || ':' || coalesce(result_low::text,'') || ':' || coalesce(result_high::text,'') || ':' || qualifier || ':' || original_text || ':' || attribution, 0))::text, '0')
-            FROM evidence_metrics WHERE user_id = ${userId}::uuid
-          ), '0:0'),
-          COALESCE((
-            SELECT count(*)::text || ':' ||
-              COALESCE(bit_xor(hashtextextended(cs.claim_id::text || ':' || cs.source_id::text || ':' || cs.role || ':' || es.kind || ':' || coalesce(es.repository_id::text,'') || ':' || coalesce(es.commit_sha,'') || ':' || coalesce(es.path,''), 0))::text, '0')
-            FROM claim_sources cs JOIN evidence_sources es ON es.id = cs.source_id WHERE cs.user_id = ${userId}::uuid
-          ), '0:0'),
-          COALESCE((
-            SELECT count(*)::text || ':' ||
-              COALESCE(bit_xor(hashtextextended(cs.contribution_id::text || ':' || cs.skill_id || ':' || cs.role || ':' || s.name, 0))::text, '0')
-            FROM contribution_skills cs JOIN skills s ON s.id = cs.skill_id WHERE cs.user_id = ${userId}::uuid
-          ), '0:0'),
-          COALESCE((
-            SELECT count(*)::text || ':' ||
-              COALESCE(bit_xor(hashtextextended(contribution_id::text || ':' || competency_id || ':' || level, 0))::text, '0')
-            FROM contribution_competencies WHERE user_id = ${userId}::uuid
-          ), '0:0'),
-          COALESCE((
-            SELECT count(*)::text || ':' || COALESCE(extract(epoch from max(updated_at))::text, '0') || ':' ||
-              COALESCE(bit_xor(hashtextextended(id::text || ':' || disclosure || ':' || status, 0))::text, '0')
-            FROM repositories WHERE user_id = ${userId}::uuid
-          ), '0:0:0')
-        ) AS fp
-      `
-    : await db.$queryRaw<{ fp: string }[]>`
-        SELECT concat_ws('|',
-          COALESCE((
-            SELECT version::text || ':' || extract(epoch from updated_at)::text || ':' ||
-              md5(coalesce(full_name,'') || '|' || coalesce(headline,'') || '|' || coalesce(email,'') || '|' || coalesce(phone,'') || '|' || coalesce(location,'') || '|' || coalesce(summary,'') || '|' || coalesce(links::text,'') || '|' || coalesce(awards::text,'') || '|' || coalesce(letter_preferences::text,''))
-            FROM master_resumes WHERE user_id = ${userId}::uuid
-          ), '0'),
-          COALESCE((SELECT skills_version::text FROM app_users WHERE id = ${userId}::uuid), '0'),
-          COALESCE((
-            SELECT count(*)::text || ':' || COALESCE(extract(epoch from max(us.updated_at))::text, '0') || ':' ||
-              COALESCE(bit_xor(hashtextextended(us.id::text || ':' || us.skill_id || ':' || us.verification || ':' || us.version::text || ':' || s.name || ':' || s.category, 0))::text, '0')
-            FROM user_skills us JOIN skills s ON s.id = us.skill_id WHERE us.user_id = ${userId}::uuid
-          ), '0:0:0'),
-          COALESCE((
-            SELECT count(*)::text || ':' || COALESCE(extract(epoch from max(updated_at))::text, '0') || ':' ||
-              COALESCE(bit_xor(hashtextextended(id::text || ':' || kind || ':' || title || ':' || coalesce(organization,'') || ':' || coalesce(role,'') || ':' || coalesce(location,'') || ':' || coalesce(start_date::text,'') || ':' || coalesce(end_date::text,'') || ':' || is_current::text || ':' || description || ':' || array_to_string(technologies,',') || ':' || source, 0))::text, '0')
-            FROM experiences WHERE user_id = ${userId}::uuid
-          ), '0:0:0'),
-          COALESCE((
-            SELECT count(*)::text || ':' || COALESCE(extract(epoch from max(updated_at))::text, '0') || ':' ||
-              COALESCE(bit_xor(hashtextextended(id::text || ':' || experience_id::text || ':' || text || ':' || verification || ':' || note || ':' || archived::text || ':' || position::text, 0))::text, '0')
-            FROM resume_accomplishments WHERE user_id = ${userId}::uuid
-          ), '0:0:0')
-        ) AS fp
-      `;
-  return `${mode}:${eligibility}|${rows[0]?.fp ?? "empty"}`;
-}
-
-/**
- * Fetches `snapshotXmax`, `revisionFingerprint`, and full `Evidence` inside ONE
- * `REPEATABLE READ` PostgreSQL transaction so the cached evidence and its fingerprint
- * are guaranteed to represent the exact same consistent authoritative state (§C).
- */
-export async function fetchConsistentEvidenceSnapshot(
+export async function fetchConsistentEvidenceWithRevision(
   db: PrismaClient,
   userId: string,
   fetchAuthoritativeTx: (tx: PrismaClient) => Promise<Evidence>,
-  env: Readonly<Record<string, string | undefined>> = process.env,
-): Promise<{ evidence: Evidence; revisionFingerprint: string; snapshotXmax: string }> {
+): Promise<{ evidence: Evidence; revision: number | null }> {
   return db.$transaction(
     async (tx) => {
       const txClient = tx as unknown as PrismaClient;
-      const xmaxRows = await tx.$queryRaw<{ xmax: string }[]>`SELECT pg_snapshot_xmax(pg_current_snapshot())::text AS xmax`;
-      const revisionFingerprint = await fetchEvidenceRevisionFingerprint(tx, userId, env);
-      const evidence = await fetchAuthoritativeTx(txClient);
-      return {
-        evidence,
-        revisionFingerprint,
-        snapshotXmax: xmaxRows[0]?.xmax ?? "0",
-      };
+      const revision = await readAuthoritativeDomainRevision(tx, userId, "evidence");
+      const raw = await fetchAuthoritativeTx(txClient);
+      const evidence: Evidence = revision === null ? raw : { ...raw, evidenceRevision: revision };
+      return { evidence, revision };
     },
     { isolationLevel: "RepeatableRead", timeout: 30_000 },
   );
 }
 
 /**
- * Persists an Evidence snapshot atomically into SQLite.
- * Enforces monotonic `snapshotXmax` so an older concurrent refresh from another process
- * or fiber can NEVER overwrite a newer committed snapshot (§C).
+ * Single-writer publish into SQLite (worker ONLY!).
+ * Refuses to overwrite a strictly newer committed domain revision (`existing.rev > domainRev`)
+ * unless `modeKey` changed (e.g., `legacy` <-> `structured` switch).
  */
 export function writeEvidenceToSqlite(
-  handle: LocalSqliteHandle,
+  handle: LocalSqliteWriter,
   evidence: Evidence,
-  revisionFingerprint: string,
+  domainRev: number,
+  modeKey: string,
   syncedAt = new Date().toISOString(),
-  snapshotXmax = "0",
-): { written: boolean; reason?: "stale_snapshot" } {
+): { written: boolean; reason?: "stale_revision" } {
   return handle.transaction(() => {
-    const existingXmax = handle.getMeta(`evidence_xmax:${evidence.userId}`);
-    const invalidated = handle.getMeta(`evidence_invalidated:${evidence.userId}`) === "1";
-    if (!invalidated && existingXmax && BigInt(snapshotXmax) > BigInt(0) && BigInt(existingXmax) > BigInt(snapshotXmax)) {
-      handle.incrementMetric("stale_write_rejected", 1);
-      return { written: false, reason: "stale_snapshot" as const };
+    const existing = handle.getDomainRevision(evidence.userId, "evidence");
+    if (existing && existing.modeKey === modeKey && existing.rev > domainRev) {
+      inProcessMetrics.staleWriteRejected += 1;
+      return { written: false, reason: "stale_revision" as const };
     }
 
     handle.db.prepare("DELETE FROM cache_accomplishments WHERE user_id = ?").run(evidence.userId);
@@ -246,12 +165,12 @@ export function writeEvidenceToSqlite(
     handle.db
       .prepare(
         `INSERT INTO cache_master_resumes
-          (user_id, master_version, evidence_hash, domain_revision, header_json, summary, awards_json, letter_preferences_json, skills_json, synced_at)
+          (user_id, master_version, evidence_hash, domain_rev, header_json, summary, awards_json, letter_preferences_json, skills_json, synced_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(user_id) DO UPDATE SET
           master_version = excluded.master_version,
           evidence_hash = excluded.evidence_hash,
-          domain_revision = excluded.domain_revision,
+          domain_rev = excluded.domain_rev,
           header_json = excluded.header_json,
           summary = excluded.summary,
           awards_json = excluded.awards_json,
@@ -263,7 +182,7 @@ export function writeEvidenceToSqlite(
         evidence.userId,
         evidence.masterVersion,
         evidence.hash,
-        0,
+        domainRev,
         JSON.stringify(evidence.header),
         evidence.summary,
         JSON.stringify(evidence.awards),
@@ -324,15 +243,7 @@ export function writeEvidenceToSqlite(
         );
         if (acc.structured) {
           const contribId = acc.structured.contributionId;
-          insContrib.run(
-            contribId,
-            evidence.userId,
-            exp.id,
-            acc.id,
-            "approved",
-            "public",
-            JSON.stringify(acc.structured),
-          );
+          insContrib.run(contribId, evidence.userId, exp.id, acc.id, "approved", "public", JSON.stringify(acc.structured));
           acc.structured.claimIds.forEach((claimId) => {
             insClaim.run(claimId, evidence.userId, contribId, "approved", JSON.stringify({ claimId, ownership: acc.structured!.ownership }));
           });
@@ -340,22 +251,18 @@ export function writeEvidenceToSqlite(
       });
     });
 
-    handle.setMeta(`evidence_fp:${evidence.userId}`, revisionFingerprint);
-    handle.setMeta(`evidence_synced_at:${evidence.userId}`, syncedAt);
-    handle.setMeta(`evidence_validated_at:${evidence.userId}`, syncedAt);
-    handle.setMeta(`evidence_xmax:${evidence.userId}`, snapshotXmax);
-    handle.setMeta(`evidence_invalidated:${evidence.userId}`, "0");
+    handle.setDomainRevision(evidence.userId, "evidence", domainRev, modeKey, syncedAt, syncedAt);
     return { written: true };
   });
 }
 
+/** Reads a cached Evidence snapshot from a read-only (or writer) SQLite handle. Never writes. */
 export function readEvidenceFromSqlite(
-  handle: LocalSqliteHandle,
+  handle: LocalSqliteReader,
   userId: string,
-  opts: { allowInvalidated?: boolean } = {},
-): { evidence: Evidence; revisionFingerprint: string; syncedAt: string; validatedAt: string; snapshotXmax: string; invalidated: boolean } | null {
-  const invalidated = handle.getMeta(`evidence_invalidated:${userId}`) === "1";
-  if (invalidated && !opts.allowInvalidated) return null;
+): { evidence: Evidence; rev: number; modeKey: string; syncedAt: string; validatedAt: string } | null {
+  const dom = handle.getDomainRevision(userId, "evidence");
+  if (!dom) return null;
   const master = handle.db.prepare("SELECT * FROM cache_master_resumes WHERE user_id = ?").get(userId);
   if (!master) return null;
 
@@ -410,38 +317,51 @@ export function readEvidenceFromSqlite(
     experiences,
     skills: JSON.parse(String(master.skills_json)) as EvidenceSkill[],
     hash: String(master.evidence_hash),
+    evidenceRevision: dom.rev,
   };
 
   return {
     evidence,
-    revisionFingerprint: handle.getMeta(`evidence_fp:${userId}`) ?? "",
-    syncedAt: String(master.synced_at),
-    validatedAt: handle.getMeta(`evidence_validated_at:${userId}`) ?? String(master.synced_at),
-    snapshotXmax: handle.getMeta(`evidence_xmax:${userId}`) ?? "0",
-    invalidated,
+    rev: dom.rev,
+    modeKey: dom.modeKey,
+    syncedAt: dom.syncedAt,
+    validatedAt: dom.validatedAt,
   };
 }
 
-export function invalidateEvidenceInSqlite(handle: LocalSqliteHandle, userId: string): void {
-  handle.transaction(() => {
-    handle.setMeta(`evidence_invalidated:${userId}`, "1");
-    handle.incrementMetric("invalidations", 1);
-  });
-}
+// ---------------------------------------------------------------------------
+// Handle management: separate READ-ONLY consumer handles vs single-writer handle
+// ---------------------------------------------------------------------------
 
-const handles = new Map<string, LocalSqliteHandle>();
-const inflightRefreshes = new Map<string, Promise<{ evidence: Evidence; revisionFingerprint: string; snapshotXmax: string; syncedAt: string }>>();
-const lastShadowRunMs = new Map<string, number>();
+const readerHandles = new Map<string, LocalSqliteReader>();
+const writerHandles = new Map<string, LocalSqliteWriter>();
+const inflightSyncs = new Map<string, Promise<{ refreshed: boolean; rev: number | null; syncedAt: string | null }>>();
+/**
+ * Per-user post-write read-through fence in consumer processes (`web:cloud`):
+ * After an authoritative Supabase write commits, web NEVER writes to SQLite; instead
+ * it reads authoritatively from Supabase until the worker publishes a strictly newer
+ * revision (`localRev > minRevExclusive`) or the short fence TTL expires.
+ */
+const postWriteFences = new Map<string, { minRevExclusive: number | null; createdAtMs: number; expiresAtMs: number }>();
 
-function handleFor(
+function resolvePathAndWorkspace(
   userId: string,
   opts: { filePath?: string; databaseUrl?: string; env?: Readonly<Record<string, string | undefined>> } = {},
-): LocalSqliteHandle {
+) {
   const env = opts.env ?? process.env;
   const dbUrl = opts.databaseUrl ?? env.DATABASE_URL ?? "postgresql://localhost/prorez";
   const basePath = opts.filePath ?? workspaceCachePath(dbUrl, userId, env);
+  const workspaceKey = opts.filePath && !opts.databaseUrl ? undefined : workspaceCacheKey(dbUrl, userId);
+  return { basePath, workspaceKey, env };
+}
+
+function getReadOnlyHandle(
+  userId: string,
+  opts: { filePath?: string; databaseUrl?: string; env?: Readonly<Record<string, string | undefined>> } = {},
+): LocalSqliteReader | null {
+  const { basePath, workspaceKey } = resolvePathAndWorkspace(userId, opts);
   const currentGen = readGenerationPointer(basePath);
-  const existing = handles.get(basePath);
+  const existing = readerHandles.get(basePath);
   if (existing) {
     if (existing.generation === currentGen) return existing;
     try {
@@ -449,127 +369,93 @@ function handleFor(
     } catch {
       /* ignore */
     }
-    handles.delete(basePath);
+    readerHandles.delete(basePath);
   }
-  const workspaceKey = opts.filePath && !opts.databaseUrl ? undefined : workspaceCacheKey(dbUrl, userId);
+  const h = openLocalSqliteReadOnly(basePath, { workspaceKey });
+  if (h) readerHandles.set(basePath, h);
+  return h;
+}
+
+/** Reserved for the single synchronization worker process. */
+export function getWriterHandle(
+  userId: string,
+  opts: { filePath?: string; databaseUrl?: string; env?: Readonly<Record<string, string | undefined>> } = {},
+): LocalSqliteWriter {
+  const { basePath, workspaceKey } = resolvePathAndWorkspace(userId, opts);
+  const currentGen = readGenerationPointer(basePath);
+  const existing = writerHandles.get(basePath);
+  if (existing) {
+    if (existing.generation === currentGen) return existing;
+    try {
+      existing.close();
+    } catch {
+      /* ignore */
+    }
+    writerHandles.delete(basePath);
+  }
   const h = openLocalSqlite(basePath, { workspaceKey });
-  handles.set(basePath, h);
+  writerHandles.set(basePath, h);
   return h;
 }
 
 export function closeAllLocalCaches(): void {
-  for (const h of handles.values()) {
+  for (const h of readerHandles.values()) {
     try {
       h.close();
     } catch {
       /* ignore */
     }
   }
-  handles.clear();
-  inflightRefreshes.clear();
-  lastShadowRunMs.clear();
-}
-
-/** Immediate post-commit invalidation hook (no-op when neither cache nor shadow mode is enabled). */
-export function invalidateLocalEvidenceCache(
-  userId: string,
-  opts: { filePath?: string; env?: Readonly<Record<string, string | undefined>> } = {},
-): void {
-  const env = opts.env ?? process.env;
-  if (!opts.filePath && !isLocalCacheEnabled(env) && !isLocalCacheShadowEnabled(env)) return;
-  try {
-    invalidateEvidenceInSqlite(handleFor(userId, opts), userId);
-  } catch {
-    /* local cache invalidation never fails an authoritative Supabase write */
+  for (const h of writerHandles.values()) {
+    try {
+      h.close();
+    } catch {
+      /* ignore */
+    }
   }
+  readerHandles.clear();
+  writerHandles.clear();
+  inflightSyncs.clear();
+  postWriteFences.clear();
 }
 
 /**
- * Post-commit hook wired across EVERY evidence mutation path (§C/§E):
- * 1. Immediately invalidates local SQLite cache in this process.
- * 2. Emits a lightweight non-sensitive `pg_notify('prorez_sync', '{"scope":"evidence"}')`
- *    so the separate process (`web:cloud` <-> `worker:cloud`) invalidates too.
+ * Post-commit hook wired across all evidence mutation paths (§E):
+ * 1. NEVER writes to SQLite from the web application!
+ * 2. Records a short in-process read-after-write fence so immediate follow-up reads in
+ *    this process read authoritatively from Supabase until the worker publishes a newer rev.
+ * 3. Emits a lightweight non-sensitive `pg_notify('prorez_sync', '{"scope":"evidence"}')`
+ *    to wake the single-writer synchronization worker immediately.
  */
 export function markEvidenceMutated(
   db: Pick<PrismaClient, "$executeRaw">,
   userId: string,
-  opts: { filePath?: string; env?: Readonly<Record<string, string | undefined>> } = {},
+  opts: { filePath?: string; databaseUrl?: string; env?: Readonly<Record<string, string | undefined>>; fenceTtlMs?: number } = {},
 ): void {
-  invalidateLocalEvidenceCache(userId, opts);
   const env = opts.env ?? process.env;
-  if (isLocalCacheEnabled(env) || isLocalCacheShadowEnabled(env)) {
+  let lastSeenRev: number | null = null;
+  if (opts.filePath || isLocalCacheEnabled(env)) {
+    const reader = getReadOnlyHandle(userId, opts);
+    lastSeenRev = reader?.getDomainRevision(userId, "evidence")?.rev ?? null;
+  }
+  const nowMs = Date.now();
+  postWriteFences.set(userId, {
+    minRevExclusive: lastSeenRev,
+    createdAtMs: nowMs,
+    expiresAtMs: nowMs + Math.max(1_000, opts.fenceTtlMs ?? 15_000),
+  });
+  if (isLocalCacheEnabled(env)) {
     void notifyPgScope(db, PROREZ_SYNC_CHANNEL, "evidence", env);
   }
 }
 
-/** Exposes bounded diagnostic metrics for observability without leaking PII. */
-export function getLocalEvidenceCacheDiagnostics(
-  userId: string,
-  opts: { filePath?: string; databaseUrl?: string; env?: Readonly<Record<string, string | undefined>> } = {},
-): {
-  enabled: boolean;
-  shadowEnabled: boolean;
-  sqliteVersion: string | null;
-  generation: number | null;
-  syncedAt: string | null;
-  validatedAt: string | null;
-  invalidated: boolean;
-  metrics: Record<string, number>;
-} {
-  const env = opts.env ?? process.env;
-  const enabled = isLocalCacheEnabled(env);
-  const shadowEnabled = isLocalCacheShadowEnabled(env);
-  if (!opts.filePath && !enabled && !shadowEnabled) {
-    return { enabled, shadowEnabled, sqliteVersion: null, generation: null, syncedAt: null, validatedAt: null, invalidated: false, metrics: {} };
-  }
-  const h = handleFor(userId, opts);
-  return {
-    enabled,
-    shadowEnabled,
-    sqliteVersion: h.sqliteVersion,
-    generation: h.generation,
-    syncedAt: h.getMeta(`evidence_synced_at:${userId}`),
-    validatedAt: h.getMeta(`evidence_validated_at:${userId}`),
-    invalidated: h.getMeta(`evidence_invalidated:${userId}`) === "1",
-    metrics: h.getMetrics(),
-  };
-}
-
 /**
- * Coalesced single-flight consistent refresh across concurrent callers in one process,
- * guarded cross-process by monotonic `snapshotXmax` inside SQLite `BEGIN IMMEDIATE`.
+ * Single-writer synchronization step (worker ONLY!):
+ * Reads authoritative `sync_revisions.rev` (1 tiny query); skips if local SQLite already
+ * matches `(rev, modeKey)`. Otherwise fetches `(evidence, rev)` inside ONE `REPEATABLE READ`
+ * transaction and publishes atomically into SQLite.
  */
-async function refreshEvidenceCoalesced(
-  db: PrismaClient,
-  handle: LocalSqliteHandle,
-  userId: string,
-  fetchAuthoritativeTx: (tx: PrismaClient) => Promise<Evidence>,
-  env: Readonly<Record<string, string | undefined>>,
-): Promise<{ evidence: Evidence; revisionFingerprint: string; snapshotXmax: string; syncedAt: string }> {
-  const key = `${handle.basePath}|${userId}|${evidenceModeFromEnv(env)}|${eligibilityFromEnv(env)}`;
-  const existing = inflightRefreshes.get(key);
-  if (existing) {
-    handle.incrementMetric("coalesced_refreshes", 1);
-    return existing;
-  }
-  const promise = (async () => {
-    const snap = await fetchConsistentEvidenceSnapshot(db, userId, fetchAuthoritativeTx, env);
-    const syncedAt = new Date().toISOString();
-    handle.incrementMetric("remote_queries", 1);
-    writeEvidenceToSqlite(handle, snap.evidence, snap.revisionFingerprint, syncedAt, snap.snapshotXmax);
-    return { ...snap, syncedAt };
-  })().finally(() => {
-    inflightRefreshes.delete(key);
-  });
-  inflightRefreshes.set(key, promise);
-  return promise;
-}
-
-/**
- * Reconciles the local Evidence cache in the background (triggered by `LISTEN/NOTIFY` or
- * periodic reconciliation timer). Returns `updated: true` when a new snapshot was written.
- */
-export async function reconcileEvidenceCache(
+export async function syncEvidenceDomainToSqlite(
   db: PrismaClient,
   userId: string,
   fetchAuthoritativeTx: (tx: PrismaClient) => Promise<Evidence>,
@@ -579,140 +465,61 @@ export async function reconcileEvidenceCache(
     env?: Readonly<Record<string, string | undefined>>;
     forceRefresh?: boolean;
   } = {},
-): Promise<{ updated: boolean; revisionFingerprint: string; syncedAt: string }> {
-  const env = opts.env ?? process.env;
-  const handle = handleFor(userId, opts);
-  const cached = readEvidenceFromSqlite(handle, userId);
+): Promise<{ refreshed: boolean; rev: number | null; syncedAt: string | null }> {
+  const { basePath, env } = resolvePathAndWorkspace(userId, opts);
+  const modeKey = evidenceModeKey(env);
+  const flightKey = `${basePath}|${userId}|${modeKey}`;
+  const existing = inflightSyncs.get(flightKey);
+  if (existing) {
+    inProcessMetrics.coalescedRefreshes += 1;
+    return existing;
+  }
 
-  if (!opts.forceRefresh && cached) {
-    const remoteFp = await fetchEvidenceRevisionFingerprint(db, userId, env);
-    handle.incrementMetric("remote_queries", 1);
-    if (cached.revisionFingerprint === remoteFp) {
-      const nowIso = new Date().toISOString();
-      handle.transaction(() => {
-        handle.setMeta(`evidence_validated_at:${userId}`, nowIso);
-        handle.incrementMetric("reconcile_noop", 1);
-      });
-      return { updated: false, revisionFingerprint: remoteFp, syncedAt: cached.syncedAt };
+  const p = (async () => {
+    const writer = getWriterHandle(userId, opts);
+    const local = writer.getDomainRevision(userId, "evidence");
+
+    const authRev = await readAuthoritativeDomainRevision(db, userId, "evidence");
+    inProcessMetrics.remoteQueries += 1;
+    if (authRev === null) {
+      // `sync_revisions` migration not yet applied; do not publish unversioned snapshots.
+      return { refreshed: false, rev: null, syncedAt: local?.syncedAt ?? null };
     }
-  }
 
-  const fresh = await refreshEvidenceCoalesced(db, handle, userId, fetchAuthoritativeTx, env);
-  handle.incrementMetric("reconcile_refreshes", 1);
-  return { updated: true, revisionFingerprint: fresh.revisionFingerprint, syncedAt: fresh.syncedAt };
+    if (!opts.forceRefresh && local && local.rev === authRev && local.modeKey === modeKey) {
+      const nowIso = new Date().toISOString();
+      writer.touchDomainValidated(userId, "evidence", nowIso);
+      inProcessMetrics.syncNoops += 1;
+      inProcessMetrics.lastSyncLagMs = 0;
+      return { refreshed: false, rev: authRev, syncedAt: local.syncedAt };
+    }
+
+    const snap = await fetchConsistentEvidenceWithRevision(db, userId, fetchAuthoritativeTx);
+    inProcessMetrics.remoteQueries += 1;
+    if (snap.revision === null) return { refreshed: false, rev: null, syncedAt: local?.syncedAt ?? null };
+    const syncedAt = new Date().toISOString();
+    writeEvidenceToSqlite(writer, snap.evidence, snap.revision, modeKey, syncedAt);
+    writer.checkpointWal("PASSIVE");
+    inProcessMetrics.syncRefreshes += 1;
+    inProcessMetrics.lastSyncLagMs = 0;
+    return { refreshed: true, rev: snap.revision, syncedAt };
+  })().finally(() => {
+    inflightSyncs.delete(flightKey);
+  });
+
+  inflightSyncs.set(flightKey, p);
+  return p;
 }
 
 /**
- * Bounded evidence-only shadow comparator (§F):
- * Compares SQLite vs authoritative PostgreSQL WITHOUT changing the returned authoritative data.
- * Sampled by `minIntervalMs` (default 60s) so shadow mode never creates an egress loop.
- */
-export async function runBoundedEvidenceShadowCheck(
-  db: PrismaClient,
-  userId: string,
-  authoritative: Evidence,
-  fetchAuthoritativeTx: (tx: PrismaClient) => Promise<Evidence>,
-  opts: {
-    filePath?: string;
-    databaseUrl?: string;
-    env?: Readonly<Record<string, string | undefined>>;
-    minIntervalMs?: number;
-    authoritativeReadMs?: number;
-    force?: boolean;
-  } = {},
-): Promise<ShadowCompareResult> {
-  const env = opts.env ?? process.env;
-  const minIntervalMs = opts.minIntervalMs ?? Math.max(5_000, Number(env.PROREZ_LOCAL_CACHE_SHADOW_MIN_INTERVAL_MS) || 60_000);
-  const sampleKey = `${opts.filePath ?? "default"}|${userId}`;
-  const now = Date.now();
-  const prev = lastShadowRunMs.get(sampleKey) ?? 0;
-  if (!opts.force && now - prev < minIntervalMs) {
-    return {
-      sampled: false,
-      matched: true,
-      cacheHit: false,
-      reason: "throttled",
-      sqliteHash: null,
-      authoritativeHash: authoritative.hash,
-      sqliteReadMs: 0,
-      authoritativeReadMs: opts.authoritativeReadMs ?? 0,
-      syncLagMs: null,
-    };
-  }
-  lastShadowRunMs.set(sampleKey, now);
-
-  const handle = handleFor(userId, opts);
-  const t0 = performance.now();
-  const cached = readEvidenceFromSqlite(handle, userId);
-  const sqliteReadMs = Number((performance.now() - t0).toFixed(3));
-  handle.incrementMetric("shadow_checks", 1);
-
-  if (!cached) {
-    handle.incrementMetric("shadow_misses", 1);
-    // Warm local shadow cache using a consistent snapshot so subsequent checks test live parity
-    const fresh = await refreshEvidenceCoalesced(db, handle, userId, fetchAuthoritativeTx, env);
-    const matched = isDeepStrictEqual(fresh.evidence, authoritative);
-    handle.incrementMetric(matched ? "shadow_matches" : "shadow_mismatches", 1);
-    return {
-      sampled: true,
-      matched,
-      cacheHit: false,
-      reason: matched ? "cold_seeded_and_matched" : "cold_seeded_mismatch",
-      sqliteHash: fresh.evidence.hash,
-      authoritativeHash: authoritative.hash,
-      sqliteReadMs,
-      authoritativeReadMs: opts.authoritativeReadMs ?? 0,
-      syncLagMs: 0,
-    };
-  }
-
-  handle.incrementMetric("shadow_hits", 1);
-  const syncLagMs = Math.max(0, Date.now() - Date.parse(cached.validatedAt));
-  const matched = isDeepStrictEqual(cached.evidence, authoritative);
-  if (matched) {
-    handle.incrementMetric("shadow_matches", 1);
-    return {
-      sampled: true,
-      matched: true,
-      cacheHit: true,
-      reason: "exact_parity",
-      sqliteHash: cached.evidence.hash,
-      authoritativeHash: authoritative.hash,
-      sqliteReadMs,
-      authoritativeReadMs: opts.authoritativeReadMs ?? 0,
-      syncLagMs,
-    };
-  }
-
-  // Detected drift (e.g. external DB mutation between reconciliation windows): record mismatch & self-heal cache
-  handle.incrementMetric("shadow_mismatches", 1);
-  await refreshEvidenceCoalesced(db, handle, userId, fetchAuthoritativeTx, env);
-  return {
-    sampled: true,
-    matched: false,
-    cacheHit: true,
-    reason: "drift_detected_and_refreshed",
-    sqliteHash: cached.evidence.hash,
-    authoritativeHash: authoritative.hash,
-    sqliteReadMs,
-    authoritativeReadMs: opts.authoritativeReadMs ?? 0,
-    syncLagMs,
-  };
-}
-
-/**
- * Centralized read-path router for Evidence (M20.1B/C/E/F).
- *
- * - Default (`PROREZ_LOCAL_CACHE_ENABLED=false`): returns authoritative PostgreSQL data.
- *   When `PROREZ_LOCAL_CACHE_SHADOW=true`, also runs bounded sampled parity comparison
- *   against SQLite without changing the returned production data.
- * - Enabled (`PROREZ_LOCAL_CACHE_ENABLED=true`):
- *   * `routine_display`: ZERO remote Supabase queries when SQLite is initialized, not
- *     invalidated, and within `reconcileIntervalMs` (default 120s).
- *   * `authoritative_boundary`: verifies the authoritative revision fingerprint at the
- *     operation boundary before serving SQLite or refreshing atomically.
- *   * Offline fallback: if Supabase is unreachable, returns cached data explicitly marked
- *     `{ source: "sqlite_offline_fallback", stale: true, unverified: true }`.
+ * Centralized READ-ONLY consumer router for Evidence (§B / §E / §H):
+ *  - NEVER writes to SQLite!
+ *  - Default (`PROREZ_LOCAL_CACHE_ENABLED=false`): reads directly from Supabase.
+ *  - `routine_display` (when enabled): returns read-only SQLite (0 remote queries) if
+ *    hydrated, matching `modeKey`, unfenced, and within `reconcileIntervalMs` (60–300s).
+ *  - `authoritative_boundary` (résumé/cover-letter generation): verifies authoritative
+ *    `sync_revisions.rev` against SQLite; serves SQLite ONLY on exact match, otherwise
+ *    fetches authoritatively from Supabase (NEVER silently uses stale offline evidence!).
  */
 export async function readEvidenceWithLocalCache(
   db: PrismaClient,
@@ -721,7 +528,6 @@ export async function readEvidenceWithLocalCache(
   opts: {
     policy?: EvidenceReadPolicy;
     enabled?: boolean;
-    shadow?: boolean;
     filePath?: string;
     databaseUrl?: string;
     env?: Readonly<Record<string, string | undefined>>;
@@ -732,20 +538,11 @@ export async function readEvidenceWithLocalCache(
   const env = opts.env ?? process.env;
   const policy: EvidenceReadPolicy = opts.policy ?? "routine_display";
   const enabled = opts.enabled ?? isLocalCacheEnabled(env);
-  const shadow = opts.shadow ?? isLocalCacheShadowEnabled(env);
+  const modeKey = evidenceModeKey(env);
 
   if (policy === "bypass" || !enabled) {
-    const t0 = performance.now();
     const evidence = await fetchAuthoritativeTx(db);
-    const authMs = Number((performance.now() - t0).toFixed(3));
-    if (shadow && policy !== "bypass") {
-      await runBoundedEvidenceShadowCheck(db, userId, evidence, fetchAuthoritativeTx, {
-        filePath: opts.filePath,
-        databaseUrl: opts.databaseUrl,
-        env,
-        authoritativeReadMs: authMs,
-      }).catch(() => undefined);
-    }
+    inProcessMetrics.remoteQueries += 1;
     const nowIso = new Date().toISOString();
     return {
       evidence,
@@ -756,110 +553,133 @@ export async function readEvidenceWithLocalCache(
         unverified: false,
         syncedAt: nowIso,
         validatedAt: nowIso,
-        revisionFingerprint: "",
-        snapshotXmax: "0",
+        evidenceRevision: evidence.evidenceRevision ?? null,
       },
     };
   }
 
-  let handle: LocalSqliteHandle;
-  try {
-    handle = handleFor(userId, opts);
-  } catch {
-    const evidence = await fetchAuthoritativeTx(db);
+  const reader = getReadOnlyHandle(userId, opts);
+  const cached = reader ? readEvidenceFromSqlite(reader, userId) : null;
+  const modeMatches = Boolean(cached && cached.modeKey === modeKey);
+
+  // Check post-write read-after-write fence (cleared automatically once worker publishes newer rev)
+  const fence = postWriteFences.get(userId);
+  let fenced = false;
+  if (fence) {
+    const syncedAfterFence = Boolean(cached && modeMatches && Date.parse(cached.syncedAt) >= fence.createdAtMs);
+    if (Date.now() > fence.expiresAtMs) {
+      postWriteFences.delete(userId);
+    } else if (cached && modeMatches && fence.minRevExclusive !== null && cached.rev > fence.minRevExclusive) {
+      postWriteFences.delete(userId);
+    } else if (fence.minRevExclusive === null && syncedAfterFence) {
+      postWriteFences.delete(userId);
+    } else {
+      fenced = true;
+    }
+  }
+
+  if (fenced) {
+    inProcessMetrics.fencedAuthoritativeReads += 1;
+    const snap = await fetchConsistentEvidenceWithRevision(db, userId, fetchAuthoritativeTx);
+    inProcessMetrics.remoteQueries += 1;
     const nowIso = new Date().toISOString();
     return {
-      evidence,
-      freshness: { source: "supabase", policy, stale: false, unverified: false, syncedAt: nowIso, validatedAt: nowIso, revisionFingerprint: "", snapshotXmax: "0" },
+      evidence: snap.evidence,
+      freshness: {
+        source: "supabase",
+        policy,
+        stale: false,
+        unverified: false,
+        syncedAt: nowIso,
+        validatedAt: nowIso,
+        evidenceRevision: snap.revision,
+      },
     };
   }
 
-  const cached = readEvidenceFromSqlite(handle, userId);
   const reconcileMs = opts.reconcileIntervalMs ?? reconcileIntervalMsFromEnv(env);
 
-  // Policy 1: routine_display -> pure local SQLite read (0 remote queries!) when fresh & un-invalidated.
-  if (policy === "routine_display" && cached) {
+  // Policy 1: routine_display -> pure READ-ONLY SQLite (0 remote queries!) when fresh.
+  if (policy === "routine_display" && cached && modeMatches) {
     const ageMs = Date.now() - Date.parse(cached.validatedAt);
     if (Number.isFinite(ageMs) && ageMs >= 0 && ageMs <= reconcileMs) {
-      handle.incrementMetric("hits", 1);
-      handle.incrementMetric("zero_remote_hits", 1);
+      inProcessMetrics.hits += 1;
+      inProcessMetrics.zeroRemoteHits += 1;
+      inProcessMetrics.lastSyncLagMs = ageMs;
       return {
         evidence: cached.evidence,
         freshness: {
-          source: "sqlite",
+          source: "sqlite_readonly",
           policy,
           stale: false,
           unverified: false,
           syncedAt: cached.syncedAt,
           validatedAt: cached.validatedAt,
-          revisionFingerprint: cached.revisionFingerprint,
-          snapshotXmax: cached.snapshotXmax,
+          evidenceRevision: cached.rev,
         },
       };
     }
   }
 
-  // Policy 2 / Expired routine window / Authoritative boundary: validate revision fingerprint against Supabase.
-  let remoteFp: string;
+  // Authoritative boundary OR expired routine window: check authoritative `sync_revisions.rev`.
+  let authRev: number | null;
   try {
-    remoteFp = await fetchEvidenceRevisionFingerprint(db, userId, env);
-    handle.incrementMetric("remote_queries", 1);
+    authRev = await readAuthoritativeDomainRevision(db, userId, "evidence");
+    inProcessMetrics.remoteQueries += 1;
   } catch (err) {
-    handle.incrementMetric("sync_failures", 1);
-    const offlineFallback = cached ?? readEvidenceFromSqlite(handle, userId, { allowInvalidated: true });
-    if (opts.allowOfflineFallback !== false && offlineFallback) {
-      handle.incrementMetric("offline_hits", 1);
+    inProcessMetrics.syncFailures += 1;
+    // §H: NEVER silently use stale offline evidence at generation/approval boundaries!
+    const allowOffline = policy === "routine_display" && opts.allowOfflineFallback !== false;
+    if (allowOffline && cached && modeMatches) {
+      inProcessMetrics.offlineFallbacks += 1;
       return {
-        evidence: offlineFallback.evidence,
+        evidence: cached.evidence,
         freshness: {
           source: "sqlite_offline_fallback",
           policy,
           stale: true,
           unverified: true,
-          syncedAt: offlineFallback.syncedAt,
-          validatedAt: offlineFallback.validatedAt,
-          revisionFingerprint: offlineFallback.revisionFingerprint,
-          snapshotXmax: offlineFallback.snapshotXmax,
+          syncedAt: cached.syncedAt,
+          validatedAt: cached.validatedAt,
+          evidenceRevision: cached.rev,
         },
       };
     }
     throw err;
   }
 
-  if (cached && cached.revisionFingerprint === remoteFp) {
-    const nowIso = new Date().toISOString();
-    handle.transaction(() => {
-      handle.setMeta(`evidence_validated_at:${userId}`, nowIso);
-      handle.incrementMetric("hits", 1);
-    });
+  if (authRev !== null && cached && modeMatches && cached.rev === authRev) {
+    inProcessMetrics.hits += 1;
+    inProcessMetrics.lastSyncLagMs = Math.max(0, Date.now() - Date.parse(cached.syncedAt));
     return {
       evidence: cached.evidence,
       freshness: {
-        source: "sqlite",
+        source: "sqlite_readonly",
         policy,
         stale: false,
         unverified: false,
         syncedAt: cached.syncedAt,
-        validatedAt: nowIso,
-        revisionFingerprint: remoteFp,
-        snapshotXmax: cached.snapshotXmax,
+        validatedAt: new Date().toISOString(),
+        evidenceRevision: authRev,
       },
     };
   }
 
-  handle.incrementMetric("misses", 1);
-  const fresh = await refreshEvidenceCoalesced(db, handle, userId, fetchAuthoritativeTx, env);
+  // Cache miss, revision mismatch, or pre-migration DB -> read authoritatively from Supabase (never write SQLite from consumer!)
+  inProcessMetrics.misses += 1;
+  const snap = await fetchConsistentEvidenceWithRevision(db, userId, fetchAuthoritativeTx);
+  inProcessMetrics.remoteQueries += 1;
+  const nowIso = new Date().toISOString();
   return {
-    evidence: fresh.evidence,
+    evidence: snap.evidence,
     freshness: {
       source: "supabase",
       policy,
       stale: false,
       unverified: false,
-      syncedAt: fresh.syncedAt,
-      validatedAt: fresh.syncedAt,
-      revisionFingerprint: fresh.revisionFingerprint,
-      snapshotXmax: fresh.snapshotXmax,
+      syncedAt: nowIso,
+      validatedAt: nowIso,
+      evidenceRevision: snap.revision,
     },
   };
 }

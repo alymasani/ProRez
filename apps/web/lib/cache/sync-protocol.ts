@@ -1,19 +1,17 @@
 /**
- * Corrected PostgreSQL → Local SQLite Synchronization Protocol (M20.1D).
+ * Simplified Domain-Revision Synchronization Protocol (M20.1 §C / §E / §F).
  *
- * KEY CORRECTNESS GUARANTEES (addressing M20.1 §4 mandatory audit findings):
- * 1. Never assumes `BIGSERIAL` sequence order or `xid8` order is commit order.
- * 2. Uses a lexicographic `(txid, seq)` cursor gated by `txid < pg_snapshot_xmin(pg_current_snapshot())`
- *    instead of `seq`-only advancement, so an earlier-assigned higher `txid` with a lower `seq`
- *    (TxB committing after TxA) can NEVER be permanently skipped.
- * 3. Treats journal entries strictly as entity invalidation signals — always re-fetching current
- *    authoritative entity state (or deleting if absent) inside a consistent read snapshot so
- *    late/reordered journal entries can NEVER overwrite newer committed entity state.
- * 4. Re-exports the single battle-tested persistent `DIRECT_URL` `LISTEN/NOTIFY` listener from
- *    `lib/worker/pg-wakeup.ts`.
+ * Supersedes the row-level `sync_change_journal` cursor machinery.
+ * Uses authoritative domain-level revision counters (`public.sync_revisions(user_id, domain, rev)`)
+ * incremented transactionally by PostgreSQL triggers, paired with:
+ *  - ONE tiny query (`readAuthoritativeRevisions`) returning all domain revisions for a user.
+ *  - Complete atomic domain snapshot refresh ONLY when `authoritativeRev !== localRev`.
+ *  - Single-writer SQLite (`worker:cloud` only; `web:cloud` opens read-only connections).
+ *  - `DIRECT_URL` `LISTEN/NOTIFY` (`prorez_sync`) registered BEFORE initial reconciliation,
+ *    with burst coalescing, reconnect catch-up, and bounded periodic reconciliation.
  */
-import type pg from "pg";
-export {
+import type { Prisma, PrismaClient } from "../generated/prisma/client";
+import {
   PROREZ_SYNC_CHANNEL,
   PROREZ_WAKE_CHANNEL,
   notifyPgScope,
@@ -23,135 +21,153 @@ export {
   type PgWakeupReason,
 } from "../worker/pg-wakeup";
 
-export interface SyncCursor {
-  /** Highest `xid8` transaction id fully consumed (stored as decimal string for exact 64-bit precision). */
-  txid: string;
-  /** Highest `seq` consumed within `txid`. */
-  seq: string;
+export {
+  PROREZ_SYNC_CHANNEL,
+  PROREZ_WAKE_CHANNEL,
+  notifyPgScope,
+  startPgWakeupListener,
+  type PgWakeupHealth,
+  type PgWakeupListener,
+  type PgWakeupReason,
+};
+
+export const SYNC_DOMAINS = [
+  "evidence",
+  "jobs",
+  "recommendations",
+  "settings",
+  "documents",
+  "applications",
+] as const;
+
+export type SyncDomain = (typeof SYNC_DOMAINS)[number];
+
+type SqlQueryClient = Pick<PrismaClient, "$queryRaw"> | Pick<Prisma.TransactionClient, "$queryRaw">;
+
+export interface AuthoritativeRevisionsResult {
+  /** False when the proposed `public.sync_revisions` migration has not yet been applied. */
+  available: boolean;
+  revisions: Partial<Record<SyncDomain, number>>;
 }
 
-export interface JournalEntry {
-  seq: string;
-  txid: string;
-  tableName: string;
-  entityId: string;
-  op: "upsert" | "delete";
-}
-
-export interface JournalBatchResult {
-  entries: JournalEntry[];
-  /** Distinct invalidated entity keys (`tableName:entityId`) coalesced from this batch. */
-  invalidations: { tableName: string; entityId: string; sawDelete: boolean }[];
-  nextCursor: SyncCursor;
-  snapshotXmin: string;
-  /** True when the caller's cursor is older than `minRetainedTxid` and a full resnapshot is required. */
-  expired: boolean;
-}
-
-/** Compares two unsigned 64-bit decimal strings (`xid8` or `BIGSERIAL`). */
-export function compareUint64(a: string, b: string): -1 | 0 | 1 {
-  const ba = BigInt(a);
-  const bb = BigInt(b);
-  return ba < bb ? -1 : ba > bb ? 1 : 0;
+function isUndefinedTableError(err: unknown): boolean {
+  const code = (err as { code?: string; meta?: { code?: string } } | null)?.code ?? (err as { meta?: { code?: string } } | null)?.meta?.code;
+  if (code === "42P01") return true;
+  const msg = err instanceof Error ? err.message : String(err);
+  return msg.includes("42P01") || /relation ".*sync_revisions" does not exist/i.test(msg);
 }
 
 /**
- * Captures the exact safe starting cursor inside an active `REPEATABLE READ READ ONLY`
- * initial-snapshot transaction.
- *
- * Every transaction with `txid < snap_xmin` is already committed and visible in this snapshot.
- * Any transaction with `txid >= snap_xmin` (including transactions still in flight during the
- * snapshot) will be scanned on incremental sync because `cursor = { txid: snap_xmin - 1, seq: MAX_INT64 }`
- * strictly precedes every `(txid >= snap_xmin, any seq)`.
+ * Reads ALL authoritative domain revision counters for a user in ONE tiny query (~100 B).
+ * Gracefully returns `{ available: false, revisions: {} }` when the `sync_revisions`
+ * migration has not yet been applied to the target database.
  */
-export async function captureSnapshotCursor(
-  client: Pick<pg.Client, "query">,
-): Promise<{ cursor: SyncCursor; snapshotXmin: string }> {
-  const res = await client.query<{ xmin: string }>("SELECT pg_snapshot_xmin(pg_current_snapshot())::text AS xmin");
-  const snapshotXmin = res.rows[0].xmin;
-  const floorTxid = BigInt(snapshotXmin) > BigInt(0) ? (BigInt(snapshotXmin) - BigInt(1)).toString() : "0";
-  return {
-    snapshotXmin,
-    cursor: { txid: floorTxid, seq: "9223372036854775807" },
+export async function readAuthoritativeRevisions(
+  db: SqlQueryClient,
+  userId: string,
+): Promise<AuthoritativeRevisionsResult> {
+  try {
+    const rows = await db.$queryRaw<{ domain: string; rev: string }[]>`
+      SELECT domain, rev::text AS rev
+      FROM public.sync_revisions
+      WHERE user_id = ${userId}::uuid
+    `;
+    const revisions: Partial<Record<SyncDomain, number>> = {};
+    for (const r of rows) {
+      if ((SYNC_DOMAINS as readonly string[]).includes(r.domain)) {
+        revisions[r.domain as SyncDomain] = Number(r.rev);
+      }
+    }
+    return { available: true, revisions };
+  } catch (err) {
+    if (isUndefinedTableError(err)) {
+      return { available: false, revisions: {} };
+    }
+    throw err;
+  }
+}
+
+/**
+ * Reads the authoritative revision for one domain (0 if no mutations recorded yet,
+ * or `null` if `sync_revisions` table is not installed).
+ */
+export async function readAuthoritativeDomainRevision(
+  db: SqlQueryClient,
+  userId: string,
+  domain: SyncDomain,
+): Promise<number | null> {
+  const res = await readAuthoritativeRevisions(db, userId);
+  if (!res.available) return null;
+  return res.revisions[domain] ?? 0;
+}
+
+export interface DomainSyncRunner {
+  stop(): Promise<void>;
+  reconcileNow(reason?: string): Promise<void>;
+  health(): PgWakeupHealth & { syncCycles: number; refreshes: number; lastSyncAt: string | null };
+}
+
+/**
+ * Runs notification-driven + periodic domain revision reconciliation in the single writer
+ * (`worker:cloud`):
+ *  1. Commits `LISTEN "prorez_sync"` BEFORE running initial reconciliation (`reconcileOnInitialConnect: true`).
+ *  2. Coalesces notification bursts and prevents overlapping concurrent refresh cycles.
+ *  3. Reconciles periodically even when notifications are healthy, and catches up on reconnect.
+ */
+export function startDomainRevisionSyncListener(opts: {
+  url: string;
+  onReconcile: (scopes: ReadonlySet<string>, reason: PgWakeupReason | "manual") => Promise<boolean>;
+  channel?: string;
+  coalesceMs?: number;
+  reconcileMs?: number;
+  log?: (event: string, fields?: Record<string, unknown>) => void;
+}): DomainSyncRunner {
+  let inFlight: Promise<void> | null = null;
+  let pendingFollowup: { scopes: Set<string>; reason: PgWakeupReason | "manual" } | null = null;
+  let syncCycles = 0;
+  let refreshes = 0;
+  let lastSyncAt: string | null = null;
+
+  const runCycle = async (scopes: ReadonlySet<string>, reason: PgWakeupReason | "manual"): Promise<void> => {
+    if (inFlight) {
+      if (!pendingFollowup) pendingFollowup = { scopes: new Set(scopes), reason };
+      else for (const s of scopes) pendingFollowup.scopes.add(s);
+      return inFlight;
+    }
+    inFlight = (async () => {
+      try {
+        syncCycles += 1;
+        const refreshed = await opts.onReconcile(scopes, reason);
+        if (refreshed) refreshes += 1;
+        lastSyncAt = new Date().toISOString();
+      } finally {
+        inFlight = null;
+        if (pendingFollowup) {
+          const next = pendingFollowup;
+          pendingFollowup = null;
+          void runCycle(next.scopes, next.reason);
+        }
+      }
+    })();
+    return inFlight;
   };
-}
 
-/**
- * Fetches one transaction-complete, visibility-safe batch from a PostgreSQL change journal
- * using the lexicographic `(txid, seq)` cursor gated by `txid < pg_snapshot_xmin(pg_current_snapshot())`.
- *
- * Because `txid < cur_xmin` guarantees NO transaction with `txid < cur_xmin` is still in flight,
- * ordering by `(txid ASC, seq ASC)` can never leave behind a late-committing transaction with
- * a lower `seq` and higher `txid`.
- */
-export async function fetchSafeJournalBatch(
-  client: Pick<pg.Client, "query">,
-  opts: {
-    journalTable: string;
-    cursor: SyncCursor;
-    limit?: number;
-    minRetainedTxid?: string | null;
-  },
-): Promise<JournalBatchResult> {
-  if (!/^[a-z_][a-z0-9_]*$/i.test(opts.journalTable)) {
-    throw new Error(`Invalid journal table name: ${opts.journalTable}`);
-  }
-  const limit = Math.max(1, Math.min(2000, opts.limit ?? 500));
-  const xminRes = await client.query<{ xmin: string }>("SELECT pg_snapshot_xmin(pg_current_snapshot())::text AS xmin");
-  const snapshotXmin = xminRes.rows[0].xmin;
-
-  if (opts.minRetainedTxid && compareUint64(opts.cursor.txid, opts.minRetainedTxid) < 0) {
-    return {
-      entries: [],
-      invalidations: [],
-      nextCursor: opts.cursor,
-      snapshotXmin,
-      expired: true,
-    };
-  }
-
-  const res = await client.query<{
-    seq: string;
-    txid: string;
-    table_name: string;
-    entity_id: string;
-    op: "upsert" | "delete";
-  }>(
-    `SELECT seq::text AS seq, txid::text AS txid, table_name, entity_id, op
-     FROM "${opts.journalTable}"
-     WHERE txid < $1::xid8
-       AND (txid > $2::xid8 OR (txid = $2::xid8 AND seq > $3::bigint))
-     ORDER BY txid ASC, seq ASC
-     LIMIT $4`,
-    [snapshotXmin, opts.cursor.txid, opts.cursor.seq, limit],
-  );
-
-  const entries: JournalEntry[] = res.rows.map((r) => ({
-    seq: r.seq,
-    txid: r.txid,
-    tableName: r.table_name,
-    entityId: r.entity_id,
-    op: r.op,
-  }));
-
-  // Coalesce multiple invalidations for the same (tableName, entityId); authoritative re-fetch
-  // determines final state so reordered events never overwrite newer entity data.
-  const byKey = new Map<string, { tableName: string; entityId: string; sawDelete: boolean }>();
-  for (const e of entries) {
-    const key = `${e.tableName}\0${e.entityId}`;
-    const existing = byKey.get(key);
-    if (!existing) byKey.set(key, { tableName: e.tableName, entityId: e.entityId, sawDelete: e.op === "delete" });
-    else if (e.op === "delete") existing.sawDelete = true;
-  }
-
-  const last = entries.at(-1);
-  const nextCursor: SyncCursor = last ? { txid: last.txid, seq: last.seq } : opts.cursor;
+  const listener = startPgWakeupListener({
+    url: opts.url,
+    channel: opts.channel ?? PROREZ_SYNC_CHANNEL,
+    coalesceMs: opts.coalesceMs ?? 150,
+    reconcileMs: opts.reconcileMs ?? 120_000,
+    reconcileOnInitialConnect: true,
+    log: opts.log,
+    onWakeup: (scopes, reason) => runCycle(scopes, reason),
+  });
 
   return {
-    entries,
-    invalidations: [...byKey.values()],
-    nextCursor,
-    snapshotXmin,
-    expired: false,
+    reconcileNow: (reason = "manual") => runCycle(new Set(["all"]), reason === "manual" ? "manual" : "reconcile"),
+    health: () => ({ ...listener.health(), syncCycles, refreshes, lastSyncAt }),
+    async stop() {
+      await listener.stop();
+      if (inFlight) await inFlight.catch(() => undefined);
+    },
   };
 }

@@ -16,7 +16,7 @@ import { applyAction, classifySources, planMaterialization, reconcileSourceStatu
 import { assessAttribution, type AttributionAssessment } from "./ownership";
 import { answerToEffect, generateQuestions, type Answer, type Question, type QuestionInput } from "./questions";
 import { PROMPT_VERSION, SCHEMA_VERSION, type ValidProposal, type ValidRef } from "./types";
-import { invalidateLocalEvidenceCache, markEvidenceMutated } from "../cache/evidence-cache";
+import { markEvidenceMutated } from "../cache/evidence-cache";
 
 type Tx = Prisma.TransactionClient;
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
@@ -161,7 +161,7 @@ export async function refreshSourceStatus(db: PrismaClient | Tx, userId: string,
     events.push(r.event); changed++;
   }
   if (events.length) await db.evidenceEvent.createMany({ data: events.map((e) => ({ userId, entityType: e.entityType, entityId: e.entityId, action: e.action, fromState: e.fromState, toState: e.toState, actor: e.actor, ...(e.diff ? { diff: json(e.diff) } : {}) })) });
-  if (changed > 0) invalidateLocalEvidenceCache(userId);
+  if (changed > 0) markEvidenceMutated(db, userId);
   return { changed };
 }
 

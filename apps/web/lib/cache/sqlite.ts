@@ -1,25 +1,24 @@
 /**
- * Persistent, rebuildable local SQLite foundation using Node's built-in `node:sqlite`
- * (`DatabaseSync`, SQLite 3.54+ on Node 26) in WAL mode (M20.1C/D).
+ * Single-Writer Persistent Local SQLite Foundation (`node:sqlite`, WAL mode) (M20.1E).
  *
- * Disabled by default (`PROREZ_LOCAL_CACHE_ENABLED=true` to opt in).
- * - Never stores local DB files inside the Git repository.
- * - Isolates each (database host, port, database name, user) workspace into its own directory.
- * - NEVER unlinks or renames over an active SQLite file while another process may hold an
- *   open connection (critical on Windows WAL):
- *     * Schema/cache refreshes rebuild transactionally IN-PLACE (`BEGIN IMMEDIATE ... COMMIT`).
- *     * Genuine file corruption (`SQLITE_CORRUPT`) rolls forward to a new generation file
- *       (`evidence-cache-g<N+1>.sqlite`) via an atomic pointer file (`current-gen.json`),
- *       leaving old generations untouched for any open readers to finish cleanly.
- * - Supabase PostgreSQL remains the sole authoritative source of truth.
+ * Architecture (§E):
+ *  - ONLY the synchronization worker opens a read-write handle (`openLocalSqlite`).
+ *  - The web application and all other consumers open strictly READ-ONLY connections
+ *    (`openLocalSqliteReadOnly`, `DatabaseSync(..., { readOnly: true })`) and NEVER
+ *    mutate SQLite or copy individual writes into SQLite.
+ *  - Never unlinks or replaces an active SQLite file while another process may hold an
+ *    open handle: normal refreshes & schema upgrades rebuild transactionally IN-PLACE;
+ *    genuine corruption rolls forward to generation N+1 via atomic `.gen.json` pointer.
+ *  - All cache flags are disabled by default (`PROREZ_LOCAL_CACHE_ENABLED=false`).
+ *  - Supabase PostgreSQL remains the sole authoritative source of truth.
  */
 import { createHash, randomBytes } from "node:crypto";
-import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 
-export const LOCAL_CACHE_SCHEMA_VERSION = 2;
+export const LOCAL_CACHE_SCHEMA_VERSION = 3;
 
 export interface SqliteStatement {
   run(...params: unknown[]): { changes: number | bigint; lastInsertRowid: number | bigint };
@@ -82,15 +81,13 @@ export function defaultCacheRoot(env: Readonly<Record<string, string | undefined
 }
 
 export function workspaceCacheDir(databaseUrl: string, userId: string, env: Readonly<Record<string, string | undefined>> = process.env): string {
-  const key = workspaceCacheKey(databaseUrl, userId);
-  return path.join(defaultCacheRoot(env), key);
+  return path.join(defaultCacheRoot(env), workspaceCacheKey(databaseUrl, userId));
 }
 
 export function workspaceCachePath(databaseUrl: string, userId: string, env: Readonly<Record<string, string | undefined>> = process.env): string {
   return path.join(workspaceCacheDir(databaseUrl, userId, env), "evidence-cache.sqlite");
 }
 
-/** Reads current generation number from `current-gen.json` next to `basePath`. */
 export function readGenerationPointer(basePath: string): number {
   const ptr = `${basePath}.gen.json`;
   try {
@@ -102,7 +99,6 @@ export function readGenerationPointer(basePath: string): number {
   }
 }
 
-/** Atomically updates generation pointer without deleting or touching any active SQLite file. */
 export function writeGenerationPointer(basePath: string, generation: number): void {
   const ptr = `${basePath}.gen.json`;
   mkdirSync(path.dirname(ptr), { recursive: true, mode: 0o700 });
@@ -127,17 +123,21 @@ CREATE TABLE IF NOT EXISTS _cache_meta (
   value TEXT NOT NULL
 );
 
-CREATE TABLE IF NOT EXISTS _cache_metrics (
-  metric TEXT PRIMARY KEY,
-  value INTEGER NOT NULL DEFAULT 0,
-  updated_at TEXT NOT NULL
+CREATE TABLE IF NOT EXISTS _cache_domain_revisions (
+  user_id TEXT NOT NULL,
+  domain TEXT NOT NULL,
+  rev INTEGER NOT NULL,
+  mode_key TEXT NOT NULL DEFAULT '',
+  synced_at TEXT NOT NULL,
+  validated_at TEXT NOT NULL,
+  PRIMARY KEY (user_id, domain)
 );
 
 CREATE TABLE IF NOT EXISTS cache_master_resumes (
   user_id TEXT PRIMARY KEY,
   master_version INTEGER NOT NULL,
   evidence_hash TEXT NOT NULL,
-  domain_revision INTEGER NOT NULL DEFAULT 0,
+  domain_rev INTEGER NOT NULL DEFAULT 0,
   header_json TEXT NOT NULL,
   summary TEXT NOT NULL,
   awards_json TEXT NOT NULL,
@@ -208,26 +208,36 @@ DROP TABLE IF EXISTS cache_contributions;
 DROP TABLE IF EXISTS cache_accomplishments;
 DROP TABLE IF EXISTS cache_experiences;
 DROP TABLE IF EXISTS cache_master_resumes;
+DROP TABLE IF EXISTS _cache_domain_revisions;
 `;
 
-export interface LocalSqliteHandle {
+export interface LocalSqliteReader {
   readonly basePath: string;
   readonly filePath: string;
   readonly generation: number;
+  readonly readOnly: boolean;
   readonly sqliteVersion: string;
   readonly db: SqliteDatabase;
-  readonly rebuilt: boolean;
-  transaction<T>(fn: () => T): T;
   getMeta(key: string): string | null;
-  setMeta(key: string, value: string): void;
-  incrementMetric(metric: string, delta?: number): void;
-  getMetrics(): Record<string, number>;
-  checkpointWal(mode?: "PASSIVE" | "TRUNCATE"): { busy: number; log: number; checkpointed: number };
+  getDomainRevision(userId: string, domain: string): { rev: number; modeKey: string; syncedAt: string; validatedAt: string } | null;
   checkIntegrity(): boolean;
   close(): void;
 }
 
-function configurePragmas(db: SqliteDatabase) {
+export interface LocalSqliteWriter extends LocalSqliteReader {
+  readonly readOnly: false;
+  readonly rebuilt: boolean;
+  transaction<T>(fn: () => T): T;
+  setMeta(key: string, value: string): void;
+  setDomainRevision(userId: string, domain: string, rev: number, modeKey: string, syncedAt: string, validatedAt?: string): void;
+  touchDomainValidated(userId: string, domain: string, validatedAt: string): void;
+  checkpointWal(mode?: "PASSIVE" | "TRUNCATE"): { busy: number; log: number; checkpointed: number };
+}
+
+/** Backwards-compatible alias for single-writer handle. */
+export type LocalSqliteHandle = LocalSqliteWriter;
+
+function configureWriterPragmas(db: SqliteDatabase) {
   db.exec("PRAGMA busy_timeout = 5000;");
   db.exec("PRAGMA journal_mode = WAL;");
   db.exec("PRAGMA synchronous = NORMAL;");
@@ -281,10 +291,90 @@ function isCorruptionError(err: unknown): boolean {
 }
 
 /**
- * Opens (or transactionally migrates / generation-recovers) a persistent WAL-mode SQLite
- * cache file WITHOUT ever unlinking or replacing an active file open in another process.
+ * Opens a strictly READ-ONLY connection for consumers (`web:cloud` and scripts).
+ * NEVER creates files, NEVER writes to SQLite, and returns `null` cleanly if the
+ * worker has not yet hydrated the cache or if the schema/workspace does not match.
  */
-export function openLocalSqlite(basePath: string, opts: { workspaceKey?: string } = {}): LocalSqliteHandle {
+export function openLocalSqliteReadOnly(basePath: string, opts: { workspaceKey?: string } = {}): LocalSqliteReader | null {
+  const { DatabaseSync } = loadNodeSqlite();
+  const generation = readGenerationPointer(basePath);
+  const activePath = generationFilePath(basePath, generation);
+  if (!existsSync(activePath)) return null;
+
+  let db: SqliteDatabase | null = null;
+  try {
+    db = new DatabaseSync(activePath, { readOnly: true, timeout: 5000 });
+    db.exec("PRAGMA busy_timeout = 5000;");
+    const hasMeta = db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='_cache_meta'").get();
+    if (!hasMeta) {
+      db.close();
+      return null;
+    }
+    const verRow = db.prepare("SELECT value FROM _cache_meta WHERE key = 'schema_version'").get();
+    const wsRow = db.prepare("SELECT value FROM _cache_meta WHERE key = 'workspace_key'").get();
+    if (Number(verRow?.value ?? 0) !== LOCAL_CACHE_SCHEMA_VERSION) {
+      db.close();
+      return null;
+    }
+    if (opts.workspaceKey && wsRow?.value && String(wsRow.value) !== opts.workspaceKey) {
+      db.close();
+      return null;
+    }
+    const sqliteVersion = String(db.prepare("SELECT sqlite_version() AS v").get()?.v ?? "unknown");
+    const getMetaStmt = db.prepare("SELECT value FROM _cache_meta WHERE key = ?");
+    const getDomRevStmt = db.prepare(
+      "SELECT rev, mode_key, synced_at, validated_at FROM _cache_domain_revisions WHERE user_id = ? AND domain = ?",
+    );
+    const conn = db;
+    return {
+      basePath,
+      filePath: activePath,
+      generation,
+      readOnly: true,
+      sqliteVersion,
+      db: conn,
+      getMeta(key: string) {
+        const row = getMetaStmt.get(key);
+        return row ? String(row.value) : null;
+      },
+      getDomainRevision(userId: string, domain: string) {
+        const row = getDomRevStmt.get(userId, domain);
+        if (!row) return null;
+        return {
+          rev: Number(row.rev),
+          modeKey: String(row.mode_key),
+          syncedAt: String(row.synced_at),
+          validatedAt: String(row.validated_at),
+        };
+      },
+      checkIntegrity() {
+        try {
+          const row = conn.prepare("PRAGMA quick_check(1)").get();
+          return Boolean(row && Object.values(row)[0] === "ok");
+        } catch {
+          return false;
+        }
+      },
+      close() {
+        conn.close();
+      },
+    };
+  } catch {
+    try {
+      db?.close();
+    } catch {
+      /* ignore */
+    }
+    return null;
+  }
+}
+
+/**
+ * Opens the SOLE read-write SQLite handle (reserved for the synchronization worker).
+ * Handles schema transitions transactionally in-place and genuine corruption via
+ * generation roll-forward without ever unlinking an active open file.
+ */
+export function openLocalSqlite(basePath: string, opts: { workspaceKey?: string } = {}): LocalSqliteWriter {
   const { DatabaseSync } = loadNodeSqlite();
   mkdirSync(path.dirname(basePath), { recursive: true, mode: 0o700 });
 
@@ -296,7 +386,7 @@ export function openLocalSqlite(basePath: string, opts: { workspaceKey?: string 
   const tryOpenAndPrepare = (targetPath: string): { db: SqliteDatabase; rebuilt: boolean } => {
     const conn = new DatabaseSync(targetPath, { timeout: 5000 });
     try {
-      configurePragmas(conn);
+      configureWriterPragmas(conn);
       const integrity = conn.prepare("PRAGMA quick_check(1)").get();
       const ok = integrity && Object.values(integrity)[0] === "ok";
       if (!ok) throw new Error("SQLite quick_check failed");
@@ -311,8 +401,6 @@ export function openLocalSqlite(basePath: string, opts: { workspaceKey?: string 
         const ver = Number(verRow?.value ?? 0);
         const wsMismatch = Boolean(opts.workspaceKey && wsRow?.value && String(wsRow.value) !== opts.workspaceKey);
         if (ver !== LOCAL_CACHE_SCHEMA_VERSION || wsMismatch) {
-          // Schema-version transition or workspace mismatch: rebuild transactionally IN-PLACE
-          // without ever unlinking or renaming the file while another process may hold it open!
           initializeSchemaInTx(conn, opts.workspaceKey, true);
           didRebuild = true;
         }
@@ -333,11 +421,7 @@ export function openLocalSqlite(basePath: string, opts: { workspaceKey?: string 
     db = opened.db;
     rebuilt = opened.rebuilt;
   } catch (err) {
-    if (!isCorruptionError(err)) {
-      throw err;
-    }
-    // Genuine file corruption: roll forward to a clean new generation file via atomic pointer
-    // instead of unlinking the corrupted file (which may still be open on Windows).
+    if (!isCorruptionError(err)) throw err;
     generation = Math.max(generation, readGenerationPointer(basePath)) + 1;
     activePath = generationFilePath(basePath, generation);
     const fresh = tryOpenAndPrepare(activePath);
@@ -346,37 +430,48 @@ export function openLocalSqlite(basePath: string, opts: { workspaceKey?: string 
     rebuilt = true;
   }
 
-  const verQuery = db.prepare("SELECT sqlite_version() AS v").get();
-  const sqliteVersion = String(verQuery?.v ?? "unknown");
-
-  const getMetaStmt = db.prepare("SELECT value FROM _cache_meta WHERE key = ?");
-  const setMetaStmt = db.prepare("INSERT INTO _cache_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value");
-  const incMetricStmt = db.prepare(
-    "INSERT INTO _cache_metrics (metric, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(metric) DO UPDATE SET value = value + excluded.value, updated_at = excluded.updated_at",
+  const conn = db;
+  const sqliteVersion = String(conn.prepare("SELECT sqlite_version() AS v").get()?.v ?? "unknown");
+  const getMetaStmt = conn.prepare("SELECT value FROM _cache_meta WHERE key = ?");
+  const setMetaStmt = conn.prepare("INSERT INTO _cache_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value");
+  const getDomRevStmt = conn.prepare(
+    "SELECT rev, mode_key, synced_at, validated_at FROM _cache_domain_revisions WHERE user_id = ? AND domain = ?",
   );
-  const allMetricsStmt = db.prepare("SELECT metric, value FROM _cache_metrics");
+  const setDomRevStmt = conn.prepare(
+    `INSERT INTO _cache_domain_revisions (user_id, domain, rev, mode_key, synced_at, validated_at)
+     VALUES (?, ?, ?, ?, ?, ?)
+     ON CONFLICT(user_id, domain) DO UPDATE SET
+       rev = excluded.rev,
+       mode_key = excluded.mode_key,
+       synced_at = excluded.synced_at,
+       validated_at = excluded.validated_at`,
+  );
+  const touchDomValStmt = conn.prepare(
+    "UPDATE _cache_domain_revisions SET validated_at = ? WHERE user_id = ? AND domain = ?",
+  );
 
   let txDepth = 0;
 
-  const handle: LocalSqliteHandle = {
+  return {
     basePath,
     filePath: activePath,
     generation,
+    readOnly: false,
     sqliteVersion,
-    db,
+    db: conn,
     rebuilt,
     transaction<T>(fn: () => T): T {
       if (txDepth > 0) {
         const sp = `sp_${txDepth}`;
         txDepth += 1;
-        db!.exec(`SAVEPOINT ${sp}`);
+        conn.exec(`SAVEPOINT ${sp}`);
         try {
           const result = fn();
-          db!.exec(`RELEASE SAVEPOINT ${sp}`);
+          conn.exec(`RELEASE SAVEPOINT ${sp}`);
           return result;
         } catch (err) {
           try {
-            db!.exec(`ROLLBACK TO SAVEPOINT ${sp}; RELEASE SAVEPOINT ${sp}`);
+            conn.exec(`ROLLBACK TO SAVEPOINT ${sp}; RELEASE SAVEPOINT ${sp}`);
           } catch {
             /* ignore */
           }
@@ -387,7 +482,7 @@ export function openLocalSqlite(basePath: string, opts: { workspaceKey?: string 
       }
       txDepth = 1;
       try {
-        return runInTx(db!, fn);
+        return runInTx(conn, fn);
       } finally {
         txDepth = 0;
       }
@@ -399,16 +494,24 @@ export function openLocalSqlite(basePath: string, opts: { workspaceKey?: string 
     setMeta(key: string, value: string) {
       setMetaStmt.run(key, value);
     },
-    incrementMetric(metric: string, delta = 1) {
-      incMetricStmt.run(metric, delta, new Date().toISOString());
+    getDomainRevision(userId: string, domain: string) {
+      const row = getDomRevStmt.get(userId, domain);
+      if (!row) return null;
+      return {
+        rev: Number(row.rev),
+        modeKey: String(row.mode_key),
+        syncedAt: String(row.synced_at),
+        validatedAt: String(row.validated_at),
+      };
     },
-    getMetrics() {
-      const out: Record<string, number> = {};
-      for (const r of allMetricsStmt.all()) out[String(r.metric)] = Number(r.value);
-      return out;
+    setDomainRevision(userId: string, domain: string, rev: number, modeKey: string, syncedAt: string, validatedAt = syncedAt) {
+      setDomRevStmt.run(userId, domain, rev, modeKey, syncedAt, validatedAt);
+    },
+    touchDomainValidated(userId: string, domain: string, validatedAt: string) {
+      touchDomValStmt.run(validatedAt, userId, domain);
     },
     checkpointWal(mode: "PASSIVE" | "TRUNCATE" = "PASSIVE") {
-      const row = db!.prepare(`PRAGMA wal_checkpoint(${mode})`).get() as
+      const row = conn.prepare(`PRAGMA wal_checkpoint(${mode})`).get() as
         | { busy?: number; log?: number; checkpointed?: number }
         | undefined;
       return {
@@ -419,73 +522,36 @@ export function openLocalSqlite(basePath: string, opts: { workspaceKey?: string 
     },
     checkIntegrity() {
       try {
-        const row = db!.prepare("PRAGMA quick_check(1)").get();
+        const row = conn.prepare("PRAGMA quick_check(1)").get();
         return Boolean(row && Object.values(row)[0] === "ok");
       } catch {
         return false;
       }
     },
     close() {
-      db!.close();
+      conn.close();
     },
   };
-
-  if (rebuilt) handle.incrementMetric("rebuilds", 1);
-  return handle;
 }
 
 /**
- * Concurrency-safe rebuild helper (M20.1D §D):
- * Rebuilds cache state transactionally IN-PLACE inside `BEGIN IMMEDIATE ... COMMIT`
- * so concurrent readers in other processes (`web:cloud` / `worker:cloud`) never hit
- * unlinked or renamed files on Windows, then runs a non-blocking PASSIVE WAL checkpoint.
+ * Transactional in-place rebuild for the single writer (`worker:cloud`).
+ * Concurrent read-only consumers keep reading their WAL snapshot without errors.
  */
 export function rebuildSqliteTransactional(
-  handle: LocalSqliteHandle,
-  populate: (h: LocalSqliteHandle) => void,
-): LocalSqliteHandle {
+  handle: LocalSqliteWriter,
+  populate: (h: LocalSqliteWriter) => void,
+): LocalSqliteWriter {
   handle.transaction(() => {
     handle.db.exec("DELETE FROM cache_evidence_claims;");
     handle.db.exec("DELETE FROM cache_contributions;");
     handle.db.exec("DELETE FROM cache_accomplishments;");
     handle.db.exec("DELETE FROM cache_experiences;");
     handle.db.exec("DELETE FROM cache_master_resumes;");
+    handle.db.exec("DELETE FROM _cache_domain_revisions;");
     populate(handle);
     handle.setMeta("last_rebuilt_at", new Date().toISOString());
   });
-  handle.incrementMetric("rebuilds", 1);
   handle.checkpointWal("PASSIVE");
   return handle;
-}
-
-/**
- * Generation-switched clean rebuild for cases requiring a brand-new SQLite file
- * (never deletes or unlinks the previous generation file while readers may be open).
- */
-export function atomicRebuildSqlite(
-  basePath: string,
-  populate: (handle: LocalSqliteHandle) => void,
-  opts: { workspaceKey?: string } = {},
-): LocalSqliteHandle {
-  const nextGen = readGenerationPointer(basePath) + 1;
-  const nextPath = generationFilePath(basePath, nextGen);
-  const staged = openLocalSqlite(nextPath, opts);
-  try {
-    staged.transaction(() => {
-      populate(staged);
-      staged.setMeta("last_rebuilt_at", new Date().toISOString());
-    });
-    if (!staged.checkIntegrity()) throw new Error("Generation SQLite integrity check failed");
-    staged.checkpointWal("TRUNCATE");
-    writeGenerationPointer(basePath, nextGen);
-    staged.close();
-    return openLocalSqlite(basePath, opts);
-  } catch (err) {
-    try {
-      staged.close();
-    } catch {
-      /* ignore */
-    }
-    throw err;
-  }
 }

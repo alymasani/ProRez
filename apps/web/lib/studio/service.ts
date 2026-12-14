@@ -367,7 +367,7 @@ export function letterReview(content: LetterContent, evidence: Evidence, job: { 
  * ATS failures (bad contact details, placeholders, icons) must be fixed.
  */
 export async function approveVersion(db: PrismaClient, userId: string, input: { kind: "resume" | "cover_letter"; id: string; acknowledged: string[] }): Promise<MutationResult<{ id: string }>> {
-  const evidence = await loadEvidence(db, userId);
+  const evidence = await loadEvidence(db, userId, { policy: "authoritative_boundary" });
   let review: ReturnType<typeof resumeReview>;
   let applicationId: string;
   if (input.kind === "resume") {
@@ -391,7 +391,9 @@ export async function approveVersion(db: PrismaClient, userId: string, input: { 
   if (unconfirmed.length) return fail("validation", `${unconfirmed.length} unsupported or unverified claim(s) must be fixed or confirmed first.`, { fieldErrors: Object.fromEntries(unconfirmed.map((i) => [i.id, i.message])) });
   const approval = {
     confirmed: review.blockingIssues.map((i: GuardIssue) => ({ id: i.id, kind: i.kind, location: i.location, text: i.text, message: i.message })),
-    warnings: review.issues.filter((i) => i.severity === "warning").length, semanticConfirmed, evidenceHash: evidence.hash, approvedAt: new Date().toISOString(),
+    warnings: review.issues.filter((i) => i.severity === "warning").length, semanticConfirmed, evidenceHash: evidence.hash,
+    ...(evidence.evidenceRevision !== undefined ? { evidenceRevision: evidence.evidenceRevision } : {}),
+    approvedAt: new Date().toISOString(),
     // M13D: the formatting the owner approved; exports reproduce it unless the owner explicitly exports with another format.
     format: applicationFormat(evidence.letterPreferences as FormatPreferences, applicationId), formatVersion: FORMAT_VERSION,
   };
