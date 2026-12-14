@@ -23,9 +23,9 @@
 **Windows:** run the prisma CLI as `node --env-file=<env> node_modules/prisma/build/index.js` (`.bin` shims can't be spawned).
 
 **M20.1 Egress & Local-First Cache:**
-- Phase 0 (`6948b14`) + Phase 1 (`beaa561`) live on local `main`; Phase 2 SQLite Evidence + PDF cache foundation (`882ac50`) merged with ALL cache flags OFF by default (`PROREZ_LOCAL_CACHE_ENABLED=false`, `PROREZ_LOCAL_CACHE_SHADOW=false`, `PROREZ_PDF_CACHE_ENABLED=false`).
-- Live read-only Evidence shadow canary verified `[V]` 100% parity in both `legacy` and `structured` modes (`0.755–1.062 ms` local routine read vs `533–681 ms` Supabase); bundled `node:sqlite` SQLite `3.54.1`.
+- Phase 0 (`6948b14`) + Phase 1 (`beaa561`) + event-driven 60s fallback & egress monitor live on local `main`; simplified single-writer SQLite Evidence cache (`sync_revisions`-driven) & PDF cache merged with ALL cache/alert flags OFF by default (`PROREZ_LOCAL_CACHE_ENABLED=false`, `PROREZ_PDF_CACHE_ENABLED=false`, `PROREZ_EGRESS_ALERTS_ENABLED=false`).
+- Row-level `sync_change_journal` and timestamp-based fingerprint designs were **superseded and removed** in favor of authoritative `sync_revisions(user_id, domain, rev)` (`apps/web/docs/m20-1/SYNC_REVISIONS_MIGRATION_PROPOSAL.sql`, **NOT yet applied to production**) + strictly read-only consumer SQLite handles (`openLocalSqliteReadOnly`).
 - Live Supabase cross-pooler `LISTEN/NOTIFY` (`DATABASE_URL` port `6543` → `DIRECT_URL` port `5432`) verified `[V]` at `62.48 ms` RTT; `worker:cloud` listens on `prorez_wake` via `DIRECT_URL`.
-- `board_sync_runs` retention policy quantified (21.9 MB disk / 33% of DB); **no** production rows deleted and **no** `sync_change_journal` migration applied pending owner approval.
+- `board_sync_runs` retention policy quantified (21.9 MB disk / 33% of DB); **no** production rows deleted and **no** `sync_revisions` migration applied pending owner approval + 7-day Phase 1 egress observation.
 
 **Docs:** `apps/web/docs/database.md`, `SUPABASE_SETUP.md`, `apps/web/docs/m16/DB_ROLES_AND_RLS.md`, `DB_TEST_SETUP.md`, `apps/web/docs/m20-1/M20_1_AUDIT_AND_PLAN.md` (M20.1A/B/C/D/F audit, benchmarks, corrected sync protocol, and rollout plan).

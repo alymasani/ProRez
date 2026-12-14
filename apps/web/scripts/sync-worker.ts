@@ -15,6 +15,9 @@ import { checkSchemaCompat, describeGaps } from "../lib/db/schema-compat";
 import "dotenv/config";
 import { composerFromEnv } from "../lib/composition/studio";
 import { createPrismaClient } from "../lib/db/client";
+import { getDbDiagnostics } from "../lib/db/diagnostics";
+import { createEgressMonitor, enqueueEgressThresholdAlert } from "../lib/db/egress-monitor";
+import { getEvidenceCacheMetrics } from "../lib/cache/evidence-cache";
 import { resolveTransport } from "../lib/ats/http";
 import { workerConfigFromEnv } from "../lib/ats/schedule";
 import { consoleLogger, drainDueBoards, newWorkerId, startWorker } from "../lib/ats/worker";
@@ -88,14 +91,15 @@ async function main() {
         },
       })
     : null;
+  const isEventDriven = () => Boolean(pgWakeup?.connected());
   const worker = startWorker({ ...deps, onJobsChanged: () => wakeup.notify("automation") });
-  const career = startCareerAutomation(prisma, owner, consoleLogger, { wakeup });
+  const career = startCareerAutomation(prisma, owner, consoleLogger, { wakeup, isEventDriven });
   // Milestone 5 Project Builder lane: planning tasks, sandboxed executions, publication (acts only on queued work).
   const projects = process.env.PROREZ_PROJECT_BUILDER_ENABLED === "false" ? null : startProjectWorker(prisma, owner, consoleLogger, { wakeup });
   // Milestone 6 Application Studio lane: user-initiated tailoring, cover letters, alignment, PDF/DOCX export.
   // One Studio lane per database (advisory lock on a session connection: DIRECT_URL, else DATABASE_URL). A second
   // worker process keeps every other lane and stays on standby for Studio; PROREZ_STUDIO_SINGLETON=off disables this.
-  const studioDeps = { wakeup, onTaskFinished: () => wakeup.notify("packages") };
+  const studioDeps = { wakeup, isEventDriven, onTaskFinished: () => wakeup.notify("packages") };
   const studio = process.env.PROREZ_STUDIO_ENABLED === "false" ? null
     : process.env.PROREZ_STUDIO_SINGLETON === "off" ? startStudioWorker(prisma, owner, consoleLogger, studioDeps)
     : startSingletonLane({ url: process.env.DIRECT_URL?.trim() || process.env.DATABASE_URL || "", start: () => startStudioWorker(prisma, owner, consoleLogger, studioDeps), log: consoleLogger });
@@ -107,8 +111,31 @@ async function main() {
   void checkSchemaCompat(prisma).then((r) => consoleLogger("schema_compat", { ok: r.ok, essential: describeGaps(r.essential) || "ok", optional: describeGaps(r.optional) || "ok", note: r.unavailable ?? null }))
     .catch((e) => consoleLogger("schema_compat", { ok: null, note: `check failed: ${e instanceof Error ? e.message.slice(0, 160) : String(e)}` }));
   consoleLogger("worker_ready", { owner, pid: process.pid, protocol: STUDIO_TASK_PROTOCOL, buildId: currentBuildId(), reviewContract: INTEL_REVIEW_CONTRACT, composer: composerFromEnv(), startedAt });
+  const diag = getDbDiagnostics();
+  const egressMonitor = diag ? createEgressMonitor({ diag }) : null;
   const heartbeat = setInterval(() => {
-    consoleLogger("worker_heartbeat", { owner, pid: process.pid, protocol: STUDIO_TASK_PROTOCOL, buildId: currentBuildId(), startedAt });
+    consoleLogger("worker_heartbeat", { owner, pid: process.pid, protocol: STUDIO_TASK_PROTOCOL, buildId: currentBuildId(), startedAt, pgWakeupConnected: isEventDriven() });
+    if (egressMonitor) {
+      const { report, alert } = egressMonitor.sample({
+        cacheMetrics: getEvidenceCacheMetrics(),
+        listenerHealth: pgWakeup?.health() ?? null,
+      });
+      consoleLogger("egress_monitor", {
+        source: report.source,
+        dateUtc: report.dateUtc,
+        dailyMb: report.estimatedDailyMb,
+        projectedMonthlyMb: report.projectedMonthlyMb,
+        queries: report.totalQueries,
+        idleQueries: report.idleQueries,
+        tier: report.currentTier,
+        listenerConnected: report.listenerConnected,
+      });
+      if (alert.shouldAlert && process.env.PROREZ_EGRESS_ALERTS_ENABLED === "true") {
+        void prisma.appUser.findFirst({ where: { role: "owner" }, select: { id: true } })
+          .then((u) => (u ? enqueueEgressThresholdAlert(prisma, u.id, egressMonitor, alert, report.estimatedDailyBytes) : false))
+          .catch(() => undefined);
+      }
+    }
   }, 5 * 60_000);
   heartbeat.unref?.();
   let signals = 0;

@@ -14,13 +14,13 @@ Last updated: 2026-12-14 · `main` at the commit that last changed this file (lo
 | Schema compatibility gate | `[V]` AI Studio tasks refused before the model call if essential tables are incompatible; worker logs `schema_compat` (production: ok) | `apps/web/docs/DEPLOY_M20_TELEMETRY_MIGRATIONS.md` |
 | Jake's résumé default | `[V]` new résumés use Jake's; the 8 unapproved/legacy drafts were pinned to their current format first (`6d095b2`, applied 2026-12-13) | `modules/resume-studio.md` |
 | AI usage telemetry | `[V]` columns written only when the live table has them (cached check); production (unmigrated) writes base rows as before (`dcda600`) | `apps/web/docs/DEPLOY_M20_TELEMETRY_MIGRATIONS.md` |
-| M20.1 Phase 0 + Phase 1 egress optimizations | `[V]` live (`6948b14` + `beaa561` + `882ac50` on local `main`) — idle Quick Apply loop eliminated (-98.9% rows/min), adaptive backoff + cross-process `LISTEN/NOTIFY` (`prorez_wake`) live (-61.1% further calls/min); all SQLite/PDF cache flags OFF by default | `apps/web/docs/m20-1/M20_1_AUDIT_AND_PLAN.md` |
-| Worker | `[V]` one `worker:cloud` (pid 22416, `pg_wakeup_connected channel=prorez_wake`) and `web:cloud` (`127.0.0.1:3000`) running local `main` (`882ac50`); `schema_compat ok=true essential=ok optional=ok` | `modules/deployment.md` |
+| M20.1 Phase 0 + Phase 1 egress optimizations | `[V]` live (`6948b14` + `beaa561` + event-driven 60s fallback & egress monitor on local `main`) — idle Quick Apply loop eliminated (-98.9% rows/min), adaptive 60s event-driven backoff (`DIRECT_URL` `LISTEN prorez_wake`) live (-91.4% total calls/min); all SQLite/PDF/alert flags OFF by default | `apps/web/docs/m20-1/M20_1_AUDIT_AND_PLAN.md` |
+| Worker | `[V]` one `worker:cloud` (`pg_wakeup_connected channel=prorez_wake`, 60s event-driven idle fallback) and `web:cloud` (`127.0.0.1:3000`); `schema_compat ok=true essential=ok optional=ok` | `modules/deployment.md` |
 
 ## Committed, off by default
 | Item | State | Reference |
 |---|---|---|
-| M20.1 Phase 2 SQLite Evidence & PDF cache | `[V]` merged to local `main` (`882ac50`), **OFF by default** (`PROREZ_LOCAL_CACHE_ENABLED=false`, `PROREZ_LOCAL_CACHE_SHADOW=false`, `PROREZ_PDF_CACHE_ENABLED=false`); live read-only shadow canary verified 100% legacy+structured parity | `apps/web/docs/m20-1/M20_1_AUDIT_AND_PLAN.md` |
+| M20.1 Simplified Single-Writer SQLite & `sync_revisions` | `[V]` merged to local `main`, **OFF by default** (`PROREZ_LOCAL_CACHE_ENABLED=false`, `PROREZ_PDF_CACHE_ENABLED=false`, `PROREZ_EGRESS_ALERTS_ENABLED=false`); row-level journal & timestamp fingerprint superseded by `sync_revisions` proposal + read-only consumer handles | `apps/web/docs/m20-1/SYNC_REVISIONS_MIGRATION_PROPOSAL.sql` |
 | M20 Autofill | `[V]` off (`PROREZ_EXTENSION_IDS` unset); paused during M20.1 | `milestones/ACTIVE.md` |
 | M20E resumable applications | `[V]` offline; needs Autofill on | `apps/web/docs/m20/M20_EMPLOYER_AUTH_AND_RESUME.md` §7 |
 | Telegram Option B (panel v2) | `[V]` offline; off until `PROREZ_TELEGRAM_PANEL=v2` | `apps/web/docs/telegram/TELEGRAM_MESSAGING_AUDIT.md` §8 |

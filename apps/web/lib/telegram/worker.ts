@@ -23,7 +23,7 @@ export function startCareerAutomation(
   db: PrismaClient,
   owner: string,
   log: (event: string, fields: Record<string, unknown>) => void,
-  opts: { wakeup?: LaneWakeup<WorkerLane> } = {},
+  opts: { wakeup?: LaneWakeup<WorkerLane>; isEventDriven?: () => boolean } = {},
 ) {
   const controller = new AbortController();
   const { signal } = controller;
@@ -76,12 +76,13 @@ export function startCareerAutomation(
     }
   })();
 
+  const eventDrivenMaxMs = Math.max(30_000, Number(process.env.PROREZ_EVENT_DRIVEN_IDLE_MAX_SECONDS ?? 60) * 1000);
   const hooks = quickApplyDeliveryHooks(db);
   // M19 package coordinator: deterministic (no model calls); runs with or without Telegram (web packages too).
-  const packageBackoff = createIdleBackoff({ baseMs: 5_000, maxMs: 30_000 });
+  const packageBackoff = createIdleBackoff({ baseMs: 5_000, maxMs: eventDrivenMaxMs });
   const packages = (async () => {
     if (!quickApplyEnabled()) return;
-    log("quick_apply_coordinator_started", { intervalSeconds: 5, idleMaxSeconds: 30 });
+    log("quick_apply_coordinator_started", { intervalSeconds: 5, idleMaxSeconds: 30, eventDrivenIdleMaxSeconds: eventDrivenMaxMs / 1000 });
     while (!signal.aborted) {
       let worked = false;
       try {
@@ -92,12 +93,13 @@ export function startCareerAutomation(
         }
       }
       catch { if (!signal.aborted) log("quick_apply_coordinator_failed", { retryInSeconds: 5 }); }
-      const woken = await wakeup.wait("packages", packageBackoff.next(worked), signal);
+      const cap = opts.isEventDriven?.() ? eventDrivenMaxMs : 30_000;
+      const woken = await wakeup.wait("packages", Math.min(cap, packageBackoff.next(worked)), signal);
       if (woken) packageBackoff.reset();
     }
   })();
 
-  const deliveryBackoff = createIdleBackoff({ baseMs: 5_000, maxMs: 30_000 });
+  const deliveryBackoff = createIdleBackoff({ baseMs: 5_000, maxMs: eventDrivenMaxMs });
   const outboxStaleGate = createIntervalGate(60_000);
   const delivery = (async () => {
     if (!api) return;
@@ -108,7 +110,8 @@ export function startCareerAutomation(
         if (sent > 0) worked = true;
       }
       catch { if (!signal.aborted) log("telegram_delivery_failed", { retryInSeconds: 5 }); }
-      const woken = await wakeup.wait("delivery", deliveryBackoff.next(worked), signal);
+      const cap = opts.isEventDriven?.() ? eventDrivenMaxMs : 30_000;
+      const woken = await wakeup.wait("delivery", Math.min(cap, deliveryBackoff.next(worked)), signal);
       if (woken) deliveryBackoff.reset();
     }
   })();

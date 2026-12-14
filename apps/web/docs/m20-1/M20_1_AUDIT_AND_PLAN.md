@@ -302,6 +302,29 @@ Executed against live production Supabase (read-only, zero mutations, production
 
 ---
 
+## 6D. Architecture Simplification — Domain Revision Counters, Single-Writer SQLite, Event-Driven 60s Queues & Egress Monitoring (Superseding Row-Level Journal) `[V]`
+
+Following an independent architecture review, the row-level `sync_change_journal` cursor machinery (`SyncCursor`, `JournalEntry`, `captureSnapshotCursor`, `fetchSafeJournalBatch`) and timestamp/hash-based `fetchEvidenceRevisionFingerprint` were **removed and superseded** by a much simpler, strictly authoritative design proportionate to ProRez's `< 7 MB` active dataset:
+
+1. **Authoritative Domain Revision Counters (`apps/web/docs/m20-1/SYNC_REVISIONS_MIGRATION_PROPOSAL.sql` — Proposal Only, NOT Applied to Production):**
+   - Table `public.sync_revisions(user_id UUID, domain TEXT, rev BIGINT, updated_at TIMESTAMPTZ(3))`, RLS enabled, revoked from `anon`/`authenticated` (role-guarded so identical SQL runs cleanly on local Postgres and Supabase).
+   - Initial 6 domains: `evidence`, `jobs`, `recommendations`, `settings`, `documents`, `applications` — starting with **`evidence` only**.
+   - **Complete 15-table evidence trigger coverage** (verified in `tests/db/m20-1-sqlite-and-sync.db.test.ts` `[V]`): `master_resumes`, `app_users` (`skills_version` only), `user_skills`, `skills` (`name`/`category` only), `skill_evidence`, `experiences`, `resume_accomplishments`, `contributions`, `evidence_claims`, `evidence_metrics`, `claim_sources`, `evidence_sources`, `contribution_skills`, `contribution_competencies`, `repositories` (`disclosure`/`status` only — ignores sync heartbeats like `last_attempt_at`).
+   - Uses **`FOR EACH STATEMENT`** transition-table triggers (`REFERENCING NEW/OLD TABLE`) + ascending `ORDER BY user_id ASC` lock ordering: a bulk insert of 10 accomplishments increments `rev` by **1** (not 10), deadlocks are prevented, transaction `ROLLBACK` reverts both `rev` and `pg_notify`, cascading deletes bump `rev`, and raw SQL edits without `updated_at` changes are caught `[V]`.
+2. **True Single-Writer SQLite (`apps/web/lib/cache/sqlite.ts`, `apps/web/lib/cache/evidence-cache.ts`, `apps/web/lib/cache/sync-protocol.ts`):**
+   - **ONLY `worker:cloud` writes to SQLite** (`openLocalSqlite`, `syncEvidenceDomainToSqlite`).
+   - **`web:cloud` and all other consumers open strictly READ-ONLY handles** (`openLocalSqliteReadOnly` → `DatabaseSync(..., { readOnly: true })`; verified SQLite rejects any write attempt with `SQLITE_READONLY` `[V]`).
+   - **Immediate Read-After-Write:** `web:cloud` never copies individual writes into SQLite. `markEvidenceMutated(db, userId)` records a short in-process post-write fence and notifies the worker via `pg_notify('prorez_sync')`; web reads fall through to authoritative Supabase until the worker publishes a strictly newer revision in SQLite, then automatically resume 0-query SQLite reads `[V]`.
+   - **Authoritative Generation Grounding (§H):** Before résumé/cover-letter generation or approval (`policy: "authoritative_boundary"`), verifies `sync_revisions.rev`, matches cached revision or fetches authoritatively inside one `REPEATABLE READ` transaction, records BOTH `evidenceHash` and `evidenceRevision` in generation/approval provenance (`generation-request.ts`, `studio/service.ts`), and **refuses** stale offline evidence `[V]`.
+   - **Removed complexity:** Deleted `SyncCursor`, `JournalEntry`, `JournalBatchResult`, `compareUint64`, `captureSnapshotCursor`, `fetchSafeJournalBatch`, `fetchEvidenceRevisionFingerprint`, `runBoundedEvidenceShadowCheck` (replaced with clean single-writer revision sync), `atomicRebuildSqlite`, and SQLite `_cache_metrics` write table (moved to zero-contention in-process counters).
+3. **Event-Driven Worker Queues (`~60s` Slow Fallback Poll when `LISTEN prorez_wake` Connected):**
+   - `sync-worker.ts` passes `isEventDriven: () => Boolean(pgWakeup?.connected())` to `studio`, `packages`, and `delivery` lanes (`projects` already 60s; `repoSync`/`repoAi` 120s). When `DIRECT_URL` port `5432` `LISTEN prorez_wake` is healthy, idle fallback stretches to **60s** while cross-process `pg_notify` wakes backed-off lanes in **`31–62 ms`** `[V]`; if `LISTEN` disconnects, lanes automatically tighten back to `20–30s`.
+4. **Application-Estimated Egress Monitoring & Persistent Deduplicated Alerts (`apps/web/lib/db/egress-monitor.ts`):**
+   - Extends `lib/db/diagnostics.ts` with subsystem breakdown (`evidence`, `studio`, `quick_apply`, `ats_sync`, `recommendations`, `telegram`, `projects`, `repo_sync`, `other`), idle query counts, cache hit rate, sync lag, listener connectivity, daily MB, and projected monthly MB — explicitly tagged `source: "application_estimated"`.
+   - Configurable thresholds (**67 MB** Warning, **100 MB** High, **167 MB** Critical), persisted across restarts in `%LOCALAPPDATA%\ProRez\egress-monitor-state.json` to prevent alert spam, with optional Telegram outbox delivery (`PROREZ_EGRESS_ALERTS_ENABLED=false` default off).
+
+---
+
 ## 7. Complete Table-by-Table Cache Classification (All 83 Prisma Tables)
 
 **Classes:**

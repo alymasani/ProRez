@@ -54,6 +54,8 @@ export interface StudioDeps {
   sweepStale?: boolean;
   /** M20.1F: shared worker wake-up bus for instant cross-lane activation. */
   wakeup?: LaneWakeup<WorkerLane>;
+  /** M20.1 §G: returns true while cross-process LISTEN/NOTIFY is connected, allowing 60s slow fallback polling. */
+  isEventDriven?: () => boolean;
   /** M20.1F: callback fired when a Studio task finishes (wakes Quick Apply coordinator). */
   onTaskFinished?: () => void;
 }
@@ -461,8 +463,9 @@ export function localAlignmentFor(evidence: Evidence, job: Parameters<typeof loc
 export function startStudioWorker(db: PrismaClient, owner: string, log: Log, deps: StudioDeps = {}) {
   const controller = new AbortController();
   const baseMs = Math.max(1_000, Number(process.env.PROREZ_STUDIO_POLL_SECONDS ?? 3) * 1000);
-  const maxMs = Math.max(baseMs, Number(process.env.PROREZ_STUDIO_IDLE_MAX_SECONDS ?? 20) * 1000);
-  const backoff = createIdleBackoff({ baseMs, maxMs });
+  const fallbackMaxMs = Math.max(baseMs, Number(process.env.PROREZ_STUDIO_IDLE_MAX_SECONDS ?? 20) * 1000);
+  const eventDrivenMaxMs = Math.max(fallbackMaxMs, Number(process.env.PROREZ_EVENT_DRIVEN_IDLE_MAX_SECONDS ?? 60) * 1000);
+  const backoff = createIdleBackoff({ baseMs, maxMs: eventDrivenMaxMs });
   const staleGate = createIntervalGate(60_000);
   const wakeup = deps.wakeup;
   const sleep = (ms: number) =>
@@ -486,12 +489,13 @@ export function startStudioWorker(db: PrismaClient, owner: string, log: Log, dep
         log("studio_worker_error", { error: e instanceof Error ? e.message : String(e) });
       }
       if (controller.signal.aborted) break;
-      const woken = await sleep(backoff.next(worked));
+      const cap = deps.isEventDriven?.() ? eventDrivenMaxMs : fallbackMaxMs;
+      const woken = await sleep(Math.min(cap, backoff.next(worked)));
       if (woken) backoff.reset();
     }
   })();
   const protocol = deps.protocol ?? STUDIO_TASK_PROTOCOL;
   const buildId = deps.buildId ?? currentBuildId();
-  log("studio_worker_started", { owner, intervalSeconds: baseMs / 1000, idleMaxSeconds: maxMs / 1000, protocol, buildId, pid: process.pid });
+  log("studio_worker_started", { owner, intervalSeconds: baseMs / 1000, idleMaxSeconds: fallbackMaxMs / 1000, eventDrivenIdleMaxSeconds: eventDrivenMaxMs / 1000, protocol, buildId, pid: process.pid });
   return { stop: async () => { controller.abort(); await current.catch(() => undefined); } };
 }
