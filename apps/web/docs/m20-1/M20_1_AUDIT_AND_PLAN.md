@@ -172,55 +172,84 @@ All changes live on isolated branch `feat/m20.1-egress-optimization` (`D:/Side P
 
 ---
 
-## 6. Proposed Local Schema and Synchronization Protocol (M20.1C / M20.1D — Ready for Approval)
+## 6. Implemented Local SQLite Foundation (M20.1C) & Corrected Synchronization Protocol (M20.1D)
 
-### Local SQLite Foundation (`M20.1C`)
+### Local SQLite Foundation (`M20.1C` — Implemented Offline, Default OFF)
 
-- **File location:** Outside Git in `%LOCALAPPDATA%\ProRez\cache\<workspace-hash>\cache.sqlite` (or `PROREZ_LOCAL_CACHE_DIR`, gitignored `*.sqlite*`, NTFS user-only ACLs protecting cached personal résumé/evidence data).
-- **Per-workspace isolation:** Keyed by `sha256(normalizedDbHost + dbName + userId)` so switching DBs, accounts, or `_test`/`_e2e` environments never shares cache files.
+- **Driver & Runtime `[V]`:** Built-in Node.js `node:sqlite` (`DatabaseSync`, SQLite `3.54.1` on Node `v26.13.1`), loaded via `createRequire(import.meta.url)` in `apps/web/lib/cache/sqlite.ts` — zero native build tools or `node-gyp` on Windows.
+- **Feature Flags (disabled by default):** `PROREZ_LOCAL_CACHE_ENABLED=false` (default), `PROREZ_LOCAL_CACHE_DIR` (optional override).
+- **File location & privacy:** Outside Git in `%LOCALAPPDATA%\ProRez\cache\<workspace-hash>\evidence-cache.sqlite` (`0o700` dir mode; `*.sqlite`, `*.sqlite-wal`, `*.sqlite-shm`, `.prorez-cache/` added to `.gitignore`).
+- **Per-workspace isolation:** Keyed by `sha256(normalizedDbHost + port + dbName + userId)` (first 24 hex chars) stored in `_cache_meta.workspace_key`. Workspace mismatch triggers automatic clean rebuild.
 - **SQLite PRAGMAs:** `journal_mode = WAL`, `synchronous = NORMAL`, `busy_timeout = 5000`, `foreign_keys = ON`, `temp_store = MEMORY`.
-- **Concurrency model:** `worker:cloud` owns background journal polling/syncing (single writer loop); `web:cloud` opens the same WAL file for concurrent reads and performs short transactional write-through upserts after authoritative Supabase writes succeed.
-- **Local metadata & health tables:**
-  - `_cache_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)` — `schema_version`, `workspace_id`, `snapshot_taken_at`, `safe_seq`, `safe_xmin`, `last_sync_at`, `last_reconcile_at`, `state` (`empty|hydrating|ready|degraded|rebuilding`).
-  - `_cache_metrics (metric TEXT PRIMARY KEY, value INTEGER NOT NULL, updated_at TEXT NOT NULL)` — `hits`, `misses`, `sync_lag_ms`, `pending_changes`, `remote_queries`, `sync_failures`.
-  - Mirrored tables use compact typed columns + `json` payload columns matching Prisma models, indexed on `(user_id)`, `(application_id)`, `(job_id)`, `(updated_at)`, `(discovery_status)`, plus `row_version` / `synced_seq` for stale-overwrite protection.
-- **Atomic initial snapshot & auto-recovery:** Hydrate into a staging file `cache.sqlite.tmp` inside a single `REPEATABLE READ READ ONLY` Postgres transaction, verify `PRAGMA integrity_check`, then atomically rename into place. Any `SQLITE_CORRUPT`, schema version mismatch, or expired journal cursor triggers automatic fallback to Supabase reads while triggering an atomic background rebuild.
+- **Initial Scope (Evidence Domain — `apps/web/lib/cache/evidence-cache.ts`):**
+  - `cache_master_resumes`, `cache_experiences`, `cache_accomplishments`, `cache_contributions`, `cache_evidence_claims` (indexed by `user_id`, `experience_id`, `contribution_id`), plus `_cache_meta` and `_cache_metrics` (`hits`, `misses`, `invalidations`, `rebuilds`, `remote_queries`, `sync_failures`, `offline_hits`).
+  - Routed centrally through `loadEvidence()` (`apps/web/lib/studio/master.ts`) preserving the exact public `Evidence` interface and `hash` provenance. Immediate post-commit invalidation (`invalidateLocalEvidenceCache`) wired into `importMasterResume`, `saveMasterHeader`, `updateAccomplishment`, and `addAccomplishment`.
+  - **Benchmarks (`cache.test.ts`, `m20-1-sqlite-and-sync.db.test.ts`) `[V]`:**
+    - 200 full-profile reads (21 experiences, 84 accomplishments): **`0.258 ms` avg**, **`0.360 ms` p95**, **`0.527 ms` max** (sub-millisecond, no event-loop starvation).
+    - Parity vs localhost PostgreSQL (`loadEvidenceAuthoritative`): **`0.148 ms` SQLite vs `2.859 ms` local PG (`19.4×` faster locally; >200× vs remote Supabase WAN)**.
+    - Warm SQLite hit with domain fingerprint validation: **1 query, 1 row, `< 256 B` wire payload** (vs 13 queries / ~245 KB full hydration).
+- **Atomic rebuild & offline fallback:** `atomicRebuildSqlite()` builds into a staging file, verifies `PRAGMA quick_check(1)`, checkpoints WAL (`TRUNCATE`), and atomically swaps into place. Corruption or schema-version mismatch auto-rebuilds. When Supabase is unreachable, eligible cached reads return `{ freshness: { source: "sqlite_offline_fallback", stale: true } }`; independent offline writes remain forbidden.
 
-### Durable PostgreSQL Change Journal & Commit-Ordered Protocol (`M20.1D`)
+### Why Naive `seq`-Only + `txid < xmin` Fails (Mandatory §4 Correction)
 
-**Why sequence or timestamp alone is unsafe:** Under concurrent transactions, `txA` can obtain `seq = 100` (`txid = 500`) and `txB` can obtain `seq = 101` (`txid = 501`). If `txB` commits before `txA`, a sync client advancing `cursor_seq = 101` would permanently skip `txA` when `txA` later commits.
+Neither PostgreSQL `BIGSERIAL` sequence order nor `xid8` transaction-ID order is commit order:
+- **Deterministic two-transaction counterexample (proven in `tests/db/m20-1-sqlite-and-sync.db.test.ts` `[V]`):**
+  1. `TxA` starts first, acquires lower `txid` (`txid_A < txid_B`), delays journal insert.
+  2. `TxB` starts second, acquires higher `txid` (`txid_B > txid_A`), inserts first and gets **lower** sequence (`seq_B < seq_A`).
+  3. `TxA` inserts second (`seq_A > seq_B`) and **commits** while `TxB` remains open.
+  4. Poll 1 runs with `xmin <= txid_B`: sees `TxA` (`txid_A < xmin`) and advances a naive `seq`-only cursor to `seq_A`.
+  5. `TxB` commits. Poll 2 runs `WHERE seq > seq_A AND txid < xmin2`: **`TxB` is permanently skipped** because `seq_B < seq_A`!
 
-**Commit-ordered journal table (PostgreSQL migration — NOT yet applied):**
-```sql
-CREATE TABLE public.sync_change_journal (
-  seq         BIGSERIAL PRIMARY KEY,
-  txid        xid8 NOT NULL DEFAULT pg_current_xact_id(),
-  table_name  TEXT NOT NULL,
-  entity_id   TEXT NOT NULL,
-  user_id     UUID NULL,          -- NULL for shared tables (job_postings, skills, employer_boards)
-  op          TEXT NOT NULL CHECK (op IN ('upsert', 'delete')),
-  row_version BIGINT NOT NULL DEFAULT 0,
-  changed_at  TIMESTAMPTZ(3) NOT NULL DEFAULT now()
-);
-CREATE INDEX sync_change_journal_txid_idx ON public.sync_change_journal (txid, seq);
-CREATE INDEX sync_change_journal_changed_at_idx ON public.sync_change_journal (changed_at);
-```
-- **RLS:** `ENABLE ROW LEVEL SECURITY`; `REVOKE ALL ON public.sync_change_journal FROM anon, authenticated;` (matches `DB_ROLES_AND_RLS.md`).
-- **Triggers:** Lightweight `AFTER INSERT OR UPDATE OR DELETE FOR EACH ROW` triggers attached **only** to Class 1 & Class 2 cached tables (never lease/heartbeat tables!). Trigger emits `pg_notify('prorez_sync', json_build_object('t', TG_TABLE_NAME, 'u', NEW_OR_OLD_USER_ID)::text)` — **identifiers only, zero record payloads**.
-- **Safe snapshot-to-incremental transition:**
-  1. Open `BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY`.
-  2. Read `SELECT pg_snapshot_xmin(pg_current_snapshot())::text AS xmin, COALESCE((SELECT MAX(seq) FROM sync_change_journal), 0) AS max_seq`.
-  3. Read all Class 1 & Class 2 tables in that exact snapshot and write them to `cache.sqlite.tmp`.
-  4. Persist `safe_xmin = xmin`, `safe_seq = (SELECT COALESCE(MAX(seq), 0) FROM sync_change_journal WHERE txid < xmin::xid8)`.
-- **Safe incremental delta fetch:**
-  1. Query `SELECT pg_snapshot_xmin(pg_current_snapshot())::text AS cur_xmin`.
-  2. Fetch journal batch (limit 500):
-     `WHERE seq > $safe_seq AND txid < $cur_xmin::xid8 ORDER BY seq ASC LIMIT 500`.
-     Because `txid < cur_xmin`, **no transaction below `cur_xmin` can still be open**, so every committed row below `cur_xmin` is visible and ordered; any open transaction has `txid >= cur_xmin` and will be picked up cleanly on the next poll once it commits and `cur_xmin` passes it!
-  3. Coalesce multiple journal rows for the same `(table_name, entity_id)` in the batch, fetch latest committed rows in batched `WHERE id = ANY($1)` queries (or delete for `op = 'delete'`), apply inside a single SQLite transaction guarding `synced_seq <= batch_max_seq` so older events never overwrite newer write-through rows, and advance `safe_seq` only inside that same SQLite transaction.
-- **Retention & expired-checkpoint recovery:** Daily maintenance retains 7 days (or min 10,000 rows) and records `min_retained_seq`. If local `safe_seq < min_retained_seq - 1`, sync automatically triggers an atomic full resnapshot.
-- **Read-after-write & offline behavior:** Authoritative writes always commit to Supabase first, then immediately upsert/delete the committed row in local SQLite (`synced_seq` updated on next delta). If Supabase is unreachable, eligible Class 1 reads are served from SQLite with `{ stale: true, lastSyncAt }`; all mutations and Class 3 checks fail closed.
-- **No sync loops:** Local SQLite is strictly read-only from the sync engine's perspective; it never pushes writes back to Supabase.
+### Corrected Two-Tier Synchronization Protocol (`apps/web/lib/cache/sync-protocol.ts`)
+
+1. **Tier 1 (Initial Rollout for Evidence Domain — Domain-Level Revision Invalidation):**
+   - For the ~245 KB Evidence domain (mutated only a few times/week), `fetchEvidenceRevisionFingerprint()` computes a single ~140-byte revision fingerprint across `master_resumes`, `app_users.skills_version`, `user_skills`, `experiences`, `resume_accomplishments` (+ `contributions`, `evidence_claims`, `evidence_metrics`, `repositories` in `structured` mode) combined with `evidenceMode` and `eligibility`.
+   - Zero schema migrations required; zero partial-FK or reordered-event hazards; atomic snapshot refresh on mismatch; instant post-commit invalidation on local writes; `LISTEN/NOTIFY` wake-up for cross-process invalidations.
+2. **Tier 2 (Larger Growing Tables — Corrected `(txid, seq)` Invalidation Journal, Future Additive Migration):**
+   - **Cursor & Query (`fetchSafeJournalBatch`):** Lexicographic `(txid, seq)` cursor gated by `txid < pg_snapshot_xmin(pg_current_snapshot())`:
+     ```sql
+     SELECT seq::text AS seq, txid::text AS txid, table_name, entity_id, op
+     FROM public.sync_change_journal
+     WHERE txid < $cur_xmin::xid8
+       AND (txid > $last_txid::xid8 OR (txid = $last_txid::xid8 AND seq > $last_seq::bigint))
+     ORDER BY txid ASC, seq ASC
+     LIMIT $limit;
+     ```
+     Because `txid < cur_xmin` guarantees **every** transaction with `txid < cur_xmin` has already completed (committed or rolled back), ordering by `(txid ASC, seq ASC)` can NEVER skip a late-committing transaction (`TxB` has `txid_B > txid_A`, so Poll 2 delivers `TxB` even though `seq_B < seq_A` `[V]`).
+   - **No Stale Overwrites:** Journal rows are treated strictly as **entity invalidation signals** (never replaying stale row snapshots). Coalesced `(table_name, entity_id)` keys are re-fetched authoritatively from PostgreSQL (or deleted locally if absent) so late/reordered events can NEVER overwrite newer committed entity state `[V]`.
+   - **Safe Initial Snapshot Transition (`captureSnapshotCursor`):** Inside `BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY`, capture `snap_xmin = pg_snapshot_xmin(pg_current_snapshot())` and seed `cursor = { txid: snap_xmin - 1, seq: MAX_INT64 }`. Every transaction with `txid < snap_xmin` is visible in the snapshot; every concurrent in-flight transaction has `txid >= snap_xmin` and is guaranteed to be delivered on the first incremental poll `[V]`.
+   - **Journal Retention & Crash-Safe Advancement:** Maintenance records `min_retained_txid`. If `cursor.txid < min_retained_txid`, `fetchSafeJournalBatch` returns `expired: true` to force an atomic full resnapshot `[V]`. Both entity writes and cursor updates execute inside a single SQLite `BEGIN IMMEDIATE ... COMMIT` transaction so crashes roll back atomically `[V]`.
+3. **Wake-Up Channel (`startPgWakeupListener` — Verified on Live Supabase `DIRECT_URL` `[V]`):**
+   - Verified `DIRECT_URL` (port `5432`, Supabase session pooler) supports `LISTEN/NOTIFY` reliably (`114.9 ms` round-trip, `receivedCount: 1` on live production DB `[V]`).
+   - Enforces refusal of transaction-mode pooler URLs (port `6543` / `pgbouncer=true`).
+   - One dedicated persistent connection, zero long-running transactions, non-sensitive scope-only payloads (`{ "scope": "evidence" }`), burst coalescing (`coalesceMs`), exponential-backoff reconnect with automatic catch-up, and bounded periodic reconciliation (`reconcileMs`). Supabase Realtime Broadcast remains the documented fallback if persistent `DIRECT_URL` connections ever prove unstable.
+
+---
+
+## 6B. Phase 0 Live Deployment & Phase 1 (M20.1F) Summary
+
+### Phase 0 — Deployed to Local `main` (`6948b14`) & Verified Live `[V]`
+- Reconciled cleanly with Claude's M20E (`0aa2105`), Stage 2 offline (`31d4b9c`), and handoff (`2534ab3`) commits on local `main`.
+- Semantic reconciliation verified: M20E `progressHash: null` dirty-panel redraws, `api === null` safety, revoked `telegram_connections` loop prevention, notification retries, changed notification preferences, and concurrent ATS observation safety.
+- Production `worker:cloud` and `web:cloud` restarted on local `main` (`6948b14`) with exactly one active worker. Live bounded `pg_stat_statements` verification confirmed **zero** idle `resume_accomplishments`, `evidence_claims`, `contributions`, `experiences`, `document_checks`, `workflow_runs`, and `releasePackage` queries on settled packages, with `application_packages.updated_at` completely unchanged `[V]`.
+
+### Phase 1 (M20.1F) — Implemented Offline on `feat/m20.1-egress-optimization` `[V]`
+- **Adaptive idle backoff & cross-lane wake-up (`apps/web/lib/worker/backoff.ts`):**
+  - Studio lane: `3s → 15s` idle (`60s` stale-sweep gate); Quick Apply coordinator: `5s → 30s`; Telegram outbox: `5s → 30s` (`60s` stale-sweep gate, skipping empty `BEGIN/COMMIT` tx on non-sweep ticks); Telegram commands: `22s` long-poll preserved (unchanged responsiveness) with local wake-up of coordinator + outbox + studio on incoming commands/callbacks; Projects runner & task lane: `5s → 30s` (`60s` stale-sweep gate); Repo index: `15s → 60s`; Repo AI: `20s → 60s`; ATS worker: `30s → 60s` + wakes career automation immediately when new postings arrive.
+- **Selective projections & duplicate read elimination:**
+  - Slim job listing projection (`listJobSummaries` / `getJobSummaries` / `getJobSummariesWithMatches`) omits `job_postings.description`, `responsibilities`, and `qualifications` on `OverviewPage`, `JobsPage`, and `ApplicationsPage` (fields verified unused by `JobsExplorer`, `filterJobs`, and `ApplicationsPage`).
+  - `loadWorkspace` (`apps/web/lib/studio/load.ts`) omits `resume_artifacts.content` on the 40-version history list (computes entry/bullet counts via SQL `jsonb_array_length` and loads full `content` only for the selected version + immediate parent).
+  - `QuickApplyPanel` (`components/studio/quick-apply-panel.tsx`, `app/jobs/[jobId]/apply/page.tsx`) reuses `loadWorkspace`'s already-loaded `evidence` and `job` via `packageView(..., { evidence, job })`, eliminating duplicate `loadEvidence()` + `loadJobContext()` calls per `/apply` page load.
+- **Batched unchanged ATS observation touches (`apps/web/lib/ats/sync.ts`):**
+  - Unchanged active postings on a board are touched in **1 `updateMany` per board** (instead of `N` sequential `ingestPosting` round-trips), with automatic fallback to `ingestPosting` if row counts diverge under concurrent writes.
+- **Quantified `board_sync_runs` Retention Policy (Proposal Only — NO Production Rows Deleted) `[V]`:**
+  - Live production measurement (`2026-12-14`): `board_sync_runs` holds **10,636 rows / 58.8 MB** raw JSON (**21.9 MB** TOAST-compressed on disk = **33% of 67 MB DB**), of which **51.97 MB (89.2%)** is `details` JSON:
+    - `0–7d succeeded`: 7,553 runs / 33.58 MB `details`
+    - `7–14d succeeded`: 1,992 runs / 10.39 MB `details`
+    - `14–30d succeeded`: 157 runs / 1.27 MB `details`
+    - `>30d succeeded`: 76 runs / 0.74 MB `details`
+    - `failed/partial` (all ages): ~858 runs / ~5.99 MB `details`
+  - **Recommended policy (pending owner approval):** Keep full `details` for `failed`/`partial` runs for 30 days and `succeeded` runs for 3 days (or cap `details` array at summary counts for clean zero-change runs); NULL out `details` on `succeeded` runs older than 3 days (retaining scalar run metrics `fetched/created/updated/closed/duration` for 90 days). Expected savings: **~42–48 MB raw (~16–18 MB disk, ~25% of total DB size)** and stops ongoing ~5 MB/day uncompressed growth.
 
 ---
 

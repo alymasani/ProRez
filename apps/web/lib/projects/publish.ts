@@ -13,6 +13,7 @@ import type { Blueprint, Proposal } from "./schemas";
 import { skillCatalog } from "../skills/catalog";
 import { transitionBuild } from "./state";
 import { git } from "./workspace";
+import { markEvidenceMutated } from "../cache/evidence-cache";
 
 const ok = <T>(value: T) => ({ ok: true as const, value });
 const NAME = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
@@ -73,6 +74,7 @@ export async function recordPortfolio(db: PrismaClient, userId: string, buildId:
     });
   }
   await db.appUser.update({ where: { id: userId }, data: { skillsVersion: { increment: 1 } } });
+  markEvidenceMutated(db, userId);
   return row.id;
 }
 

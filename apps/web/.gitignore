@@ -65,3 +65,9 @@ debug.log
 
 # M20 extension build output
 /extension/dist/
+
+# M20.1 local SQLite read cache
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+.prorez-cache/

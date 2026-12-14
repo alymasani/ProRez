@@ -22,4 +22,10 @@
 
 **Windows:** run the prisma CLI as `node --env-file=<env> node_modules/prisma/build/index.js` (`.bin` shims can't be spawned).
 
-**Docs:** `apps/web/docs/database.md`, `SUPABASE_SETUP.md`, `apps/web/docs/m16/DB_ROLES_AND_RLS.md`, `DB_TEST_SETUP.md`, `apps/web/docs/m20-1/M20_1_AUDIT_AND_PLAN.md` (M20.1A/B egress audit, technology evaluation, and local-first plan).
+**M20.1 Egress & Local-First Cache:**
+- Phase 0 polling mitigations `[V]` live on local `main` (`6948b14`), zero migrations.
+- Phase 1 (M20.1F backoff, selective projections, batched ATS observation touches) + Phase 2 (M20.1C/D `node:sqlite` WAL Evidence cache + corrected `(txid, seq)` sync protocol + `DIRECT_URL` `LISTEN/NOTIFY` wake-up) implemented offline on `feat/m20.1-egress-optimization`, behind `PROREZ_LOCAL_CACHE_ENABLED=false` (default off).
+- `DIRECT_URL` (port 5432 session pooler) verified `[V]` for `LISTEN/NOTIFY` (`~115 ms` RTT); `DATABASE_URL` (port 6543 transaction pooler) is rejected by `startPgWakeupListener`.
+- `board_sync_runs` retention policy quantified (21.9 MB disk / 33% of DB); **no** production rows deleted pending owner approval.
+
+**Docs:** `apps/web/docs/database.md`, `SUPABASE_SETUP.md`, `apps/web/docs/m16/DB_ROLES_AND_RLS.md`, `DB_TEST_SETUP.md`, `apps/web/docs/m20-1/M20_1_AUDIT_AND_PLAN.md` (M20.1A/B/C/D/F audit, benchmarks, corrected sync protocol, and rollout plan).

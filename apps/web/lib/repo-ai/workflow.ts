@@ -13,6 +13,7 @@ import { enqueueRepositoryAnalysis } from "./store";
 import { invalidateAnalysisCache, revokeProviderConsent } from "./service";
 import { historicalClass, QUALITY_LABELS, type QualityLabel } from "./lifecycle";
 import type { ContributionSnapshot } from "./lifecycle";
+import { markEvidenceMutated } from "../cache/evidence-cache";
 
 const json = (v: unknown) => v as Prisma.InputJsonValue;
 export const PROVIDERS = ["gemini", "openai", "codex", "claude"] as const;
@@ -102,6 +103,7 @@ export async function configureRepository(db: PrismaClient, userId: string, repo
   if (!n.count) return { ok: false, error: "Repository not found." };
   if (p.status === "excluded" || p.status === "paused") { await requestCancelActive(db, userId, repositoryId); if (p.status === "excluded") await invalidateAnalysisCache(db, userId, repositoryId, "repository excluded"); }
   await db.evidenceEvent.create({ data: { userId, entityType: "repository", entityId: repositoryId, action: "configured", actor: "owner", diff: json(Object.keys(p)) } });
+  markEvidenceMutated(db, userId);
   return { ok: true };
 }
 async function requestCancelActive(db: PrismaClient, userId: string, repositoryId: string) {
@@ -127,6 +129,7 @@ export async function disconnectRepository(db: PrismaClient, userId: string, rep
   await requestCancelActive(db, userId, repositoryId);
   await invalidateAnalysisCache(db, userId, repositoryId, "repository disconnected", undefined, now);
   await db.evidenceEvent.create({ data: { userId, entityType: "repository", entityId: repositoryId, action: "disconnected", actor: "owner", diff: json({ revoked: Object.keys((repo.aiAuthorization ?? {}) as object) }) } });
+  markEvidenceMutated(db, userId);
   return { ok: true };
 }
 

@@ -17,6 +17,7 @@ import { DEFAULT_TEMPLATE, isTemplate } from "./render";
 import { evidenceModeFromEnv, loadProfileRows } from "../profile/load";
 import { applyProjection, projectStructured } from "../profile/projection";
 import { structuredText, type StructuredEvidence } from "../profile/types";
+import { markEvidenceMutated, readEvidenceWithLocalCache, type EvidenceReadPolicy } from "../cache/evidence-cache";
 
 export type Verification = "verified" | "needs_verification" | "unverified";
 export interface EvidenceAccomplishment {
@@ -54,7 +55,7 @@ export interface Evidence {
 /** Skill verification states that count as the owner's claim (rejected never does). */
 export const CLAIMED_SKILL_STATES = ["user_confirmed", "document_supported", "project_supported"];
 
-export async function loadEvidence(db: PrismaClient, userId: string): Promise<Evidence> {
+export async function loadEvidenceAuthoritative(db: PrismaClient, userId: string): Promise<Evidence> {
   const [master, experiences, skills] = await Promise.all([
     db.masterResume.findUnique({ where: { userId } }),
     db.experience.findMany({ where: { userId }, orderBy: [{ startDate: "desc" }, { createdAt: "asc" }], include: { accomplishments: { orderBy: [{ position: "asc" }, { createdAt: "asc" }] } } }),
@@ -89,6 +90,24 @@ export async function loadEvidence(db: PrismaClient, userId: string): Promise<Ev
   // M17: a direct Studio generator applies the expanded eligibility policy everywhere evidence is loaded (default: unchanged).
   if (evidenceModeFromEnv() !== "structured") return studioEvidence(legacy);
   return studioEvidence(applyProjection(legacy, projectStructured(await loadProfileRows(db, userId))));
+}
+
+/**
+ * Loads the owner's evidence. Routes through the opt-in local SQLite read cache
+ * (`PROREZ_LOCAL_CACHE_ENABLED=true`, default OFF) with exact read parity.
+ */
+export async function loadEvidence(
+  db: PrismaClient,
+  userId: string,
+  opts: { policy?: EvidenceReadPolicy } = {},
+): Promise<Evidence> {
+  const { evidence } = await readEvidenceWithLocalCache(
+    db,
+    userId,
+    (tx) => loadEvidenceAuthoritative(tx, userId),
+    { policy: opts.policy },
+  );
+  return evidence;
 }
 
 /** Every factual string in the master record (the fact guard's corpus). */
@@ -416,6 +435,7 @@ export async function importMasterResume(db: PrismaClient, userId: string, parse
     }
     await tx.appUser.update({ where: { id: userId }, data: { skillsVersion: { increment: 1 } } });
   }, { timeout: 60_000 });
+  markEvidenceMutated(db, userId);
   return summary;
 }
 
@@ -435,6 +455,7 @@ export async function saveMasterHeader(db: PrismaClient, userId: string, input: 
   const links = input.links.split("\n").map((l) => l.trim()).filter(Boolean).slice(0, 6).map((url) => ({ label: /linkedin/i.test(url) ? "LinkedIn" : /github/i.test(url) ? "GitHub" : "Website", url: url.replace(/^https?:\/\//, "").slice(0, 300) }));
   const data = { fullName: input.fullName.trim().slice(0, 120), email: input.email.trim().slice(0, 160), phone: input.phone.trim().slice(0, 40), location: input.location.trim().slice(0, 120), headline: (input.headline ?? "").trim().slice(0, 160), summary: input.summary.trim().slice(0, 1200), links };
   await db.masterResume.upsert({ where: { userId }, create: { userId, ...data }, update: { ...data, version: { increment: 1 } } });
+  markEvidenceMutated(db, userId);
 }
 
 export async function updateAccomplishment(db: PrismaClient, userId: string, input: { id: string; text: string; verification: string; archived: boolean; note: string }) {
@@ -447,6 +468,7 @@ export async function updateAccomplishment(db: PrismaClient, userId: string, inp
   await db.resumeAccomplishment.update({ where: { id: row.id }, data: { text, verification: row.experience.source === "project_builder" ? "unverified" : verification, archived: input.archived, note: input.note.trim().slice(0, 1000) } });
   await syncAchievements(db, userId, row.experienceId);
   await db.appUser.update({ where: { id: userId }, data: { skillsVersion: { increment: 1 } } });
+  markEvidenceMutated(db, userId);
   return { ok: true as const };
 }
 
@@ -459,5 +481,6 @@ export async function addAccomplishment(db: PrismaClient, userId: string, input:
   const last = await db.resumeAccomplishment.findFirst({ where: { experienceId: exp.id }, orderBy: { position: "desc" }, select: { position: true } });
   await db.resumeAccomplishment.create({ data: { userId, experienceId: exp.id, text, verification, position: (last?.position ?? -1) + 1, source: "manual" } });
   await syncAchievements(db, userId, exp.id);
+  markEvidenceMutated(db, userId);
   return { ok: true as const };
 }

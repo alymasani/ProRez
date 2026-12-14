@@ -6,3 +6,9 @@
 /benchmarks/*/evaluations/
 /benchmarks/*/structure/
 /benchmarks/*/composition-*/
+
+# Local SQLite read caches (M20.1C)
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+.prorez-cache/

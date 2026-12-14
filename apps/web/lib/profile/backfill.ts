@@ -6,6 +6,7 @@
  */
 import { createHash, randomUUID } from "node:crypto";
 import type { PrismaClient } from "../generated/prisma/client";
+import { markEvidenceMutated } from "../cache/evidence-cache";
 import type { ReviewState } from "./types";
 
 export interface LegacyAccomplishment { id: string; userId: string; experienceId: string; text: string; verification: string; archived: boolean; source: string; experienceSource: string }
@@ -83,5 +84,6 @@ export async function reconcileLegacyContributions(db: PrismaClient, userId: str
     }
     for (const u of plan.claimUpdates) await tx.evidenceClaim.updateMany({ where: { id: u.claimId, userId }, data: { statement: u.statement, statementHash: u.statementHash } });
   }, { timeout: 60_000 });
+  markEvidenceMutated(db, userId);
   return { created: plan.insert.length, stateUpdated: plan.stateUpdates.length, claimsUpdated: plan.claimUpdates.length };
 }

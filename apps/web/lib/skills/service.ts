@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { Prisma, PrismaClient } from "../generated/prisma/client";
+import { markEvidenceMutated } from "../cache/evidence-cache";
 import { fail, type MutationResult } from "../mutations/result";
 import { ensureSkillCatalog } from "./catalog";
 
@@ -69,7 +70,7 @@ export async function saveUserSkill(db: PrismaClient, userId: string, input: unk
   if (!parsed.success) return fail("validation", parsed.error.issues[0].message);
   const { skillId, version, ...fields } = parsed.data;
   await ensureSkillCatalog(db);
-  return db.$transaction(async (tx) => {
+  const res = await db.$transaction(async (tx) => {
     if (!(await tx.skill.findFirst({ where: { id: skillId, deprecated: false }, select: { id: true } }))) return fail("validation", "Select an active catalogue skill.");
     if (["document_supported", "project_supported"].includes(fields.verification)) {
       const support = await tx.skillEvidence.findFirst({
@@ -87,12 +88,14 @@ export async function saveUserSkill(db: PrismaClient, userId: string, input: unk
     await changed(tx, userId);
     return ok(skillId);
   });
+  if (res.ok) markEvidenceMutated(db, userId);
+  return res;
 }
 
 export async function saveExperience(db: PrismaClient, userId: string, id: string | null, input: unknown): Promise<MutationResult<{ id: string }>> {
   const parsed = experienceInput.safeParse(input);
   if (!parsed.success) return fail("validation", parsed.error.issues[0].message);
-  return db.$transaction(async (tx) => {
+  const res = await db.$transaction(async (tx) => {
     if (id) {
       const updated = await tx.experience.updateMany({ where: { id, userId }, data: parsed.data });
       if (!updated.count) return fail("not_found", "Experience not found.");
@@ -103,6 +106,8 @@ export async function saveExperience(db: PrismaClient, userId: string, id: strin
     await changed(tx, userId);
     return ok(created.id);
   });
+  if (res.ok) markEvidenceMutated(db, userId);
+  return res;
 }
 
 const evidenceInput = z.object({
@@ -116,7 +121,7 @@ export async function saveSkillEvidence(db: PrismaClient, userId: string, input:
   const parsed = evidenceInput.safeParse(input);
   if (!parsed.success) return fail("validation", parsed.error.issues[0].message);
   const { skillId, experienceId, ...fields } = parsed.data;
-  return db.$transaction(async (tx) => {
+  const res = await db.$transaction(async (tx) => {
     const experience = await tx.experience.findFirst({ where: { id: experienceId, userId }, select: { kind: true } });
     if (!experience || !await tx.userSkill.findUnique({ where: { userId_skillId: { userId, skillId } }, select: { id: true } })) {
       return fail("not_found", "Choose a skill and experience from your own profile.");
@@ -130,10 +135,12 @@ export async function saveSkillEvidence(db: PrismaClient, userId: string, input:
     await changed(tx, userId);
     return ok(row.id);
   });
+  if (res.ok) markEvidenceMutated(db, userId);
+  return res;
 }
 
 export async function removeProfileRecord(db: PrismaClient, userId: string, type: "skill" | "experience" | "evidence", id: string): Promise<MutationResult<{ id: string }>> {
-  return db.$transaction(async (tx) => {
+  const res = await db.$transaction(async (tx) => {
     const { count } = type === "skill" ? await tx.userSkill.deleteMany({ where: { userId, skillId: id } })
       : type === "experience" ? await tx.experience.deleteMany({ where: { userId, id } })
         : await tx.skillEvidence.deleteMany({ where: { userId, id } });
@@ -142,11 +149,13 @@ export async function removeProfileRecord(db: PrismaClient, userId: string, type
     await changed(tx, userId);
     return ok(id);
   });
+  if (res.ok) markEvidenceMutated(db, userId);
+  return res;
 }
 
 /** Copy existing real projects as reviewable experiences, without confirming inferred skills. */
 export async function importProjectHistory(db: PrismaClient, userId: string): Promise<MutationResult<{ id: string }>> {
-  return db.$transaction(async (tx) => {
+  const res = await db.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM app_users WHERE id = ${userId}::uuid FOR UPDATE`;
     const projects = await tx.project.findMany({ where: { isDemo: false }, take: 300, orderBy: { createdAt: "desc" } });
     const present = await tx.experience.findMany({ where: { userId, source: "imported" }, select: { sourceRef: true } });
@@ -159,4 +168,6 @@ export async function importProjectHistory(db: PrismaClient, userId: string): Pr
     if (count) await changed(tx, userId);
     return ok(String(count));
   });
+  if (res.ok && Number(res.value.id) > 0) markEvidenceMutated(db, userId);
+  return res;
 }

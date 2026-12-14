@@ -143,7 +143,7 @@ export async function advancePackage(db: PrismaClient, packageId: string, now = 
   // 1. Résumé: queue generation (unless reusing a draft), then bind the version it created.
   let resumeId = pkg.resumeId, reviewRunId = pkg.reviewRunId;
   if (!resumeId && !pkg.resumeRunId) {
-    const [job, evidence] = await Promise.all([loadJobContext(db, pkg.jobId), loadEvidence(db, userId)]);
+    const [job, evidence] = await Promise.all([loadJobContext(db, pkg.jobId), loadEvidence(db, userId, { policy: "authoritative_boundary" })]);
     if (!job) return finish(db, pkg, "failed", "The job no longer exists.", now);
     const q = await enqueueOrAdopt(db, userId, pkg, freshGenerationRequest({ applicationId: pkg.applicationId, evidence, jobHash: job.hash, mode: intelConfigFromEnv().defaultMode, pageLimit: 1 }));
     if (!q.ok) return finish(db, pkg, "failed", q.message, now);
@@ -187,7 +187,7 @@ export async function advancePackage(db: PrismaClient, packageId: string, now = 
   // 3. Cover letter: written for the bound résumé version, after it exists (same task as the Studio's "Write letter").
   if (pkg.letterMode === "with_letter" && resumeReady && resumeId) {
     if (!letterId && !pkg.letterRunId) {
-      const evidence = await loadEvidence(db, userId);
+      const evidence = await loadEvidence(db, userId, { policy: "authoritative_boundary" });
       const prefs = evidence.letterPreferences as Record<string, unknown>;
       const options: LetterOptions = {
         tone: (["formal", "conversational", "concise"] as const).includes(prefs.tone as never) ? (prefs.tone as LetterOptions["tone"]) : "formal",

@@ -167,7 +167,7 @@ async function runTask(db: PrismaClient, run: RunRow, signal: AbortSignal, deps:
   };
 
   let evidencePromise: Promise<Evidence> | null = null;
-  const getEvidence = () => (evidencePromise ??= loadEvidence(db, userId));
+  const getEvidence = () => (evidencePromise ??= loadEvidence(db, userId, { policy: "authoritative_boundary" }));
   const pseudonyms = studioAiConfigFromEnv().geminiPseudonymize ? pseudonymsFor(await getEvidence()) : [];
 
   // Resume Intelligence 2.0 (payload-tagged variants of the existing task types).

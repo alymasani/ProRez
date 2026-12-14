@@ -11,6 +11,7 @@
 import { applicationFormat, FORMAT_VERSION, formatKey, formatSchema, type FormatPreferences, type FormatSettings } from "./format";
 import { intelTaskContract } from "./protocol";
 import { notifyWorkerLane } from "../worker/pg-wakeup";
+import { markEvidenceMutated } from "../cache/evidence-cache";
 import type { TemplateId } from "./render";
 import { createHash, randomUUID } from "node:crypto";
 import type { Prisma, PrismaClient } from "../generated/prisma/client";
@@ -596,6 +597,7 @@ async function updatePreferences(db: Db, userId: string, mutate: (current: Recor
   } else {
     await run(db);
   }
+  markEvidenceMutated(db, userId);
 }
 
 async function mergePreferences(db: Db, userId: string, patch: Record<string, unknown>) {

@@ -13,6 +13,7 @@ import { knownSecretValues } from "../projects/qa";
 import { claimNextSyncJob, createPrismaSyncStore, enqueueDueScheduled } from "./prisma-store";
 import { processJob, type GithubReader, type SyncDeps } from "./sync";
 import { createIdleBackoff, createIntervalGate, createLaneWakeup, type LaneWakeup, type WorkerLane } from "../worker/backoff";
+import { markEvidenceMutated } from "../cache/evidence-cache";
 
 export interface RepoSyncLane { stop(): Promise<void> }
 
@@ -45,7 +46,7 @@ export function startRepositorySyncWorker(
       const now = new Date();
       if (now.getTime() - lastSchedule > 5 * 60_000) { lastSchedule = now.getTime(); const n = await enqueueDueScheduled(db, now, env); if (n) log("repo_sync_scheduled", { queued: n }); }
       const job = await claimNextSyncJob(db, owner, now, { sweepStale: staleGate.due() });
-      if (job) { log("repo_sync_start", { job: job.id, repository: job.repositoryId, trigger: job.trigger, attempt: job.attempts }); const r = await processJob(deps, job); log("repo_sync_result", { job: job.id, result: r }); return true; }
+      if (job) { log("repo_sync_start", { job: job.id, repository: job.repositoryId, trigger: job.trigger, attempt: job.attempts }); const r = await processJob(deps, job); log("repo_sync_result", { job: job.id, result: r }); markEvidenceMutated(db, job.userId); return true; }
     } catch (e) { log("repo_sync_error", { error: e instanceof Error ? e.message.slice(0, 200) : "error" }); }
     return false;
   };

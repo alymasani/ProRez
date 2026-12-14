@@ -14,18 +14,20 @@ Last updated: 2026-12-14 · `main` at the commit that last changed this file (lo
 | Schema compatibility gate | `[V]` AI Studio tasks refused before the model call if essential tables are incompatible; worker logs `schema_compat` (production: ok) | `apps/web/docs/DEPLOY_M20_TELEMETRY_MIGRATIONS.md` |
 | Jake's résumé default | `[V]` new résumés use Jake's; the 8 unapproved/legacy drafts were pinned to their current format first (`6d095b2`, applied 2026-12-13) | `modules/resume-studio.md` |
 | AI usage telemetry | `[V]` columns written only when the live table has them (cached check); production (unmigrated) writes base rows as before (`dcda600`) | `apps/web/docs/DEPLOY_M20_TELEMETRY_MIGRATIONS.md` |
-| Worker | `[V]` one `worker:cloud` (pid 34584) and `web:cloud`, restarted 2026-12-14 13:47 local; `schema_compat ok=true essential=ok optional=ok`; `PROREZ_TELEGRAM_PANEL` unset (legacy messages) | `modules/deployment.md` |
+| M20.1 Phase 0 egress mitigations | `[V]` live (`6948b14`) — idle Quick Apply loop, 30s rec/alert scan, ATS no-op touches eliminated; bounded DB diagnostics off by default (`PROREZ_DB_DIAGNOSTICS`) | `apps/web/docs/m20-1/M20_1_AUDIT_AND_PLAN.md` |
+| Worker | `[V]` one `worker:cloud` and `web:cloud` running local `main` (`6948b14`); `schema_compat ok=true essential=ok optional=ok`; `PROREZ_TELEGRAM_PANEL` unset (legacy messages) | `modules/deployment.md` |
 
 ## Committed, off by default
 | Item | State | Reference |
 |---|---|---|
-| M20 Autofill | `[V]` off (`PROREZ_EXTENSION_IDS` unset); Stage 1 defects D7–D10 fixed and rescanned; Stage 2 offline done | `milestones/ACTIVE.md` |
+| M20.1 Phase 1 & Phase 2 foundation | `[V]` offline on `feat/m20.1-egress-optimization` (`PROREZ_LOCAL_CACHE_ENABLED=false` default off; no prod migrations applied) | `apps/web/docs/m20-1/M20_1_AUDIT_AND_PLAN.md` |
+| M20 Autofill | `[V]` off (`PROREZ_EXTENSION_IDS` unset); paused during M20.1 | `milestones/ACTIVE.md` |
 | M20E resumable applications | `[V]` offline; needs Autofill on | `apps/web/docs/m20/M20_EMPLOYER_AUTH_AND_RESUME.md` §7 |
 | Telegram Option B (panel v2) | `[V]` offline; off until `PROREZ_TELEGRAM_PANEL=v2` | `apps/web/docs/telegram/TELEGRAM_MESSAGING_AUDIT.md` §8 |
 | Structure prompt `structure-pref-v2` | `[D]` kept off (lower live qualification on 3 of 3 jobs) | `apps/web/docs/benchmarks/composition-v2.1-2026-12-13.md` |
 
 ## Commits 2026-12-14
-`d871223` M20 adapters D7–D11 · `dcda600` telemetry persistence · `267398d` Telegram Option B (flag) · `0aa2105` M20E · `31d4b9c` Stage 2 offline + live plan (+ the context commit that updated this file). Earlier: `6d095b2` Jake's default.
+`d871223` M20 adapters D7–D11 · `dcda600` telemetry persistence · `267398d` Telegram Option B (flag) · `0aa2105` M20E · `31d4b9c` Stage 2 offline + live plan · `2534ab3` handoff · `6948b14` M20.1 Phase 0 egress mitigations (live). Earlier: `6d095b2` Jake's default.
 
 ## Pending owner approval `[B]`
 - Push to GitHub.

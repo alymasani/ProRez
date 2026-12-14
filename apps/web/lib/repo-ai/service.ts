@@ -16,6 +16,7 @@ import { applyAction, classifySources, planMaterialization, reconcileSourceStatu
 import { assessAttribution, type AttributionAssessment } from "./ownership";
 import { answerToEffect, generateQuestions, type Answer, type Question, type QuestionInput } from "./questions";
 import { PROMPT_VERSION, SCHEMA_VERSION, type ValidProposal, type ValidRef } from "./types";
+import { invalidateLocalEvidenceCache, markEvidenceMutated } from "../cache/evidence-cache";
 
 type Tx = Prisma.TransactionClient;
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
@@ -115,7 +116,7 @@ export type ReviewResult = { ok: true; contribution: ContributionSnapshot; inval
 
 /** One owner action on one contribution, atomic, optimistic-concurrency checked, every change evented. */
 export async function reviewContribution(db: PrismaClient, userId: string, contributionId: string, action: Action, now: Date = new Date()): Promise<ReviewResult> {
-  return db.$transaction(async (tx) => {
+  const res = await db.$transaction(async (tx) => {
     const snap = await loadSnapshot(tx, userId, contributionId);
     if (!snap) return { ok: false as const, error: "Contribution not found." };
     const r = applyAction(snap, action, now);
@@ -143,6 +144,8 @@ export async function reviewContribution(db: PrismaClient, userId: string, contr
     const fresh = await loadSnapshot(tx, userId, contributionId);
     return { ok: true as const, contribution: fresh!, invalidateCaches: r.invalidateCaches };
   });
+  if (res.ok) markEvidenceMutated(db, userId);
+  return res;
 }
 const writeEvents = (tx: Tx, userId: string, events: readonly EventDraft[]) => events.length ? tx.evidenceEvent.createMany({ data: events.map((e) => ({ userId, entityType: e.entityType, entityId: e.entityId, action: e.action, fromState: e.fromState, toState: e.toState, actor: e.actor, ...(e.diff ? { diff: json(e.diff) } : {}) })) }) : Promise.resolve();
 
@@ -158,6 +161,7 @@ export async function refreshSourceStatus(db: PrismaClient | Tx, userId: string,
     events.push(r.event); changed++;
   }
   if (events.length) await db.evidenceEvent.createMany({ data: events.map((e) => ({ userId, entityType: e.entityType, entityId: e.entityId, action: e.action, fromState: e.fromState, toState: e.toState, actor: e.actor, ...(e.diff ? { diff: json(e.diff) } : {}) })) });
+  if (changed > 0) invalidateLocalEvidenceCache(userId);
   return { changed };
 }
 
@@ -176,6 +180,7 @@ export async function assessContributionAttribution(db: PrismaClient, reader: At
   const detail = { ...(c.detail as Record<string, unknown>), attributionSuggestion: { ...a, assessedAt: now.toISOString(), commit, requests: ev.requests } };
   await db.contribution.updateMany({ where: { id: c.id, userId }, data: { detail: json(detail) } });
   await db.evidenceEvent.create({ data: { userId, entityType: "contribution", entityId: c.id, action: "attribution_assessed", actor: "system", diff: json({ suggestedKind: a.suggestedKind, confidence: a.confidence }) } });
+  markEvidenceMutated(db, userId);
   return a;
 }
 
@@ -222,6 +227,7 @@ export async function answerQuestion(db: PrismaClient, userId: string, q: Questi
   const key = sha(`owner_answer\n${q.id}\n${statementHash(e.evidence.summary)}`);
   await db.evidenceSource.createMany({ data: [{ userId, kind: "owner_statement", contentHash: statementHash(e.evidence.summary), locator: json({ questionId: q.id, contributionIds: e.evidence.contributionIds, summary: e.evidence.summary }), trust: "owner_confirmed", sourceKey: key }], skipDuplicates: true });
   await db.evidenceEvent.createMany({ data: e.evidence.contributionIds.map((id) => ({ userId, entityType: "contribution", entityId: id, action: "question_answered", actor: "owner", diff: json({ questionId: q.id, kind: q.kind }) })) });
+  markEvidenceMutated(db, userId);
   return { ok: true, applied };
 }
 

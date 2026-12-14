@@ -15,6 +15,7 @@ import { claudeCodeProvider, codexProvider, openAiProvider, providerUnavailable,
 import { processAnalysisJob, type AnalysisDeps } from "./analyze";
 import { claimNextAnalysisJob, createPrismaAnalysisStore } from "./store";
 import { createIdleBackoff, createIntervalGate, createLaneWakeup, type LaneWakeup, type WorkerLane } from "../worker/backoff";
+import { markEvidenceMutated } from "../cache/evidence-cache";
 
 export interface RepoAiLane { stop(): Promise<void> }
 
@@ -54,6 +55,7 @@ export function startRepositoryAnalysisWorker(
       if (!job) return false;
       log("repo_ai_start", { job: job.id, repository: job.repositoryId, attempt: job.attempts });
       log("repo_ai_result", { job: job.id, result: await processAnalysisJob(deps, job) });
+      markEvidenceMutated(db, job.userId);
       return true;
     } catch (e) { log("repo_ai_error", { error: e instanceof Error ? e.message.slice(0, 200) : "error" }); return false; }
   };
