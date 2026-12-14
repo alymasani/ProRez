@@ -253,6 +253,55 @@ Neither PostgreSQL `BIGSERIAL` sequence order nor `xid8` transaction-ID order is
 
 ---
 
+## 6C. Phase 1 Live Deployment, Local-First Freshness, Authoritative Write/PDF Audit & Shadow Canary `[V]`
+
+### Phase 1 (`beaa561`) & Phase 2 Foundation (`882ac50`, flags OFF) — Deployed Locally to `main`
+- **Independently reversible commits:**
+  - `6948b14` — Phase 0 (`M20.1A/B` emergency polling mitigations & bounded diagnostics)
+  - `beaa561` — Phase 1 (`M20.1F` adaptive worker backoff, cross-process `LISTEN/NOTIFY` wake-up, selective projections, batched ATS touches, opt-in local PDF artifact cache)
+  - `882ac50` — Phase 2 (`M20.1C/D/E` offline `node:sqlite` WAL foundation, freshness policies, complete 14-table fingerprint, corrected `(txid, seq)` sync, bounded evidence-only shadow mode — ALL cache flags disabled by default)
+- **Measured Live Query Reductions (No `pg_stat_statements` Reset; `stats_reset = 2026-11-24T05:07:09.520Z`) `[V]`:**
+  - **Pre-Phase-0** (3.13m): `721.2 calls/min`, `8,865.8 rows/min`
+  - **Phase 0 Sustained** (43.44m active `worker:cloud`): `245.4 calls/min`, `97.7 rows/min` (**-98.9% rows/min**, 0 idle evidence/check/workflow reads, `packagesUnchanged: true`)
+  - **Phase 1 Live** (1.60m startup+idle window, `PID 22416` with `pg_wakeup_connected channel=prorez_wake`): `95.5 calls/min` (**-61.1% further drop vs Phase 0; -86.8% total vs Pre-Phase-0**); `studio_claim` `19.2 → 4.37/min`, `studio_stale` `19.2 → 1.25/min`, `outbox_claim` `11.5 → 3.12/min`, `outbox_stale` `11.5 → 1.25/min`, `project_tasks_claim` `11.7 → 3.12/min`, `app_packages_claim` `11.7 → 3.12/min` (0 affected rows).
+  - **Cross-Process Wake-Up `[V]`:** Live Supabase cross-pooler probe (`DATABASE_URL` port `6543` → `DIRECT_URL` port `5432`) measured **`62.48 ms`** RTT; local DB integration test measured **`54.36 ms`** waking a 30s backed-off `studio` lane.
+  - **Dashboard Latency (`http://127.0.0.1:3000`, slim projections):** `/` HTTP 200 (`1493 ms` cold dev compile), `/jobs` HTTP 200 (`79 ms`), `/applications` HTTP 200 (`84 ms`).
+
+### Revised Local-First Freshness Policy (§B) & SQLite Reliability (§D)
+- **Freshness Policies (`apps/web/lib/cache/evidence-cache.ts`):**
+  1. `routine_display` (default when `PROREZ_LOCAL_CACHE_ENABLED=true`): pure local SQLite (**0 Supabase queries**) when initialized, un-invalidated, and within `PROREZ_LOCAL_CACHE_RECONCILE_MS` (default `120_000` ms, clamped `60_000–300_000` ms).
+  2. `authoritative_boundary` (wired into `lib/studio/worker.ts` & `lib/quick-apply/service.ts` generation boundaries): verifies the authoritative revision fingerprint at the operation boundary before serving or refreshing atomically.
+  3. `offline_fallback`: returns cached data with `{ source: "sqlite_offline_fallback", stale: true, unverified: true }`; independent offline writes remain forbidden.
+  4. Authorization, approvals, submissions, leases, and queue ownership remain 100% authoritative Supabase operations.
+- **Complete 14-Table Evidence Fingerprint & Atomicity (§C):**
+  - `fetchEvidenceRevisionFingerprint()` uses `count(*)`, `max(updated_at)`, and order-independent `bit_xor(hashtextextended(...))` across `master_resumes`, `app_users.skills_version`, `user_skills`, `skills`, `skill_evidence`, `experiences`, `resume_accomplishments` (+ `contributions`, `evidence_claims`, `evidence_metrics`, `claim_sources`, `evidence_sources`, `contribution_skills`, `contribution_competencies`, `repositories` in `structured` mode) — detecting inserts, updates, deletions, and external raw SQL edits `[V]`.
+  - `fetchConsistentEvidenceSnapshot()` captures `pg_snapshot_xmax`, `revisionFingerprint`, and `loadEvidenceAuthoritative()` inside ONE `REPEATABLE READ` transaction; in-process refresh coalescing + SQLite `BEGIN IMMEDIATE` monotonic `snapshot_xmax` guard prevent stale concurrent overwrites `[V]`.
+  - All 8 application evidence-writer modules emit post-commit `markEvidenceMutated(db, userId)` (local invalidation + non-sensitive `pg_notify('prorez_sync', '{"scope":"evidence"}')`): `lib/studio/master.ts`, `lib/studio/service.ts`, `lib/skills/service.ts`, `lib/profile/backfill.ts`, `lib/projects/publish.ts`, `lib/repo-ai/service.ts`, `lib/repo-ai/workflow.ts`, `lib/repo-ai/worker.ts`, and `lib/repo-index/worker.ts`. External Supabase SQL edits do **not** emit `pg_notify` (no DB triggers deployed) and are caught by periodic reconciliation (`60–300s`) and boundary checks.
+- **Windows SQLite Reliability (`node:sqlite`, bundled SQLite `3.54.1`) (§D):**
+  - **Never unlinks or renames an active DB file while open in another process:** normal rebuilds and schema transitions execute transactionally in-place (`BEGIN IMMEDIATE` + nested `SAVEPOINT` support + `PRAGMA wal_checkpoint(PASSIVE)`); genuine corruption rolls forward to generation `N + 1` (`evidence-cache-g<N+1>.sqlite`) via atomic `.gen.json` pointer rename `[V]`.
+  - Verified with real multi-process Windows child Node concurrency + mid-transaction `SIGKILL` recovery (`cache.test.ts`, 0 corruption, 0 uncommitted dirty rows) `[V]`.
+
+### Live Read-Only Evidence-Only Shadow Canary Results (§F) `[V]`
+Executed against live production Supabase (read-only, zero mutations, production reads unchanged):
+- **`legacy` mode (20 experiences, 64 accomplishments, 73 skills):** Authoritative `532.59 ms` (5 queries, 236 rows, `73,938 B`) vs Shadow Warm SQLite `0.84 ms` (**exact hash parity** `a726004a3b410268d7c093a997bdfbc1`), `routine_display` **`0.755 ms` (0 remote queries, 0 B)**, `authoritative_boundary` **`64.34 ms` (1 query, 186 B)**.
+- **`structured` mode (21 experiences, 72 accomplishments, 73 skills):** Authoritative `680.96 ms` (14 queries, 575 rows, `185,733 B`) vs Shadow Warm SQLite `1.547 ms` (**exact hash parity** `fa9c6a6db707b32cfa4ecccf666e1cb6`), `routine_display` **`1.062 ms` (0 remote queries, 0 B)**, `authoritative_boundary` **`61.10 ms` (1 query, 427 B)**.
+- Sampling throttle (`throttled` within 60s), external raw SQL drift detection + self-heal, and background no-op reconciliation all verified `[V]`.
+
+### Authoritative Write Paths & Local PDF Artifact Cache Audit
+- Every Master Skills, repository evidence, master résumé, document version, application, and preference mutation commits authoritatively to Supabase first; failures never mark local caches as saved.
+- **PDF storage audit:** Studio exports (`lib/documents/store.ts`) already default to local filesystem storage (`~/.prorez/storage`, `0 GB / 1 GB` Supabase Storage used), with `PROREZ_STORAGE_BACKEND=supabase` available as an optional private-bucket backup (kept OFF by default).
+- **Local PDF artifact cache (`apps/web/lib/studio/pdf-cache.ts`, default OFF via `PROREZ_PDF_CACHE_ENABLED=false`):** Keyed by SHA-256 of `(PDF_CACHE_RENDERER_VERSION, kind, artifactId, contentHash, template, formatKey, title)`, wired into `lib/quick-apply/documents.ts` and `lib/studio/worker.ts`. Reuses identical PDFs on delivery retries and Studio exports while enforcing authoritative Supabase ownership/binding/approval checks first; fresh installations regenerate identical PDFs cleanly from Supabase JSON `[V]`.
+
+### Future Cache Domain Evaluation (§G — Post-Evidence Activation)
+| Domain | Size / Churn | Recommended Sync Strategy | Rationale |
+|---|---|---|---|
+| **1. Master Skills & Analytics** | Tiny (~60 KB), rare writes | **Domain-level revision invalidation** (`skills_version` + `bit_xor` hash) | Too small & infrequent to justify journal triggers. |
+| **2. Resume & Cover Letter Artifacts** | Immutable version rows (~5–30 KB each) | **Append-only immutable cache by `(id, content_hash)`** + lightweight list fingerprint | Artifacts are immutable once created; approval state always re-checked authoritatively in Supabase. |
+| **3. Application History** | Small (~50–200 rows), low write rate | **Domain-level invalidation** (`max(updated_at)` + `count`) for UI lists; authoritative reads for mutations | Fits in < 200 KB; actions always validate against Supabase. |
+| **4. Job Postings & Recommendations** | Growing catalog (192 → thousands of rows), periodic ATS batches | **Corrected `(txid, seq)` incremental invalidation journal** (future additive migration, NOT yet deployed) | Only domain large/active enough to benefit from incremental row-level invalidation over full domain refresh. |
+
+---
+
 ## 7. Complete Table-by-Table Cache Classification (All 83 Prisma Tables)
 
 **Classes:**
