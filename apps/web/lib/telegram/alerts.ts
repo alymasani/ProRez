@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { PrismaClient } from "../generated/prisma/client";
-import { listRecommendations } from "../recommend/service";
+import { listAlertRecommendations } from "../recommend/service";
 import { ANALYSIS_VERSION, geographyTier, recommendationLabels, roleCategories } from "../recommend/engine";
 import { areaLabels, areaRole, technicalInternship, type TechnicalArea } from "./technical";
 import { fail } from "../mutations/result";
@@ -66,14 +66,22 @@ export async function enqueueJobNotifications(db: PrismaClient, userId: string, 
   const prefs = connection.user.notificationPrefs ?? defaultNotifications;
   if (!prefs.enabled) return 0;
   const cutoff = new Date(Math.max(connection.linkedAt.getTime(), now.getTime() - 7 * 86400_000));
-  const recommendations = (await listRecommendations(db, userId, undefined, cutoff)).filter((row) =>
+  // Pre-read handled job ids so steady-state 30s passes skip fetching already-notified jobs and their descriptions (M20.1A).
+  // The transaction below still re-reads under FOR UPDATE to guarantee concurrency-safe deduplication.
+  const preRecent = await db.notificationOutbox.findMany({
+    where: { userId, createdAt: { gte: cutoff }, status: { not: "cancelled" },
+      type: { in: ["job_alert_best", "job_alert_transferable", "job_alert_stretch", "job_alert_internship", "digest_daily", "digest_weekly"] } },
+    select: { jobId: true, payload: true }, take: 1500, orderBy: { createdAt: "desc" },
+  });
+  const preHandled = [...new Set(preRecent.flatMap(({ jobId, payload }) => jobId ? [jobId] : (payload as { jobIds?: string[] }).jobIds ?? []))];
+  const recommendations = (await listAlertRecommendations(db, userId, cutoff, preHandled)).filter((row) =>
     row.score >= prefs.minRelevance &&
     (!prefs.regions.length || prefs.regions.includes(notificationRegion(row.geoTier))) &&
     (!prefs.roleCategories.length || prefs.roleCategories.includes((row.components as { role?: string }).role ?? "")) &&
     (row.category === "best" && prefs.bestAlerts || row.category === "transferable" && prefs.transferableAlerts ||
       row.category === "growth" && prefs.growthDigest || row.category === "stretch" && prefs.stretchAlerts),
   );
-  const technical = prefs.technicalInternships ? await technicalInternshipCandidates(db, userId, cutoff, prefs) : [];
+  const technical = prefs.technicalInternships ? await technicalInternshipCandidates(db, userId, cutoff, prefs, preHandled) : [];
   if (!recommendations.length && !technical.length) return 0;
   const profiles = await db.searchProfile.findMany({
     where: { enabled: true, archivedAt: null, isDemo: false }, select: { id: true, version: true, notificationsEnabled: true, notificationCadence: true },
@@ -162,14 +170,23 @@ export interface TechnicalCandidate {
  * Canadian software and computing internships for the technical-internship mode: new since `since`, not muted,
  * not expired or dismissed, inside the owner's regions and role categories. Scores are shown, never used as a gate.
  */
-export async function technicalInternshipCandidates(db: PrismaClient, userId: string, since: Date, prefs: Pick<NotificationPrefs, "regions" | "roleCategories">): Promise<TechnicalCandidate[]> {
+export async function technicalInternshipCandidates(
+  db: PrismaClient,
+  userId: string,
+  since: Date,
+  prefs: Pick<NotificationPrefs, "regions" | "roleCategories">,
+  excludeJobIds: readonly string[] = [],
+): Promise<TechnicalCandidate[]> {
   const jobs = await db.jobPosting.findMany({
     where: {
       isDemo: false, discoveryStatus: { notIn: ["expired", "dismissed"] }, createdAt: { gte: since },
+      ...(excludeJobIds.length ? { id: { notIn: [...excludeJobIds] } } : {}),
       recommendationFeedback: { none: { userId, feedback: { in: ["dismissed", "irrelevant"] } } },
     },
-    include: {
-      locations: { orderBy: { position: "asc" } },
+    select: {
+      id: true, title: true, company: true, postingUrl: true, createdAt: true, jobType: true,
+      summary: true, description: true, responsibilities: true, qualifications: true,
+      locations: { orderBy: { position: "asc" }, select: { city: true, province: true, arrangement: true, arrangementStated: true } },
       recommendations: { where: { userId, analysisVersion: ANALYSIS_VERSION }, select: { score: true, category: true, geoTier: true } },
     },
     orderBy: [{ createdAt: "desc" }, { id: "asc" }], take: 500,

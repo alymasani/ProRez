@@ -23,8 +23,8 @@ import {
   getApplicationRuns,
   getApplications,
   getApprovals,
-  getJobIndex,
   getJobsWithMatches,
+  toJobIndex,
 } from "@/lib/data";
 import { formatDate, formatDateTime, formatPrimaryLocation } from "@/lib/format";
 import { DISCOVERY_STATUS, JOB_TYPE_LABELS } from "@/lib/labels";
@@ -91,13 +91,13 @@ const TIMELINE_DOT: Record<string, string> = {
 };
 
 export default async function OverviewPage() {
-  const [jobs, approvals, applications, jobIndex, runs] = await Promise.all([
+  const [jobs, approvals, applications, runs] = await Promise.all([
     getJobsWithMatches(),
     getApprovals(),
     getApplications(),
-    getJobIndex(),
     getApplicationRuns(),
   ]);
+  const jobIndex = toJobIndex(jobs.map((j) => j.job));
   const metrics = computeOverviewMetrics(jobs, approvals, applications);
 
   const recentJobs = [...jobs]

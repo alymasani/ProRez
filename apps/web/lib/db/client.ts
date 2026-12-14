@@ -1,28 +1,40 @@
+import pg from "pg";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../generated/prisma/client";
 import { authMode } from "../auth/mode";
+import { attachDiagnosticsIfEnabled } from "./diagnostics";
+
+function poolInt(raw: string | undefined, fallback: number, min: number, max: number): number {
+  if (!raw?.trim()) return fallback;
+  const n = Number(raw);
+  return Number.isInteger(n) && n >= min && n <= max ? n : fallback;
+}
 
 /** Creates a Prisma client for a specific connection string (used by tests and scripts). */
 export function createPrismaClient(connectionString: string): PrismaClient {
   if (!connectionString) {
     throw new Error("A PostgreSQL connection string is required. Set DATABASE_URL (see .env.example).");
   }
+  const pool = new pg.Pool({
+    connectionString,
+    // Single-owner app: cap pool width to limit Supavisor/PgBouncer authentication churn
+    // while keeping enough concurrency for parallel page reads and worker lanes.
+    max: poolInt(process.env.PROREZ_DB_POOL_MAX, 5, 1, 20),
+    // Fail fast instead of hanging when PostgreSQL (e.g. a restarted Docker
+    // container) is unreachable, and drop idle sockets before a NAT/VM
+    // network layer silently kills them. Matters most for the long-running
+    // sync worker.
+    connectionTimeoutMillis: 10_000,
+    idleTimeoutMillis: poolInt(process.env.PROREZ_DB_IDLE_MS, 120_000, 10_000, 600_000),
+    keepAlive: true,
+    // Retire pooled connections on a bounded lifetime so stale server-side pooler
+    // closes self-heal (observed 2026-11-24 on the cloud worker), without excessive
+    // 5-minute PgBouncer re-authentication churn (M20.1A).
+    maxLifetimeSeconds: poolInt(process.env.PROREZ_DB_MAX_LIFETIME_SECONDS, 900, 60, 3600),
+  });
+  attachDiagnosticsIfEnabled(pool);
   return new PrismaClient({
-    adapter: new PrismaPg({
-      connectionString,
-      // Fail fast instead of hanging when PostgreSQL (e.g. a restarted Docker
-      // container) is unreachable, and drop idle sockets before a NAT/VM
-      // network layer silently kills them. Matters most for the long-running
-      // sync worker.
-      connectionTimeoutMillis: 10_000,
-      idleTimeoutMillis: 60_000,
-      keepAlive: true,
-      // Retire every pooled connection after 5 minutes. Supabase's pooler can
-      // close server sides that the pool keeps handing out ("Server has closed
-      // the connection" on every query); a bounded lifetime self-heals instead
-      // of failing for hours (observed 2026-11-24 on the cloud worker).
-      maxLifetimeSeconds: 300,
-    }),
+    adapter: new PrismaPg(pool),
   });
 }
 

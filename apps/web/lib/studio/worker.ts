@@ -155,18 +155,20 @@ async function runTask(db: PrismaClient, run: RunRow, signal: AbortSignal, deps:
     }
   };
 
-  const pseudonyms = studioAiConfigFromEnv().geminiPseudonymize ? pseudonymsFor(await loadEvidence(db, userId)) : [];
+  let evidencePromise: Promise<Evidence> | null = null;
+  const getEvidence = () => (evidencePromise ??= loadEvidence(db, userId));
+  const pseudonyms = studioAiConfigFromEnv().geminiPseudonymize ? pseudonymsFor(await getEvidence()) : [];
 
   // Resume Intelligence 2.0 (payload-tagged variants of the existing task types).
   if (run.task && isIntelPayload(run.task, payload)) {
-    const evidence = await loadEvidence(db, userId);
+    const evidence = await getEvidence();
     return runIntelTask(run.task, { db, userId, applicationId: app.id, job, evidence, payload, signal, pseudonyms, record, legacyProvider: deps.provider ? (n) => deps.provider!(n) : undefined, renderer: deps.renderer, workerOwner: owner, workerProtocol: protocol, workerBuild: deps.buildId ?? currentBuildId() });
   }
 
   if (run.task === "tailor_resume" || run.task === "regenerate_section") {
     const base = await ownedResume(db, userId, String(payload.baseVersionId ?? ""));
     if (!base || base.applicationId !== app.id) return { ok: false, error: "The résumé version to tailor no longer exists." };
-    const evidence = await loadEvidence(db, userId);
+    const evidence = await getEvidence();
     const scope = (run.task === "tailor_resume" ? "all" : String(payload.scope ?? "summary")) as TailorScope;
     const instruction = typeof payload.instruction === "string" ? payload.instruction.slice(0, 1500) : "";
     const system = withSkill(RESUME_SYSTEM, "resume-writer", await loadSkill("resume-writer"));
@@ -245,7 +247,7 @@ async function runTask(db: PrismaClient, run: RunRow, signal: AbortSignal, deps:
   }
 
   if (run.task === "cover_letter" || run.task === "regenerate_paragraph") {
-    const evidence = await loadEvidence(db, userId);
+    const evidence = await getEvidence();
     if (run.task === "cover_letter") {
       const options = payload.options as LetterOptions;
       const resume = payload.resumeVersionId ? await ownedResume(db, userId, String(payload.resumeVersionId)) : null;
@@ -286,7 +288,7 @@ async function runTask(db: PrismaClient, run: RunRow, signal: AbortSignal, deps:
     const key = { artifactId: resume.id, kind: "alignment", provider: providerName, jobDescriptionHash: job.hash, schemaVersion: ALIGNMENT_SCHEMA_VERSION };
     const cached = await db.documentCheck.findFirst({ where: { ...key, userId } });
     if (cached) return { ok: true, summary: "Alignment analysis (cached).", result: { checkId: cached.id, cached: true } };
-    const evidence = await loadEvidence(db, userId);
+    const evidence = await getEvidence();
     const r = await generateWithRetry(provider(), { system: ALIGNMENT_SYSTEM, prompt: alignmentPrompt({ evidence, job, documentText: resumeText({ ...resume.parsed, header: { ...resume.parsed.header, name: "", email: "", phone: "", location: "", links: [] } }) }), schema: alignmentOutputSchema, signal, pseudonyms }, record);
     if (!r.ok) return r;
     const row = await db.documentCheck.upsert({ where: { artifactId_kind_provider_jobDescriptionHash_schemaVersion: key }, create: { ...key, userId, applicationId: app.id, artifactKind: "resume", result: { ai: r.value, usage: r.usage } as object }, update: {} });
@@ -299,7 +301,7 @@ async function runTask(db: PrismaClient, run: RunRow, signal: AbortSignal, deps:
     const key = { artifactId: resume.id, kind: "alignment", provider: REVIEW_PROVIDER, jobDescriptionHash: job.hash, schemaVersion: RECOMMEND_SCHEMA_VERSION };
     const cached = await db.documentCheck.findFirst({ where: { ...key, userId } });
     if (cached) return { ok: true, summary: "Recommended fixes (cached).", result: { checkId: cached.id, cached: true } };
-    const evidence = await loadEvidence(db, userId);
+    const evidence = await getEvidence();
     const block = evidenceBlock(selectRelevantEvidence(evidence, job, resume.parsed));
     const findings = Array.isArray(payload.findings) ? payload.findings.map(String).slice(0, 15) : [];
     const { prompt } = tailorPrompt({ evidence, job, current: resume.parsed, scope: "all", aliases: block.aliases, evidenceText: block.text, mode: "recommend", findings });

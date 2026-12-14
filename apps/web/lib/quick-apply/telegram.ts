@@ -70,10 +70,14 @@ async function ownerToday(db: PrismaClient, userId: string, now: Date) {
   catch { return now.toISOString().slice(0, 10); }
 }
 
-async function statusReply(db: PrismaClient, pkg: Package, secret: Buffer): Promise<Reply> {
-  const view = await packageView(db, pkg);
+function statusReplyFromView(view: Awaited<ReturnType<typeof packageView>>, secret: Buffer): Reply {
+  const pkg = view.package;
   const text = ["review_ready", "approved"].includes(pkg.status) ? readyText(view) : progressText(view);
   return { text, keyboard: packageKeyboard(view, secret, studioLink(pkg.jobId)) };
+}
+
+async function statusReply(db: PrismaClient, pkg: Package, secret: Buffer): Promise<Reply> {
+  return statusReplyFromView(await packageView(db, pkg), secret);
 }
 
 /** Executes an authorized Quick Apply tap. Idempotent: repeating it returns the existing package or state. */
@@ -290,7 +294,7 @@ export function outcomePing(v: Awaited<ReturnType<typeof packageView>>): string 
  */
 async function notifyV2(db: PrismaClient, api: TelegramApi | null, pkg: Package, secret: Buffer, now: Date, signal?: AbortSignal) {
   const view = await packageView(db, pkg);
-  const panel = await statusReply(db, pkg, secret);
+  const panel = statusReplyFromView(view, secret);
   if (api && pkg.progressMessageId) {
     const h = hash(panel.text + JSON.stringify(panel.keyboard ?? null));
     if (h !== pkg.progressHash) {
@@ -325,14 +329,21 @@ async function notifyV2(db: PrismaClient, api: TelegramApi | null, pkg: Package,
 /** One coordinator pass (worker): advance every claimable package, then notify. Model-free. */
 export async function runPackageCoordinator(db: PrismaClient, owner: string, api: TelegramApi | null, now = new Date(), signal?: AbortSignal): Promise<number> {
   if (!quickApplyEnabled()) return 0;
-  const ids = await claimPackages(db, owner, now);
+  const ids = await claimPackages(db, owner, now, 10, { includePanelRedraw: Boolean(api) });
   // Failed packages whose failure notice never went out (crash between the two) are picked up once more.
   const unannounced = await db.applicationPackage.findMany({ where: { status: "failed", readyNotifiedRevision: null, telegramChatId: { not: null }, finishedAt: { gt: new Date(now.getTime() - 86_400_000) } }, select: { id: true }, take: 10 });
   for (const id of ids) {
     if (signal?.aborted) break;
     try {
       const r = await advancePackage(db, id, now);
-      if (r) await notify(db, api, r, now, signal);
+      if (r && (
+        r.changed || r.becameReady || r.invalidated || r.failed
+        || r.package.status === "preparing"
+        || r.package.readyNotifiedRevision === null
+        || (r.package.progressMessageId !== null && r.package.progressHash === null)
+      )) {
+        await notify(db, api, r, now, signal);
+      }
     } catch (e) {
       console.error("[quick-apply] coordinator step failed", id, e instanceof Error ? e.message : String(e));
     } finally {

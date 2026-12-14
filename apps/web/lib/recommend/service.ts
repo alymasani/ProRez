@@ -48,17 +48,21 @@ export async function recommendationProfile(db: PrismaClient, userId: string) {
 
 export async function refreshRecommendations(db: PrismaClient, userId: string, limit = 40) {
   if (process.env.PROREZ_WRITE_FREEZE === "true") return 0;
-  const loaded = await recommendationProfile(db, userId);
-  if (!loaded) return 0;
-  const { version, profile } = loaded;
+  // Fast check before hydrating up to 300 skills + 1000 evidence rows inside RepeatableRead (M20.1A).
+  const user = await db.appUser.findUnique({ where: { id: userId }, select: { skillsVersion: true } });
+  if (!user) return 0;
   const pending = await db.$queryRaw<{ id: string }[]>`
     SELECT j.id FROM job_postings j
     LEFT JOIN job_recommendations r ON r.job_id = j.id AND r.user_id = ${userId}::uuid
     WHERE NOT j.is_demo AND j.discovery_status NOT IN ('expired', 'dismissed')
-      AND (r.job_id IS NULL OR r.profile_version <> ${version} OR r.analysis_version <> ${ANALYSIS_VERSION}
+      AND (r.job_id IS NULL OR r.profile_version <> ${user.skillsVersion} OR r.analysis_version <> ${ANALYSIS_VERSION}
         OR r.updated_at < j.updated_at)
     ORDER BY j.first_discovered_at DESC, j.id LIMIT ${Math.min(100, Math.max(1, limit))}
   `;
+  if (pending.length === 0) return 0;
+  const loaded = await recommendationProfile(db, userId);
+  if (!loaded) return 0;
+  const { version, profile } = loaded;
   const jobs = await db.jobPosting.findMany({
     where: { id: { in: pending.map(({ id }) => id) } },
     include: { locations: { orderBy: { position: "asc" } } },
@@ -127,6 +131,38 @@ export async function listRecommendations(db: PrismaClient, userId: string, cate
     },
     include: { job: { include: { locations: { orderBy: { position: "asc" } },
       recommendationFeedback: { where: { userId }, select: { feedback: true } } } } },
+    orderBy: [{ geoTier: "asc" }, { score: "desc" }, { jobId: "asc" }], take: 100,
+  });
+  return rows.sort((a, b) =>
+    recommendationCategories.indexOf(a.category as typeof recommendationCategories[number]) - recommendationCategories.indexOf(b.category as typeof recommendationCategories[number]) ||
+    a.geoTier - b.geoTier || b.score - a.score);
+}
+
+/**
+ * Slim projection of recommendations for background Telegram alert evaluation (M20.1A).
+ * Omits multi-KB `requirements` JSONB and `job_postings.description` text and excludes already-handled job ids.
+ */
+export async function listAlertRecommendations(
+  db: PrismaClient,
+  userId: string,
+  createdSince: Date,
+  excludeJobIds: readonly string[] = [],
+) {
+  const user = await db.appUser.findUnique({ where: { id: userId }, select: { skillsVersion: true } });
+  if (!user) return [];
+  const muted = await db.recommendationFeedback.findMany({ where: { userId, feedback: { in: ["dismissed", "irrelevant"] } }, select: { jobId: true } });
+  const skipIds = [...new Set([...muted.map(({ jobId }) => jobId), ...excludeJobIds])];
+  const rows = await db.jobRecommendation.findMany({
+    where: {
+      userId, profileVersion: user.skillsVersion, analysisVersion: ANALYSIS_VERSION,
+      category: { in: [...recommendationCategories] },
+      ...(skipIds.length ? { jobId: { notIn: skipIds } } : {}),
+      job: { isDemo: false, discoveryStatus: { notIn: ["expired", "dismissed"] }, createdAt: { gte: createdSince } },
+    },
+    select: {
+      jobId: true, score: true, geoTier: true, category: true, components: true, explanation: true,
+      job: { select: { id: true, title: true, company: true, postingUrl: true, createdAt: true } },
+    },
     orderBy: [{ geoTier: "asc" }, { score: "desc" }, { jobId: "asc" }], take: 100,
   });
   return rows.sort((a, b) =>

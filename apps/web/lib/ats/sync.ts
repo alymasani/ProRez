@@ -296,12 +296,13 @@ export async function syncBoard(prisma: PrismaClient, boardId: string, options: 
     // --- 2. Fetch
     const limit = syncTimeoutFor(provider);
     const signal = options.signal ? AbortSignal.any([options.signal, AbortSignal.timeout(limit)]) : AbortSignal.timeout(limit);
+    const boardObs = await boardObservationIndex(prisma, provider, board.boardToken);
     const result = await adapter.fetchPostings(board.boardToken, {
       transport: publicManifestApi ? manifestTransport(options.transport, manifest ? requestLimit : 170) : options.transport,
       signal,
       region: board.region === "eu" ? "eu" : null,
       includeCompensation: publicManifestApi,
-      enrichedPostingIds: await enrichedPostingIds(prisma, provider, board.boardToken),
+      enrichedPostingIds: boardObs.enriched,
       site: manualManifest && !publicManifestApi
         ? options.transport.site?.({ minIntervalMs: 1000, strictRobots: true }) ?? options.site
         : options.site,
@@ -339,7 +340,10 @@ export async function syncBoard(prisma: PrismaClient, boardId: string, options: 
           if (normalized.category === "location") counts.filteredLocation++;
           else counts.filteredEmploymentType++;
           details.push({ postingId: posting.postingId, kind: "skipped", message: normalized.reason });
-          await touchIfKnown(prisma, provider, board.boardToken, posting.postingId, now());
+          // Only touch observations that actually exist for this board (eliminates ~99.99% no-op UPDATEs; M20.1A).
+          if (boardObs.known.has(posting.postingId.toLowerCase())) {
+            await touchIfKnown(prisma, provider, board.boardToken, posting.postingId, now());
+          }
           continue;
         }
         const outcome = await ingestPosting(prisma, { boardId, provider, boardToken: board.boardToken, posting, job: normalized.job, now: now() });
@@ -433,13 +437,28 @@ async function recordSkipped(
   };
 }
 
-/** Posting ids of this board whose jobs already have a stored description. */
-async function enrichedPostingIds(prisma: PrismaClient, provider: AtsProvider, boardToken: string): Promise<Set<string>> {
-  const rows = await prisma.sourceObservation.findMany({
-    where: { atsProvider: provider, atsBoardToken: boardToken, job: { description: { not: null } } },
-    select: { atsPostingId: true },
-  });
-  return new Set(rows.map((r) => r.atsPostingId).filter((id): id is string => !!id));
+/** Known and enriched posting ids of this board in one lightweight query (avoids per-skipped-posting no-op UPDATEs). */
+async function boardObservationIndex(
+  prisma: PrismaClient,
+  provider: AtsProvider,
+  boardToken: string,
+): Promise<{ known: Set<string>; enriched: Set<string> }> {
+  const rows = await prisma.$queryRaw<{ ats_posting_id: string; has_desc: boolean }[]>`
+    SELECT o."ats_posting_id", (j."description" IS NOT NULL) AS "has_desc"
+    FROM "source_observations" o
+    JOIN "job_postings" j ON j."id" = o."job_id"
+    WHERE o."ats_provider" = ${provider}::"source_provider"
+      AND o."ats_board_token" = ${boardToken}
+      AND o."ats_posting_id" IS NOT NULL
+  `;
+  const known = new Set<string>();
+  const enriched = new Set<string>();
+  for (const r of rows) {
+    const id = r.ats_posting_id.toLowerCase();
+    known.add(id);
+    if (r.has_desc) enriched.add(r.ats_posting_id);
+  }
+  return { known, enriched };
 }
 
 const identity = (provider: AtsProvider, boardToken: string, postingId: string) => ({

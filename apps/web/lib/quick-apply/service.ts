@@ -127,12 +127,12 @@ export async function ownedPackage(db: Db, userId: string, packageId: string) {
 // Coordinator step (deterministic; safe to repeat)
 // ---------------------------------------------------------------------------
 
-export interface AdvanceResult { package: Package; becameReady: boolean; invalidated: boolean; failed: boolean }
+export interface AdvanceResult { package: Package; becameReady: boolean; invalidated: boolean; failed: boolean; changed?: boolean }
 
 /** Moves one package forward from durable state. Never calls a model; only queues existing Studio tasks. */
 export async function advancePackage(db: PrismaClient, packageId: string, now = new Date()): Promise<AdvanceResult | null> {
   let pkg = await db.applicationPackage.findUnique({ where: { id: packageId } });
-  if (!pkg || !(ACTIVE as readonly string[]).includes(pkg.status)) return pkg ? { package: pkg, becameReady: false, invalidated: false, failed: false } : null;
+  if (!pkg || !(ACTIVE as readonly string[]).includes(pkg.status)) return pkg ? { package: pkg, becameReady: false, invalidated: false, failed: false, changed: false } : null;
   const userId = pkg.userId;
   const patch: Prisma.ApplicationPackageUpdateInput = {};
   const runs = await loadRuns(db, pkg);
@@ -250,7 +250,7 @@ export async function advancePackage(db: PrismaClient, packageId: string, now = 
     }
   }
 
-  if (!Object.keys(patch).length) return { package: pkg, becameReady, invalidated, failed };
+  if (!Object.keys(patch).length) return { package: pkg, becameReady, invalidated, failed, changed: false };
   pkg = await db.$transaction(async (tx) => {
     const upd = await tx.applicationPackage.updateMany({ where: { id: pkg!.id, status: pkg!.status, revision: pkg!.revision }, data: flatten(patch) });
     if (!upd.count) return tx.applicationPackage.findUniqueOrThrow({ where: { id: pkg!.id } });
@@ -259,7 +259,7 @@ export async function advancePackage(db: PrismaClient, packageId: string, now = 
     if (invalidated) await tx.applicationEvent.create({ data: { applicationId: pkg!.applicationId, type: "package_approval_invalidated", fromValue: pkg!.approvedResumeId, toValue: next.resumeId, source: "system", message: "A document changed after the package was approved; the new version needs your review and approval.", metadata: { packageId: pkg!.id, previous: { resumeId: pkg!.approvedResumeId, coverLetterId: pkg!.approvedCoverLetterId }, current: { resumeId: next.resumeId, coverLetterId: next.coverLetterId } }, occurredAt: now } });
     return next;
   });
-  return { package: pkg, becameReady, invalidated, failed };
+  return { package: pkg, becameReady, invalidated, failed, changed: true };
 }
 
 /**
@@ -579,19 +579,70 @@ export async function telemetry(db: Db, pkg: Package, now: Date) {
 // Coordinator loop helpers (worker)
 // ---------------------------------------------------------------------------
 
-/** Claims active packages for one coordinator pass (SKIP LOCKED: two workers never advance the same package at once). */
-export async function claimPackages(db: PrismaClient, owner: string, now: Date, limit = 10): Promise<string[]> {
+/**
+ * Claims packages that actually need coordinator work (SKIP LOCKED: two workers never advance the same package at once).
+ * Idle `review_ready`/`approved` packages that are already notified and have no newer Studio documents, missing review
+ * bindings, dirty panels, or approval mismatches are skipped without taking a lease or re-hydrating evidence (M20.1A).
+ */
+export async function claimPackages(
+  db: PrismaClient,
+  owner: string,
+  now: Date,
+  limit = 10,
+  opts: { includePanelRedraw?: boolean } = {},
+): Promise<string[]> {
   const until = new Date(now.getTime() + 60_000);
+  const cutoff = new Date(now.getTime() - 30 * 86_400_000);
+  const includePanelRedraw = opts.includePanelRedraw !== false;
   const rows = await db.$queryRaw<{ id: string }[]>`
     UPDATE application_packages SET lease_owner = ${owner}, lease_expires_at = ${until}
-    WHERE id IN (SELECT id FROM application_packages
-      WHERE status IN ('preparing', 'review_ready', 'approved') AND (lease_expires_at IS NULL OR lease_expires_at <= ${now})
-        AND updated_at > ${new Date(now.getTime() - 30 * 86_400_000)}
-      ORDER BY updated_at, id FOR UPDATE SKIP LOCKED LIMIT ${limit})
+    WHERE id IN (SELECT p.id FROM application_packages p
+      WHERE (p.lease_expires_at IS NULL OR p.lease_expires_at <= ${now})
+        AND p.updated_at > ${cutoff}
+        AND (
+          p.status = 'preparing'
+          OR (
+            p.status IN ('review_ready', 'approved')
+            AND (
+              (p.telegram_chat_id IS NOT NULL AND p.ready_notified_revision IS NULL AND EXISTS (
+                SELECT 1 FROM telegram_connections tc WHERE tc.user_id = p.user_id AND tc.chat_id = p.telegram_chat_id
+              ))
+              OR (${includePanelRedraw} AND p.telegram_chat_id IS NOT NULL AND p.progress_message_id IS NOT NULL AND p.progress_hash IS NULL AND EXISTS (
+                SELECT 1 FROM telegram_connections tc WHERE tc.user_id = p.user_id AND tc.chat_id = p.telegram_chat_id
+              ))
+              OR (p.resume_id IS NOT NULL AND EXISTS (
+                SELECT 1 FROM resume_artifacts r
+                WHERE r.application_id = p.application_id AND r.user_id = p.user_id AND r.id <> p.resume_id
+                  AND r.created_at >= (SELECT cur.created_at FROM resume_artifacts cur WHERE cur.id = p.resume_id)
+              ))
+              OR (p.letter_mode = 'with_letter' AND p.cover_letter_id IS NOT NULL AND EXISTS (
+                SELECT 1 FROM cover_letter_artifacts c
+                WHERE c.application_id = p.application_id AND c.user_id = p.user_id AND c.id <> p.cover_letter_id
+                  AND c.created_at >= (SELECT cur.created_at FROM cover_letter_artifacts cur WHERE cur.id = p.cover_letter_id)
+              ))
+              OR (p.resume_id IS NOT NULL AND p.review_run_id IS NULL AND EXISTS (
+                SELECT 1 FROM workflow_runs w
+                WHERE w.application_id = p.application_id AND w.task = 'alignment'
+                  AND w.payload->>'kind' = 'intel_review' AND w.payload->>'artifactId' = p.resume_id
+              ))
+              OR (p.letter_mode = 'with_letter' AND p.cover_letter_id IS NOT NULL AND p.letter_review_run_id IS NULL AND EXISTS (
+                SELECT 1 FROM workflow_runs w
+                WHERE w.application_id = p.application_id AND w.task = 'alignment'
+                  AND w.payload->>'kind' = 'intel_letter_review' AND w.payload->>'artifactId' = p.cover_letter_id
+              ))
+              OR (p.status = 'approved' AND (
+                p.approved_resume_id IS DISTINCT FROM p.resume_id
+                OR (CASE WHEN p.letter_mode = 'with_letter' THEN p.cover_letter_id ELSE NULL END) IS DISTINCT FROM p.approved_cover_letter_id
+              ))
+            )
+          )
+        )
+      ORDER BY p.updated_at, p.id FOR UPDATE SKIP LOCKED LIMIT ${limit})
     RETURNING id::text AS id`;
   return rows.map((r) => r.id);
 }
 
+/** Releases a coordinator lease without touching `updated_at` (Prisma's `@updatedAt` would keep idle packages fresh forever). */
 export async function releasePackage(db: PrismaClient, owner: string, id: string) {
-  await db.applicationPackage.updateMany({ where: { id, leaseOwner: owner }, data: { leaseOwner: null, leaseExpiresAt: null } });
+  await db.$executeRaw`UPDATE application_packages SET lease_owner = NULL, lease_expires_at = NULL WHERE id = ${id}::uuid AND lease_owner = ${owner}`;
 }
