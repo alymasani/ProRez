@@ -35,7 +35,8 @@ async function main() {
     const app = await db.application.findUniqueOrThrow({ where: { id: pkg.applicationId } });
     const events = await db.applicationEvent.findMany({ where: { applicationId: pkg.applicationId }, select: { type: true } });
     const answers = await db.answerBankEntry.findMany({ where: { userId: LOCAL_OWNER_ID }, select: { questionNormalized: true, scope: true, status: true } });
-    return { sessions: sessions.map((x) => x.status), submissionStatus: app.submissionStatus, events: events.map((e) => e.type), answers };
+    const assist = (pkg.handoff as { assist?: { state: string; history: { state: string; event?: string }[] } }).assist ?? null;
+    return { sessions: sessions.map((x) => x.status), submissionStatus: app.submissionStatus, events: events.map((e) => e.type), answers, packageStatus: pkg.status, approvedResumeId: pkg.approvedResumeId, assist: assist ? { state: assist.state, history: assist.history.map((h) => `${h.state}${h.event ? `/${h.event}` : ""}`) } : null };
   }
   throw new Error(`unknown step ${cmd}`);
 }

@@ -75,11 +75,36 @@ ProRez's relevant jobs: Greenhouse 38, Ashby 14, Lever 13 (65 of 74). SmartRecru
 
 Only aggregate counts go into the repository.
 
-## 4. Wave 1 Stage 2: live fill-and-attach (separate authorization)
+## 4. Wave 1 Stage 2: live fill-and-attach (separate authorization) `[PEND]`
 
-- **Before asking, I will list for each posting:** the exact URL, the fields that would be filled with which of your profile values, the exact approved résumé (and letter) artifact and file hash, and the fact that attaching may upload immediately (disclosure to that employer).
-- **Then:** fill the deterministic fields and attach the approved résumé, verify, and close the tab **without submitting**.
-- Choose postings you intend to apply to anyway.
+**Offline readiness, done 2026-12-14** `[V]`:
+- `npm run test:e2e:extension`: 10/10, including the new `e2e-extension/stage2.spec.ts`.
+- Through the real extension and backend, against a synthetic page that reproduces every Stage 1 live pattern:
+  - consent, attestations and Yes/No buttons are never filled;
+  - CSS-only required markers are read;
+  - the owner, not ProRez, advances to the second step, and a rescan fills it;
+  - stop and restart work;
+  - pause and resume across a navigation keep the same approved résumé;
+  - 0 submits and 0 employer writes.
+- The vertical slice already covers the exact-bytes PDF attach, the submit guard, Answer Bank learning and scope, a service-worker restart and approval withdrawal (`autofill.spec.ts`, `adversarial.spec.ts`, `tests/db/m20-autofill.db.test.ts`).
+
+**Live Stage 2 plan, for approval. Nothing has run.**
+
+1. **Prerequisites:**
+   - the production migration `20270120000000_m20_autofill` (§1);
+   - `PROREZ_EXTENSION_IDS` set (§2);
+   - one Wave 1 posting per provider that **you intend to apply to anyway**, each with an **approved** package (approve it in ProRez first; no new generation is needed if one exists).
+2. **What you approve per posting** (I list it before running, with an approval hash like Stage 1):
+   - the exact URL;
+   - every field that would be filled, with which of your profile values (name, email, phone, location, LinkedIn, school, and confirmed Answer Bank answers);
+   - the approved résumé (and letter) artifact id, version and file SHA-256.
+3. **Disclosure warning:**
+   - Filling and attaching happen in **your** Chrome with the paired extension.
+   - Greenhouse, Lever and Ashby may upload the file **as soon as it is attached**, and some pages autosave typed values.
+   - That discloses the data to the employer **before** any submission. The submit guard blocks form submission, not the page's own uploads or autosaves.
+4. **Run:** you open the posting and press Start, Fill and Attach in the side panel. I observe the panel's report (statuses only) and the session telemetry. Sensitive, consent, attestation, custom and unsupported fields are left to you.
+5. **Stop without submitting:** close the tab, or submit yourself only if you really want to apply. ProRez records a submission only when you confirm it.
+6. **Stop conditions:** any wrong fill, any field filled that was planned as abstain, sensitive or manual, any submit attempt, or a CAPTCHA or sign-in wall. When any of these happens, the session is stopped and the defect is fixed offline first.
 
 ## 5. Later approvals (not needed for M20A/B)
 
