@@ -2310,7 +2310,8 @@ model ProjectAiUsage {
 
   // Telemetry columns from migration 20270125000000_ai_usage_telemetry are deliberately NOT declared until that migration
   // is applied in production: Prisma selects every declared column, so declaring them earlier breaks every read and insert
-  // on an unmigrated database (found 2026-12-13). Nothing writes them yet (recordAiUsage writes the base columns only).
+  // on an unmigrated database (found 2026-12-13). recordAiUsage writes them with raw SQL only when the live table has them
+  // (cached check in lib/projects/usage.ts); on an unmigrated database it writes the base columns only.
   // After production applies the migration, declare them here and drop the allowance in tests/db/migrations.db.test.ts.
 
   user  AppUser       @relation(fields: [userId], references: [id], onDelete: Cascade, map: "project_ai_usage_user_fkey")

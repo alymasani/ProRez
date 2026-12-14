@@ -11,7 +11,7 @@ Status 2026-12-13: **prepared, not applied** `[PEND]`. Production's last applied
 | Row security | RLS enabled on the 4 new tables; `anon`/`authenticated` revoked | `project_ai_usage` already has RLS enabled with no policies (server-only access) `[V]`; unchanged |
 | Rehearsal | `scripts/m20/migration-rehearsal.mts`: deploy, integrity, rollback, re-deploy `[V]` | `scripts/telemetry-migration-rehearsal.mts`: 10 → 37 → 10 → 37 columns, Prisma round trip on both schemas `[V]` |
 | Rollback | Documented SQL. Enum values cannot be removed (harmless) | Drop the 27 columns and 2 indexes (rehearsed) |
-| Runtime effect when applied | None until Autofill is enabled (`PROREZ_AUTOFILL_ENABLED`, off) | None: the code does not write those columns yet (see "Remaining work") |
+| Runtime effect when applied | None until Autofill is enabled (`PROREZ_AUTOFILL_ENABLED`, off) | `recordAiUsage` starts filling the 27 columns once its cached column check sees them (within 10 minutes, or at worker restart) |
 
 ## Ordering and coupling
 
@@ -35,11 +35,19 @@ Status 2026-12-13: **prepared, not applied** `[PEND]`. Production's last applied
 5. **Restart:** the single worker, and the web server. The worker logs `schema_compat` at start-up.
 6. **Smoke test (no model calls):** open the Studio and a package page. Quick Apply status reads still work.
 
-## Remaining telemetry implementation (separate change, after step 4)
+## Telemetry persistence (implemented 2026-12-14) `[V]`
 
-- Re-declare the 27 columns in `schema.prisma` and regenerate the client.
-- Make `recordAiUsage` write the `telemetry` argument.
-- Do this in the same release. Before the migration it would recreate the 2026-12-12 failure, which the schema check below now detects.
+- `lib/projects/usage.ts`:
+  - `recordAiUsage` inserts the base row through Prisma, as before.
+  - When a `telemetry` event is given and the live `project_ai_usage` table has all 27 columns, it fills them with one parameterized raw-SQL `UPDATE`. The column check is cached for 10 minutes, or 60 s when columns are missing.
+- **Compatible with both schemas:**
+  - The columns stay **undeclared** in `schema.prisma`, so Prisma reads and inserts work before and after the migration.
+  - No code change is needed after the migration.
+  - Declaring the columns later is optional cleanup.
+- **Optional:** a failed check or update is logged as `ai_usage_telemetry_skipped` and never fails the task or the base row. Unknown values are stored as NULL, never 0.
+- **Tests:**
+  - `lib/projects/usage.test.ts` (4): unmigrated schema, failures, skipped providers, NULL mapping.
+  - `tests/db/ai-usage-telemetry.db.test.ts` (3): migrated schema, values written, NULLs when absent.
 
 ## Database compatibility check (implemented 2026-12-13)
 
