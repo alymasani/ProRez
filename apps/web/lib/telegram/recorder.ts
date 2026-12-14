@@ -10,7 +10,9 @@ export type RecordedOp = "sendMessage" | "editMessageText" | "sendDocument" | "a
  *  message (new, may notify), or a transient toast on a tapped button (no chat message). */
 export type Visible = "new_message" | "edit" | "document" | "toast";
 
-export interface RecordedCall { seq: number; at: number; workflow: string; op: RecordedOp; visible: Visible; ok: boolean; duplicateOf: number | null }
+export interface RecordedCall { seq: number; at: number; workflow: string; op: RecordedOp; visible: Visible; ok: boolean; duplicateOf: number | null;
+  /** A new message or document sent without `disable_notification`: may ring the phone. */
+  notifying: boolean }
 
 const VISIBLE: Record<RecordedOp, Visible> = { sendMessage: "new_message", editMessageText: "edit", sendDocument: "document", answerCallbackQuery: "toast" };
 
@@ -20,7 +22,7 @@ export interface MessageRecorder {
   /** Label later calls with a workflow / step name. */
   mark(workflow: string): void;
   /** Counts by visible kind, optionally for one workflow label. */
-  counts(workflow?: string): Record<Visible, number> & { apiRequests: number; failed: number; duplicates: number };
+  counts(workflow?: string): Record<Visible, number> & { apiRequests: number; failed: number; duplicates: number; notifying: number };
   reset(): void;
 }
 
@@ -34,8 +36,8 @@ export function recordTelegram(inner: TelegramApi, now: () => number = Date.now)
   let workflow = "unlabelled";
   let seq = 0;
   const key = (op: RecordedOp, s: string) => `${op}:${fingerprint(s)}`;
-  async function track<T>(op: RecordedOp, k: string, run: () => Promise<T>): Promise<T> {
-    const entry: RecordedCall = { seq: ++seq, at: now(), workflow, op, visible: VISIBLE[op], ok: false, duplicateOf: seen.get(k) ?? null };
+  async function track<T>(op: RecordedOp, k: string, run: () => Promise<T>, silent = false): Promise<T> {
+    const entry: RecordedCall = { seq: ++seq, at: now(), workflow, op, visible: VISIBLE[op], ok: false, duplicateOf: seen.get(k) ?? null, notifying: (op === "sendMessage" || op === "sendDocument") && !silent };
     calls.push(entry);
     const out = await run();
     entry.ok = true;
@@ -45,9 +47,9 @@ export function recordTelegram(inner: TelegramApi, now: () => number = Date.now)
   const api: TelegramApi = {
     updates: (...a) => inner.updates(...a),
     getMe: (...a) => inner.getMe(...a),
-    send: (chatId, text, signal, keyboard) => track("sendMessage", key("sendMessage", text), () => inner.send(chatId, text, signal, keyboard)),
+    send: (chatId, text, signal, keyboard, opts) => track("sendMessage", key("sendMessage", text), () => inner.send(chatId, text, signal, keyboard, opts), !!opts?.silent),
     edit: (chatId, messageId, text, signal, keyboard) => track("editMessageText", key("editMessageText", `${messageId}|${text}`), () => inner.edit(chatId, messageId, text, signal, keyboard)),
-    sendDocument: (chatId, doc, caption, signal) => track("sendDocument", key("sendDocument", `${doc.filename}|${doc.bytes.length}`), () => inner.sendDocument(chatId, doc, caption, signal)),
+    sendDocument: (chatId, doc, caption, signal, opts) => track("sendDocument", key("sendDocument", `${doc.filename}|${doc.bytes.length}`), () => inner.sendDocument(chatId, doc, caption, signal, opts), !!opts?.silent),
     answerCallback: (id, text, signal) => track("answerCallbackQuery", `cb:${seq}`, () => inner.answerCallback(id, text, signal)),
   };
   return {
@@ -56,7 +58,7 @@ export function recordTelegram(inner: TelegramApi, now: () => number = Date.now)
     counts(w) {
       const xs = w ? calls.filter((c) => c.workflow === w) : calls;
       const by = (v: Visible) => xs.filter((c) => c.visible === v && c.ok).length;
-      return { new_message: by("new_message"), edit: by("edit"), document: by("document"), toast: by("toast"), apiRequests: xs.length, failed: xs.filter((c) => !c.ok).length, duplicates: xs.filter((c) => c.duplicateOf !== null && c.ok).length };
+      return { new_message: by("new_message"), edit: by("edit"), document: by("document"), toast: by("toast"), apiRequests: xs.length, failed: xs.filter((c) => !c.ok).length, duplicates: xs.filter((c) => c.duplicateOf !== null && c.ok).length, notifying: xs.filter((c) => c.notifying && c.ok).length };
     },
     reset() { calls.length = 0; seen.clear(); seq = 0; },
   };

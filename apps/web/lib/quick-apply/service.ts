@@ -454,6 +454,8 @@ export async function retryPackage(db: PrismaClient, userId: string, packageId: 
   }
   if (!retried.length) return fail("validation", "No step of this package has failed.");
   if (pkg.status === "review_ready" && (data.letterRunId === null || data.reviewRunId || data.letterReviewRunId)) data.status = "preparing";
+  // A retried package announces its next outcome again (the dedupe key carries the retry count).
+  if (data.status === "preparing") data.readyNotifiedRevision = null;
   const u = await db.applicationPackage.updateMany({ where: { id: pkg.id, status: pkg.status, revision: pkg.revision }, data });
   if (!u.count) return stale();
   await advancePackage(db, pkg.id, now);

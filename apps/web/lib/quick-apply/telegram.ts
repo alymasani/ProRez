@@ -12,10 +12,10 @@ import type { Prisma, PrismaClient } from "../generated/prisma/client";
 import { appLink } from "../telegram/commands";
 import { enqueueNotification } from "../telegram/outbox";
 import { afterQuietHours } from "../telegram/time";
-import type { InlineKeyboard, TelegramApi, TelegramUpdate } from "../telegram/api";
+import { isMessageGone, type InlineKeyboard, type TelegramApi, type TelegramUpdate } from "../telegram/api";
 import { intelConfigFromEnv, modelFor } from "../intelligence/config";
-import { callbackSecret, parseQuickApplyCallback, REVISION_BOUND, type QuickApplyCallback } from "./callbacks";
-import { defaultLetterMode, quickApplyEnabled, quickApplyPrefs } from "./config";
+import { callbackSecret, packageCallback, parseQuickApplyCallback, REVISION_BOUND, type QuickApplyCallback } from "./callbacks";
+import { defaultLetterMode, quickApplyEnabled, quickApplyPrefs, telegramPanelV2 } from "./config";
 import { confirmKeyboard, handoffText, packageKeyboard, planKeyboard, planText, progressText, readyText } from "./messages";
 import { quickApplyPreflight } from "./preflight";
 import {
@@ -26,7 +26,9 @@ import { createHash } from "node:crypto";
 
 type Tx = Prisma.TransactionClient;
 export type QuickApplyResolution =
-  | { ok: true; callbackId: string; chatId: bigint; userId: string; cb: QuickApplyCallback; jobId: string | null }
+  | { ok: true; callbackId: string; chatId: bigint; userId: string; cb: QuickApplyCallback; jobId: string | null;
+      /** The message the tapped button sits on (panel v2 edits it in place). */
+      messageId?: bigint | null }
   | { ok: false; callbackId: string; answer: string };
 
 export async function resolveQuickApplyCallback(tx: Tx, cb: NonNullable<TelegramUpdate["callback_query"]>, env = process.env): Promise<QuickApplyResolution> {
@@ -42,15 +44,23 @@ export async function resolveQuickApplyCallback(tx: Tx, cb: NonNullable<Telegram
   if (parsed.kind === "package") {
     const pkg = await tx.applicationPackage.findUnique({ where: { id: parsed.packageId }, select: { userId: true } });
     if (!pkg || pkg.userId !== linked.userId) return deny("This application package is no longer available.");
-    return { ok: true, callbackId: cb.id, chatId, userId: linked.userId, cb: parsed, jobId: null };
+    return { ok: true, callbackId: cb.id, chatId, userId: linked.userId, cb: parsed, jobId: null, messageId: cb.message ? BigInt(cb.message.message_id) : null };
   }
   const alert = await tx.notificationOutbox.findUnique({ where: { id: parsed.outboxId }, select: { userId: true, jobId: true } });
   if (!alert || alert.userId !== linked.userId || !alert.jobId) return deny("This alert is no longer available.");
-  return { ok: true, callbackId: cb.id, chatId, userId: linked.userId, cb: parsed, jobId: alert.jobId };
+  return { ok: true, callbackId: cb.id, chatId, userId: linked.userId, cb: parsed, jobId: alert.jobId, messageId: cb.message ? BigInt(cb.message.message_id) : null };
 }
 
 interface Reply { text: string; keyboard?: InlineKeyboard }
-export interface ActionOutcome { answer: string; reply?: Reply; progressFor?: Package }
+export interface ActionOutcome {
+  answer: string; reply?: Reply; progressFor?: Package;
+  /** Panel v2: the package whose panel to redraw when there is no reply (cancel, retry, submission recorded). */
+  refresh?: string;
+  /** Panel v2: the reply replaces the panel temporarily; add a way back to it. */
+  back?: { id: string; revision: number };
+  /** Panel v2: the package a regeneration replaced (its panel moves to the new package). */
+  replaces?: string;
+}
 
 const studioLink = (jobId: string) => appLink(`/jobs/${encodeURIComponent(jobId)}/apply`) || null;
 
@@ -106,18 +116,18 @@ export async function runQuickApplyAction(db: PrismaClient, r: Extract<QuickAppl
     }
     case "cancel": {
       const res = await cancelPackage(db, r.userId, pkg.id, now);
-      return { answer: res.ok ? "Cancelled. Finished documents are kept." : res.message.slice(0, 180) };
+      return { answer: res.ok ? "Cancelled. Finished documents are kept." : res.message.slice(0, 180), refresh: pkg.id };
     }
     case "retry": {
       const res = await retryPackage(db, r.userId, pkg.id, now);
-      return { answer: res.ok ? `Retrying: ${res.value.retried.join(", ")}.` : res.message.slice(0, 180) };
+      return { answer: res.ok ? `Retrying: ${res.value.retried.join(", ")}.` : res.message.slice(0, 180), refresh: pkg.id };
     }
     case "regenerate":
       return { answer: "Confirm regeneration.", reply: { text: "Regenerate this package?\nThis starts a new résumé generation (new model calls) and its review" + (pkg.letterMode === "with_letter" ? ", plus a new cover letter" : "") + ". The current versions stay in the Studio; an approval of them is not carried over.", keyboard: confirmKeyboard(pkg, "regenerate_confirm", "Yes, regenerate", secret) } };
     case "regenerate_confirm": {
       const out = await requestPackage(db, r.userId, { jobId: pkg.jobId, letterMode: pkg.letterMode as "with_letter" | "resume_only", reuseDraft: false, source: "telegram", chatId: r.chatId, regenerate: { packageId: pkg.id, revision: cb.revision } }, now);
       if (out.kind === "blocked") return { answer: out.reason.slice(0, 180) };
-      return out.kind === "started" ? { answer: "Regenerating.", progressFor: out.package } : { answer: "Showing the current package.", reply: await statusReply(db, out.package, secret) };
+      return out.kind === "started" ? { answer: "Regenerating.", progressFor: out.package, replaces: pkg.id } : { answer: "Showing the current package.", reply: await statusReply(db, out.package, secret) };
     }
     case "documents": {
       const queued = await queueDocuments(db, pkg, now, `req:${Math.floor(now.getTime() / 600_000)}`);
@@ -127,12 +137,12 @@ export async function runQuickApplyAction(db: PrismaClient, r: Extract<QuickAppl
       const res = await recordEmployerOpened(db, r.userId, pkg.id, "telegram", now);
       if (!res.ok) return { answer: res.message.slice(0, 180) };
       const view = await packageView(db, pkg);
-      return { answer: "Here's the employer's page.", reply: { text: handoffText(view, res.value.url), keyboard: { inline_keyboard: [...(res.value.url ? [[{ text: "Employer application ↗", url: res.value.url }]] : []), ...(packageKeyboard(view, secret, null).inline_keyboard.filter((row) => row.some((b) => "callback_data" in b && b.text === "I submitted it")))] } } };
+      return { answer: "Here's the employer's page.", back: { id: pkg.id, revision: pkg.revision }, reply: { text: handoffText(view, res.value.url), keyboard: { inline_keyboard: [...(res.value.url ? [[{ text: "Employer application ↗", url: res.value.url }]] : []), ...(packageKeyboard(view, secret, null).inline_keyboard.filter((row) => row.some((b) => "callback_data" in b && b.text === "I submitted it")))] } } };
     }
     case "desktop": {
       await setHandoffDevice(db, r.userId, pkg.id, "desktop");
       const link = studioLink(pkg.jobId);
-      return { answer: "Open it on your computer.", reply: { text: link ? `Continue on your computer: open ${link} and sign in to ProRez there. The package, its documents and the employer link are on that page.\nThe link carries no access token: it only works once you're signed in.` : "Open ProRez on your computer and go to this job's Application page; the package is there." } };
+      return { answer: "Open it on your computer.", back: { id: pkg.id, revision: pkg.revision }, reply: { text: link ? `Continue on your computer: open ${link} and sign in to ProRez there. The package, its documents and the employer link are on that page.\nThe link carries no access token: it only works once you're signed in.` : "Open ProRez on your computer and go to this job's Application page; the package is there." } };
     }
     case "submitted": {
       if (pkg.status !== "approved") return { answer: "Approve the package before recording a submission." };
@@ -142,7 +152,7 @@ export async function runQuickApplyAction(db: PrismaClient, r: Extract<QuickAppl
     }
     case "submitted_confirm": {
       const res = await recordPackageSubmitted(db, r.userId, pkg.id, cb.revision, await ownerToday(db, r.userId, now), now);
-      return { answer: res.ok ? "Recorded as submitted." : res.message.slice(0, 180) };
+      return { answer: res.ok ? "Recorded as submitted." : res.message.slice(0, 180), refresh: pkg.id };
     }
   }
 }
@@ -154,14 +164,56 @@ export async function answerQuickApplyCallback(db: PrismaClient, api: TelegramAp
     try {
       const out = await runQuickApplyAction(db, resolution, now);
       answer = out.answer;
-      if (out.reply) await enqueueNotification(db, { userId: resolution.userId, type: "command_reply", dedupeKey: `telegram-update:${updateId}`, text: out.reply.text, keyboard: out.reply.keyboard });
-      if (out.progressFor) await queueProgressMessage(db, out.progressFor, now);
+      if (telegramPanelV2()) await applyPanelV2(db, api, resolution, out, updateId, now, signal);
+      else {
+        if (out.reply) await enqueueNotification(db, { userId: resolution.userId, type: "command_reply", dedupeKey: `telegram-update:${updateId}`, text: out.reply.text, keyboard: out.reply.keyboard });
+        if (out.progressFor) await queueProgressMessage(db, out.progressFor, now);
+      }
     } catch (e) {
       console.error("[quick-apply] action failed", e instanceof Error ? e.message : String(e));
     }
   }
   await api.answerCallback(resolution.callbackId, answer, signal).catch(() => undefined);
   return answer;
+}
+
+/**
+ * Panel v2: a tap edits the message it came from instead of adding a message. "Start" and "Regenerate" turn the tapped
+ * message (the plan, or the old panel) into the package's panel; package actions redraw the panel in place. If the
+ * edit is impossible (message deleted or too old), one silent message replaces it. The job alert is never edited.
+ */
+async function applyPanelV2(db: PrismaClient, api: TelegramApi, r: Extract<QuickApplyResolution, { ok: true }>, out: ActionOutcome, updateId: number, now: Date, signal?: AbortSignal) {
+  const secret = callbackSecret();
+  if (!secret) return;
+  const tapped = r.cb.kind === "plan" ? null : r.messageId ?? null;
+  let reply = out.reply;
+  let panelOf: Package | null = null;
+  if (out.progressFor) {
+    panelOf = out.progressFor;
+    reply = await statusReply(db, panelOf, secret);
+    if (tapped !== null) {
+      if (out.replaces) await db.applicationPackage.updateMany({ where: { id: out.replaces, progressMessageId: tapped }, data: { progressMessageId: null } });
+      await db.applicationPackage.updateMany({ where: { id: panelOf.id }, data: { progressMessageId: tapped, progressHash: null } });
+    }
+  } else if (!reply && out.refresh) {
+    panelOf = await db.applicationPackage.findUnique({ where: { id: out.refresh } });
+    if (panelOf) reply = await statusReply(db, panelOf, secret);
+  }
+  if (!reply) return;
+  let keyboard = reply.keyboard;
+  if (out.back) keyboard = { inline_keyboard: [...(keyboard?.inline_keyboard ?? []), [{ text: "‹ Back to application", callback_data: packageCallback("status", out.back.id, out.back.revision, secret) }]] };
+  if (tapped !== null) {
+    try {
+      await api.edit(r.chatId, tapped, reply.text, signal, keyboard ?? { inline_keyboard: [] });
+      if (panelOf) await db.applicationPackage.updateMany({ where: { id: panelOf.id, progressMessageId: tapped }, data: { progressHash: hash(reply.text + JSON.stringify(keyboard ?? null)) } });
+      return;
+    } catch (e) {
+      if (!isMessageGone(e)) console.error("[quick-apply] panel edit failed", e instanceof Error ? e.message : String(e));
+      if (panelOf) await db.applicationPackage.updateMany({ where: { id: panelOf.id, progressMessageId: tapped }, data: { progressMessageId: null } });
+    }
+  }
+  if (out.progressFor) { await queueProgressMessage(db, out.progressFor, now); return; }
+  await enqueueNotification(db, { userId: r.userId, type: "command_reply", dedupeKey: `telegram-update:${updateId}`, text: reply.text, keyboard, silent: true });
 }
 
 async function scheduleFor(db: PrismaClient, userId: string, now: Date) {
@@ -175,7 +227,9 @@ export async function queueProgressMessage(db: PrismaClient, pkg: Package, now: 
   const secret = callbackSecret();
   if (!secret || !pkg.telegramChatId) return;
   const view = await packageView(db, pkg);
-  await enqueueNotification(db, { userId: pkg.userId, type: "package_progress", dedupeKey: `package-progress:${pkg.id}`, jobId: pkg.jobId, text: progressText(view), keyboard: packageKeyboard(view, secret, studioLink(pkg.jobId)), extra: { packageId: pkg.id }, scheduledAt: await scheduleFor(db, pkg.userId, now) });
+  const v2 = telegramPanelV2();
+  // v2: a replacement panel (the old one was deleted) gets a fresh dedupe key; routine panels never ring the phone.
+  await enqueueNotification(db, { userId: pkg.userId, type: "package_progress", dedupeKey: v2 && pkg.progressMessageId === null && pkg.progressHash !== null ? `package-panel:${pkg.id}:${now.getTime()}` : `package-progress:${pkg.id}`, jobId: pkg.jobId, text: v2 ? (await statusReply(db, pkg, secret)).text : progressText(view), keyboard: packageKeyboard(view, secret, studioLink(pkg.jobId)), extra: { packageId: pkg.id }, scheduledAt: v2 ? now : await scheduleFor(db, pkg.userId, now), silent: v2 });
 }
 
 async function queueDocuments(db: PrismaClient, pkg: Package, now: Date, bucket: string) {
@@ -184,7 +238,7 @@ async function queueDocuments(db: PrismaClient, pkg: Package, now: Date, bucket:
   for (const [kind, id, label] of [["resume", pkg.resumeId, "Tailored résumé"], ["cover_letter", pkg.letterMode === "with_letter" ? pkg.coverLetterId : null, "Cover letter"]] as const) {
     if (!id) continue;
     const version = kind === "resume" ? (await db.resumeArtifact.findUnique({ where: { id }, select: { version: true, approvedAt: true } })) : (await db.coverLetterArtifact.findUnique({ where: { id }, select: { version: true, approvedAt: true } }));
-    if (await enqueueNotification(db, { userId: pkg.userId, type: "package_document", dedupeKey: `package-doc:${id}:${bucket}`, jobId: pkg.jobId, text: `${label} v${version?.version ?? "?"}${version?.approvedAt ? " (approved)" : " (draft, not approved)"}. Private: do not forward.`, extra: { packageId: pkg.id, artifactKind: kind, artifactId: id }, scheduledAt })) n++;
+    if (await enqueueNotification(db, { userId: pkg.userId, type: "package_document", dedupeKey: `package-doc:${id}:${bucket}`, jobId: pkg.jobId, text: `${label} v${version?.version ?? "?"}${version?.approvedAt ? " (approved)" : " (draft, not approved)"}. Private: do not forward.`, extra: { packageId: pkg.id, artifactKind: kind, artifactId: id }, scheduledAt, silent: telegramPanelV2() })) n++;
   }
   return n;
 }
@@ -199,6 +253,7 @@ async function notify(db: PrismaClient, api: TelegramApi | null, r: AdvanceResul
   // Revoked or changed pairing: nothing more is sent for this package.
   const link = await db.telegramConnection.findUnique({ where: { userId: pkg.userId }, select: { chatId: true } });
   if (!link || link.chatId !== pkg.telegramChatId) return;
+  if (telegramPanelV2()) return notifyV2(db, api, pkg, secret, now, signal);
   const view = await packageView(db, pkg);
   const keyboard = packageKeyboard(view, secret, studioLink(pkg.jobId));
   if (api && pkg.progressMessageId) {
@@ -214,11 +269,57 @@ async function notify(db: PrismaClient, api: TelegramApi | null, r: AdvanceResul
   const finalState = ["review_ready", "approved", "failed"].includes(pkg.status);
   if (finalState && pkg.readyNotifiedRevision === null) {
     const failed = pkg.status === "failed";
-    await enqueueNotification(db, { userId: pkg.userId, type: "package_ready", dedupeKey: `package-${failed ? "failed" : "ready"}:${pkg.id}`, jobId: pkg.jobId, text: failed ? progressText(view) : readyText(view), keyboard, extra: { packageId: pkg.id }, scheduledAt: await scheduleFor(db, pkg.userId, now) });
+    await enqueueNotification(db, { userId: pkg.userId, type: "package_ready", dedupeKey: `package-${failed ? "failed" : "ready"}:${pkg.id}${pkg.retries ? `:r${pkg.retries}` : ""}`, jobId: pkg.jobId, text: failed ? progressText(view) : readyText(view), keyboard, extra: { packageId: pkg.id }, scheduledAt: await scheduleFor(db, pkg.userId, now) });
     await db.applicationPackage.updateMany({ where: { id: pkg.id, readyNotifiedRevision: null }, data: { readyNotifiedRevision: pkg.revision } });
     const master = await db.masterResume.findUnique({ where: { userId: pkg.userId }, select: { letterPreferences: true } });
     if (!failed && quickApplyPrefs(master?.letterPreferences).sendDocuments) await queueDocuments(db, pkg, now, "auto");
   }
+}
+
+/** Short notifying line for an outcome; the details and actions live in the panel. */
+export function outcomePing(v: Awaited<ReturnType<typeof packageView>>): string {
+  const p = v.package;
+  const where = `${v.job.title} · ${v.job.company}`;
+  if (p.status === "failed") return `Needs your attention: ${where} could not be prepared${p.error ? ` (${p.error.slice(0, 140)})` : ""}. Retry or open it from the application panel above.`;
+  return `Ready for your review: ${where}. Scores, documents and actions are in the application panel above. Nothing has been sent to the employer.`;
+}
+
+/**
+ * Panel v2 notify: the panel is edited in place (never notifies); one notifying line per outcome (ready or failed,
+ * again after each retry). With no panel yet, the outcome message itself becomes the panel. PDFs go silently.
+ */
+async function notifyV2(db: PrismaClient, api: TelegramApi | null, pkg: Package, secret: Buffer, now: Date, signal?: AbortSignal) {
+  const view = await packageView(db, pkg);
+  const panel = await statusReply(db, pkg, secret);
+  if (api && pkg.progressMessageId) {
+    const h = hash(panel.text + JSON.stringify(panel.keyboard ?? null));
+    if (h !== pkg.progressHash) {
+      try {
+        await api.edit(pkg.telegramChatId!, pkg.progressMessageId, panel.text, signal, panel.keyboard ?? { inline_keyboard: [] });
+        await db.applicationPackage.updateMany({ where: { id: pkg.id }, data: { progressHash: h } });
+      } catch (e) {
+        if (isMessageGone(e)) {
+          // Deleted or no longer editable: forget it; a silent replacement panel is queued below.
+          await db.applicationPackage.updateMany({ where: { id: pkg.id, progressMessageId: pkg.progressMessageId }, data: { progressMessageId: null, progressHash: h } });
+          pkg = { ...pkg, progressMessageId: null, progressHash: h };
+          if (!["review_ready", "approved", "failed"].includes(pkg.status) || pkg.readyNotifiedRevision !== null) await queueProgressMessage(db, pkg, now);
+        }
+      }
+    }
+  }
+  const finalState = ["review_ready", "approved", "failed"].includes(pkg.status);
+  if (!finalState || pkg.readyNotifiedRevision !== null) return;
+  const failed = pkg.status === "failed";
+  const key = `package-${failed ? "failed" : "ready"}:${pkg.id}:r${pkg.retries}`;
+  if (pkg.progressMessageId) {
+    await enqueueNotification(db, { userId: pkg.userId, type: "package_ready", dedupeKey: key, jobId: pkg.jobId, text: outcomePing(view), extra: { packageId: pkg.id }, scheduledAt: await scheduleFor(db, pkg.userId, now) });
+  } else {
+    // No panel exists (deleted, or prepared from the web): this notifying message becomes the panel.
+    await enqueueNotification(db, { userId: pkg.userId, type: "package_progress", dedupeKey: key, jobId: pkg.jobId, text: panel.text, keyboard: panel.keyboard, extra: { packageId: pkg.id }, scheduledAt: await scheduleFor(db, pkg.userId, now) });
+  }
+  await db.applicationPackage.updateMany({ where: { id: pkg.id, readyNotifiedRevision: null }, data: { readyNotifiedRevision: pkg.revision } });
+  const master = await db.masterResume.findUnique({ where: { userId: pkg.userId }, select: { letterPreferences: true } });
+  if (!failed && quickApplyPrefs(master?.letterPreferences).sendDocuments) await queueDocuments(db, pkg, now, "auto");
 }
 
 /** One coordinator pass (worker): advance every claimable package, then notify. Model-free. */

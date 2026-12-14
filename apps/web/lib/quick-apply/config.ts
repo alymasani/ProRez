@@ -41,3 +41,6 @@ export function defaultLetterMode(prefs: QuickApplyPrefs, letterRequested: boole
   if (prefs.defaultLetterMode === "auto") return letterRequested ? "with_letter" : "resume_only";
   return prefs.defaultLetterMode;
 }
+
+/** Telegram Option B (2026-12-14): one persistent panel per application, silent routine updates. Off unless "v2". */
+export const telegramPanelV2 = (env: Readonly<Record<string, string | undefined>> = process.env) => env.PROREZ_TELEGRAM_PANEL === "v2";

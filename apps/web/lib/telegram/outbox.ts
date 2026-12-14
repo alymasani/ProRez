@@ -17,9 +17,11 @@ export async function enqueueNotification(db: Db, input: {
   userId: string; type: NotificationType; dedupeKey: string; text: string; jobId?: string; jobIds?: string[]; scheduledAt?: Date;
   /** Inline keyboard sent with the message (callback data must already be opaque/signed; never personal data). */
   keyboard?: InlineKeyboard; extra?: Record<string, unknown>;
+  /** Deliver without a phone notification (routine progress, documents). */
+  silent?: boolean;
 }): Promise<boolean> {
-  const { text, jobIds, keyboard, extra, ...rest } = input;
-  return (await db.notificationOutbox.createMany({ data: { ...rest, payload: { ...(extra ?? {}), text: text.slice(0, 3900), jobIds: jobIds ?? [], ...(keyboard ? { keyboard } : {}) } as object }, skipDuplicates: true })).count === 1;
+  const { text, jobIds, keyboard, extra, silent, ...rest } = input;
+  return (await db.notificationOutbox.createMany({ data: { ...rest, payload: { ...(extra ?? {}), text: text.slice(0, 3900), jobIds: jobIds ?? [], ...(keyboard ? { keyboard } : {}), ...(silent ? { silent: true } : {}) } as object }, skipDuplicates: true })).count === 1;
 }
 
 /** Owner-requested messages: delivered even while alerts are paused (like command replies). */
@@ -69,7 +71,8 @@ export async function deliverNotifications(db: PrismaClient, api: TelegramApi, o
     const explicit = isExplicitType(row.type);
     const condition = { id, status: "sending", leaseOwner: owner };
     const clearLease = { leaseOwner: null, leaseExpiresAt: null };
-    const payload = row.payload as { text?: unknown };
+    const payload = row.payload as { text?: unknown; silent?: unknown };
+    const silent = payload.silent === true;
     if (row.user.role !== "owner" || !telegram || (!explicit && (!telegram.active || prefs?.enabled === false)) || typeof payload.text !== "string") {
       await db.notificationOutbox.updateMany({ where: condition, data: { ...clearLease, status: "cancelled" } });
       continue;
@@ -96,11 +99,11 @@ export async function deliverNotifications(db: PrismaClient, api: TelegramApi, o
         continue;
       }
       if (doc.ok) {
-        try { messageId = await api.sendDocument(telegram.chatId, { filename: doc.filename, bytes: doc.bytes, mime: "application/pdf" }, payload.text, signal); }
+        try { messageId = await api.sendDocument(telegram.chatId, { filename: doc.filename, bytes: doc.bytes, mime: "application/pdf" }, payload.text, signal, { silent }); }
         catch (e) { error = e instanceof TelegramError ? e : new TelegramError(502); }
       } else error = new TelegramError(503);
     } else {
-      try { messageId = await api.send(telegram.chatId, payload.text, signal, job ? jobKeyboard(row.id, job) : storedKeyboard(row.payload)); }
+      try { messageId = await api.send(telegram.chatId, payload.text, signal, job ? jobKeyboard(row.id, job) : storedKeyboard(row.payload), { silent }); }
       catch (e) { error = e instanceof TelegramError ? e : new TelegramError(502); }
     }
     const retryAfterMs = error?.retryAfterMs;

@@ -24,6 +24,11 @@ const updateSchema = z.object({
 });
 export type TelegramUpdate = z.infer<typeof updateSchema>;
 
+/** An edit that can never succeed: the message was deleted, is too old to edit, or the chat is gone. */
+export function isMessageGone(e: unknown): boolean {
+  return e instanceof TelegramError && e.status === 400 && !!e.description && /message to edit not found|message can't be edited|message_id_invalid|chat not found|message not found/i.test(e.description);
+}
+
 export function telegramLinkConfig(env: Readonly<Record<string, string | undefined>> = process.env) {
   if (env.PROREZ_TELEGRAM_ENABLED !== "true") return null;
   try {
@@ -70,9 +75,11 @@ export function createTelegramApi(token: string, fetchImpl: typeof fetch = fetch
       const raw = await call("getUpdates", { offset, timeout: 22, limit: 25, allowed_updates: ["message", "callback_query"] }, 30_000, signal);
       return z.array(updateSchema).parse(raw);
     },
-    async send(chatId: bigint, text: string, signal?: AbortSignal, replyMarkup?: InlineKeyboard): Promise<bigint> {
+    /** `silent` sends without a phone notification (Telegram `disable_notification`). */
+    async send(chatId: bigint, text: string, signal?: AbortSignal, replyMarkup?: InlineKeyboard, opts: { silent?: boolean } = {}): Promise<bigint> {
       const raw = await call("sendMessage", {
         chat_id: chatId.toString(), text: text.slice(0, 3900), link_preview_options: { is_disabled: true },
+        ...(opts.silent ? { disable_notification: true } : {}),
         ...(replyMarkup ? { reply_markup: replyMarkup } : {}),
       }, 15_000, signal);
       return BigInt(z.object({ message_id: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER) }).parse(raw).message_id);
@@ -95,9 +102,10 @@ export function createTelegramApi(token: string, fetchImpl: typeof fetch = fetch
       }
     },
     /** M19: sends a file (private chat only; the caller has re-checked ownership). */
-    async sendDocument(chatId: bigint, file: { filename: string; bytes: Uint8Array; mime: string }, caption: string, signal?: AbortSignal): Promise<bigint> {
+    async sendDocument(chatId: bigint, file: { filename: string; bytes: Uint8Array; mime: string }, caption: string, signal?: AbortSignal, opts: { silent?: boolean } = {}): Promise<bigint> {
       const form = new FormData();
       form.set("chat_id", chatId.toString());
+      if (opts.silent) form.set("disable_notification", "true");
       form.set("caption", caption.slice(0, 1000));
       form.set("document", new Blob([file.bytes as BlobPart], { type: file.mime }), file.filename.replace(/[^\w.\- ]+/g, "_").slice(0, 120));
       const raw = await call("sendDocument", form, 60_000, signal);

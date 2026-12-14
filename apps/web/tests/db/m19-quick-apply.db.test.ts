@@ -17,7 +17,7 @@ import { importMasterResume, parseMasterMarkdown } from "@/lib/studio/master";
 import type { GenerateRequest, GenerateResult, StudioProvider } from "@/lib/studio/providers";
 import { saveResumeEdit } from "@/lib/studio/service";
 import { processNextStudioTask } from "@/lib/studio/worker";
-import type { TelegramApi, TelegramUpdate } from "@/lib/telegram/api";
+import { TelegramError, type InlineKeyboard, type TelegramApi, type TelegramUpdate } from "@/lib/telegram/api";
 import { handleTelegramUpdate } from "@/lib/telegram/commands";
 import { deliverNotifications } from "@/lib/telegram/outbox";
 import { quickApplyDeliveryHooks } from "@/lib/telegram/worker";
@@ -120,15 +120,15 @@ const secret = () => callbackSecret()!;
 
 let updateSeq = 1000;
 const CHAT = 50;
-async function tap(api: TelegramApi, data: string, opts: { chat?: number; from?: number; type?: string; updateId?: number } = {}) {
-  const update: TelegramUpdate = { update_id: opts.updateId ?? ++updateSeq, callback_query: { id: `cb-${randomUUID()}`, from: { id: opts.from ?? CHAT }, message: { message_id: 1, chat: { id: opts.chat ?? CHAT, type: opts.type ?? "private" } }, data } };
+async function tap(api: TelegramApi, data: string, opts: { chat?: number; from?: number; type?: string; updateId?: number; messageId?: number } = {}) {
+  const update: TelegramUpdate = { update_id: opts.updateId ?? ++updateSeq, callback_query: { id: `cb-${randomUUID()}`, from: { id: opts.from ?? CHAT }, message: { message_id: opts.messageId ?? 1, chat: { id: opts.chat ?? CHAT, type: opts.type ?? "private" } }, data } };
   const r = await handleTelegramUpdate(db, update, now());
   if (r && "quickApply" in r && r.quickApply) return answerQuickApplyCallback(db, api, r.quickApply, update.update_id);
   return r === null ? "(duplicate update ignored)" : "(not a quick-apply callback)";
 }
-const pkgTap = async (api: TelegramApi, action: PackageAction, pkgId?: string, revision?: number) => {
+const pkgTap = async (api: TelegramApi, action: PackageAction, pkgId?: string, revision?: number, messageId?: number) => {
   const p = await db.applicationPackage.findFirstOrThrow({ where: pkgId ? { id: pkgId } : {}, orderBy: { createdAt: "desc" } });
-  return tap(api, packageCallback(action, p.id, revision ?? p.revision, secret()));
+  return tap(api, packageCallback(action, p.id, revision ?? p.revision, secret()), { messageId: messageId ?? (p.progressMessageId !== null ? Number(p.progressMessageId) : undefined) });
 };
 const deliver = (api: TelegramApi) => deliverNotifications(db, api, "m19-delivery", now(), undefined, { ...quickApplyDeliveryHooks(db), renderDocument: async (row) => {
   const { parseDocumentRef, renderPackageDocument } = await import("@/lib/quick-apply/documents");
@@ -609,3 +609,175 @@ describe("M19 Quick Apply", () => {
   });
 });
 
+/**
+ * Telegram Option B (panel v2, PROREZ_TELEGRAM_PANEL=v2): a fake chat that keeps every message, its keyboard and
+ * whether it rang the phone. Synthetic data, mocked providers, no Telegram API and 0 model calls.
+ */
+describe("Telegram panel v2 (Option B)", () => {
+  type Msg = { id: number; text: string; keyboard: InlineKeyboard | undefined; silent: boolean; kind: "message" | "document"; deleted?: boolean };
+  function chat() {
+    const msgs = new Map<number, Msg>();
+    let next = 600;
+    const api: TelegramApi = {
+      updates: vi.fn(), getMe: vi.fn(), answerCallback: vi.fn().mockResolvedValue(undefined),
+      send: vi.fn(async (_c: bigint, text: string, _s?: AbortSignal, keyboard?: InlineKeyboard, opts?: { silent?: boolean }) => { const id = ++next; msgs.set(id, { id, text, keyboard, silent: !!opts?.silent, kind: "message" }); return BigInt(id); }),
+      edit: vi.fn(async (_c: bigint, messageId: bigint, text: string, _s?: AbortSignal, keyboard?: InlineKeyboard) => {
+        const m = msgs.get(Number(messageId));
+        if (!m || m.deleted) throw new TelegramError(400, undefined, "Bad Request: message to edit not found");
+        m.text = text; m.keyboard = keyboard;
+      }),
+      sendDocument: vi.fn(async (_c: bigint, _f: unknown, caption: string, _s?: AbortSignal, opts?: { silent?: boolean }) => { const id = ++next; msgs.set(id, { id, text: caption, keyboard: undefined, silent: !!opts?.silent, kind: "document" }); return BigInt(id); }),
+    };
+    const rec = recordTelegram(api);
+    const last = () => [...msgs.values()].at(-1)!;
+    const callbacks = (m: Msg) => (m.keyboard?.inline_keyboard ?? []).flat().filter((b) => "callback_data" in b).map((b) => b.text);
+    return { rec, api: rec.api, msgs, last, callbacks };
+  }
+  const panelId = async (id?: string) => Number((await db.applicationPackage.findFirstOrThrow({ where: id ? { id } : {}, orderBy: { createdAt: "desc" } })).progressMessageId);
+  const v2Report: Record<string, ReturnType<MessageRecorder["counts"]>> = {};
+  afterAll(async () => { if (process.env.PROREZ_TELEGRAM_AUDIT_OUT) (await import("node:fs")).writeFileSync(process.env.PROREZ_TELEGRAM_AUDIT_OUT.replace(/(\.json)?$/, ".v2.json"), JSON.stringify(v2Report, null, 1)); });
+  const step = async (c: ReturnType<typeof chat>, name: string, fn: () => Promise<unknown>) => { c.rec.mark(name); await fn(); v2Report[name] = c.rec.counts(name); };
+  beforeEach(() => setEnv({ PROREZ_TELEGRAM_PANEL: "v2" }));
+
+  it("full journey: plan → start → ready → PDFs → approve → employer → submitted: one panel, one notifying message, no stale buttons", async () => {
+    const { alert, user } = await seed();
+    await db.masterResume.update({ where: { userId: user.id }, data: { letterPreferences: { quickApply: { sendDocuments: true } } } });
+    const c = chat();
+    const state: State = { calls: [] };
+    await step(c, "V1 tap Quick Apply (plan)", async () => { await tap(c.api, planCallback(alert.id), { messageId: 500 }); await deliver(c.api); });
+    const plan = c.last();
+    expect(plan.silent).toBe(true);
+    await step(c, "V2 tap Résumé + cover letter (start)", async () => { await tap(c.api, startCallback(alert.id, true, false), { messageId: plan.id }); await deliver(c.api); });
+    expect(await panelId()).toBe(plan.id); // the plan message became the panel
+    await step(c, "V3 background → ready (+ auto PDFs)", async () => { await settle(c.api, state); });
+    await step(c, "V4 tap Approve package", async () => { await pkgTap(c.api, "approve"); await deliver(c.api); });
+    await step(c, "V5 tap Open employer application", async () => { await pkgTap(c.api, "open_employer"); await deliver(c.api); });
+    expect(c.callbacks(c.msgs.get(plan.id)!)).toEqual(expect.arrayContaining(["I submitted it", "‹ Back to application"]));
+    await step(c, "V6 tap I submitted it", async () => { await pkgTap(c.api, "submitted"); await deliver(c.api); });
+    await step(c, "V7 tap Yes, I submitted it", async () => { await pkgTap(c.api, "submitted_confirm"); await deliver(c.api); });
+    await step(c, "V8 idle coordinator passes", async () => { await settle(c.api, state); });
+    const all = c.rec.counts();
+    // Besides the job alert (sent earlier, outside this chat log): exactly one notifying message, the "ready" line.
+    expect(all.notifying).toBe(1);
+    expect(all.new_message).toBe(2); // the plan (silent, later the panel) and the ready line
+    expect(all.document).toBe(2);   // résumé + letter, both silent
+    expect([...c.msgs.values()].filter((m) => m.kind === "document").every((m) => m.silent)).toBe(true);
+    expect(all.duplicates).toBe(0);
+    expect(v2Report["V8 idle coordinator passes"].apiRequests).toBe(0);
+    // Submitted: the panel keeps no action buttons (stale Approve / Submit buttons are gone).
+    const panel = c.msgs.get(plan.id)!;
+    expect(panel.text).toMatch(/submitted/i);
+    expect(c.callbacks(panel)).toEqual([]);
+    expect((await db.applicationPackage.findFirstOrThrow()).status).toBe("submitted");
+  });
+
+  it("failure → owner retry → success: one notifying line per outcome (the success after a retry is announced)", async () => {
+    let fails = true;
+    const state: State = { calls: [], fail: (k) => k === "generate" && fails };
+    const { alert } = await seed();
+    const c = chat();
+    await tap(c.api, planCallback(alert.id), { messageId: 500 }); await deliver(c.api);
+    const plan = c.last();
+    await step(c, "W1 start", async () => { await tap(c.api, startCallback(alert.id, false, false), { messageId: plan.id }); await deliver(c.api); });
+    await step(c, "W2 background: generation fails", async () => { await settle(c.api, state); });
+    expect(c.last().text).toMatch(/^Needs your attention/);
+    expect(v2Report["W2 background: generation fails"].notifying).toBe(1);
+    fails = false;
+    await step(c, "W3 tap Retry failed step", async () => { await pkgTap(c.api, "retry"); await deliver(c.api); });
+    expect(v2Report["W3 tap Retry failed step"]).toMatchObject({ new_message: 0, notifying: 0 });
+    await step(c, "W4 background after retry → ready", async () => { await settle(c.api, state); });
+    expect(v2Report["W4 background after retry → ready"].notifying).toBe(1);
+    expect(c.last().text).toMatch(/^Ready for your review/);
+    expect(await panelId()).toBe(plan.id);
+  });
+
+  it("cancel: the panel shows the cancellation and loses its action buttons; nothing follows", async () => {
+    const { alert } = await seed();
+    const c = chat();
+    const state: State = { calls: [] };
+    await tap(c.api, planCallback(alert.id), { messageId: 500 }); await deliver(c.api);
+    const plan = c.last();
+    await tap(c.api, startCallback(alert.id, false, false), { messageId: plan.id }); await deliver(c.api);
+    await step(c, "Y1 tap Cancel preparation", async () => { await pkgTap(c.api, "cancel"); await deliver(c.api); });
+    await step(c, "Y2 background after cancel", async () => { await settle(c.api, state); });
+    expect(v2Report["Y1 tap Cancel preparation"]).toMatchObject({ new_message: 0, edit: 1 });
+    expect(v2Report["Y2 background after cancel"].notifying).toBe(0);
+    expect(c.msgs.get(plan.id)!.text).toMatch(/cancelled/i);
+    expect(c.callbacks(c.msgs.get(plan.id)!)).toEqual([]);
+  });
+
+  it("a deleted panel is replaced once, silently; the outcome still notifies once", async () => {
+    const { alert } = await seed();
+    const c = chat();
+    const state: State = { calls: [] };
+    await tap(c.api, planCallback(alert.id), { messageId: 500 }); await deliver(c.api);
+    const plan = c.last();
+    await tap(c.api, startCallback(alert.id, false, false), { messageId: plan.id }); await deliver(c.api);
+    plan.deleted = true; // the owner deleted the panel
+    await step(c, "Z1 background with the panel deleted", async () => { await settle(c.api, state); });
+    const pkg = await db.applicationPackage.findFirstOrThrow();
+    expect(pkg.status).toBe("review_ready");
+    expect(Number(pkg.progressMessageId)).not.toBe(plan.id);
+    const fresh = c.msgs.get(Number(pkg.progressMessageId))!;
+    expect(fresh.deleted).toBeUndefined();
+    expect(c.rec.counts("Z1 background with the panel deleted").notifying).toBe(1);
+    expect([...c.msgs.values()].filter((m) => m.kind === "message" && m.id !== plan.id && !m.silent)).toHaveLength(1);
+  });
+
+  it("two applications at once keep separate panels; a tap on one never touches the other", async () => {
+    const a = await seed();
+    const job2 = await db.jobPosting.create({ data: { id: `job-${randomUUID()}`, dedupeKey: `m19|${randomUUID()}`, company: "Shopify", title: "Backend Intern", jobType: "internship", firstDiscoveredAt: now(), primarySourceId: "src-company-site", postingUrl: "https://jobs.example.com/m19b", description: "Build APIs.\nRequired:\n- Python" } });
+    const alert2 = await db.notificationOutbox.create({ data: { userId: a.user.id, type: "job_alert_best", dedupeKey: `alert:${job2.id}`, jobId: job2.id, payload: { text: "New match", jobIds: [job2.id] }, status: "sent", sentAt: now() } });
+    const c = chat();
+    const state: State = { calls: [] };
+    await tap(c.api, planCallback(a.alert.id), { messageId: 500 }); await deliver(c.api);
+    const p1 = c.last();
+    await tap(c.api, planCallback(alert2.id), { messageId: 501 }); await deliver(c.api);
+    const p2 = c.last();
+    await tap(c.api, startCallback(a.alert.id, false, false), { messageId: p1.id }); await deliver(c.api);
+    await tap(c.api, startCallback(alert2.id, false, false), { messageId: p2.id }); await deliver(c.api);
+    await settle(c.api, state);
+    const [k1, k2] = await Promise.all([db.applicationPackage.findFirstOrThrow({ where: { jobId: a.job.id } }), db.applicationPackage.findFirstOrThrow({ where: { jobId: job2.id } })]);
+    expect([Number(k1.progressMessageId), Number(k2.progressMessageId)]).toEqual([p1.id, p2.id]);
+    expect(c.msgs.get(p1.id)!.text).toMatch(/Rivian/);
+    expect(c.msgs.get(p2.id)!.text).toMatch(/Shopify/);
+    expect(c.rec.counts().notifying).toBe(2); // one "ready" line per application
+    const before = c.msgs.get(p2.id)!.text;
+    await pkgTap(c.api, "approve", k1.id); await deliver(c.api);
+    expect(c.msgs.get(p1.id)!.text).toMatch(/approved/i);
+    expect(c.msgs.get(p2.id)!.text).toBe(before);
+  });
+
+  it("a stale Approve button (documents changed since) cannot approve; the panel is redrawn with the current revision", async () => {
+    const { alert } = await seed();
+    const c = chat();
+    const state: State = { calls: [] };
+    await tap(c.api, planCallback(alert.id), { messageId: 500 }); await deliver(c.api);
+    const plan = c.last();
+    await tap(c.api, startCallback(alert.id, false, false), { messageId: plan.id }); await deliver(c.api);
+    await settle(c.api, state);
+    const pkg = await db.applicationPackage.findFirstOrThrow();
+    await db.applicationPackage.update({ where: { id: pkg.id }, data: { revision: { increment: 1 } } });
+    expect(await pkgTap(c.api, "approve", pkg.id, pkg.revision)).toMatch(/changed since/);
+    await deliver(c.api);
+    expect((await db.applicationPackage.findFirstOrThrow()).status).toBe("review_ready");
+    expect(c.rec.counts().notifying).toBe(1); // only the ready line; the redraw is an edit
+  });
+
+  it("worker restart: a fresh coordinator edits the stored panel and does not repeat the ready line", async () => {
+    const { alert } = await seed();
+    const c = chat();
+    const state: State = { calls: [] };
+    await tap(c.api, planCallback(alert.id), { messageId: 500 }); await deliver(c.api);
+    const plan = c.last();
+    await tap(c.api, startCallback(alert.id, false, false), { messageId: plan.id }); await deliver(c.api);
+    await settle(c.api, state);
+    // "Restart": new recorder, new coordinator owner, same database.
+    const c2 = chat();
+    for (const m of c.msgs.values()) c2.msgs.set(m.id, m);
+    await runPackageCoordinator(db, "m19-coordinator-restarted", c2.api, now());
+    await deliverNotifications(db, c2.api, "m19-delivery-restarted", now(), undefined, quickApplyDeliveryHooks(db));
+    expect(c2.rec.counts()).toMatchObject({ new_message: 0, notifying: 0, document: 0 });
+    expect(await panelId()).toBe(plan.id);
+  });
+});

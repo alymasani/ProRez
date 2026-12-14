@@ -163,3 +163,40 @@ See `apps/web/docs/m20/M20_EMPLOYER_AUTH_AND_RESUME.md`. The panel line changes 
 - "Recorded as submitted"
 
 Only a state that needs the owner, after the owner chose to be told, sends one notifying ping. Verification codes, passwords and cookies never pass through Telegram or ProRez.
+
+## 8. Option B implemented (2026-12-14) `[V]` offline, behind `PROREZ_TELEGRAM_PANEL=v2` (off)
+
+The owner approved Option B. It is off by default; with the flag unset the behaviour is byte-for-byte the measured baseline above, and the legacy tests are unchanged.
+
+**What v2 does** (`lib/quick-apply/telegram.ts` `applyPanelV2` and `notifyV2`; `lib/telegram/api.ts` `silent` and `isMessageGone`; `lib/telegram/outbox.ts` `silent` payload):
+
+| Step | v2 behaviour |
+|---|---|
+| Quick Apply tap on an alert | The plan arrives as one **silent** new message. The alert itself is never edited. |
+| Start (or Regenerate → Yes) | The tapped message **becomes the application panel** (`progressMessageId`). On regeneration the panel moves to the new package. |
+| Background progress | The panel is edited in place when its content hash changes. Edits never notify. |
+| Ready, or failed | **One notifying line**: "Ready for your review: …" or "Needs your attention: …". Scores, ATS, hiring-manager and letter results stay in the panel. The key carries the retry count, so a success after a retry is announced (this was the legacy bug). |
+| PDFs (auto or on request) | Sent with `disable_notification`. |
+| Approve, open employer, I submitted it, confirm, status, retry, cancel | The panel is redrawn in place. Temporary views (employer handoff, desktop) get a "‹ Back to application" button. Cancelled and submitted panels keep no action buttons. |
+| Panel deleted or too old to edit | It is forgotten. One **silent** replacement is sent, or the outcome message becomes the panel if it is due anyway. |
+| Worker restart | The panel id and content hash are in the database; a new coordinator edits the same message and repeats nothing. |
+| Two applications | One panel each. A tap edits only the message it came from and acts only on its signed package. |
+| Every actionable tap | Re-checks the owner, the private chat, the signature, the package revision (stale buttons are refused and the panel is redrawn) and the approval state, through the unchanged `resolveQuickApplyCallback` and `runQuickApplyAction`. |
+
+**Measured, offline:** `tests/db/m19-quick-apply.db.test.ts` "Telegram panel v2 (Option B)", 7 tests, with a fake chat and the recorder. There were no Telegram API calls and no model calls.
+
+| Workflow | Before: notifying messages | v2: notifying | v2: new / edits / silent PDFs |
+|---|---|---|---|
+| Plan → start → ready (+ PDFs) → approve → employer → submitted | 8 (plus the alert) | **1** (plus the alert) | 2 new (plan→panel, ready line) / 8 edits / 2 PDFs |
+| Failure → retry → success | 3, and the success was **never** announced | **2** (failed, then ready) | 2 new / 4 edits |
+| Cancel while preparing | 1 | **0** after the start | 0 new / 1 edit |
+| Panel deleted during preparation | — | **1** (the outcome message becomes the panel) | 1 new |
+| Two concurrent applications | — | **2** (one ready line each) | separate panels |
+
+So a normal journey is the alert, the ready line, and a blocker or submission notice only when one happens. That is within the approved budget of about 3.
+
+**Not done:**
+- `[P]` Turning v2 on in production (the owner sets `PROREZ_TELEGRAM_PANEL=v2` and restarts the worker).
+- `[P]` A live check with one real application.
+- Job alerts are unchanged (one notifying message each).
+- Authentication blockers use the same ping path (§7, `lib/quick-apply/assist.ts`).
