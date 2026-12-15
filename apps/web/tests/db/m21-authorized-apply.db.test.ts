@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { createLocalStore } from "@/lib/documents/store";
+import { readApplicationProfile, saveApplicationProfile } from "@/lib/autofill/application-profile";
 import type { FieldDescriptor } from "@/lib/autofill/protocol";
 import {
   authorizeApplicationSnapshot,
@@ -509,5 +510,60 @@ describe("M21 Authorized Quick Apply foundation", () => {
       { userId, packageId: sGuard.packageId, authorizationId: aGuard.authorization.authorizationId, nonce: aGuard.authorization.nonce },
     );
     expect(changedDoc).toMatchObject({ ok: false, code: "wrong_document" });
+  });
+
+  it("M21 Application Profile persists in master_resumes.letter_preferences and integrates with runPackagePortalPreflight", async () => {
+    const userId = await seedOwner(db);
+    const s = await seedApprovedPackage(db, store, { userId, postingId: "5300001" });
+
+    const saved = await saveApplicationProfile(db, userId, {
+      legalFirstName: "Sam",
+      middleName: "Jordan",
+      legalLastName: "Rivera",
+      preferredName: "Sammy",
+      city: "Edmonton",
+      provinceOrState: "AB",
+      country: "Canada",
+      commonPreferences: { referralSource: "LinkedIn", openToRelocate: true },
+      workAuthorizationByJurisdiction: [
+        { jurisdiction: "CA", legallyAuthorized: true, requiresSponsorship: false, confirmedAt: null },
+      ],
+    });
+    expect(saved.ok).toBe(true);
+
+    const row = await db.masterResume.findUnique({ where: { userId }, select: { letterPreferences: true } });
+    const loaded = readApplicationProfile(row?.letterPreferences);
+    expect(loaded.legalFirstName).toBe("Sam");
+    expect(loaded.preferredName).toBe("Sammy");
+    expect(loaded.workAuthorizationByJurisdiction[0]).toMatchObject({ jurisdiction: "CA", legallyAuthorized: true, requiresSponsorship: false });
+    expect(loaded.workAuthorizationByJurisdiction[0]?.confirmedAt).toBeTruthy();
+
+    const preflight = await runPackagePortalPreflight(db, userId, s.jobId, {
+      scannedFields: [
+        field({ id: "f1", label: "Legal first name", required: true }),
+        field({ id: "f2", label: "Preferred Name", required: false }),
+        field({
+          id: "f3",
+          label: "Which U.S. State or Canadian Province do you reside in?",
+          control: "select",
+          required: true,
+          options: [{ value: "Alberta", label: "Alberta" }, { value: "Ontario", label: "Ontario" }],
+        }),
+        field({
+          id: "f4",
+          label: "Will you require sponsorship to work in Canada?",
+          control: "select",
+          required: true,
+          options: [{ value: "Yes", label: "Yes" }, { value: "No", label: "No" }],
+        }),
+      ],
+    });
+    expect(preflight).not.toBeNull();
+    expect(preflight!.fields.profileCoveredCount).toBe(3);
+    expect(preflight!.fields.consentAndAttestation).toHaveLength(1);
+    const sponItem = preflight!.plan?.items.find((i) => i.fieldId === "f4");
+    expect(sponItem?.kind).toBe("sensitive");
+    expect(sponItem?.value).toBeNull();
+    expect(sponItem?.suggestion).toMatch(/Application Profile \(CA, confirmed\): No/);
   });
 });

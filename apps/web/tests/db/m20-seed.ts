@@ -42,7 +42,14 @@ export async function seedOwner(db: PrismaClient) {
 
 /** Synthetic master profile + one current education record for an existing user (idempotent for the profile row). */
 export async function seedProfile(db: PrismaClient, userId: string) {
-  const profile = { fullName: SYNTHETIC_PERSON.name, email: SYNTHETIC_PERSON.email, phone: SYNTHETIC_PERSON.phone, location: SYNTHETIC_PERSON.location, links: [{ label: "LinkedIn", url: SYNTHETIC_PERSON.linkedin }, { label: "GitHub", url: SYNTHETIC_PERSON.github }] };
+  const profile = {
+    fullName: SYNTHETIC_PERSON.name,
+    email: SYNTHETIC_PERSON.email,
+    phone: SYNTHETIC_PERSON.phone,
+    location: SYNTHETIC_PERSON.location,
+    links: [{ label: "LinkedIn", url: SYNTHETIC_PERSON.linkedin }, { label: "GitHub", url: SYNTHETIC_PERSON.github }],
+    letterPreferences: { applicationProfile: { legalFirstName: "Sam", legalLastName: "Rivera" } },
+  };
   await db.masterResume.upsert({ where: { userId }, create: { userId, ...profile }, update: profile });
   await db.experience.deleteMany({ where: { userId, kind: "education" } });
   await db.experience.create({ data: { userId, kind: "education", title: "BSc Software Engineering", organization: "Example University", location: "Calgary, AB", startDate: new Date("2022-09-01"), endDate: new Date("2027-05-01"), isCurrent: true } });

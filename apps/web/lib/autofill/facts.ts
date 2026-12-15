@@ -6,6 +6,7 @@
  */
 import type { Provenance } from "./protocol";
 import type { ProfileIntent } from "./intents";
+import { CA_PROVINCES, US_STATES, type ApplicationProfile } from "./application-profile";
 
 export interface Fact { value: string; provenance: Provenance; /** "month" facts hold YYYY-MM. */ format?: "month" }
 export type ProfileFacts = Partial<Record<ProfileIntent, Fact>>;
@@ -14,14 +15,16 @@ export interface FactSources {
   master: { fullName: string; email: string; phone: string; location: string; links: { label: string; url: string }[] } | null;
   resumeHeader: { name: string; email: string; phone: string; location: string; links: { label: string; url: string }[] } | null;
   resumeLabel?: string;
+  /** Explicitly owner-confirmed M21 Application Profile (legal name parts, preferred name, region, links, employment). */
+  applicationProfile?: ApplicationProfile | null;
   /** Education records (kind "education"), any order. */
   education: { id: string; organization: string | null; title: string; endDate: Date | null; isCurrent: boolean }[];
   /** Employment records (kind "employment"). */
   employment: { id: string; organization: string | null; title: string; role: string | null; isCurrent: boolean }[];
 }
 
-const CA_REGIONS: Record<string, string> = { AB: "Alberta", BC: "British Columbia", MB: "Manitoba", NB: "New Brunswick", NL: "Newfoundland and Labrador", NS: "Nova Scotia", NT: "Northwest Territories", NU: "Nunavut", ON: "Ontario", PE: "Prince Edward Island", QC: "Quebec", SK: "Saskatchewan", YT: "Yukon" };
-const US_REGIONS = new Set("AL AK AZ AR CA CO CT DE FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY DC".split(" "));
+const CA_REGIONS = CA_PROVINCES;
+const US_REGIONS = new Set(Object.keys(US_STATES));
 
 const DEGREE = /^(B\.?\s?Sc\.?|B\.?A\.?Sc\.?|B\.?\s?Eng\.?|B\.?\s?A\.?|B\.?\s?S\.?|B\.?\s?Com\.?|BBA|BCS|BMath|M\.?\s?Sc\.?|M\.?\s?Eng\.?|M\.?A\.?Sc\.?|MBA|MCS|Ph\.?\s?D\.?|Bachelor of [A-Z][a-z]+(?: [A-Z][a-z]+)?|Master of [A-Z][a-z]+(?: [A-Z][a-z]+)?)(?:\s*(?:,|in|-|–|—|:)\s*|\s+)(.+)$/;
 
@@ -41,17 +44,41 @@ export function buildFacts(src: FactSources): ProfileFacts {
   };
   const resume = (field: string): Provenance => ({ source: "resume", ref: field, label: `${src.resumeLabel ?? "Approved résumé"} header: ${field}` });
   const master = (field: string): Provenance => ({ source: "profile", ref: field, label: `Master profile: ${field}` });
+  const appProf = (field: string): Provenance => ({ source: "profile", ref: `application_profile.${field}`, label: `Application Profile: ${field}` });
   const derived = (from: string): Provenance => ({ source: "derived", ref: from, label: `Derived from ${from}` });
 
+  const ap = src.applicationProfile ?? null;
   const h = src.resumeHeader, m = src.master;
+
+  // M21 invariant: legal name components & preferred name come ONLY from explicitly confirmed Application Profile.
+  // Never infer legal first/last name by splitting a résumé header.
+  if (ap) {
+    put("name.first", ap.legalFirstName, appProf("legal first name"));
+    put("name.last", ap.legalLastName, appProf("legal last name"));
+    put("name.preferred", ap.preferredName, appProf("preferred name"));
+    if (ap.legalFirstName && ap.legalLastName) {
+      const fullLegal = [ap.legalFirstName, ap.middleName, ap.legalLastName].filter(Boolean).join(" ");
+      put("name.full", fullLegal, appProf("legal full name"));
+    }
+    put("email", ap.email, appProf("email"));
+    put("phone", ap.phone, appProf("phone"));
+    put("location.city", ap.city, appProf("city"));
+    put("location.region", ap.provinceOrState, appProf("province/state"));
+    put("location.country", ap.country, appProf("country"));
+    if (ap.city && ap.provinceOrState) {
+      put("location.full", `${ap.city}, ${ap.provinceOrState}`, appProf("location"));
+    }
+    if (ap.linkedinUrl) put("link.linkedin", withScheme(ap.linkedinUrl), appProf("LinkedIn"));
+    if (ap.githubUrl) put("link.github", withScheme(ap.githubUrl), appProf("GitHub"));
+    if (ap.portfolioUrl) put("link.portfolio", withScheme(ap.portfolioUrl), appProf("portfolio"));
+    put("employer.current", ap.currentEmployer, appProf("current employer"));
+    put("title.current", ap.currentTitle, appProf("current title"));
+  }
+
   put("name.full", h?.name, resume("name")); put("name.full", m?.fullName, master("name"));
   put("email", h?.email, resume("email")); put("email", m?.email, master("email"));
   put("phone", h?.phone, resume("phone")); put("phone", m?.phone, master("phone"));
   put("location.full", h?.location, resume("location")); put("location.full", m?.location, master("location"));
-
-  const full = facts["name.full"]?.value ?? "";
-  const parts = full.split(/\s+/).filter(Boolean);
-  if (parts.length === 2) { put("name.first", parts[0], derived("full name")); put("name.last", parts[1], derived("full name")); }
 
   const loc = facts["location.full"]?.value ?? "";
   const lp = loc.split(",").map((x) => x.trim()).filter(Boolean);
@@ -61,11 +88,13 @@ export function buildFacts(src: FactSources): ProfileFacts {
     if (CA_REGIONS[region] || Object.values(CA_REGIONS).some((n) => n.toUpperCase() === region)) {
       put("location.region", lp[1], derived("location"));
       put("location.country", "Canada", derived("location (Canadian province)"));
-    } else if (US_REGIONS.has(region)) {
+    } else if (US_REGIONS.has(region) || Object.values(US_STATES).some((n) => n.toUpperCase() === region)) {
       put("location.region", lp[1], derived("location"));
       put("location.country", "United States", derived("location (US state)"));
     }
-    if (lp.length === 3 && /^(canada|united states|usa)$/i.test(lp[2])) facts["location.country"] = { value: /canada/i.test(lp[2]) ? "Canada" : "United States", provenance: derived("location") };
+    if (lp.length === 3 && /^(canada|united states|usa)$/i.test(lp[2])) {
+      put("location.country", /canada/i.test(lp[2]) ? "Canada" : "United States", derived("location"));
+    }
   }
 
   for (const [links, prov] of [[h?.links ?? [], resume("links")], [m?.links ?? [], master("links")]] as const) {

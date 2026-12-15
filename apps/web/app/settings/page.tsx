@@ -23,7 +23,7 @@ export default function SettingsPage() {
         description="Persistent search defaults, notification preferences, workflow defaults, and enabled job sources."
       />
       <p className="text-sm text-muted-foreground">
-        Application autofill: <Link className="underline" href="/settings/extension">ProRez Autofill extension</Link> · <Link className="underline" href="/settings/answers">Answer Bank</Link>
+        Application autofill: <Link className="underline" href="/settings/profile">Application Profile</Link> · <Link className="underline" href="/settings/extension">ProRez Autofill extension</Link> · <Link className="underline" href="/settings/answers">Answer Bank</Link>
       </p>
       <Suspense fallback={<FormSkeleton label="Loading settings…" />}>
         <SettingsContent />

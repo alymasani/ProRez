@@ -125,7 +125,7 @@ export function sensitiveCategory(d: FieldDescriptor): SensitiveCategory | null 
 
 /** Profile-fact intents (values come from the master record or the approved résumé header). */
 export type ProfileIntent =
-  | "name.first" | "name.last" | "name.full" | "email" | "phone"
+  | "name.first" | "name.last" | "name.full" | "name.preferred" | "email" | "phone"
   | "location.city" | "location.region" | "location.country" | "location.full"
   | "link.linkedin" | "link.github" | "link.portfolio"
   | "education.school" | "education.degree" | "education.field" | "education.end"
@@ -134,7 +134,7 @@ export type ProfileIntent =
 /** Non-sensitive Answer Bank intents (values only from owner-confirmed answers). */
 export type AnswerIntent =
   | "availability.start" | "relocation.willing" | "source.how_heard" | "compensation.expectation" | "notice_period"
-  | "employment.previous_with_employer" | "referral.was_referred" | "name.preferred" | "name.pronunciation";
+  | "employment.previous_with_employer" | "referral.was_referred" | "name.pronunciation";
 
 export type Intent = ProfileIntent | AnswerIntent;
 
@@ -161,7 +161,7 @@ interface Rule {
 const TEXTUAL: ControlKind[] = ["text", "email", "tel", "url", "textarea", "combobox", "select", "number"];
 
 export const RULES: Rule[] = [
-  { intent: "name.first", ac: ["given-name"], any: [/\b(first|given) ?name\b/, /\bforename\b/, /\bfirstname\b/], none: [OTHER_PERSON, ORG, /\bpreferred\b|\bnick ?name\b|\buser ?name\b|\blegal first\b/], controls: TEXTUAL },
+  { intent: "name.first", ac: ["given-name"], any: [/\b(first|given) ?name\b/, /\bforename\b/, /\bfirstname\b/], none: [OTHER_PERSON, ORG, /\bpreferred\b|\bnick ?name\b|\buser ?name\b/], controls: TEXTUAL },
   { intent: "name.last", ac: ["family-name"], any: [/\b(last|family|sur) ?name\b/, /\blastname\b/], none: [OTHER_PERSON, ORG, /\bpreferred\b|\bmaiden\b|\buser ?name\b/], controls: TEXTUAL },
   { intent: "name.full", ac: ["name"], anyLabel: [/^(full |legal |your |candidate |applicant )?name$/], any: [/\bfull (legal )?name\b/, /\bsystemfield name\b/], none: [OTHER_PERSON, ORG, /\b(first|last|given|family|preferred|nick|middle|user|file|maiden)\b/], controls: TEXTUAL },
   { intent: "name.preferred", any: [/\bpreferred (first )?name\b/, /\bnick ?name\b/, /\bname you go by\b/], none: [OTHER_PERSON, ORG], controls: TEXTUAL },
@@ -169,7 +169,7 @@ export const RULES: Rule[] = [
   { intent: "email", ac: ["email"], any: [/\be ?mail\b/], none: [OTHER_PERSON, /\b(company|work|school|manager)\b.*\bemail\b/], controls: TEXTUAL },
   { intent: "phone", ac: ["tel", "tel-national"], any: [/\b(phone|mobile|telephone|cell)( number)?\b/], none: [OTHER_PERSON, /\b(ext|extension|country code|area code|dial(ing)? code|calling code|phone type|device type|fax)\b/], controls: TEXTUAL },
   { intent: "location.city", ac: ["address-level2"], anyLabel: [/^(current )?city( of residence)?$|^city town$/], any: [/\bcurrent city\b/], none: [OTHER_PERSON, ORG, /\bbirth\b|\bpreferred\b|\boffice\b|\brelocat/], sectionNone: EDU_SECTION, controls: TEXTUAL },
-  { intent: "location.region", ac: ["address-level1"], anyLabel: [/^(province|state|province state|state province|region)$/], any: [/\b(province|state) of residence\b/], none: [OTHER_PERSON, ORG, /\bstatement\b/], sectionNone: EDU_SECTION, controls: TEXTUAL },
+  { intent: "location.region", ac: ["address-level1"], anyLabel: [/^(province|state|province state|state province|region)$/], any: [/\b(province|state) of residence\b/, /\b(state|province)\b.*\b(reside|live)\b/], none: [OTHER_PERSON, ORG, /\bstatement\b/], sectionNone: EDU_SECTION, controls: TEXTUAL },
   { intent: "location.country", ac: ["country", "country-name"], anyLabel: [/^country( of residence)?$/], any: [/\bcountry you (live|reside) in\b/], none: [OTHER_PERSON, ORG, /\b(code|phone|calling|dial|citizenship|birth|nationality)\b/], sectionNone: EDU_SECTION, controls: TEXTUAL },
   { intent: "location.full", anyLabel: [/^(current )?location$/], any: [/\bwhere are you (currently )?(located|based)\b/, /\bcurrent location\b/], none: [OTHER_PERSON, ORG, /\bpreferred\b|\boffice\b|\brelocat|\bwilling\b/], sectionNone: EDU_SECTION, controls: TEXTUAL },
   { intent: "link.linkedin", any: [/\blinked ?in\b/], none: [OTHER_PERSON, /\bhow did you (hear|find|learn)\b|\bsource\b/], controls: ["text", "url", "textarea"] },
@@ -191,7 +191,7 @@ export const RULES: Rule[] = [
   { intent: "referral.was_referred", any: [/\bwere you referred\b|\bhave you been referred\b|\breferred by an? (current )?employee\b/], none: [/\bname\b/] },
 ];
 
-export const PROFILE_INTENTS = new Set<Intent>(["name.first", "name.last", "name.full", "email", "phone", "location.city", "location.region", "location.country", "location.full", "link.linkedin", "link.github", "link.portfolio", "education.school", "education.degree", "education.field", "education.end", "employer.current", "title.current"]);
+export const PROFILE_INTENTS = new Set<Intent>(["name.first", "name.last", "name.full", "name.preferred", "email", "phone", "location.city", "location.region", "location.country", "location.full", "link.linkedin", "link.github", "link.portfolio", "education.school", "education.degree", "education.field", "education.end", "employer.current", "title.current"]);
 
 export interface IntentMatch { intent: Intent | null; ambiguous: Intent[]; via: "autocomplete" | "label" | null }
 

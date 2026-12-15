@@ -18,6 +18,7 @@
 import type { PrismaClient } from "../../generated/prisma/client";
 import type { AccessReport, AccessState } from "../../autofill/access";
 import { identityFromUrl, type Binding } from "../../autofill/binding";
+import { readApplicationProfile, type ApplicationProfile } from "../../autofill/application-profile";
 import { buildFacts, type ProfileFacts } from "../../autofill/facts";
 import { employerKey, sensitiveCategory } from "../../autofill/intents";
 import type { FieldDescriptor, FillPlan, Provider } from "../../autofill/protocol";
@@ -57,6 +58,8 @@ export interface PortalPreflightInput {
   closedSignals?: string[];
   /** Optional verified profile facts (loaded only when scannedFields are present). */
   facts?: ProfileFacts;
+  /** Optional owner-confirmed Application Profile (preferences + jurisdiction-scoped review references). */
+  applicationProfile?: ApplicationProfile | null;
   /** Optional confirmed Answer Bank entries (loaded only when scannedFields are present). */
   answerBank?: BankEntry[];
   /** Optional known available documents. */
@@ -152,6 +155,7 @@ export function evaluatePortalPreflight(input: PortalPreflightInput): PortalPref
       employerKey: employerKey(input.company),
       jobId: input.jobId,
       now,
+      applicationProfile: input.applicationProfile ?? null,
       documents: input.documents ?? { resume: true, cover_letter: false },
     });
 
@@ -322,6 +326,7 @@ export async function runPackagePortalPreflight(
   if (!job || job.isDemo) return null;
 
   let facts: ProfileFacts = {};
+  let applicationProfile: ApplicationProfile | null = null;
   let answerBank: BankEntry[] = [];
   const hasFields = Array.isArray(opts.scannedFields) && opts.scannedFields.length > 0;
 
@@ -329,7 +334,7 @@ export async function runPackagePortalPreflight(
     const [master, experiences, bankRows] = await Promise.all([
       db.masterResume.findUnique({
         where: { userId },
-        select: { fullName: true, email: true, phone: true, location: true, links: true },
+        select: { fullName: true, email: true, phone: true, location: true, links: true, letterPreferences: true },
       }),
       db.experience.findMany({
         where: { userId, kind: { in: ["education", "employment"] } },
@@ -346,10 +351,13 @@ export async function runPackagePortalPreflight(
           .map((l) => ({ label: typeof l.label === "string" ? l.label : "", url: l.url as string }))
       : [];
 
+    applicationProfile = readApplicationProfile(master?.letterPreferences);
+
     facts = buildFacts({
       master: master
         ? { fullName: master.fullName, email: master.email, phone: master.phone, location: master.location, links }
         : null,
+      applicationProfile,
       resumeHeader: null,
       education: experiences.filter((e) => e.kind === "education"),
       employment: experiences.filter((e) => e.kind === "employment"),
@@ -368,6 +376,7 @@ export async function runPackagePortalPreflight(
     access: opts.access ?? null,
     closedSignals: opts.closedSignals,
     facts,
+    applicationProfile,
     answerBank,
     documents: opts.documents,
     now: opts.now,

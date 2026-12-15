@@ -8,6 +8,7 @@
 import type { ControlKind, FieldDescriptor, FieldOption, FillPlan, FillValue, PlanItem, PlanKind, Provenance } from "./protocol";
 import { EMPLOYER_TOKEN, PROFILE_INTENTS, extractFacets, fieldText, matchIntent, normalizeQuestion, sensitiveCategory, type Facets, type Intent } from "./intents";
 import { formatMonth, type Fact, type ProfileFacts } from "./facts";
+import { regionAliases, type ApplicationProfile } from "./application-profile";
 
 export interface BankEntry {
   id: string;
@@ -33,6 +34,8 @@ export interface ResolveContext {
   jobId: string;
   now: Date;
   documents: { resume: boolean; cover_letter: boolean };
+  /** Optional M21 Application Profile (explicit common preferences & jurisdiction-confirmed sensitive reference answers). */
+  applicationProfile?: ApplicationProfile | null;
 }
 
 const SCOPE_RANK: Record<string, number> = { job: 0, employer: 1, global: 2 };
@@ -52,7 +55,15 @@ export function matchOption(value: unknown, options: FieldOption[]): FieldOption
   const v = norm(String(value ?? ""));
   if (!v) return null;
   const hits = real.filter((o) => norm(o.label) === v || norm(o.value) === v);
-  return hits.length === 1 ? hits[0] : null;
+  if (hits.length === 1) return hits[0];
+  // Canonical CA province / US state alias matching ("AB" <-> "Alberta" <-> "Alberta (AB)") when unique.
+  const aliases = regionAliases(String(value ?? ""));
+  if (aliases.length > 0) {
+    const aliasSet = new Set(aliases.map(norm));
+    const aliasHits = real.filter((o) => aliasSet.has(norm(o.label)) || aliasSet.has(norm(o.value)));
+    if (aliasHits.length === 1) return aliasHits[0];
+  }
+  return null;
 }
 
 export interface BankMatch { entry: BankEntry; via: "intent" | "question" }
@@ -145,10 +156,27 @@ export function resolveField(d: FieldDescriptor, facts: ProfileFacts, bank: Bank
   const cat = sensitiveCategory(d);
   if (cat) {
     const { match, expired } = findAnswer(bank, { intent: null, normalized, facets, sensitive: true }, ctx);
+    let suggestion: string | null = match
+      ? `Your confirmed answer for exactly this question: ${displayAnswer(match.entry.answer?.value)}`
+      : expired
+        ? "Your saved answer has expired: reconfirm it in ProRez before relying on it"
+        : null;
+    let prov: Provenance | null = match ? bankProvenance(match.entry) : null;
+    if (!suggestion && ctx.applicationProfile && (cat === "work_authorization" || cat === "sponsorship") && facets.jurisdiction) {
+      const jurCode = facets.jurisdiction.split("-")[0];
+      const entry = ctx.applicationProfile.workAuthorizationByJurisdiction.find(
+        (e) => e.jurisdiction === jurCode && e.confirmedAt !== null,
+      );
+      const val = entry ? (cat === "work_authorization" ? entry.legallyAuthorized : entry.requiresSponsorship) : null;
+      if (val !== null) {
+        suggestion = `Application Profile (${jurCode}, confirmed): ${val ? "Yes" : "No"} — verify and answer yourself`;
+        prov = { source: "profile", ref: `application_profile.work_auth.${jurCode}`, label: `Application Profile (${jurCode})` };
+      }
+    }
     return {
       ...base, kind: "sensitive", reason: `Sensitive (${cat.replace(/_/g, " ")}): you answer this yourself`,
-      suggestion: match ? `Your confirmed answer for exactly this question: ${displayAnswer(match.entry.answer?.value)}` : expired ? "Your saved answer has expired: reconfirm it in ProRez before relying on it" : null,
-      provenance: match ? bankProvenance(match.entry) : null,
+      suggestion,
+      provenance: prov,
     };
   }
 
@@ -177,6 +205,16 @@ export function resolveField(d: FieldDescriptor, facts: ProfileFacts, bank: Bank
     const { match, expired } = findAnswer(bank, { intent, normalized, facets, sensitive: false }, ctx);
     if (match) { raw = match.entry.answer!.value; provenance = bankProvenance(match.entry); if (!intent) intent = (match.entry.intent as Intent) ?? null; }
     else if (expired) expiredNote = " (a saved answer expired: reconfirm it)";
+  }
+  if (raw === undefined && ctx.applicationProfile) {
+    const prefs = ctx.applicationProfile.commonPreferences;
+    if (intent === "relocation.willing" && prefs.openToRelocate !== null) {
+      raw = prefs.openToRelocate;
+      provenance = { source: "profile", ref: "application_profile.openToRelocate", label: "Application Profile preference" };
+    } else if (intent === "source.how_heard" && prefs.referralSource) {
+      raw = prefs.referralSource;
+      provenance = { source: "profile", ref: "application_profile.referralSource", label: "Application Profile preference" };
+    }
   }
   if (raw === undefined) {
     return { ...base, intent, kind: "abstain", reason: intent ? `No verified value for ${intent}${expiredNote}` : `New question: answer it yourself${expiredNote}`, learnable: true };

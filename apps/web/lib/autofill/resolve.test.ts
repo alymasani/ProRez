@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { FieldDescriptor } from "./protocol";
 import { extractFacets, matchIntent, normalizeQuestion, sensitiveCategory } from "./intents";
+import { emptyApplicationProfile } from "./application-profile";
 import { buildFacts, formatMonth, splitDegree } from "./facts";
 import { findAnswer, matchOption, resolveField, resolveFields, type BankEntry, type ResolveContext } from "./resolve";
 
@@ -12,6 +13,7 @@ const opts = (...labels: string[]) => labels.map((l) => ({ value: l, label: l })
 
 const facts = buildFacts({
   master: { fullName: "Sam Rivera", email: "sam@example.com", phone: "+1 403 555 0100", location: "Calgary, AB", links: [{ label: "LinkedIn", url: "linkedin.com/in/sam-example" }, { label: "GitHub", url: "github.com/sam-example" }] },
+  applicationProfile: { ...emptyApplicationProfile(), legalFirstName: "Sam", legalLastName: "Rivera" },
   resumeHeader: null,
   education: [{ id: "e1", organization: "Example University", title: "BSc Software Engineering", endDate: new Date("2027-05-01T00:00:00Z"), isCurrent: true }],
   employment: [],
@@ -108,11 +110,16 @@ describe("sensitive declarations", () => {
 });
 
 describe("profile facts", () => {
-  it("derives only unambiguous parts", () => {
+  it("derives only unambiguous parts and never infers legal name from the résumé header", () => {
     expect(facts["name.first"]?.value).toBe("Sam");
+    expect(facts["name.last"]?.value).toBe("Rivera");
     expect(facts["location.country"]?.value).toBe("Canada");
     expect(facts["education.field"]?.value).toBe("Software Engineering");
-    expect(buildFacts({ master: { fullName: "Mary Ann Smith", email: "", phone: "", location: "Somewhere", links: [] }, resumeHeader: null, education: [], employment: [] })["name.first"]).toBeUndefined();
+    // Hard invariant: never split fullName/resumeHeader.name into legal first/last name.
+    const inferred = buildFacts({ master: { fullName: "Sam Rivera", email: "", phone: "", location: "Somewhere", links: [] }, resumeHeader: { name: "Sam Rivera", email: "", phone: "", location: "", links: [] }, education: [], employment: [] });
+    expect(inferred["name.first"]).toBeUndefined();
+    expect(inferred["name.last"]).toBeUndefined();
+    expect(inferred["name.preferred"]).toBeUndefined();
     expect(splitDegree("Bachelor of Science in Computer Science")).toEqual({ degree: "Bachelor of Science", field: "Computer Science" });
   });
   it("prefers the approved résumé header", () => {
@@ -277,5 +284,228 @@ describe("live Stage 1 regressions (2026-12-13, read-only scan of approved posti
     expect(matchIntent(field("Expected graduation year", { control: "select", options: opts("2026", "2027") })).intent).toBe("education.end");
     expect(matchIntent(field("Location", { control: "combobox" })).intent).toBe("location.full");
     expect(matchIntent(field("School", { control: "combobox", labels: { legend: "Education" } })).intent).toBe("education.school");
+  });
+});
+
+describe("M21 Application Profile, province/state aliases, and before/after coverage", () => {
+  const confirmedProfile = {
+    ...emptyApplicationProfile(),
+    legalFirstName: "Sam",
+    middleName: "Jordan",
+    legalLastName: "Rivera",
+    preferredName: "Sammy",
+    email: "sam.rivera@example.test",
+    phone: "+1 403 555 0100",
+    city: "Edmonton",
+    provinceOrState: "AB",
+    country: "Canada",
+    linkedinUrl: "https://linkedin.com/in/sam-rivera",
+    githubUrl: "https://github.com/sam-rivera",
+    portfolioUrl: "https://samrivera.dev",
+    currentEmployer: "Northstar Labs",
+    currentTitle: "Software Developer",
+    commonPreferences: {
+      referralSource: "LinkedIn",
+      openToRelocate: true,
+    },
+    workAuthorizationByJurisdiction: [
+      { jurisdiction: "CA" as const, legallyAuthorized: true, requiresSponsorship: false, confirmedAt: "2026-12-14T00:00:00Z" },
+    ],
+  };
+
+  it("fills legal and preferred name only when explicitly confirmed in Application Profile", () => {
+    const f = buildFacts({
+      master: { fullName: "Sam Jordan Rivera", email: "sam@example.test", phone: "+1 403 555 0100", location: "Edmonton, AB", links: [] },
+      applicationProfile: confirmedProfile,
+      resumeHeader: null,
+      education: [],
+      employment: [],
+    });
+    expect(resolveField(field("Legal first name", { required: true }), f, [], { ...ctx, applicationProfile: confirmedProfile })).toMatchObject({ kind: "fill", value: { kind: "text", text: "Sam" } });
+    expect(resolveField(field("Last Name", { required: true }), f, [], { ...ctx, applicationProfile: confirmedProfile })).toMatchObject({ kind: "fill", value: { kind: "text", text: "Rivera" } });
+    expect(resolveField(field("Preferred First Name"), f, [], { ...ctx, applicationProfile: confirmedProfile })).toMatchObject({ kind: "fill", value: { kind: "text", text: "Sammy" } });
+
+    // Without preferredName set, Preferred Name MUST abstain (never inferred from legalFirstName).
+    const noPref = { ...confirmedProfile, preferredName: null };
+    const fNoPref = buildFacts({ master: null, applicationProfile: noPref, resumeHeader: null, education: [], employment: [] });
+    expect(resolveField(field("Preferred Name"), fNoPref, [], { ...ctx, applicationProfile: noPref }).kind).toBe("abstain");
+  });
+
+  it("matches province/state abbreviations and full names bidirectionally", () => {
+    const f = buildFacts({ master: null, applicationProfile: confirmedProfile, resumeHeader: null, education: [], employment: [] });
+    const q = field("Which U.S. State or Canadian Province do you reside in?", {
+      control: "select",
+      required: true,
+      options: opts("Select...", "Alberta", "British Columbia", "Ontario", "California"),
+    });
+    expect(resolveField(q, f, [], { ...ctx, applicationProfile: confirmedProfile })).toMatchObject({
+      kind: "fill",
+      value: { kind: "option", option: "Alberta" },
+    });
+    expect(matchOption("Ontario", opts("AB", "BC", "ON", "QC"))?.label).toBe("ON");
+    expect(matchOption("CA", opts("California", "Colorado", "Canada"))?.label).toBe("California");
+  });
+
+  it("surfaces jurisdiction-confirmed work authorization as read-only suggestion on sensitive fields, never auto-fills", () => {
+    const f = buildFacts({ master: null, applicationProfile: confirmedProfile, resumeHeader: null, education: [], employment: [] });
+    const caSpon = resolveField(
+      field("Do you now, or will you in the future, require immigration sponsorship to work for Affirm in Canada?", { control: "select", required: true, options: opts("Yes", "No") }),
+      f,
+      [],
+      { ...ctx, applicationProfile: confirmedProfile },
+    );
+    expect(caSpon.kind).toBe("sensitive");
+    expect(caSpon.value).toBeNull();
+    expect(caSpon.suggestion).toMatch(/Application Profile \(CA, confirmed\): No/);
+
+    const caAuth = resolveField(
+      field("Are you legally authorized to work in Canada?", { control: "radio_group", required: true, options: opts("Yes", "No") }),
+      f,
+      [],
+      { ...ctx, applicationProfile: confirmedProfile },
+    );
+    expect(caAuth.kind).toBe("sensitive");
+    expect(caAuth.value).toBeNull();
+    expect(caAuth.suggestion).toMatch(/Application Profile \(CA, confirmed\): Yes/);
+
+    // Different jurisdiction (US not confirmed) -> no suggestion leaked.
+    const usSpon = resolveField(
+      field("Will you require sponsorship to work in the United States?", { control: "select", required: true, options: opts("Yes", "No") }),
+      f,
+      [],
+      { ...ctx, applicationProfile: confirmedProfile },
+    );
+    expect(usSpon.kind).toBe("sensitive");
+    expect(usSpon.suggestion).toBeNull();
+  });
+
+  it("fills confirmed non-sensitive common preferences (openToRelocate, referralSource)", () => {
+    const f = buildFacts({ master: null, applicationProfile: confirmedProfile, resumeHeader: null, education: [], employment: [] });
+    const rel = resolveField(
+      field("Are you willing to relocate?", { control: "radio_group", options: opts("Yes", "No") }),
+      f,
+      [],
+      { ...ctx, applicationProfile: confirmedProfile },
+    );
+    expect(rel).toMatchObject({ kind: "fill", value: { kind: "option", option: "Yes" } });
+
+    const src = resolveField(
+      field("How did you hear about us?", { control: "select", options: opts("Company Website", "LinkedIn", "Referral") }),
+      f,
+      [],
+      { ...ctx, applicationProfile: confirmedProfile },
+    );
+    expect(src).toMatchObject({ kind: "fill", value: { kind: "option", option: "LinkedIn" } });
+  });
+
+  it("measures before vs after Autofill coverage across Greenhouse, Ashby, and Lever fixtures (required vs optional)", () => {
+    const masterOnly = {
+      fullName: "Sam Jordan Rivera",
+      email: "sam.rivera@example.test",
+      phone: "+1 403 555 0100",
+      location: "Edmonton, AB",
+      links: [{ label: "LinkedIn", url: "https://linkedin.com/in/sam-rivera" }, { label: "GitHub", url: "https://github.com/sam-rivera" }],
+    };
+    const beforeFacts = buildFacts({ master: masterOnly, applicationProfile: null, resumeHeader: null, education: [], employment: [] });
+    const afterFacts = buildFacts({ master: masterOnly, applicationProfile: confirmedProfile, resumeHeader: null, education: [], employment: [] });
+
+    const measure = (descriptors: FieldDescriptor[], company: string, useProfile: boolean) => {
+      const plan = resolveFields(
+        "bench",
+        descriptors,
+        useProfile ? afterFacts : beforeFacts,
+        [],
+        {
+          company,
+          employerKey: company.toLowerCase(),
+          jobId: "bench-job",
+          now: new Date("2026-12-14T00:00:00Z"),
+          applicationProfile: useProfile ? confirmedProfile : null,
+          documents: { resume: true, cover_letter: false },
+        },
+      );
+      const byId = new Map(descriptors.map((d) => [d.id, d]));
+      let reqTotal = 0, reqCovered = 0, optTotal = 0, optCovered = 0, sensitiveCount = 0;
+      for (const it of plan.items) {
+        const d = byId.get(it.fieldId)!;
+        const covered = it.kind === "fill" || it.kind === "document";
+        if (it.kind === "sensitive") sensitiveCount += 1;
+        if (d.required) {
+          reqTotal += 1;
+          if (covered) reqCovered += 1;
+        } else {
+          optTotal += 1;
+          if (covered) optCovered += 1;
+        }
+      }
+      return { reqCovered, reqTotal, optCovered, optTotal, sensitiveCount };
+    };
+
+    // 1. Greenhouse (Affirm 19-field fixture, options loaded)
+    const greenhouseAffirm: FieldDescriptor[] = [
+      field("First Name", { required: true }),
+      field("Last Name", { required: true }),
+      field("Email", { control: "email", required: true }),
+      field("Phone", { control: "tel", required: true }),
+      field("Resume/CV", { control: "file", required: true }),
+      field("Which U.S. State or Canadian Province do you reside in?", { control: "select", required: true, options: opts("Alberta", "Ontario", "California") }),
+      field("How did you first learn about Affirm as an employer?", { control: "select", required: true, options: opts("LinkedIn", "Referral", "Other") }),
+      field("Do you now, or will you in the future, require immigration sponsorship to work for Affirm in Canada?", { control: "select", required: true, options: opts("Yes", "No") }),
+      field("Preferred First Name"),
+      field("Preferred Name"),
+      field("LinkedIn Profile", { control: "url" }),
+      field("GitHub", { control: "url" }),
+      field("Portfolio", { control: "url" }),
+      field("Current Company"),
+      field("Twitter", { control: "url" }),
+      field("Other Links", { control: "url" }),
+      field("Name Pronunciation"),
+      field("Have you previously been employed at Affirm for any length of time?", { control: "select", options: opts("Yes", "No") }),
+      field("Pronouns", { control: "select", options: opts("He/Him", "She/Her", "They/Them") }),
+    ];
+
+    // 2. Ashby (11-field early-career fixture)
+    const ashbyFixture: FieldDescriptor[] = [
+      field("Full Name", { required: true }),
+      field("Email", { control: "email", required: true }),
+      field("Phone", { control: "tel", required: true }),
+      field("Resume", { control: "file", required: true }),
+      field("Province/State", { control: "select", required: true, options: opts("Alberta", "British Columbia", "Ontario") }),
+      field("Are you legally authorized to work in Canada?", { control: "radio_group", required: true, options: opts("Yes", "No") }),
+      field("Preferred Name"),
+      field("LinkedIn", { control: "url" }),
+      field("GitHub", { control: "url" }),
+      field("Portfolio", { control: "url" }),
+      field("Are you open to relocate?", { control: "radio_group", options: opts("Yes", "No") }),
+    ];
+
+    // 3. Lever (10-field intern fixture)
+    const leverFixture: FieldDescriptor[] = [
+      field("Full name", { required: true }),
+      field("Email", { control: "email", required: true }),
+      field("Phone", { control: "tel", required: true }),
+      field("Resume/CV", { control: "file", required: true }),
+      field("Current company", { required: true }),
+      field("Preferred name"),
+      field("LinkedIn URL", { control: "url" }),
+      field("GitHub URL", { control: "url" }),
+      field("Portfolio URL", { control: "url" }),
+      field("How did you hear about us?", { control: "select", options: opts("LinkedIn", "Job Board", "Other") }),
+    ];
+
+    const ghBefore = measure(greenhouseAffirm, "Affirm", false);
+    const ghAfter = measure(greenhouseAffirm, "Affirm", true);
+    expect(ghBefore).toEqual({ reqCovered: 4, reqTotal: 8, optCovered: 2, optTotal: 11, sensitiveCount: 2 });
+    expect(ghAfter).toEqual({ reqCovered: 7, reqTotal: 8, optCovered: 6, optTotal: 11, sensitiveCount: 2 });
+
+    const ashBefore = measure(ashbyFixture, "Feathery", false);
+    const ashAfter = measure(ashbyFixture, "Feathery", true);
+    expect(ashBefore).toEqual({ reqCovered: 5, reqTotal: 6, optCovered: 2, optTotal: 5, sensitiveCount: 1 });
+    expect(ashAfter).toEqual({ reqCovered: 5, reqTotal: 6, optCovered: 5, optTotal: 5, sensitiveCount: 1 });
+
+    const levBefore = measure(leverFixture, "EQ Bank", false);
+    const levAfter = measure(leverFixture, "EQ Bank", true);
+    expect(levBefore).toEqual({ reqCovered: 4, reqTotal: 5, optCovered: 2, optTotal: 5, sensitiveCount: 0 });
+    expect(levAfter).toEqual({ reqCovered: 5, reqTotal: 5, optCovered: 5, optTotal: 5, sensitiveCount: 0 });
   });
 });

@@ -15,6 +15,7 @@ import { NEEDS_YOU, readAssist, recordAssistState, stateFromAccess, type AssistS
 import { isIdentityProviderHost, type AccessState } from "./access";
 import type { LetterContent, ResumeContent } from "../studio/content";
 import { identityFromUrl, sameIdentity, urlInBinding, WAVE1, type JobIdentity } from "./binding";
+import { readApplicationProfile } from "./application-profile";
 import { buildFacts } from "./facts";
 import { employerKey, normalizeQuestion, extractFacets } from "./intents";
 import { MAX_DOCUMENT_BYTES, type AttachResult, type DocumentKind, type FieldDescriptor, type FieldResult, type FillPlan, type SessionDocument, type SessionInfo } from "./protocol";
@@ -256,19 +257,26 @@ export async function closeSession(db: PrismaClient, s: AutofillSession, reason:
 // Resolution
 // ---------------------------------------------------------------------------------------------------------------
 
-export async function loadFacts(db: PrismaClient, userId: string, resumeId: string) {
+export async function loadFactsAndProfile(db: PrismaClient, userId: string, resumeId: string) {
   const [master, exps, resume] = await Promise.all([
-    db.masterResume.findUnique({ where: { userId }, select: { fullName: true, email: true, phone: true, location: true, links: true } }),
+    db.masterResume.findUnique({ where: { userId }, select: { fullName: true, email: true, phone: true, location: true, links: true, letterPreferences: true } }),
     db.experience.findMany({ where: { userId, kind: { in: ["education", "employment"] } }, select: { id: true, kind: true, organization: true, title: true, role: true, endDate: true, isCurrent: true } }),
     db.resumeArtifact.findFirst({ where: { id: resumeId, userId }, select: { content: true, version: true } }),
   ]);
   const header = (resume?.content as { header?: ResumeContent["header"] } | null)?.header ?? null;
-  return buildFacts({
-    master: master ? { ...master, links: Array.isArray(master.links) ? (master.links as { label: string; url: string }[]) : [] } : null,
+  const applicationProfile = readApplicationProfile(master?.letterPreferences);
+  const facts = buildFacts({
+    master: master ? { fullName: master.fullName, email: master.email, phone: master.phone, location: master.location, links: Array.isArray(master.links) ? (master.links as { label: string; url: string }[]) : [] } : null,
+    applicationProfile,
     resumeHeader: header, resumeLabel: resume ? `Approved résumé v${resume.version}` : undefined,
     education: exps.filter((e) => e.kind === "education").map((e) => ({ id: e.id, organization: e.organization, title: e.title, endDate: e.endDate, isCurrent: e.isCurrent })),
     employment: exps.filter((e) => e.kind === "employment").map((e) => ({ id: e.id, organization: e.organization, title: e.title, role: e.role, isCurrent: e.isCurrent })),
   });
+  return { facts, applicationProfile };
+}
+
+export async function loadFacts(db: PrismaClient, userId: string, resumeId: string) {
+  return (await loadFactsAndProfile(db, userId, resumeId)).facts;
 }
 
 /** Candidate Answer Bank rows: always filtered by owner AND applicable scope in the query itself. */
@@ -285,8 +293,8 @@ export async function resolveForSession(db: PrismaClient, s: AutofillSession, de
   const company = job?.company ?? "";
   const key = employerKey(company);
   const docs = s.documents as unknown as SessionDocument[];
-  const [facts, bank] = await Promise.all([loadFacts(db, s.userId, s.approvedResumeId), bankFor(db, s.userId, key, s.jobId)]);
-  const plan = resolveFields(s.id, descriptors, facts, bank, { company, employerKey: key, jobId: s.jobId, now, documents: { resume: docs.some((d) => d.kind === "resume"), cover_letter: docs.some((d) => d.kind === "cover_letter") } });
+  const [{ facts, applicationProfile }, bank] = await Promise.all([loadFactsAndProfile(db, s.userId, s.approvedResumeId), bankFor(db, s.userId, key, s.jobId)]);
+  const plan = resolveFields(s.id, descriptors, facts, bank, { company, employerKey: key, jobId: s.jobId, now, applicationProfile, documents: { resume: docs.some((d) => d.kind === "resume"), cover_letter: docs.some((d) => d.kind === "cover_letter") } });
   // Unresolved new questions are queued (question text only, job scope) so the owner can answer them in ProRez.
   const learn = plan.items.filter((i) => i.kind === "abstain" && i.learnable && !i.intent);
   for (const it of learn.slice(0, 40)) {

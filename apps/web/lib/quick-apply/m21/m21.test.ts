@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { FieldDescriptor } from "../../autofill/protocol";
+import { emptyApplicationProfile } from "../../autofill/application-profile";
 import { buildFacts } from "../../autofill/facts";
 import { m21AuthorizedApplyEnabled, m21AutoSubmitEnabled } from "./config";
 import { evaluatePortalPreflight } from "./preflight";
@@ -41,6 +42,7 @@ const syntheticFacts = buildFacts({
     location: "Calgary, AB",
     links: [{ label: "LinkedIn", url: "https://linkedin.com/in/samrivera" }],
   },
+  applicationProfile: { ...emptyApplicationProfile(), legalFirstName: "Sam", legalLastName: "Rivera" },
   resumeHeader: null,
   education: [],
   employment: [],
