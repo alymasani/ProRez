@@ -123,6 +123,10 @@ Offline deterministic suite implemented in `apps/web/lib/intelligence/letter-aut
   2. **Invented employer-specific technical motivation:** Both letters fabricated a specific technical curiosity about Affirm's payment retry logic, and Critique v3 erroneously rewarded it under `alignment`.
   3. **Under-expressed personal warmth & energy:** Over-strict anti-self-narration wording stripped out natural enthusiasm for hard debugging, breakthroughs, and growth.
 - **Minimal 3-call v3 vs v3.1 follow-up (`--authorize-stage1-v31`, not yet executed):** Reuses the saved Stage 1 Writer v3 letter (0 regeneration calls for v3), generates **1** new Affirm letter with Writer v3.1, and evaluates both with Critique v3.1 (**3 calls total**, estimated **~65k input / ~4k output tokens**).
+- **3-Arm Affirm Qualification Plan with Employer Intelligence (`--authorize-stage1-v31-ei`, not yet executed):**
+  - Compares (1) reused Stage 1 **Writer v3** (0 writer calls), (2) **Writer v3.1 (JD-only)** (1 Astra call), and (3) **Writer v3.1 + Employer Intelligence** (1 Gemini Google Search grounded call + 1 Astra call), all scored by **Critique v3.1** (3 Astra calls) → anonymized **Letter A / B / C** blind review.
+  - **Estimated cost & latency:** 1 Gemini grounded call (within 5,000/month free grounding quota; \$0 on free tier, ~1–3s) + 5 Astra Medium calls (~109k input / ~6.2k output tokens; ~90–140s total; ChatGPT Codex plan, \$0 per-call).
+  - **Grounding compliance:** `groundingMetadata.searchEntryPointHtml` and `groundingChunks` are persisted in Supabase for ProRez's review UI and never inserted into exported cover letters.
 
 ### ~18k-Token Evidence Context Audit (Documented Only — Retrieval Unchanged During v3.1 Isolation)
 In Stage 1, each writer call consumed **~20.5k input tokens** (`20,524` for v3; `20,798` for v2):

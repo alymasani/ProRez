@@ -543,7 +543,7 @@ export async function runLetterGeneration(input: {
   evidence: Evidence; job: JobContext; resume: ResumeContent | null; options: { tone: LetterContent["tone"]; length: LetterContent["length"]; instructions: string };
   mode: QualityMode; choice: ModelChoice; makeProvider: MakeProvider; signal?: AbortSignal; pseudonyms?: readonly (readonly [string, string])[]; record?: (u: Usage) => Promise<void>;
   /** CL2: "v2" = full eligible evidence, Voice Profile and employer notes (letter-generate-v2). Default v1 (CL-A, unchanged). */
-  writer?: LetterVersion; voice?: string; employerNotes?: string; companyDisplay?: string | null; now?: Date;
+  writer?: LetterVersion; voice?: string; employerNotes?: string; employerIntelligence?: string; companyDisplay?: string | null; now?: Date;
 }) {
   const t0 = Date.now();
   const writer = input.writer ?? "v1";
@@ -558,7 +558,7 @@ export async function runLetterGeneration(input: {
     const skillName = writer === "v3" ? "cover-letter-writer-v3" : "cover-letter-writer-v2";
     system = withSkill(sysBase, skillName, await loadSkill(skillName));
     const wordsTarget: [number, number] = writer === "v3" && input.options.length === "standard" ? [200, 300] : LETTER_WORD_TARGETS[input.options.length];
-    prompt = letterGeneratePromptV2({ evidenceText: pack.text, job: input.job, companyDisplay: input.companyDisplay ?? null, resumeText: resumeTextForLetter, voice: input.voice ?? "", employerNotes: input.employerNotes ?? "", tone, words: wordsTarget, instructions: input.options.instructions });
+    prompt = letterGeneratePromptV2({ evidenceText: pack.text, job: input.job, companyDisplay: input.companyDisplay ?? null, resumeText: resumeTextForLetter, voice: input.voice ?? "", employerNotes: input.employerNotes ?? "", employerIntelligence: input.employerIntelligence, tone, words: wordsTarget, instructions: input.options.instructions });
   } else {
     pack = evidencePack(input.evidence, interp, jobText(input.job), { current: input.resume, pageLimit: 1 });
     system = withSkill(LETTER_GENERATE_SYSTEM, "cover-letter-writer", await loadSkill("cover-letter-writer"));
@@ -590,7 +590,7 @@ export async function runLetterReview(input: {
   letter: { id: string; version: number; content: LetterContent }; resume: { id: string; content: ResumeContent } | null; evidence: Evidence; job: JobContext;
   mode: QualityMode; choice: ModelChoice; makeProvider: MakeProvider; template: Layout; signal?: AbortSignal; pseudonyms?: readonly (readonly [string, string])[]; renderer?: (() => Promise<PdfRenderer>) | null; record?: (u: Usage) => Promise<void>;
   /** CL3: "v2" = letter-review-v2 (anchors, recommendation classes, factual review of "needs review" wording). Default v1. */
-  review?: LetterVersion; voice?: string; guard?: LetterGuardOptions; others?: readonly OtherLetter[]; now?: Date;
+  review?: LetterVersion; voice?: string; employerIntelligence?: string; guard?: LetterGuardOptions; others?: readonly OtherLetter[]; now?: Date;
 }): Promise<{ ok: true; result: LetterIntelResult } | { ok: false; error: string; cancelled?: boolean }> {
   const t0 = Date.now();
   const version = input.review ?? "v1";
@@ -616,7 +616,7 @@ export async function runLetterReview(input: {
     if (version === "v3") {
       system = LETTER_REVIEW_SYSTEM_V3;
       const hasOwnerSamples = /\[Approved owner sample/i.test(input.voice ?? "");
-      prompt = letterReviewPromptV3({ letterText: letterForReview(input.letter.content), resumeText: resumeTextForReview, job: input.job, voice: input.voice ?? "", hasOwnerSamples, evidenceText: pack.text, checks: checkLines, reviewItems, words, target });
+      prompt = letterReviewPromptV3({ letterText: letterForReview(input.letter.content), resumeText: resumeTextForReview, job: input.job, voice: input.voice ?? "", hasOwnerSamples, employerIntelligence: input.employerIntelligence, evidenceText: pack.text, checks: checkLines, reviewItems, words, target });
     } else {
       system = LETTER_REVIEW_SYSTEM_V2;
       prompt = letterReviewPromptV2({ letterText: letterForReview(input.letter.content), resumeText: resumeTextForReview, job: input.job, voice: input.voice ?? "", evidenceText: pack.text, checks: checkLines, reviewItems, words, target });

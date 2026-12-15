@@ -2,9 +2,10 @@
  * Staged Cover Letter Qualification Benchmark (Stage 1 = 4 calls, Stage 1 v3.1 follow-up = 3 calls, Stage 2 = 8 calls).
  *
  * Strictly DRY-RUN by default (0 AI calls). Live execution requires an explicit owner-authorized flag:
- *   --authorize-stage1       Runs Stage 1 (Affirm Backend: Writer v2 vs Writer v3, scored by Critique v3 = 4 calls).
- *   --authorize-stage1-v31   Runs minimal 3-call follow-up (reuses saved Stage 1 v3 letter + 1 Writer v3.1 + 2 Critique v3.1).
- *   --authorize-stage2       Runs Stage 2 (ML/Data + Embedded: 8 calls, gated on Stage 1 owner sign-off).
+ *   --authorize-stage1          Runs Stage 1 (Affirm Backend: Writer v2 vs Writer v3, scored by Critique v3 = 4 calls).
+ *   --authorize-stage1-v31      Runs 3-call follow-up (reused Stage 1 v3 + Writer v3.1 + 2 Critique v3.1).
+ *   --authorize-stage1-v31-ei   Runs 3-arm Affirm comparison (reused v3 vs v3.1 JD-only vs v3.1 + Employer Intelligence: 1 Gemini + 5 Astra = 6 calls).
+ *   --authorize-stage2          Runs Stage 2 (ML/Data + Embedded: 8 calls, gated on Stage 1 owner sign-off).
  *
  * Outputs anonymized A/B letters for owner blind review under git-ignored `docs/cl/private/qualification-.../`,
  * with a separate sealed key file mapping A/B -> writer version + Critique scores + exact token/latency telemetry.
@@ -20,6 +21,8 @@ import { letterSettings } from "../../lib/studio/letter-settings";
 import { applicationFormat, type FormatPreferences } from "../../lib/studio/format";
 import { defaultMakeProvider, runLetterGeneration, runLetterReview } from "../../lib/intelligence/pipeline";
 import { intelConfigFromEnv, modelFor } from "../../lib/intelligence/config";
+import { createGeminiGroundedResearcher, formatEmployerIntelligenceBlock, resolveEmployerIntelligence } from "../../lib/intelligence/employer-intelligence";
+import { studioAiConfigFromEnv } from "../../lib/studio/providers";
 import type { LetterContent, ResumeContent } from "../../lib/studio/content";
 import { displayEmployerName } from "../../lib/jobs/employer-display";
 
@@ -47,8 +50,9 @@ async function main() {
   const args = new Set(process.argv.slice(2));
   const runStage1 = args.has("--authorize-stage1");
   const runStage1V31 = args.has("--authorize-stage1-v31");
+  const runStage1V31Ei = args.has("--authorize-stage1-v31-ei");
   const runStage2 = args.has("--authorize-stage2");
-  const dryRun = !runStage1 && !runStage1V31 && !runStage2;
+  const dryRun = !runStage1 && !runStage1V31 && !runStage1V31Ei && !runStage2;
 
   const db = getPrisma();
   try {
@@ -88,6 +92,16 @@ async function main() {
         reusedStage1V3Paragraphs: savedV3Paragraphs.length,
         estimatedCalls: 3,
         estimatedTokens: { input: 65_000, output: 4_000 },
+      },
+      stage1V31WithEmployerIntelPlan: {
+        flag: "--authorize-stage1-v31-ei",
+        arms: ["reused_stage1_v3", "v3.1_jd_only", "v3.1_with_employer_intelligence"],
+        reusedStage1V3Paragraphs: savedV3Paragraphs.length,
+        geminiModel: studioAiConfigFromEnv().gemini.model,
+        geminiKeyConfigured: Boolean(studioAiConfigFromEnv().gemini.key),
+        estimatedCalls: { geminiResearch: 1, astraWriter: 2, astraCritiqueV31: 3, total: 6 },
+        estimatedTokens: { geminiInput: 900, geminiOutput: 500, astraInput: 109_000, astraOutput: 6_200 },
+        estimatedLatencySeconds: "90–140s",
       },
       stage2Plan: {
         status: "gated_on_stage1_owner_approval",
@@ -232,6 +246,115 @@ async function main() {
       );
 
       console.log(JSON.stringify({ ok: true, outDir, blindReviewFile: path.join(outDir, "BLIND_AB_V3_VS_V31.md") }, null, 2));
+      return;
+    }
+
+    if (runStage1V31Ei) {
+      if (!savedV3Paragraphs.length) throw new Error("Saved Stage 1 v3 letter not found");
+      const makeProvider = defaultMakeProvider();
+      const fmt = applicationFormat(evidence.letterPreferences as FormatPreferences, STAGE1_BACKEND_APP_ID);
+      const aiCfg = studioAiConfigFromEnv();
+      const outDir = path.join(process.cwd(), "docs", "cl", "private", `qualification-stage1-v31-ei-${new Date().toISOString().replace(/[:.]/g, "-")}`);
+      await mkdir(outDir, { recursive: true });
+
+      // 1. Grounded Employer Intelligence call (1 Gemini call, cached in Supabase)
+      let geminiUsage: unknown = null;
+      const eiRecord = await resolveEmployerIntelligence({
+        db,
+        userId: owner.id,
+        applicationId: STAGE1_BACKEND_APP_ID,
+        company: job.company,
+        title: job.title,
+        description: job.description,
+        postingUrl: job.postingUrl,
+        researcher: createGeminiGroundedResearcher(aiCfg.gemini),
+        env: { ...process.env, PROREZ_EMPLOYER_INTELLIGENCE: "on" },
+        onUsage: (u) => { geminiUsage = u; },
+      });
+      const eiBlock = formatEmployerIntelligenceBlock(eiRecord);
+
+      const genArm = async (withEi: boolean) => {
+        const gen = await runLetterGeneration({
+          evidence,
+          job,
+          resume: resumeContent,
+          options: { tone: "formal", length: "standard", instructions: "" },
+          mode: "professional",
+          choice: writerChoice,
+          makeProvider,
+          writer: "v3",
+          voice: ls.voice,
+          employerNotes: ls.employerNotes,
+          employerIntelligence: withEi ? eiBlock : undefined,
+          companyDisplay: ls.display ?? displayEmployerName(job.company),
+        });
+        if (!gen.ok) throw new Error(`Writer v3.1 (EI=${withEi}) failed: ${gen.error}`);
+        const content: LetterContent = {
+          kind: "cover_letter",
+          header: resumeContent.header,
+          date: new Date().toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" }),
+          recipient: { company: ls.display ?? displayEmployerName(job.company), lines: [] },
+          greeting: "Dear Hiring Team,",
+          paragraphs: gen.value.paragraphs.map((p, i) => ({
+            id: `p${i + 1}`,
+            text: p.text,
+            sourceIds: p.sources.map((s) => gen.aliases.toId.get(s.trim().toUpperCase()) ?? s),
+            origin: "ai" as const,
+          })),
+          closing: "Sincerely,",
+          signature: resumeContent.header.name,
+          tone: "formal",
+          length: "standard",
+        };
+        return { content, usage: gen.usage, proposedMotivations: gen.value.proposedMotivations ?? [] };
+      };
+
+      const v31Plain = await genArm(false);
+      const v31Ei = await genArm(true);
+      const v3Reused: LetterContent = {
+        ...v31Plain.content,
+        paragraphs: savedV3Paragraphs.map((text, i) => ({ id: `p${i + 1}`, text, sourceIds: [], origin: "ai" as const })),
+      };
+
+      const [revV3, revV31Plain, revV31Ei] = await Promise.all([
+        runLetterReview({ letter: { id: "qual-v3-reused", version: 1, content: v3Reused }, resume: { id: resumeRow.id, content: resumeContent }, evidence, job, mode: "professional", choice: reviewChoice, makeProvider, template: fmt, review: "v3", voice: ls.voice, guard: ls.guard }),
+        runLetterReview({ letter: { id: "qual-v31-plain", version: 1, content: v31Plain.content }, resume: { id: resumeRow.id, content: resumeContent }, evidence, job, mode: "professional", choice: reviewChoice, makeProvider, template: fmt, review: "v3", voice: ls.voice, guard: ls.guard }),
+        runLetterReview({ letter: { id: "qual-v31-ei", version: 1, content: v31Ei.content }, resume: { id: resumeRow.id, content: resumeContent }, evidence, job, mode: "professional", choice: reviewChoice, makeProvider, template: fmt, review: "v3", voice: ls.voice, employerIntelligence: eiBlock, guard: ls.guard }),
+      ]);
+      if (!revV3.ok || !revV31Plain.ok || !revV31Ei.ok) throw new Error("One or more Critique v3.1 calls failed");
+
+      const arms = [
+        { arm: "v3_reused", content: v3Reused },
+        { arm: "v3.1_jd_only", content: v31Plain.content },
+        { arm: "v3.1_with_employer_intel", content: v31Ei.content },
+      ].sort(() => (randomBytes(1)[0] & 1) - 0.5);
+
+      const labels = ["Letter A", "Letter B", "Letter C"] as const;
+      const blindMd = [
+        `# Stage 1 Three-Arm Blind Review — ${displayEmployerName(job.company)} (${job.title})`,
+        "",
+        "Compare Letters A, B, and C for personal voice, naturalness, company relevance, and motivation integrity. Mapping, Critique v3.1 scores, and Employer Intelligence provenance are sealed in `sealed-key.json`.",
+        "",
+        ...arms.flatMap((a, idx) => [`## ${labels[idx]}`, "", ...a.content.paragraphs.map((p) => `${p.text}\n`), idx < 2 ? "---\n" : ""]),
+      ].join("\n");
+
+      await writeFile(path.join(outDir, "BLIND_ABC_REVIEW.md"), blindMd, "utf8");
+      await writeFile(
+        path.join(outDir, "sealed-key.json"),
+        JSON.stringify(
+          {
+            mapping: { A: arms[0].arm, B: arms[1].arm, C: arms[2].arm },
+            employerIntelligence: { record: eiRecord, usage: geminiUsage },
+            v3_reused: { words: revV3.result.words, score: revV3.result.review.score, categories: revV3.result.review.categories, reviewUsage: revV3.result.usage },
+            v31_jd_only: { words: revV31Plain.result.words, score: revV31Plain.result.review.score, categories: revV31Plain.result.review.categories, writerUsage: v31Plain.usage, reviewUsage: revV31Plain.result.usage, proposedMotivations: v31Plain.proposedMotivations },
+            v31_with_employer_intel: { words: revV31Ei.result.words, score: revV31Ei.result.review.score, categories: revV31Ei.result.review.categories, writerUsage: v31Ei.usage, reviewUsage: revV31Ei.result.usage, proposedMotivations: v31Ei.proposedMotivations },
+          },
+          null,
+          2,
+        ),
+        "utf8",
+      );
+      console.log(JSON.stringify({ ok: true, outDir, blindReviewFile: path.join(outDir, "BLIND_ABC_REVIEW.md") }, null, 2));
       return;
     }
 
