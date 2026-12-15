@@ -44,7 +44,7 @@ import { evidencePack } from "./evidence";
 import { interpretJob, type JobInterpretation } from "./job";
 import { letterChecks, toLetterReview, type LetterCheck, type LetterRecommendation, type LetterReview } from "./letter";
 import {
-  CONDENSE_SYSTEM, EXPAND_SYSTEM, expandPrompt, GENERATE_SYSTEM, LETTER_GENERATE_SYSTEM, LETTER_GENERATE_SYSTEM_V2, letterGeneratePromptV2, LETTER_REVIEW_SYSTEM, LETTER_REVIEW_SYSTEM_V2, letterReviewPromptV2, letterReviewOutputSchemaV2, type LetterReviewOutput, REVIEW_SYSTEM, condensePrompt, generateOutputSchema, generatePrompt,
+  CONDENSE_SYSTEM, EXPAND_SYSTEM, expandPrompt, GENERATE_SYSTEM, LETTER_GENERATE_SYSTEM, LETTER_GENERATE_SYSTEM_V2, LETTER_GENERATE_SYSTEM_V3, letterGeneratePromptV2, LETTER_REVIEW_SYSTEM, LETTER_REVIEW_SYSTEM_V2, LETTER_REVIEW_SYSTEM_V3, letterReviewPromptV2, letterReviewPromptV3, letterReviewOutputSchemaV2, type LetterReviewOutput, REVIEW_SYSTEM, condensePrompt, generateOutputSchema, generatePrompt,
   letterForReview, letterGenerateOutputSchema, letterGeneratePrompt, letterReviewOutputSchema, letterReviewPrompt, resumeForReview, reviewOutputSchema, reviewPrompt, type GenerateOutput,
   critiquePrompt, critiqueSchema, critiqueSystem, REVIEW_SYSTEM_V3, reviewOutputSchemaV3, reviewPromptV3, type ReviewOutputV3,
 } from "./prompts";
@@ -551,11 +551,14 @@ export async function runLetterGeneration(input: {
   const tone = { formal: "formal and precise", conversational: "warm, plain and conversational (still professional)", concise: "brief and direct" }[input.options.tone];
   const resumeTextForLetter = input.resume ? resumeText({ ...input.resume, header: { ...input.resume.header, email: "", phone: "", links: [] } }) : null;
   let pack: ReturnType<typeof evidencePack>, system: string, prompt: string;
-  if (writer === "v2") {
+  if (writer === "v3" || writer === "v2") {
     // Every eligible item, unlabelled: the writer judges relevance from the whole record (no code-side pre-selection).
     pack = evidencePack(input.evidence, interp, jobText(input.job), { current: input.resume, pageLimit: 1, maxProjects: 1_000, maxAccomplishments: 10_000, relevanceLabels: false, now: input.now });
-    system = withSkill(LETTER_GENERATE_SYSTEM_V2, "cover-letter-writer-v2", await loadSkill("cover-letter-writer-v2"));
-    prompt = letterGeneratePromptV2({ evidenceText: pack.text, job: input.job, companyDisplay: input.companyDisplay ?? null, resumeText: resumeTextForLetter, voice: input.voice ?? "", employerNotes: input.employerNotes ?? "", tone, words: LETTER_WORD_TARGETS[input.options.length], instructions: input.options.instructions });
+    const sysBase = writer === "v3" ? LETTER_GENERATE_SYSTEM_V3 : LETTER_GENERATE_SYSTEM_V2;
+    const skillName = writer === "v3" ? "cover-letter-writer-v3" : "cover-letter-writer-v2";
+    system = withSkill(sysBase, skillName, await loadSkill(skillName));
+    const wordsTarget: [number, number] = writer === "v3" && input.options.length === "standard" ? [200, 300] : LETTER_WORD_TARGETS[input.options.length];
+    prompt = letterGeneratePromptV2({ evidenceText: pack.text, job: input.job, companyDisplay: input.companyDisplay ?? null, resumeText: resumeTextForLetter, voice: input.voice ?? "", employerNotes: input.employerNotes ?? "", tone, words: wordsTarget, instructions: input.options.instructions });
   } else {
     pack = evidencePack(input.evidence, interp, jobText(input.job), { current: input.resume, pageLimit: 1 });
     system = withSkill(LETTER_GENERATE_SYSTEM, "cover-letter-writer", await loadSkill("cover-letter-writer"));
@@ -608,16 +611,22 @@ export async function runLetterReview(input: {
   const checkLines = [...checks.filter((c) => c.status !== "pass" && c.id !== "repetition").map((c) => `- [${c.status}] ${c.label}: ${c.detail}`), `- Rendered pages: ${pages.count} (${pages.basis})`];
   const reviewItems = guard.filter((g) => g.review === "semantic").map((g, i) => ({ id: `R${i + 1}`, issueId: g.id, text: `${g.location}: "${g.text.slice(0, 220)}" — ${g.message}` }));
   let pack: ReturnType<typeof evidencePack>, system: string, prompt: string;
-  if (version === "v2") {
+  if (version === "v3" || version === "v2") {
     pack = evidencePack(input.evidence, interp, jobText(input.job), { current: input.resume?.content ?? null, pageLimit: 1, maxProjects: 1_000, maxAccomplishments: 10_000, relevanceLabels: false, now: input.now });
-    system = LETTER_REVIEW_SYSTEM_V2;
-    prompt = letterReviewPromptV2({ letterText: letterForReview(input.letter.content), resumeText: resumeTextForReview, job: input.job, voice: input.voice ?? "", evidenceText: pack.text, checks: checkLines, reviewItems, words, target });
+    if (version === "v3") {
+      system = LETTER_REVIEW_SYSTEM_V3;
+      const hasOwnerSamples = /\[Approved owner sample/i.test(input.voice ?? "");
+      prompt = letterReviewPromptV3({ letterText: letterForReview(input.letter.content), resumeText: resumeTextForReview, job: input.job, voice: input.voice ?? "", hasOwnerSamples, evidenceText: pack.text, checks: checkLines, reviewItems, words, target });
+    } else {
+      system = LETTER_REVIEW_SYSTEM_V2;
+      prompt = letterReviewPromptV2({ letterText: letterForReview(input.letter.content), resumeText: resumeTextForReview, job: input.job, voice: input.voice ?? "", evidenceText: pack.text, checks: checkLines, reviewItems, words, target });
+    }
   } else {
     pack = evidencePack(input.evidence, interp, jobText(input.job), { current: input.resume?.content ?? null, pageLimit: 1 });
     system = LETTER_REVIEW_SYSTEM;
     prompt = letterReviewPrompt({ letterText: letterForReview(input.letter.content), resumeText: resumeTextForReview, job: input.job, interp, evidenceText: pack.text, checks: checkLines, words, target });
   }
-  const r = await input.makeProvider(input.choice).generate({ system, prompt, schema: version === "v2" ? letterReviewOutputSchemaV2 : letterReviewOutputSchema, signal: input.signal, pseudonyms: input.choice.provider === "auto" ? input.pseudonyms : undefined });
+  const r = await input.makeProvider(input.choice).generate({ system, prompt, schema: version === "v1" ? letterReviewOutputSchema : letterReviewOutputSchemaV2, signal: input.signal, pseudonyms: input.choice.provider === "auto" ? input.pseudonyms : undefined });
   await input.record?.(r.usage).catch(() => undefined);
   if (!r.ok) return { ok: false, error: `${input.choice.label} could not review the letter: ${r.error}`, cancelled: r.cancelled };
   const out = r.value as LetterReviewOutput;

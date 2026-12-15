@@ -1,6 +1,6 @@
 # Current state
 
-Last updated: 2026-12-15 · `main` synchronized with `origin/main` (Affirm résumé v6 reformatted deterministically with Jake's Education/Dean's List/Certifications rules & adaptive ParaGuardian placement preserved; cover letter source-level authenticity audit + offline benchmark complete; Application Profile `currentEmployer` inference fixed, atomic JSONB saves, referral-source & scoped Answer Bank matching, and 3-tier coverage metrics implemented).
+Last updated: 2026-12-15 · `main` synchronized with `origin/main` (Capital One placeholder validator false positive fixed + `ATS_SCHEMA_VERSION=2`; Telegram error reporting & verified employer display names; Voice Profile v2.0 + `/settings/voice`; experimental Writer v3 & Critique v3 behind opt-in flags; 3-role-family offline authenticity benchmark; Affirm résumé v6 ready for live Stage 2).
 
 ## Live in production (owner's PC + Supabase)
 | Area | State | Reference |
@@ -20,7 +20,8 @@ Last updated: 2026-12-15 · `main` synchronized with `origin/main` (Affirm résu
 | Worker & web | `[V]` exactly one `worker:cloud` (`pid 39804`, started `2026-12-15T02:03:06Z`, `pg_wakeup_connected channel=prorez_wake`, `schema_compat ok=true`) and `web:cloud` (`pid 38624`, `http://127.0.0.1:3000`) | `modules/deployment.md` |
 | M20 Autofill extension & pairing | `[V]` **paired 2026-12-15** — `PROREZ_EXTENSION_IDS=bckkegajekbejppafailgbclppmfmbnl` active in `.env.supabase.local`, `quickApply.notifyBlockers=true` enabled, extension built against `http://127.0.0.1:3000`, device `467179a4-ae2a-4fe2-8f1f-8cff07a4004a` active | `apps/web/docs/m20/M20_STAGE2_PROPOSAL.md` |
 | M21 Application Profile (`/settings/profile`) | `[V]` **live 2026-12-15** — row-locked atomic JSONB merge in `master_resumes.letter_preferences` (independent of `voiceProfile`); explicit legal/preferred names (never inferred); no student-org `currentEmployer` inference; province/state + canonical referral-source + scoped employer-history matching; 3-tier coverage metrics (`resolved`/`executable`/`verifiedFills`) | `apps/web/docs/m21/M21_AUTOFILL_COVERAGE_ANALYSIS.md` |
-| Cover letter source-level authenticity audit | `[V]` **audit + offline benchmark 2026-12-15** (0 AI calls; production prompt unchanged) — identified `voice-profile.ts:101` missing sample injection, Affirm v2 score 83 blind spot (`authenticity` L5 for Voice Profile parroting), proposed Voice Profile v2.0 & writer/critique v3 | `apps/web/docs/cl/COVER_LETTER_AUTHENTICITY_AUDIT.md` |
+| Cover letter Voice Profile v2.0 + experimental Writer/Critique v3 | `[V]` **offline + `/settings/voice` 2026-12-15** (0 AI calls; production stays on `v2`) — `voiceBlock()` now injects approved owner samples & rejected examples; Writer v3 (`cover-letter-writer-v3`) & Critique v3 (`letter-review-v3`) isolated behind `PROREZ_LETTER_WRITER=v3` / `PROREZ_LETTER_REVIEW=v3`; 3-role-family offline authenticity benchmark complete | `apps/web/docs/cl/COVER_LETTER_AUTHENTICITY_AUDIT.md` |
+| Capital One placeholder validator fix & Telegram error reporting | `[V]` **2026-12-15** — fixed `ats.ts` `\bto confirm\b` false positive on `"to confirm payment"`, separated `placeholders` from `formatting`, bumped `ATS_SCHEMA_VERSION=2`; verified saved Capital One response (`b64904fb`, `consumedBy: null`) passes 15/15 bullets so Retry reuses cached output; deduplicated Telegram failure text + normalized `Capitalonecareers → Capital One` | `apps/web/lib/studio/ats.ts` |
 
 ## Committed, off by default
 | Item | State | Reference |

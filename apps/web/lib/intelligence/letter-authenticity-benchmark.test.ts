@@ -10,6 +10,9 @@
  */
 import { describe, expect, it } from "vitest";
 import { letterStyleChecks } from "./letter-style";
+import { LETTER_RUBRIC_V3, LETTER_VERSIONS, letterReviewFromEnv, letterWriterFromEnv } from "./config";
+import { LETTER_GENERATE_SYSTEM_V3, LETTER_REVIEW_SYSTEM_V3, letterReviewPromptV3 } from "./prompts";
+import { emptyVoiceProfile, readVoiceProfile, voiceBlock } from "../studio/voice-profile";
 import type { LetterContent } from "../studio/content";
 
 interface AuthenticitySignal {
@@ -122,5 +125,112 @@ describe("Offline Cover Letter Authenticity Benchmark (CL-B blind spot vs v2.0 s
     expect(signals.voiceParrotingOverlap).toBeLessThan(0.1);
     expect(signals.resumeRestatementOverlap).toBeLessThan(0.1);
     expect(signals.naturalnessPenalty).toBe(0);
+  });
+
+  it("evaluates controlled offline authenticity across all 3 role families (Backend/Full-Stack, ML/Data, Embedded)", () => {
+    const roleFixtures = [
+      {
+        family: "backend_fullstack",
+        natural:
+          "During my internship, a single monolithic workflow took two minutes per run and was painful to debug. Splitting it into small single-purpose child flows cut runtime to 15 seconds and dropped my bug-fix time from hours to minutes. That kind of reliability work is why I'm applying for your backend internship.",
+        stiff:
+          "I find satisfaction in persisting through unsuccessful attempts until discovering a working technical breakthrough. Those distinctions are relevant to Acme's backend work because they ensure maintainability. I want to bring that approach to Acme's Full Stack role.",
+      },
+      {
+        family: "ml_data",
+        natural:
+          "For our flight-test visualization tool, plotting roughly one million sensor points froze the browser. Averaging overview frames while keeping full-resolution chunks loaded on demand kept the UI responsive without losing raw data for post-flight checks.",
+        stiff:
+          "I enjoy tracing failures across components. This is directly relevant to DataCorp's analytics work because reliable pipelines matter. I would bring that same discipline to DataCorp's ML team.",
+      },
+      {
+        family: "embedded",
+        natural:
+          "When an emergency alert is cancelled mid-flight, stopping the local queue isn't enough if a packet already left the device. Recording alert state and follow-up notices in one SQLite transaction kept the device log accurate during offline tests.",
+        stiff:
+          "I find satisfaction in narrowing a problem through unsuccessful attempts. Those distinctions are relevant to EmbeddedCorp's firmware team because deterministic state matters.",
+      },
+    ];
+
+    for (const fx of roleFixtures) {
+      const nat = evaluateAuthenticitySignals(fx.natural, voiceTraits, resumeBullets);
+      const stf = evaluateAuthenticitySignals(fx.stiff, voiceTraits, resumeBullets);
+      expect(nat.naturalnessPenalty, fx.family).toBe(0);
+      expect(stf.naturalnessPenalty, fx.family).toBeGreaterThanOrEqual(30);
+    }
+  });
+
+  it("verifies Voice Profile v2.0 injects approved owner samples, separates style from motivations, and preserves v1 backward compatibility", () => {
+    const v1Legacy = readVoiceProfile({
+      voiceProfile: {
+        version: 1,
+        items: [{ id: "m1", kind: "motivation", text: "Enjoys root-cause debugging", status: "owner_confirmed", scope: "reusable", scopeKey: null, evidenceIds: [], source: "owner", updatedAt: "2026-12-12T00:00:00Z" }],
+        style: { formality: "balanced", technicalDetail: "deep", directness: "direct", sentenceStyle: null, vocabulary: null, openingStyle: null, closingStyle: null, dislikedPhrases: [], aiMention: "natural" },
+        samples: [],
+      },
+    });
+    expect(v1Legacy.version).toBe(1);
+    expect(v1Legacy.style.technicalDepthCap).toBeNull();
+
+    const v2 = emptyVoiceProfile();
+    v2.style.naturalRegister = "Plain engineer-to-engineer note";
+    v2.style.dislikedPatterns = ["Forced personal introspection", "Manufactured employer bridges"];
+    v2.styleExemplars = [
+      {
+        id: "ex-1",
+        label: "Real project update",
+        text: "Breaking the job into smaller child flows cut runtime from two minutes to 15 seconds.",
+        verdict: "approved",
+        reason: "Direct and plain",
+        origin: "owner_written",
+        status: "owner_confirmed",
+      },
+      {
+        id: "ex-2",
+        label: "Rejected stiff paragraph",
+        text: "I find satisfaction in persisting through unsuccessful attempts.",
+        verdict: "rejected",
+        reason: "Forced introspection",
+        origin: "ai_rejected",
+        status: "owner_confirmed",
+      },
+    ];
+
+    const block = voiceBlock(v2, { applicationId: "app-1", company: "Affirm" });
+    expect(block).toContain("Owner-written style samples");
+    expect(block).toContain("Breaking the job into smaller child flows");
+    expect(block).toContain("Rejected examples");
+    expect(block).toContain("Forced introspection");
+    expect(block).toContain("Writing patterns to avoid: Forced personal introspection; Manufactured employer bridges.");
+  });
+
+  it("keeps Writer v3 and Critique v3 isolated behind explicit opt-in flags while v2 remains production default", () => {
+    expect(LETTER_VERSIONS.v3).toEqual({
+      writer: "letter-generate-v3",
+      skill: "cover-letter-writer-v3",
+      review: "letter-review-v3",
+    });
+    expect(letterWriterFromEnv({ PROREZ_LETTER_WRITER: "v2" })).toBe("v2");
+    expect(letterReviewFromEnv({ PROREZ_LETTER_REVIEW: "v2" })).toBe("v2");
+    expect(letterWriterFromEnv({ PROREZ_LETTER_WRITER: "v3" })).toBe("v3");
+    expect(letterReviewFromEnv({ PROREZ_LETTER_REVIEW: "v3" })).toBe("v3");
+
+    expect(LETTER_GENERATE_SYSTEM_V3).toContain("NEVER as sentences to parrot");
+    expect(LETTER_REVIEW_SYSTEM_V3).toContain("NEVER reward verbatim repetition");
+    expect(LETTER_RUBRIC_V3.id).toBe("letter-review-v3");
+
+    const promptNoSamples = letterReviewPromptV3({
+      letterText: "[P1] [P1.S1] Test.",
+      resumeText: null,
+      job: { id: "j1", title: "SWE", company: "Affirm", description: "Backend", responsibilities: [], qualifications: [], postingUrl: null, hash: "h", locations: "" },
+      voice: "",
+      hasOwnerSamples: false,
+      evidenceText: "",
+      checks: [],
+      reviewItems: [],
+      words: 1,
+      target: [200, 300],
+    });
+    expect(promptNoSamples).toContain("No authentic owner-written writing samples are present");
   });
 });

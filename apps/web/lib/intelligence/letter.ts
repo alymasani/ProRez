@@ -80,7 +80,7 @@ export function letterScore(categories: Record<LetterCategory, { level: number }
   return Math.round(LETTER_CATEGORIES.reduce((s, c) => s + levelScore(categories[c].level) * W[c], 0) / LETTER_CATEGORIES.reduce((s, c) => s + W[c], 0));
 }
 
-export function toLetterReview(out: LetterReviewOutput, letter: LetterContent, evidence: Evidence, aliases: Aliases, doc: { id: string; version: number; jobHash: string }, opts: { rubric?: "v1" | "v2" } = {}): { review: LetterReview; recommendations: LetterRecommendation[]; dropped: string[] } {
+export function toLetterReview(out: LetterReviewOutput, letter: LetterContent, evidence: Evidence, aliases: Aliases, doc: { id: string; version: number; jobHash: string }, opts: { rubric?: "v1" | "v2" | "v3" } = {}): { review: LetterReview; recommendations: LetterRecommendation[]; dropped: string[] } {
   const R = letterRubric(opts.rubric ?? "v1");
   const categories = Object.fromEntries(LETTER_CATEGORIES.map((c) => [c, { level: out.categories[c].level, score: levelScore(out.categories[c].level), weight: R.weights[c], label: R.labels[c], rationale: out.categories[c].rationale }])) as LetterReview["categories"];
   const review: LetterReview = { rubric: { id: R.id, version: R.version }, score: letterScore(categories), categories, assessment: out.assessment, issues: out.issues, uncertainty: out.uncertainty };

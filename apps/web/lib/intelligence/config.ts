@@ -34,10 +34,13 @@ export const PROMPT_VERSIONS = {
 export const LETTER_VERSIONS = {
   v1: { writer: "letter-generate-v1", skill: "cover-letter-writer", review: "letter-review-v1" },
   v2: { writer: "letter-generate-v2", skill: "cover-letter-writer-v2", review: "letter-review-v2" },
+  v3: { writer: "letter-generate-v3", skill: "cover-letter-writer-v3", review: "letter-review-v3" },
 } as const;
 export type LetterVersion = keyof typeof LETTER_VERSIONS;
-export const letterWriterFromEnv = (env: Record<string, string | undefined> = process.env): LetterVersion => (env.PROREZ_LETTER_WRITER === "v2" ? "v2" : "v1");
-export const letterReviewFromEnv = (env: Record<string, string | undefined> = process.env): LetterVersion => (env.PROREZ_LETTER_REVIEW === "v2" ? "v2" : "v1");
+export const letterWriterFromEnv = (env: Record<string, string | undefined> = process.env): LetterVersion =>
+  env.PROREZ_LETTER_WRITER === "v3" ? "v3" : env.PROREZ_LETTER_WRITER === "v2" ? "v2" : "v1";
+export const letterReviewFromEnv = (env: Record<string, string | undefined> = process.env): LetterVersion =>
+  env.PROREZ_LETTER_REVIEW === "v3" ? "v3" : env.PROREZ_LETTER_REVIEW === "v2" ? "v2" : "v1";
 
 // ---------------------------------------------------------------------------
 // ATS Compatibility rubric (deterministic)
@@ -274,7 +277,78 @@ export const LETTER_RUBRIC_V2 = {
     ],
   } satisfies Record<LetterCategory, readonly string[]>,
 } as const;
-export const letterRubric = (v: "v1" | "v2") => (v === "v2" ? LETTER_RUBRIC_V2 : LETTER_RUBRIC);
+/**
+ * letter-review-v3 (experimental): separates human naturalness from Voice Profile parroting,
+ * penalizes forced introspection, technical dumps, manufactured employer bridges, and formulaic
+ * paragraph construction, and requires explicit uncertainty when no authentic owner writing samples exist.
+ * Off by default until offline + owner A/B qualification completes.
+ */
+export const LETTER_RUBRIC_V3 = {
+  id: "letter-review-v3",
+  version: 3,
+  weights: LETTER_RUBRIC_V2.weights,
+  labels: {
+    alignment: "Role relevance & genuine employer specificity",
+    persuasiveness: "Persuasiveness & technical credibility",
+    evidence: "Evidence selection & factual grounding",
+    authenticity: "Human naturalness, voice fidelity & motivation integrity",
+    writing_quality: "Readability & natural prose",
+    complements_resume: "Résumé complementarity",
+    structure: "Adaptive structure & economy",
+  } satisfies Record<LetterCategory, string>,
+  anchors: {
+    alignment: [
+      "Generic or relies on manufactured employer bridges ('this is relevant to X because...').",
+      "Names the role but appends mechanical employer tie-ins to each paragraph.",
+      "Connects work to the role's actual responsibilities with minor forced bridging.",
+      "Genuine, specific alignment to the role's problems with zero forced employer bridges.",
+      "Effortless, specific connection to the role's real engineering work; never invents employer context.",
+    ],
+    persuasiveness: [
+      "No credible case for the candidate.",
+      "Asserts fit or dumps technical specs without showing engineering judgment.",
+      "Reasonable case weakened by dense technical summaries or generic claims.",
+      "Clear, technically credible case showing concrete trade-offs and judgment.",
+      "Memorable, grounded engineering case a senior engineer would respect immediately.",
+    ],
+    evidence: [
+      "No concrete evidence or factual issues.",
+      "Vague references or poorly matched examples.",
+      "Accurate examples, but not the strongest 1–2 for this role.",
+      "Well-chosen, grounded 1–2 examples with exact scope preserved.",
+      "The strongest relevant evidence from the record, selectively detailed with exact scope.",
+    ],
+    authenticity: [
+      "AI-sounding throughout: forced introspection, verbatim Voice Profile parroting, or manufactured motivation.",
+      "Reads like a report about the candidate; parrots Voice Profile traits or uses stiff self-narration ('I find satisfaction in...').",
+      "Mostly grounded, but contains formulaic reflection, overly polished impersonal tone, or minor Voice Profile echoing.",
+      "Reads like a real person writing plainly; zero Voice Profile parroting or forced introspection (cap here if no owner writing samples exist to verify voice fidelity).",
+      "Unmistakably natural, personal, and aligned with confirmed owner writing samples; zero forced reflection or corporate polish.",
+    ],
+    writing_quality: [
+      "Awkward, cluttered, or generic corporate phrasing.",
+      "Overly dense technical dump or stiff essay cadence.",
+      "Clear and readable, with some uniform sentence rhythm.",
+      "Plain, direct, well-paced engineer-to-engineer prose.",
+      "Crisp, natural cadence with effortless readability and zero filler.",
+    ],
+    complements_resume: [
+      "Restates résumé bullets line by line.",
+      "Mostly paraphrases résumé bullets with minimal added reasoning.",
+      "Adds some context beyond the résumé, with one repetitive paragraph.",
+      "Explains constraints, decisions, or failure modes the résumé cannot show.",
+      "Fully complementary: zero résumé-bullet restatement; every sentence adds new engineering context.",
+    ],
+    structure: [
+      "Formulaic 'accomplishment -> reflection -> employer bridge' on every paragraph, or far too long.",
+      "Rigid template structure or redundant paragraphs.",
+      "Workable flow with some mechanical transitions.",
+      "Natural, adaptive flow around 200–300 words with no forced transitions.",
+      "Every paragraph earns its place with natural momentum and a plain, grounded close.",
+    ],
+  } satisfies Record<LetterCategory, readonly string[]>,
+} as const;
+export const letterRubric = (v: LetterVersion) => (v === "v3" ? LETTER_RUBRIC_V3 : v === "v2" ? LETTER_RUBRIC_V2 : LETTER_RUBRIC);
 
 // ---------------------------------------------------------------------------
 // M17 Studio generate + critique (STUDIO_GENERATE_AND_CRITIQUE_PLAN.md S1–S8). Every new engine is behind a flag whose

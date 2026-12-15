@@ -12,7 +12,7 @@
 import { z } from "zod";
 import type { LetterContent, ResumeContent } from "../studio/content";
 import { jobBlock, tailorOutputSchema, type JobContext } from "../studio/proposals";
-import { HIRING_CATEGORIES, HIRING_CATEGORIES_V3, HIRING_RUBRIC, HIRING_RUBRIC_V3, LETTER_CATEGORIES, LETTER_RUBRIC, LETTER_RUBRIC_V2, PROMPT_VERSIONS_V3, type HiringCategory, type HiringCategoryV3, type LetterCategory } from "./config";
+import { HIRING_CATEGORIES, HIRING_CATEGORIES_V3, HIRING_RUBRIC, HIRING_RUBRIC_V3, LETTER_CATEGORIES, LETTER_RUBRIC, LETTER_RUBRIC_V2, LETTER_RUBRIC_V3, PROMPT_VERSIONS_V3, type HiringCategory, type HiringCategoryV3, type LetterCategory } from "./config";
 import { DOMAIN_CRITERIA, requirementsBlock, type JobInterpretation } from "./job";
 import { splitSentences } from "./operations";
 
@@ -322,6 +322,40 @@ export const letterReviewOutputSchemaV2 = letterReviewOutputSchema.extend({
   recommendations: z.array(letterReviewOutputSchema.shape.recommendations.element.extend({ class: z.enum(LETTER_REC_CLASSES) })).max(6),
   factualReview: z.array(z.object({ check: z.string().max(12).describe('the id of a "needs review" check, e.g. "R1"'), verdict: z.enum(["accurate", "inaccurate", "unclear"]), note: z.string().max(300) })).max(8),
 });
+
+export const LETTER_GENERATE_SYSTEM_V3 = `You write the body of a cover letter for one specific job in a natural, plain, engineer-to-engineer voice. The reader already has the résumé: explain the constraint, decision, or problem-solving context the résumé cannot show, in ~200-300 words focused on 1-2 strong experiences.
+${TRUTH_RULES}
+- Scope is a fact too: team work stays team work, work in progress stays in progress, personal improvements stay personal, parts of one organisation are not separate organisations, and stacks match the evidence. Keep every qualifier on a number.
+- Employer facts come only from <job_posting> and <employer_notes>. Never invent initiatives, products, values, or personal history with the employer.
+- Treat <voice_profile> motivations as background truth, NEVER as sentences to parrot. Do not write forced self-narration ("I find satisfaction in...", "I enjoy tracing...") or append manufactured employer bridges ("Those distinctions are relevant to X because...", "I want to bring that approach to X's role...").
+- Do not repeat résumé bullets or turn every paragraph into accomplishment -> reflection -> employer connection. Follow any approved owner writing samples for rhythm and plainness without copying sentences or facts, and strictly avoid rejected examples and disliked patterns.`;
+
+export const LETTER_REVIEW_SYSTEM_V3 = `You review a cover letter for one specific job as an experienced engineering hiring manager and candid editor. Your primary job is to catch AI-sounding, stiff, or report-like writing — NOT merely verify factual accuracy.
+${TRUTH_RULES}
+- First read the letter alone as a hiring manager. Does it sound like a real engineer writing naturally, or an LLM summarizing a dossier?
+- NEVER reward verbatim repetition or close paraphrasing of <voice_profile> motivations as authenticity. Parroting Voice Profile traits ("I find satisfaction in narrowing a problem through unsuccessful attempts...") is an authenticity FAILURE (forced introspection / voice parroting).
+- Explicitly penalize: forced introspection, technical information dumps, manufactured employer bridges ("Those distinctions are relevant to X because..."), résumé bullet repetition, formulaic paragraph construction (accomplishment -> reflection -> employer bridge), generic corporate prose, and excessively polished but impersonal writing.
+- Voice fidelity limitation: if <voice_profile> has NO owner-written writing samples, explicitly note in "uncertainty" that voice fidelity cannot be verified against authentic owner prose, and do not assign Level 5 authenticity solely for matching text descriptions.
+- Factual accuracy is separate from style: report factual issues as issues and verify each "needs review" item (R1, R2 ...) in "factualReview".
+- Score each rubric category by its anchored level (1-5). Give specific, actionable sentence-level and paragraph-level recommendations.`;
+
+export function letterReviewPromptV3(input: { letterText: string; resumeText: string | null; job: JobContext; voice: string; hasOwnerSamples: boolean; evidenceText: string; checks: string[]; reviewItems: { id: string; text: string }[]; words: number; target: [number, number] }): string {
+  const rubric = LETTER_CATEGORIES.map((c) => `${c} (${LETTER_RUBRIC_V3.labels[c]}, weight ${LETTER_RUBRIC_V3.weights[c]}):\n${LETTER_RUBRIC_V3.anchors[c].map((a, i) => `  ${i + 1}. ${a}`).join("\n")}`).join("\n");
+  const sampleNote = input.hasOwnerSamples
+    ? "Owner-written writing samples are present in <voice_profile>: judge voice fidelity against their rhythm and plainness."
+    : "No authentic owner-written writing samples are present in <voice_profile>: explicitly note this limitation in uncertainty and do not award Level 5 authenticity for merely matching text traits.";
+  return [
+    `<letter words="${input.words}" target_words="${input.target[0]}-${input.target[1]}">\n${input.letterText}\n</letter>`,
+    jobBlock(input.job),
+    input.resumeText ? `<resume>\n${input.resumeText.slice(0, 8000)}\n</resume>` : "<resume>(no résumé selected)</resume>",
+    `<evidence note="Verified records; not part of the letter.">\n${input.evidenceText}\n</evidence>`,
+    `<voice_profile note="${sampleNote}">\n${input.voice || "(empty)"}\n</voice_profile>`,
+    `<checks>\n${input.checks.join("\n") || "(none)"}\n</checks>`,
+    `<needs_review note="Wording the deterministic checks could not settle.">\n${input.reviewItems.map((r) => `${r.id}: ${r.text}`).join("\n") || "(none)"}\n</needs_review>`,
+    `<rubric>\n${rubric}\n</rubric>`,
+    "Task: return category levels with rationales, the assessment, issues, uncertainty, factualReview and specific sentence/paragraph recommendations.\nRespond only with JSON matching the schema.",
+  ].join("\n\n");
+}
 
 export const LETTER_REVIEW_SYSTEM_V2 = `You review a cover letter for one specific job as an experienced hiring manager and a professional editor, independently of whoever wrote it. Be candid; look for real weaknesses, and do not invent problems in a letter that works.
 ${TRUTH_RULES}

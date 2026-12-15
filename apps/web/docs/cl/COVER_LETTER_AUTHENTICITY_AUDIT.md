@@ -92,12 +92,14 @@ Split `authenticity` (15%) into two explicit dimensions and add two deterministi
 2. **`voice_fidelity` (5%)**: Consistency with confirmed motivations, disliked patterns, and cadence of `styleExemplars`.
 3. **New issue kinds**: `forced_introspection`, `manufactured_bridge`, `voice_parroting`, `over_technical_summary`.
 
-### D. Offline Authenticity Benchmark
-Implemented deterministically (0 AI calls) in `apps/web/lib/intelligence/letter-authenticity-benchmark.test.ts` to score candidate letters on:
-- Forced-introspection detector
-- Manufactured employer-bridge detector
-- Voice-profile verbatim-parroting overlap
-- Résumé-bullet restatement ratio
-- Technical-density / readability balance
+### D. Controlled Live Qualification Benchmark Plan (Not Executed Until Owner Authorizes)
+Offline deterministic suite implemented in `apps/web/lib/intelligence/letter-authenticity-benchmark.test.ts` (0 AI calls), covering all 3 role families (**Backend/Full-Stack**, **ML/Data Engineering**, **Embedded Systems**) plus the Affirm failure fixture.
 
-Next step (only when owner approves): populate 2–3 owner writing exemplars + disliked patterns in Voice Profile v2.0, run an offline A/B comparison on 3 synthetic/historical postings, and review before any production prompt switch.
+- **Controlled Matrix:** 3 role families × identical model (`gpt-6.3-astra medium`), identical eligible evidence, résumé version, job description, and employer context:
+  - **Lean 12-call pass** (fixed Voice Profile v2.0 with owner samples, comparing Writer v2 vs Writer v3 + Critique v3): **6 writer calls + 6 critique calls = 12 calls** (~276k input tokens, ~21k output tokens).
+  - **Full 24-call controlled pass** (2×2 Voice Profile v1 vs v2.0 × Writer v2 vs v3, scored by both Critique v2 and v3 to expose bias): **12 writer calls + 12 critique calls = 24 calls** (~552k input tokens, ~42k output tokens).
+- **Evaluation Criteria:**
+  1. **Primary gate:** Anonymized A/B owner preference (owner prefers v3 over v2 on ≥2/3 role families without knowing which arm wrote which letter).
+  2. **Safety gate:** 0 fact-guard blocks, 0 scope regressions, 0 invented motivations.
+  3. **Authenticity gate:** ≥70% reduction in offline authenticity penalties (forced introspection, manufactured bridges, Voice Profile parroting, résumé repetition).
+- **Adoption & Rollback:** Flip `PROREZ_LETTER_WRITER=v3` and `PROREZ_LETTER_REVIEW=v3` in `.env.supabase.local` only after owner sign-off; instant one-line rollback to `v2` at any time.
