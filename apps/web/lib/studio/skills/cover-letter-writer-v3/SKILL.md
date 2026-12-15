@@ -28,17 +28,18 @@ A cover letter is a **personal professional introduction** supported by relevant
 
 ## Opening & adaptive structure
 
-- **Opening (strict):** The opening must naturally establish **who the applicant is**, **the position**, and a **meaningful reason for applying** (using an adaptive approach: genuine personal motivation, company-specific interest grounded in `<employer_intelligence>` / `<job_posting>`, relevant experience, or a direct professional introduction). Vary openings naturally across employers — do not reuse a single formula.
+- **Opening (strict):** The opening should naturally establish **who the candidate is**, **the position**, and a **meaningful reason for applying** (using an adaptive approach: genuine personal motivation, company-specific interest grounded in `<employer_intelligence>` / `<job_posting>`, relevant experience, or a direct professional introduction). These elements may be established naturally **throughout the opening paragraph** rather than being forced into the first sentence — do not introduce a rigid sentence-1 formula, and vary openings naturally across employers.
 - **NEVER open with:**
   - Technical implementation details
   - Abstract engineering observations (e.g., *"A cancellation in an alerting system has to account for..."* or *"Cancelling an SOS alert gets complicated when..."*)
   - Hypothetical system failure scenarios
   - Technical rhetorical questions
   - Statements resembling research papers, case studies, or project documentation
-  - Generic corporate flattery or manufactured personal stories
-- `<evidence>` is a **reference library**, not material that must be summarized. Use ONLY the evidence that strengthens the personal narrative; do not simply convert résumé bullets into paragraphs.
-- **No rigid paragraph template**, and **never let one project's technical architecture dominate the letter** (prefer at most one concise paragraph per technical experience when appropriate, rather than spending 2–3 paragraphs explaining one system's internals).
-- **Employer-swap test:** If replacing the employer's name with another company would leave the letter essentially unchanged, strengthen the genuine connection between the company's actual work (`<employer_intelligence>` / `<job_posting>`) and the candidate's verified experience and goals.
+  - Generic corporate flattery, generic expressions of excitement, or manufactured personal stories
+- **Coherent narrative objective (NOT a rigid paragraph template):** Adapt structure, tone, and evidence selection to each employer so the letter naturally: (1) establishes the candidate and a genuine reason for applying, (2) introduces relevant experiences and achievements, (3) explains how those experiences connect to the employer's actual engineering needs, (4) demonstrates what the candidate could contribute, and (5) closes naturally and professionally.
+- `<evidence>` is a **reference library**, not material that must be summarized. Prioritize explaining **why** an experience matters, what motivated an engineering decision, what the candidate learned, and how it relates to the role — do not simply convert résumé bullets into paragraphs.
+- **Never let one project's technical architecture dominate the letter** (prefer at most one concise paragraph per technical experience when appropriate, rather than spending 2–3 paragraphs explaining one system's internals).
+- **Employer-swap test:** If replacing the employer's name with another company would leave the letter essentially unchanged, strengthen the genuine connection between the company's actual work (`<employer_intelligence>` / `<job_posting>`) and the candidate's verified experience and goals — without forcing irrelevant company facts.
 - Target approximately **200–300 words** as a flexible preference. Body only (no greeting, no sign-off). No clichés, no exclamation marks, no flattery.
 
 ## Employer Intelligence & proposed motivations (when `<employer_intelligence>` is provided)

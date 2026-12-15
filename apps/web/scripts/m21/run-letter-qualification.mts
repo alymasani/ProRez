@@ -123,12 +123,14 @@ async function main() {
 
     if (runStage1V31) {
       if (!savedV3Paragraphs.length) throw new Error("Saved Stage 1 v3 letter not found");
+      const startedAll = Date.now();
       const makeProvider = defaultMakeProvider();
       const fmt = applicationFormat(evidence.letterPreferences as FormatPreferences, STAGE1_BACKEND_APP_ID);
       const outDir = path.join(process.cwd(), "docs", "cl", "private", `qualification-stage1-v31-${new Date().toISOString().replace(/[:.]/g, "-")}`);
       await mkdir(outDir, { recursive: true });
 
-      // 1. Generate 1 new letter using Writer v3.1
+      // 1. Generate 1 new letter using Writer v3.1 (JD-only; Arm C blocked by Gemini grounding Terms preflight)
+      const genStart = Date.now();
       const genV31 = await runLetterGeneration({
         evidence,
         job,
@@ -142,6 +144,7 @@ async function main() {
         employerNotes: ls.employerNotes,
         companyDisplay: ls.display ?? displayEmployerName(job.company),
       });
+      const genLatencyMs = Date.now() - genStart;
       if (!genV31.ok) throw new Error(`Writer v3.1 failed: ${genV31.error}`);
 
       const contentV31: LetterContent = {
@@ -162,16 +165,17 @@ async function main() {
         length: "standard",
       };
 
-      // 2. Reuse saved Stage 1 Writer v3 letter (0 regeneration calls)
+      // 2. Reuse saved Stage 1 Writer v3 letter (historical baseline; 0 regeneration calls)
       const contentV3: LetterContent = {
         ...contentV31,
         paragraphs: savedV3Paragraphs.map((text, i) => ({ id: `p${i + 1}`, text, sourceIds: [], origin: "ai" as const })),
       };
 
-      // 3. Evaluate both with Critique v3.1 (2 calls)
+      // 3. Evaluate both with Critique v3.1 using identical factual reference set and hidden generator identities (2 calls)
+      const revStart = Date.now();
       const [revV3, revV31] = await Promise.all([
         runLetterReview({
-          letter: { id: "qual-v3-reused", version: 1, content: contentV3 },
+          letter: { id: "qual-arm-1", version: 1, content: contentV3 },
           resume: { id: resumeRow.id, content: resumeContent },
           evidence,
           job,
@@ -184,7 +188,7 @@ async function main() {
           guard: ls.guard,
         }),
         runLetterReview({
-          letter: { id: "qual-v31", version: 1, content: contentV31 },
+          letter: { id: "qual-arm-2", version: 1, content: contentV31 },
           resume: { id: resumeRow.id, content: resumeContent },
           evidence,
           job,
@@ -197,17 +201,17 @@ async function main() {
           guard: ls.guard,
         }),
       ]);
+      const revLatencyMs = Date.now() - revStart;
       if (!revV3.ok) throw new Error(`Critique v3.1 failed on reused v3: ${revV3.error}`);
       if (!revV31.ok) throw new Error(`Critique v3.1 failed on v3.1: ${revV31.error}`);
 
+      const totalLatencyMs = Date.now() - startedAll;
       const v31IsA = (randomBytes(1)[0] & 1) === 1;
-      const letterA = v31IsA ? { arm: "v3.1", content: contentV31 } : { arm: "v3", content: contentV3 };
-      const letterB = v31IsA ? { arm: "v3", content: contentV3 } : { arm: "v3.1", content: contentV31 };
+      const letterA = v31IsA ? { arm: "v3.1_jd_only", content: contentV31 } : { arm: "v3_historical_baseline", content: contentV3 };
+      const letterB = v31IsA ? { arm: "v3_historical_baseline", content: contentV3 } : { arm: "v3.1_jd_only", content: contentV31 };
 
       const blindMd = [
-        `# Stage 1 Follow-Up Blind A/B Review (v3 vs v3.1) — ${displayEmployerName(job.company)} (${job.title})`,
-        "",
-        "Review both letters for personal voice, warmth, naturalness, and motivation integrity. Writer versions and Critique v3.1 scores are sealed in `sealed-key.json`.",
+        `# Cover Letter Blind Review — ${displayEmployerName(job.company)} (${job.title})`,
         "",
         "## Letter A",
         "",
@@ -219,24 +223,76 @@ async function main() {
         ...letterB.content.paragraphs.map((p) => `${p.text}\n`),
       ].join("\n");
 
+      const usageSummary = (u: { inputTokens: number; outputTokens: number; cachedInputTokens?: number | null; reasoningTokens?: number | null; latencyMs?: number | null; model?: string | null; provider?: string | null; reasoningEffort?: string | null }) => ({
+        provider: u.provider ?? null,
+        model: u.model ?? null,
+        reasoningEffort: u.reasoningEffort ?? null,
+        inputTokens: u.inputTokens,
+        cachedInputTokens: u.cachedInputTokens ?? null,
+        outputTokens: u.outputTokens,
+        reasoningTokens: u.reasoningTokens ?? null,
+        totalTokens: u.inputTokens + u.outputTokens,
+        latencyMs: u.latencyMs ?? null,
+      });
+
+      const allUsages = [genV31.usage, revV3.result.usage, revV31.result.usage];
+      const aggregate = {
+        totalCalls: 3,
+        writerCalls: 1,
+        critiqueCalls: 2,
+        geminiResearchCalls: 0,
+        inputTokens: allUsages.reduce((s, u) => s + u.inputTokens, 0),
+        cachedInputTokens: allUsages.reduce((s, u) => s + (u.cachedInputTokens ?? 0), 0),
+        outputTokens: allUsages.reduce((s, u) => s + u.outputTokens, 0),
+        reasoningTokens: allUsages.reduce((s, u) => s + (u.reasoningTokens ?? 0), 0),
+        totalTokens: allUsages.reduce((s, u) => s + u.inputTokens + u.outputTokens, 0),
+        writerWallClockMs: genLatencyMs,
+        critiqueWallClockMs: revLatencyMs,
+        endToEndLatencyMs: totalLatencyMs,
+      };
+
       await writeFile(path.join(outDir, "BLIND_AB_V3_VS_V31.md"), blindMd, "utf8");
       await writeFile(
         path.join(outDir, "sealed-key.json"),
         JSON.stringify(
           {
+            runAt: new Date().toISOString(),
+            mode: "two_arm_jd_only",
+            compliancePreflight: {
+              geminiGroundingStatus: "blocked_by_terms",
+              reason: "Gemini API Additional Terms of Service (Grounding with Google Search) prohibit caching/storing Grounded Results (30-day Supabase cache / cross-application reuse) and piping Grounded Results to a third-party model (Astra) or exporting without mandatory Google Search Suggestions display. PROREZ_EMPLOYER_INTELLIGENCE kept OFF; Arm C not executed.",
+            },
+            historicalBaselineNote: "v3_historical_baseline was generated in Stage 1 (2026-12-15T04:49Z) before legacy Voice Profile openingStyle was cleared and before v3.1 opening/narrative refinements; treat as historical baseline rather than a controlled single-variable ablation.",
+            voiceProfileCheck: {
+              version: ls.profile.version,
+              hasLegacyOpeningStyle: ls.voice.includes("openings:"),
+              hasLegacyClosingStyle: ls.voice.includes("closings:"),
+              hasApprovedOwnerSamples: ls.voice.includes("Owner-written style samples"),
+            },
             mapping: { A: letterA.arm, B: letterB.arm },
-            v3_reused: {
+            aggregateTelemetry: aggregate,
+            v3_historical_baseline: {
               words: revV3.result.words,
               critiqueV31Score: revV3.result.review.score,
               critiqueV31Categories: revV3.result.review.categories,
-              reviewUsage: revV3.result.usage,
+              assessment: revV3.result.review.assessment,
+              issues: revV3.result.review.issues,
+              factualReview: revV3.result.factualReview ?? [],
+              uncertainty: revV3.result.review.uncertainty,
+              reviewUsage: usageSummary(revV3.result.usage),
             },
-            v3_1: {
+            v3_1_jd_only: {
               words: revV31.result.words,
               critiqueV31Score: revV31.result.review.score,
               critiqueV31Categories: revV31.result.review.categories,
-              writerUsage: genV31.usage,
-              reviewUsage: revV31.result.usage,
+              assessment: revV31.result.review.assessment,
+              issues: revV31.result.review.issues,
+              factualReview: revV31.result.factualReview ?? [],
+              uncertainty: revV31.result.review.uncertainty,
+              proposedMotivations: genV31.value.proposedMotivations ?? [],
+              motivationQuestions: genV31.value.motivationQuestions ?? [],
+              writerUsage: usageSummary(genV31.usage),
+              reviewUsage: usageSummary(revV31.result.usage),
             },
           },
           null,
@@ -245,7 +301,7 @@ async function main() {
         "utf8",
       );
 
-      console.log(JSON.stringify({ ok: true, outDir, blindReviewFile: path.join(outDir, "BLIND_AB_V3_VS_V31.md") }, null, 2));
+      console.log(JSON.stringify({ ok: true, outDir, blindReviewFile: path.join(outDir, "BLIND_AB_V3_VS_V31.md"), aggregate }, null, 2));
       return;
     }
 

@@ -6,6 +6,7 @@
 /benchmarks/*/evaluations/
 /benchmarks/*/structure/
 /benchmarks/*/composition-*/
+apps/web/docs/**/private/
 
 # Local SQLite read caches (M20.1C)
 *.sqlite

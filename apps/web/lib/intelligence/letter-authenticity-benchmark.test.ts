@@ -11,6 +11,7 @@
 import { describe, expect, it } from "vitest";
 import { letterStyleChecks } from "./letter-style";
 import { LETTER_RUBRIC_V3, LETTER_VERSIONS, letterReviewFromEnv, letterWriterFromEnv } from "./config";
+import { letterScore } from "./letter";
 import { LETTER_GENERATE_SYSTEM_V3, LETTER_REVIEW_SYSTEM_V3, letterReviewPromptV3 } from "./prompts";
 import { cacheKey } from "./cache";
 import { emptyVoiceProfile, readVoiceProfile, voiceBlock } from "../studio/voice-profile";
@@ -259,6 +260,28 @@ describe("Offline Cover Letter Authenticity Benchmark (CL-B blind spot vs v2.0 s
     expect(LETTER_REVIEW_SYSTEM_V3).toContain("NEVER reward technically relevant but unsupported company-specific motivations");
     expect(LETTER_REVIEW_SYSTEM_V3).toContain("technical case-study drift");
     expect(LETTER_RUBRIC_V3.id).toBe("letter-review-v3.1");
+    expect(LETTER_RUBRIC_V3.weights).toEqual({
+      authenticity: 25,
+      alignment: 25,
+      evidence: 20,
+      writing_quality: 15,
+      complements_resume: 10,
+      structure: 5,
+      persuasiveness: 0,
+    });
+    expect(Object.values(LETTER_RUBRIC_V3.weights).reduce((a, b) => a + b, 0)).toBe(100);
+    // Verify letterScore uses v3 weights (25% authenticity + 25% alignment) vs v1/v2 weights.
+    const sampleCats = {
+      authenticity: { level: 5 },
+      alignment: { level: 5 },
+      evidence: { level: 3 },
+      writing_quality: { level: 3 },
+      complements_resume: { level: 3 },
+      structure: { level: 3 },
+      persuasiveness: { level: 1 },
+    };
+    expect(letterScore(sampleCats, "v3")).toBe(80);
+    expect(letterScore(sampleCats, "v2")).toBe(66);
 
     // Cache key isolation: v1, v2, and v3.1 produce distinct keys.
     const baseKey = {

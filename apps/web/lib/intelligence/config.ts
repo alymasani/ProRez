@@ -287,15 +287,24 @@ export const LETTER_RUBRIC_V2 = {
 export const LETTER_RUBRIC_V3 = {
   id: "letter-review-v3.1",
   version: 3,
-  weights: LETTER_RUBRIC_V2.weights,
+  // Owner-specified v3.1 evaluation weights (sum = 100; persuasiveness scored diagnostically without double-counting).
+  weights: {
+    authenticity: 25,
+    alignment: 25,
+    evidence: 20,
+    writing_quality: 15,
+    complements_resume: 10,
+    structure: 5,
+    persuasiveness: 0,
+  } satisfies Record<LetterCategory, number>,
   labels: {
-    alignment: "Role relevance & employer motivation integrity",
-    persuasiveness: "Persuasiveness & balanced technical credibility",
-    evidence: "Selective evidence & factual grounding",
-    authenticity: "Human naturalness & personal voice",
-    writing_quality: "Readability, warmth & natural prose",
-    complements_resume: "Résumé complementarity",
-    structure: "Adaptive structure & narrative balance",
+    alignment: "Employer and role alignment",
+    persuasiveness: "Hiring-manager interest & technical balance (diagnostic)",
+    evidence: "Specific evidence and achievements",
+    authenticity: "Authentic personal voice",
+    writing_quality: "Natural writing and readability",
+    complements_resume: "Avoidance of résumé repetition",
+    structure: "Conciseness & adaptive narrative structure",
   } satisfies Record<LetterCategory, string>,
   anchors: {
     alignment: [

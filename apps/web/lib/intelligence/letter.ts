@@ -10,7 +10,7 @@ import { blocking, guardLetter, numbersIn, type GuardIssue, type LetterGuardOpti
 import { letterStyleChecks, type OtherLetter } from "./letter-style";
 import type { Evidence } from "../studio/master";
 import type { Aliases } from "../studio/proposals";
-import { LETTER_CATEGORIES, LETTER_RUBRIC, letterRubric, levelScore, type LetterCategory } from "./config";
+import { LETTER_CATEGORIES, letterRubric, levelScore, type LetterCategory } from "./config";
 import { letterOpTargets, splitSentences, type LetterOp } from "./operations";
 import type { LetterRecClass, LetterReviewOutput } from "./prompts";
 import { evidenceText } from "./review";
@@ -75,15 +75,15 @@ export interface LetterReview {
   uncertainty: string;
 }
 
-export function letterScore(categories: Record<LetterCategory, { level: number }>): number {
-  const W = LETTER_RUBRIC.weights;
+export function letterScore(categories: Record<LetterCategory, { level: number }>, rubric: "v1" | "v2" | "v3" = "v1"): number {
+  const W = letterRubric(rubric).weights;
   return Math.round(LETTER_CATEGORIES.reduce((s, c) => s + levelScore(categories[c].level) * W[c], 0) / LETTER_CATEGORIES.reduce((s, c) => s + W[c], 0));
 }
 
 export function toLetterReview(out: LetterReviewOutput, letter: LetterContent, evidence: Evidence, aliases: Aliases, doc: { id: string; version: number; jobHash: string }, opts: { rubric?: "v1" | "v2" | "v3" } = {}): { review: LetterReview; recommendations: LetterRecommendation[]; dropped: string[] } {
   const R = letterRubric(opts.rubric ?? "v1");
   const categories = Object.fromEntries(LETTER_CATEGORIES.map((c) => [c, { level: out.categories[c].level, score: levelScore(out.categories[c].level), weight: R.weights[c], label: R.labels[c], rationale: out.categories[c].rationale }])) as LetterReview["categories"];
-  const review: LetterReview = { rubric: { id: R.id, version: R.version }, score: letterScore(categories), categories, assessment: out.assessment, issues: out.issues, uncertainty: out.uncertainty };
+  const review: LetterReview = { rubric: { id: R.id, version: R.version }, score: letterScore(categories, opts.rubric ?? "v1"), categories, assessment: out.assessment, issues: out.issues, uncertainty: out.uncertainty };
   const dropped: string[] = [];
   const para = (loc: string) => { const m = /^P(\d+)(?:\.S(\d+))?$/i.exec(loc.trim()); if (!m) return null; const p = letter.paragraphs[Number(m[1]) - 1]; return p ? { p, s: m[2] ? Number(m[2]) - 1 : null } : null; };
   const toId = (a: string) => { const k = a.trim().toUpperCase(); const id = aliases.toId.get(k); return id ? (k.startsWith("E") ? `exp:${id}` : id) : null; };
