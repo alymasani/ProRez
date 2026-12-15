@@ -14,7 +14,7 @@ Last updated: 2026-12-14 · `main` synchronized with `origin/main` (production M
 | Composition v2.2 (`PROREZ_INTEL_COMPOSITION=structure-v2`, original writer prompt) | `[V]` active (`structure-pref-v2` off) | `modules/resume-studio.md` |
 | Schema compatibility gate | `[V]` `schema_compat ok=true essential=ok optional=ok` on production with all 37 `project_ai_usage` columns declared | `apps/web/docs/DEPLOY_M20_TELEMETRY_MIGRATIONS.md` |
 | Jake's résumé default | `[V]` new résumés use Jake's; existing drafts pinned (`6d095b2`) | `modules/resume-studio.md` |
-| Production migrations (`20270120000000_m20_autofill`, `20270125000000_ai_usage_telemetry`) | `[V]` **applied 2026-12-14** after verified `pg_dump` backup (`prorez-pre-m20-telemetry-20261214.dump`, 10.75 MB, 670 TOC entries); 23/23 up to date; RLS on & `anon`/`authenticated` revoked; `sync_revisions` NOT applied | `apps/web/docs/DEPLOY_M20_TELEMETRY_MIGRATIONS.md` |
+| Production migrations (`20270120000000_m20_autofill`, `20270125000000_ai_usage_telemetry`) | `[V]` **applied 2026-12-14** after `pg_dump` backup (`prorez-pre-m20-telemetry-20261214.dump`, 10.75 MB, 670 TOC entries — **full `pg_restore` verified** into disposable local DB: 80 tables, 21 pre-migration rows, exact row counts intact); 23/23 up to date; RLS on & `anon`/`authenticated` revoked; `sync_revisions` NOT applied | `apps/web/docs/DEPLOY_M20_TELEMETRY_MIGRATIONS.md` |
 | AI usage telemetry | `[V]` live (`project_ai_usage` has 37 columns + 2 partial indexes, restored in `schema.prisma` `1221242`; `recordAiUsage` keeps base row vs best-effort telemetry separation) | `modules/analytics.md` |
 | M20.1 Supabase egress optimizations & monitoring | `[V]` live (`6948b14`..`b77faef`) — `DIRECT_URL` `LISTEN prorez_wake`, 60s event-driven idle fallback, `PROREZ_DB_DIAGNOSTICS=true`, `PROREZ_EGRESS_ALERTS_ENABLED=true` (67/100/167 MB thresholds); app estimate `747,703 B` / `1,030` queries (`498` idle, `0` evidence) on `2026-12-15` UTC (`highestTierSent=ok`); **7-day Supabase billing observation ongoing (non-blocking)** | `apps/web/docs/m20-1/M20_1_AUDIT_AND_PLAN.md` |
 | Worker & web | `[V]` exactly one `worker:cloud` (`pid 30284`, started `2026-12-15T01:39:29Z`, `pg_wakeup_connected channel=prorez_wake`, `schema_compat ok=true`) and `web:cloud` (`pid 37240`, `http://127.0.0.1:3000`, HTTP 200 smoke verified) | `modules/deployment.md` |
@@ -29,24 +29,28 @@ Last updated: 2026-12-14 · `main` synchronized with `origin/main` (production M
 | Structure prompt `structure-pref-v2` | `[D]` kept off | `apps/web/docs/benchmarks/composition-v2.1-2026-12-13.md` |
 
 ## Commits 2026-12-14 (latest)
-`1221242` restore telemetry Prisma declarations · `6b4e860` Telegram panel v2 M20.1 narrow projection · `c844a34` M20 Stage 2 (D11 Greenhouse react-select reader, proposal) + M20E dashboard queue UI · `9e1e7d8` M21 Authorized Quick Apply foundation (behind disabled flags) (+ context handoff commit). Earlier: `b77faef` M20.1 closure · `6948b14`..`b60700e` M20.1 · `6d095b2`..`2534ab3` Jake's default / M20 / Telegram v2 / M20E / telemetry.
+`748178f` close private `pg.Pool` on `$disconnect()` (fixes `reset-e2e-db` hang) · `48d7c18` Telegram `quickApply.notifyBlockers` with persistent dedup + recorder tests · `b904e3f` M21 security race hardening + Affirm Stage 2 live review (+ context handoff commit). Earlier today: `6187651` context · `9e1e7d8` M21 foundation · `c844a34` M20 D11 + M20E queue · `6b4e860` Telegram v2 narrow projection · `1221242` restore telemetry Prisma cols · `b77faef` M20.1 closure.
 
 ## Pending owner approval `[B]`
-- Live M20 Stage 2 (`apps/web/docs/m20/M20_STAGE2_PROPOSAL.md`): approve package documents (Affirm résumé v4; generate/approve Feathery and EQ Bank packages), enable `PROREZ_EXTENSION_IDS=bckkegajekbejppafailgbclppmfmbnl`, load unpacked extension, and authorize employer disclosure per posting.
+- Live M20 Stage 2 (`apps/web/docs/m20/M20_STAGE2_PROPOSAL.md`, all 3 postings verified OPEN `HTTP 200` on 2026-12-14):
+  1. **Affirm (Greenhouse):** resolve résumé v4 vs cover letter v2 (`writtenFor: "3"`, `boundToCurrent: false`), approve package, export PDF(s), and authorize disclosure.
+  2. **Extension activation:** confirm ID `bckkegajekbejppafailgbclppmfmbnl`, enable `PROREZ_EXTENSION_IDS`, load unpacked `apps/web/extension/dist`, and pair.
+  3. **Ashby (Feathery) & Lever (EQ Bank):** prepare/approve packages and authorize one provider at a time.
 - M21 live submission adapters & activation (`PROREZ_M21_AUTHORIZED_APPLY`, `PROREZ_M21_AUTO_SUBMIT`): remains strictly OFF until Stage 2 succeeds and separate security review + owner approval are granted.
 - Deferred M20.1 infrastructure (only if 7-day Supabase billing justifies): `SYNC_REVISIONS_MIGRATION_PROPOSAL.sql`, `PROREZ_LOCAL_CACHE_ENABLED`, `PROREZ_PDF_CACHE_ENABLED`, `board_sync_runs` cleanup.
-- Optional: `quickApply.notifyBlockers`; CL-B ParaGuardian evidence reconciliation; Workday sign-in read-only observation (M20E §6.5).
+- Optional: enable `quickApply.notifyBlockers` in preferences; CL-B ParaGuardian evidence reconciliation; Workday sign-in read-only observation (M20E §6.5).
 
-## Tests (latest runs: 2026-12-14 at `9e1e7d8`)
+## Tests (latest runs: 2026-12-14 at `b904e3f`)
 | Suite | Result |
 |---|---|
 | `tsc --noEmit` | clean (0 errors) |
-| ESLint (full `apps/web`) | 0 errors, 10 pre-existing warnings (0 new) |
-| Production build (`next build`) | passed (33/33 routes compiled & prerendered) |
-| Unit (`vitest run`, 115 files) | **1,490 / 1,490 passed** (incl. Resume Studio, Cover Letters, Composition, M19, M20, M20.1, M21) |
-| Targeted DB regression (11 suites: migrations, ai-usage-telemetry, m20-1 egress + sync, m19-quick-apply, m20-autofill, m21-authorized-apply, telegram-actions, studio, m17-studio-critique, worker-coordination) | **109 / 109 passed** |
-| Stage 1 e2e (`playwright.stage1.config.ts`) | **11 / 11 passed** (incl. D11 Greenhouse react-select + M20E access fixtures) |
-| Fixture / DB / render / extension e2e baseline (`31d4b9c`) | 124 / 156 / 3 / 10 passed |
+| ESLint (touched + full `apps/web`) | 0 errors, 10 pre-existing warnings (0 new) |
+| Production build (`next build`, `9e1e7d8`) | passed (33/33 routes) |
+| Unit (`vitest run`: full 115 files at `9e1e7d8` = 1,490/1,490; targeted 7 files at `b904e3f` = 103/103) | **passed** |
+| Extension e2e (`playwright.extension.config.ts`) | **10 / 10 passed** (41.1s, `reset-e2e-db` 3.35s clean exit) |
+| Stage 1 e2e (`playwright.stage1.config.ts`) | **11 / 11 passed** |
+| Targeted DB regression (M20 25, M21 7 incl. security races, Telegram blockers 2, Worker 7, M19 Quick Apply 29, Telegram actions 9; plus migrations/telemetry/M20.1/Studio) | **all passed** |
+| Production backup restore (`pg_restore` into disposable local DB) | **verified** (80 tables, exact row counts, exit 0) |
 
 ## Next
 1. **Owner-gated:** M20 live Stage 2 fill-and-attach validation on the 3 proposed Wave 1 applications (`M20_STAGE2_PROPOSAL.md`).
