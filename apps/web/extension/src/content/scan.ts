@@ -184,8 +184,55 @@ const optionLabel = (o: HTMLInputElement) => clip([...(o.labels ?? [])].map((l) 
 function comboOptions(el: Element): FieldOption[] {
   const id = el.getAttribute("aria-controls") ?? el.getAttribute("aria-owns");
   const list = id ? el.ownerDocument.getElementById(id) : null;
-  if (!list) return [];
-  return [...list.querySelectorAll("[role='option']")].slice(0, 250).map((o) => ({ value: clip(o.getAttribute("data-value") ?? text(o), 200), label: text(o).slice(0, 200) }));
+  if (list) {
+    const opts = [...list.querySelectorAll("[role='option']")].slice(0, 250)
+      .map((o) => ({ value: clip(o.getAttribute("data-value") ?? text(o), 200), label: text(o).slice(0, 200) }))
+      .filter((o) => o.label.length > 0);
+    if (opts.length) return opts;
+  }
+  const datalistId = el.getAttribute("list");
+  if (datalistId) {
+    const dl = el.ownerDocument.getElementById(datalistId);
+    if (dl) {
+      const opts = [...dl.querySelectorAll("option")].slice(0, 250)
+        .map((o) => {
+          const val = clip(o.getAttribute("value") ?? text(o), 200);
+          const lbl = clip(o.getAttribute("label") ?? text(o) ?? val, 200);
+          return { value: val, label: lbl };
+        })
+        .filter((o) => o.label.length > 0);
+      if (opts.length) return opts;
+    }
+  }
+  // Greenhouse react-select (D11): read-only inspection of already-mounted menu options or a backing <select>,
+  // without clicking, focusing, or opening the widget.
+  const shell = el.closest(".select__container, .select-shell, [class*='select__container']");
+  if (shell) {
+    const menuOpts = [...shell.querySelectorAll(".select__menu [role='option'], .select__menu [class*='select__option'], [role='listbox'] [role='option']")]
+      .slice(0, 250)
+      .map((o) => ({ value: clip(o.getAttribute("data-value") ?? text(o), 200), label: text(o).slice(0, 200) }))
+      .filter((o) => o.label.length > 0);
+    if (menuOpts.length) return menuOpts;
+    const backing = shell.querySelector("select");
+    if (backing) {
+      const opts = [...backing.options].slice(0, 250)
+        .map((o) => ({ value: clip(o.value, 200), label: clip(o.text, 200) }))
+        .filter((o) => o.label.length > 0 && !(o.value === "" && /^(select|choose|--)/i.test(o.label)));
+      if (opts.length) return opts;
+    }
+  }
+  return [];
+}
+
+function comboCurrentValue(el: Element): string {
+  const raw = el instanceof HTMLInputElement ? el.value : text(el);
+  if (raw.trim()) return raw;
+  const shell = el.closest(".select__container, .select-shell, .select__control, [class*='select__container']");
+  if (!shell) return "";
+  const single = shell.querySelector(".select__single-value, [class*='singleValue']");
+  if (single) return text(single);
+  const multi = [...shell.querySelectorAll(".select__multi-value__label, [class*='multiValueLabel']")].map(text).filter(Boolean);
+  return multi.join(", ");
 }
 
 /** Scans the form. Returns descriptors plus the element handles (kept only inside the content script). */
@@ -270,7 +317,7 @@ export function scanFields(doc: Document, adapter: Adapter | null, stats?: Recor
       if (!labels.html && !labels.aria && area) labels.html = text(area.querySelector("label, [class*='label' i], legend") ?? area).slice(0, 200);
     } else if (kind === "combobox") {
       options = comboOptions(el);
-      const v = el instanceof HTMLInputElement ? el.value : text(el);
+      const v = comboCurrentValue(el);
       hasValue = !!v && !/^(select|choose|start typing)/i.test(v);
       currentValue = hasValue ? clip(v, 500) : null;
     } else {

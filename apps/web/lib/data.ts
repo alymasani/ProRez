@@ -113,6 +113,18 @@ export async function getApplicationInterviews(): Promise<ApplicationInterview[]
   return rows.map((r) => ({ id: r.id, applicationId: r.applicationId, stage: r.stage, occurredOn: r.occurredOn.toISOString().slice(0, 10), notes: r.notes, createdAt: r.createdAt.toISOString(), isDemo: r.isDemo }));
 }
 
+/** M20E dashboard application queue (reads application packages; narrow projection; database mode only). */
+export async function getApplicationAssistQueue(): Promise<import("@/lib/quick-apply/assist").DashboardApplicationQueue | null> {
+  if (resolveDataSource(process.env) === "fixtures") return null;
+  const { connection } = await import("next/server"); await connection();
+  const viewer = await (await import("@/lib/auth/session")).requireOwner();
+  const [{ getPrisma }, { dashboardApplicationQueue }] = await Promise.all([
+    import("@/lib/db/client"),
+    import("@/lib/quick-apply/assist"),
+  ]);
+  return dashboardApplicationQueue(getPrisma(), viewer.userId);
+}
+
 export async function getApprovals(): Promise<ApprovalRequest[]> {
   return (await repository()).listApprovals();
 }

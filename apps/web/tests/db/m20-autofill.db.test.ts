@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { createLocalStore } from "@/lib/documents/store";
 import { authenticateDevice, autofillEnabled, closeSession, createPairingCode, createSession, matchPackages, pairDevice, recordReport, reportAccess, resolveForSession, revokeDevice, sessionDocument, validateSession } from "@/lib/autofill/service";
-import { assistQueue, readAssist, recordAssistState } from "@/lib/quick-apply/assist";
+import { assistQueue, dashboardApplicationQueue, readAssist, recordAssistState } from "@/lib/quick-apply/assist";
 import { confirmAnswer, retireAnswer, saveAnswer } from "@/lib/autofill/answer-bank";
 import type { FieldDescriptor } from "@/lib/autofill/protocol";
 import type { ExtensionDevice } from "@/lib/generated/prisma/client";
@@ -412,5 +412,29 @@ describe("M20E resumable applications (no migration: state in the package's hand
     expect(rows).toHaveLength(1);
     expect((rows[0].payload as { text: string }).text).toMatch(/^Needs you on the employer's site/);
     expect((rows[0].payload as { text: string }).text).not.toMatch(/enter (?:your )?(?:code|password) here/i);
+  });
+
+  it("dashboardApplicationQueue separates awaiting_approval, paused, needs_you, ready_to_fill, review_before_submitting and submitted", async () => {
+    const userId = await seedOwner(db);
+    const awaiting = await seedApprovedPackage(db, store, { userId, postingId: "4300001" });
+    const paused = await seedApprovedPackage(db, store, { userId, postingId: "4300002" });
+    const blocked = await seedApprovedPackage(db, store, { userId, postingId: "4300003" });
+    const ready = await seedApprovedPackage(db, store, { userId, postingId: "4300004" });
+    const review = await seedApprovedPackage(db, store, { userId, postingId: "4300005" });
+    const submitted = await seedApprovedPackage(db, store, { userId, postingId: "4300006" });
+
+    await db.applicationPackage.update({ where: { id: awaiting.packageId }, data: { status: "review_ready" } });
+    await recordAssistState(db, userId, paused.packageId, { state: "paused", event: "paused" });
+    await recordAssistState(db, userId, blocked.packageId, { state: "authentication_required", reason: "SSO login" });
+    await recordAssistState(db, userId, review.packageId, { state: "review_required" });
+    await db.applicationPackage.update({ where: { id: submitted.packageId }, data: { status: "submitted" } });
+
+    const q = await dashboardApplicationQueue(db, userId);
+    expect(q.awaiting_approval.map((i) => i.packageId)).toEqual([awaiting.packageId]);
+    expect(q.paused.map((i) => i.packageId)).toEqual([paused.packageId]);
+    expect(q.needs_you.map((i) => [i.packageId, i.reason])).toEqual([[blocked.packageId, "SSO login"]]);
+    expect(q.ready_to_fill.map((i) => i.packageId)).toEqual([ready.packageId]);
+    expect(q.review_before_submitting.map((i) => i.packageId)).toEqual([review.packageId]);
+    expect(q.submitted.map((i) => i.packageId)).toEqual([submitted.packageId]);
   });
 });

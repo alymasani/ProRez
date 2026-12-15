@@ -7,6 +7,7 @@
 import type { PrismaClient } from "../generated/prisma/client";
 import type { AccessState } from "../autofill/access";
 import { enqueueNotification } from "../telegram/outbox";
+import { notifyWorkerLane } from "../worker/pg-wakeup";
 import { quickApplyPrefs, telegramPanelV2 } from "./config";
 import { ownedPackage, type Package } from "./service";
 
@@ -81,7 +82,10 @@ export async function recordAssistState(db: PrismaClient, userId: string, packag
 /** Telegram: the panel shows the state (v2 redraws it); a notifying line only for "needs you" and only if enabled. */
 async function afterChange(db: PrismaClient, pkg: Package, prev: AssistState | null, next: AssistState, now: Date) {
   if (!pkg.telegramChatId) return;
-  if (telegramPanelV2() && pkg.progressMessageId) await db.applicationPackage.updateMany({ where: { id: pkg.id }, data: { progressHash: null } });
+  if (telegramPanelV2() && pkg.progressMessageId) {
+    await db.applicationPackage.updateMany({ where: { id: pkg.id }, data: { progressHash: null } });
+    notifyWorkerLane(db, "packages");
+  }
   if (!NEEDS_YOU.has(next) || prev === next) return;
   const master = await db.masterResume.findUnique({ where: { userId: pkg.userId }, select: { letterPreferences: true } });
   if (!quickApplyPrefs(master?.letterPreferences).notifyBlockers) return;
@@ -97,15 +101,120 @@ export interface QueueItem { packageId: string; jobId: string; title: string; co
 
 /** Dashboard queue: reads application packages (not a separate tracker). */
 export async function assistQueue(db: PrismaClient, userId: string): Promise<Record<QueueGroup, QueueItem[]>> {
-  const pkgs = await db.applicationPackage.findMany({ where: { userId, status: { in: ["approved", "submitted"] } }, orderBy: { updatedAt: "desc" }, take: 200 });
-  const jobs = new Map((await db.jobPosting.findMany({ where: { id: { in: pkgs.map((p) => p.jobId) } }, select: { id: true, title: true, company: true, postingUrl: true } })).map((j) => [j.id, j]));
+  const pkgs = await db.applicationPackage.findMany({
+    where: { userId, status: { in: ["approved", "submitted"] } },
+    select: { id: true, jobId: true, status: true, handoff: true },
+    orderBy: { updatedAt: "desc" },
+    take: 200,
+  });
   const out: Record<QueueGroup, QueueItem[]> = { ready_to_fill: [], needs_you: [], review_before_submitting: [], submitted: [] };
+  if (!pkgs.length) return out;
+  const jobs = new Map((await db.jobPosting.findMany({ where: { id: { in: pkgs.map((p) => p.jobId) } }, select: { id: true, title: true, company: true, postingUrl: true } })).map((j) => [j.id, j]));
   for (const p of pkgs) {
     const a = readAssist(p);
     const state: QueueItem["state"] = p.status === "submitted" ? "manually_submitted" : a?.state ?? "documents_ready";
     const group: QueueGroup = state === "manually_submitted" ? "submitted" : NEEDS_YOU.has(state as AssistState) ? "needs_you" : state === "review_required" || state === "autofill_in_progress" ? "review_before_submitting" : "ready_to_fill";
     const j = jobs.get(p.jobId);
     out[group].push({ packageId: p.id, jobId: p.jobId, title: j?.title ?? "", company: j?.company ?? "", state, since: a?.since ?? null, group, postingUrl: j?.postingUrl ?? null });
+  }
+  return out;
+}
+
+export type DashboardQueueGroup =
+  | "needs_you"
+  | "paused"
+  | "awaiting_approval"
+  | "ready_to_fill"
+  | "review_before_submitting"
+  | "submitted";
+
+export interface DashboardQueueItem {
+  packageId: string;
+  jobId: string;
+  title: string;
+  company: string;
+  packageStatus: string;
+  state: AssistState | "awaiting_approval" | "preparing" | "manually_submitted";
+  stateLabel: string;
+  reason: string | null;
+  since: string | null;
+  updatedAt: string;
+  group: DashboardQueueGroup;
+  postingUrl: string | null;
+}
+
+export type DashboardApplicationQueue = Record<DashboardQueueGroup, DashboardQueueItem[]>;
+
+/**
+ * Full dashboard application queue (M20E): narrow projection over `application_packages` + `job_postings`
+ * separating blocked (needs_you), paused, awaiting approval, ready to fill, review before submitting, and submitted.
+ */
+export async function dashboardApplicationQueue(db: PrismaClient, userId: string): Promise<DashboardApplicationQueue> {
+  const out: DashboardApplicationQueue = {
+    needs_you: [],
+    paused: [],
+    awaiting_approval: [],
+    ready_to_fill: [],
+    review_before_submitting: [],
+    submitted: [],
+  };
+  const pkgs = await db.applicationPackage.findMany({
+    where: { userId, status: { in: ["preparing", "review_ready", "approved", "submitted"] } },
+    select: { id: true, jobId: true, status: true, handoff: true, updatedAt: true },
+    orderBy: { updatedAt: "desc" },
+    take: 200,
+  });
+  if (!pkgs.length) return out;
+  const jobs = new Map(
+    (
+      await db.jobPosting.findMany({
+        where: { id: { in: [...new Set(pkgs.map((p) => p.jobId))] } },
+        select: { id: true, title: true, company: true, postingUrl: true },
+      })
+    ).map((j) => [j.id, j]),
+  );
+  for (const p of pkgs) {
+    const j = jobs.get(p.jobId);
+    const a = readAssist(p);
+    const lastEntry = a?.history[a.history.length - 1] ?? null;
+    let state: DashboardQueueItem["state"];
+    let stateLabel: string;
+    let group: DashboardQueueGroup;
+    if (p.status === "submitted") {
+      state = "manually_submitted";
+      stateLabel = "Submitted (confirmed by you)";
+      group = "submitted";
+    } else if (p.status === "preparing") {
+      state = "preparing";
+      stateLabel = "Preparing tailored documents";
+      group = "awaiting_approval";
+    } else if (p.status === "review_ready") {
+      state = "awaiting_approval";
+      stateLabel = "Documents ready — awaiting your approval";
+      group = "awaiting_approval";
+    } else {
+      const s: AssistState = a?.state ?? "documents_ready";
+      state = s;
+      stateLabel = LABEL[s];
+      if (NEEDS_YOU.has(s)) group = "needs_you";
+      else if (s === "paused") group = "paused";
+      else if (s === "review_required" || s === "autofill_in_progress") group = "review_before_submitting";
+      else group = "ready_to_fill";
+    }
+    out[group].push({
+      packageId: p.id,
+      jobId: p.jobId,
+      title: j?.title ?? "Untitled role",
+      company: j?.company ?? "Unknown employer",
+      packageStatus: p.status,
+      state,
+      stateLabel,
+      reason: lastEntry?.reason ?? null,
+      since: a?.since ?? null,
+      updatedAt: p.updatedAt.toISOString(),
+      group,
+      postingUrl: j?.postingUrl ?? null,
+    });
   }
   return out;
 }

@@ -1,8 +1,9 @@
 "use client";
 
 import { useLayoutEffect, useMemo, useState } from "react";
-import { Columns3, FileText, FolderGit2, Mail, Table2 } from "lucide-react";
+import { Columns3, FileText, FolderGit2, ListChecks, Mail, Table2 } from "lucide-react";
 import { ApplicationDialog } from "@/components/applications/application-dialog";
+import { ApplicationQueuePanel } from "@/components/applications/application-queue-panel";
 import { EmptyState } from "@/components/states";
 import { DemoBadge, StatusBadge } from "@/components/status-badge";
 import { Badge } from "@/components/ui/badge";
@@ -10,6 +11,7 @@ import { NativeSelect } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { ApplicationRow } from "@/lib/applications/rows";
+import type { DashboardApplicationQueue } from "@/lib/quick-apply/assist";
 import { formatDate } from "@/lib/format";
 import { MODE_LABELS, PREPARATION_STATUS, SUBMISSION_STATUS } from "@/lib/labels";
 import { PREPARATION_STATUSES, SUBMISSION_STATUSES, type SubmissionStatus } from "@/lib/types";
@@ -24,9 +26,22 @@ const COL_DOT: Record<string, string> = {
   failed: "bg-rose-500",
 };
 
-export function ApplicationsView({ rows, writable }: { rows: ApplicationRow[]; writable: boolean }) {
+export function ApplicationsView({
+  rows,
+  writable,
+  assistQueue = null,
+  autofillEnabled = false,
+}: {
+  rows: ApplicationRow[];
+  writable: boolean;
+  assistQueue?: DashboardApplicationQueue | null;
+  autofillEnabled?: boolean;
+}) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [submissionFilter, setSubmissionFilter] = useState<SubmissionFilter>("all");
+  const queueActionCount = assistQueue
+    ? assistQueue.needs_you.length + assistQueue.paused.length + assistQueue.awaiting_approval.length + assistQueue.ready_to_fill.length + assistQueue.review_before_submitting.length
+    : 0;
 
   // Close the dialog if this route is hidden by <Activity> during navigation.
   useLayoutEffect(() => () => setSelectedId(null), []);
@@ -52,6 +67,16 @@ export function ApplicationsView({ rows, writable }: { rows: ApplicationRow[]; w
               <TabsTrigger value="board">
                 <Columns3 aria-hidden="true" /> Board
               </TabsTrigger>
+              {assistQueue ? (
+                <TabsTrigger value="queue">
+                  <ListChecks aria-hidden="true" /> Queue
+                  {queueActionCount > 0 ? (
+                    <Badge variant="outline" className="ml-1 px-1.5 py-0 font-mono text-[10px] tabular-nums">
+                      {queueActionCount}
+                    </Badge>
+                  ) : null}
+                </TabsTrigger>
+              ) : null}
             </TabsList>
             <span className="hidden font-mono text-xs text-muted-foreground tabular-nums sm:inline">
               {visible.length} {visible.length === 1 ? "record" : "records"}
@@ -198,6 +223,12 @@ export function ApplicationsView({ rows, writable }: { rows: ApplicationRow[]; w
             </div>
           </div>
         </TabsContent>
+
+        {assistQueue ? (
+          <TabsContent value="queue">
+            <ApplicationQueuePanel queue={assistQueue} autofillEnabled={autofillEnabled} />
+          </TabsContent>
+        ) : null}
       </Tabs>
 
       <ApplicationDialog row={selected} writable={writable} onOpenChange={(open) => !open && setSelectedId(null)} />

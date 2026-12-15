@@ -93,6 +93,34 @@ const LIVE_LEVER = page("Lever live pattern", `
     <div class="application-field full-width required-field"><textarea class="card-field-input" name="cards[y][field0]"></textarea></div></li>
 </ul></form>`);
 
+// Greenhouse react-select patterns (D11): read already-mounted options, backing <select>, and .select__single-value
+// without operating the widget; dynamically loaded menus stay manual with 0 options.
+const LIVE_GH_SELECT = page("Greenhouse react-select pattern", `
+<form id="application-form">
+  <div class="field"><div class="select__container">
+    <label for="country_code">Country</label>
+    <div class="select__control"><div class="select__value-container">
+      <div class="select__single-value">Canada +1</div>
+      <input id="country_code" role="combobox" aria-autocomplete="list" aria-expanded="false" value="">
+    </div></div>
+    <select style="display:none" name="country_code"><option value="">Select...</option><option value="CA">Canada +1</option><option value="US">United States +1</option></select>
+  </div></div>
+  <div class="field"><div class="select__container">
+    <label for="q_reloc">Are you open to relocating? *</label>
+    <div class="select__control"><div class="select__value-container">
+      <input id="q_reloc" role="combobox" aria-autocomplete="list" aria-expanded="false" value="">
+    </div></div>
+    <div class="select__menu"><div role="listbox"><div role="option" data-value="yes">Yes</div><div role="option" data-value="no">No</div></div></div>
+  </div></div>
+  <div class="field"><div class="select__container">
+    <label for="q_dyn">How did you hear about us? *</label>
+    <div class="select__control"><div class="select__value-container">
+      <input id="q_dyn" role="combobox" aria-autocomplete="list" aria-expanded="false" value="">
+    </div></div>
+  </div></div>
+  <button type="submit">Submit Application</button>
+</form>`);
+
 // M20E access fixtures (synthetic markup patterns of sign-in, registration, verification and challenge pages).
 const AUTH_SIGNIN = page("Sign in", `<h1>Sign In</h1><form><label for="u">Email Address</label><input id="u" type="email" autocomplete="username"><label for="p">Password</label><input id="p" type="password" autocomplete="current-password"><button type="submit">Sign In</button><a href="#">Forgot your password?</a></form>`);
 const AUTH_REGISTER = page("Create account", `<h2>Create Account</h2><form><label for="e">Email Address</label><input id="e" type="email" autocomplete="username"><label for="p1">Password</label><input id="p1" type="password" autocomplete="new-password"><label for="p2">Verify New Password</label><input id="p2" type="password" autocomplete="new-password"><button type="submit">Create Account</button></form>`);
@@ -103,6 +131,7 @@ const SITES: Record<string, string> = {
   "https://jobs.ashbyhq.com/live/uuid/application": LIVE_ASHBY,
   "https://jobs.lever.co/live/abc/apply": LIVE_LEVER,
   "https://jobs.ashbyhq.com/live2/uuid/application": LIVE_ASHBY_2,
+  "https://job-boards.greenhouse.io/live-select/jobs/1": LIVE_GH_SELECT,
   "https://acme.wd3.myworkdayjobs.com/en-US/careers/login": AUTH_SIGNIN,
   "https://acme.wd3.myworkdayjobs.com/en-US/careers/register": AUTH_REGISTER,
   "https://acme.wd3.myworkdayjobs.com/en-US/careers/verify": AUTH_VERIFY,
@@ -270,4 +299,22 @@ test("M20E: sign-in, registration, verification and CAPTCHA pages are labelled (
   expect(verify.plan.items.filter((i) => i.kind === "fill")).toHaveLength(0);
   expect((await label(`${base}/check`)).structure.access?.state).toBe("human_intervention_required");
   expect((await label("https://jobs.lever.co/live/abc/apply")).structure.access?.state).toBe("form_ready");
+});
+
+test("D11: Greenhouse react-select reads mounted options, backing select and single-value without opening the widget", async ({ page: p }) => {
+  await offline(p);
+  const r = await scanPage(p, "https://job-boards.greenhouse.io/live-select/jobs/1", bundle, { settleMs: 100 });
+  const top = r.frames.find((f) => f.frame === "top")!;
+  const country = top.fields.find((f) => f.label === "Country")!;
+  expect(country.control).toBe("combobox");
+  expect(country.hasValue).toBe(true);
+  expect(country.currentValue).toBeNull(); // Stage 1 redacts values for privacy
+  expect(country.options.map((o) => o.label)).toEqual(["Canada +1", "United States +1"]);
+  const reloc = top.fields.find((f) => /relocating/i.test(f.label))!;
+  expect(reloc.hasValue).toBe(false);
+  expect(reloc.options.map((o) => o.label)).toEqual(["Yes", "No"]);
+  expect(reloc.required).toBe(true);
+  const dyn = top.fields.find((f) => /hear about us/i.test(f.label))!;
+  expect(dyn.options).toEqual([]);
+  expect(top.structure.unsupported.some((u) => u.fieldId === dyn.id)).toBe(true);
 });
