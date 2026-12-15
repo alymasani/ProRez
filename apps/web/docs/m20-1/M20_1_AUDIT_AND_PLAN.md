@@ -370,3 +370,24 @@ Following an independent architecture review, the row-level `sync_change_journal
 3. **Database Storage Growth (`board_sync_runs` = 21.9 MB / 33% of DB):** Not an immediate egress threat, but 10,420 rows with up to 200 JSON detail entries per run will steadily grow DB size; recommend adding retention pruning in M20.1F.
 4. **Scope Decision for M20.1C/D/E:** Once Phase 0 + Phase 1 (M20.1F) are deployed and verified, actual egress is projected to be **< 1.2 GB/month** (already well below the 2 GB/month target). Owner should confirm whether to proceed directly with the full `node:sqlite` + `sync_change_journal` local-first engine (for `< 2 ms` offline-capable local reads and `< 0.3 GB/month` egress) or prioritize M20.1F first and re-measure live Supabase egress for 7 days before adding the journal migration.
 5. **Wake-Up Transport Choice for M20.1D:** Recommend PostgreSQL `LISTEN/NOTIFY` on the worker's existing `DIRECT_URL` session connection (`lib/studio/singleton.ts` already maintains it!) over introducing `@supabase/supabase-js` Realtime WebSockets — zero new dependencies and zero Realtime billing quota usage — with Supabase Realtime Broadcast kept as an optional fallback if `DIRECT_URL` is ever unavailable.
+
+---
+
+## 10. M20.1 Finalization & Live Production Verification (`2026-12-15`, `[V]`)
+
+M20.1 implementation is **complete** and merged to `main` (pushed to `origin/main` after zero-hit security scan of all outgoing commits).
+
+### Verified Production Impact (`pg_stat_statements`, `stats_reset = 2026-11-24T05:07:09.520Z` untouched)
+
+| Metric | Pre-Phase-0 Baseline | Phase 0 (43.4m window) | Phase 1 + 60s Event-Driven (157.93m / 2.63h window) | Delta vs Pre-Phase-0 |
+|---|---:|---:|---:|---:|
+| Total DB rows/min | `8,865.8/min` | `97.7/min` | **`66.5/min`** | **`-99.25%`** |
+| Total DB statements/min | `721.2/min` | `245.4/min` | **`83.0/min`** | **`-88.5%`** |
+| Idle evidence (`resume_accomplishments`, `evidence_claims`, `contributions`, `experiences`, `claim_sources`, `evidence_sources`), `document_checks`, `workflow_runs`, `user_skills`, `skill_evidence` | ~12.3 calls/min (~7,200+ rows/min) | `0` | **`0` calls / `0` rows** | **`-100%`** |
+| `source_observations UPDATE` | `787,246` calls / `0` rows | `0` no-op calls | **`43` calls / `91` rows (`2.12` rows/call)** | Batched, 0 no-ops |
+| Worker `LISTEN prorez_wake` health | N/A | N/A | **`29 / 29` heartbeats `pgWakeupConnected=true`** (`222` ATS syncs, `0` drops) | Verified |
+
+### Active Production Runtime Configuration
+- **Enabled:** `PROREZ_DB_DIAGNOSTICS=true` and `PROREZ_EGRESS_ALERTS_ENABLED=true` in gitignored `apps/web/.env.worker.local` (deduplicated daily application-estimated egress tiers: Warning `67 MB`, High `100 MB`, Critical `167 MB`; persisted in `%LOCALAPPDATA%\ProRez\egress-monitor-state.json`).
+- **7-Day Observation Period:** Active and **non-blocking** for M20 continuation and M21. Application-estimated egress (`source: "application_estimated"`) is tracked separately from actual Supabase billing egress.
+- **Deferred (Disabled by Default):** `PROREZ_LOCAL_CACHE_ENABLED=false`, `PROREZ_PDF_CACHE_ENABLED=false`, `SYNC_REVISIONS_MIGRATION_PROPOSAL.sql` (not applied to production), and `board_sync_runs` historical retention cleanup (not executed). All remain ready for activation only if measured production egress warrants it.

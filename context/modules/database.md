@@ -22,10 +22,12 @@
 
 **Windows:** run the prisma CLI as `node --env-file=<env> node_modules/prisma/build/index.js` (`.bin` shims can't be spawned).
 
-**M20.1 Egress & Local-First Cache:**
-- Phase 0 (`6948b14`) + Phase 1 (`beaa561`) + event-driven 60s fallback & egress monitor live on local `main`; simplified single-writer SQLite Evidence cache (`sync_revisions`-driven) & PDF cache merged with ALL cache/alert flags OFF by default (`PROREZ_LOCAL_CACHE_ENABLED=false`, `PROREZ_PDF_CACHE_ENABLED=false`, `PROREZ_EGRESS_ALERTS_ENABLED=false`).
-- Row-level `sync_change_journal` and timestamp-based fingerprint designs were **superseded and removed** in favor of authoritative `sync_revisions(user_id, domain, rev)` (`apps/web/docs/m20-1/SYNC_REVISIONS_MIGRATION_PROPOSAL.sql`, **NOT yet applied to production**) + strictly read-only consumer SQLite handles (`openLocalSqliteReadOnly`).
+**M20.1 Egress & Local-First Cache (`[V]` implementation complete; 7-day operational monitoring active):**
+- Phase 0 (`6948b14`) + Phase 1 (`beaa561`) + event-driven 60s fallback & egress monitor (`b60700e`) live on `main` (verified over 2.63h continuous production run: `66.5` DB rows/min `-99.25%`, `83.0` stmts/min `-88.5%`, `0` idle evidence/document_checks/workflow_runs/recommendation-profile calls, `29/29` heartbeats with `pgWakeupConnected=true`).
+- Production monitoring enabled in `.env.worker.local` (`PROREZ_DB_DIAGNOSTICS=true`, `PROREZ_EGRESS_ALERTS_ENABLED=true`, deduplicated daily tiers `67 / 100 / 167 MB`; 7-day observation period active and non-blocking for M20/M21).
+- Optional single-writer SQLite Evidence cache (`sync_revisions`-driven) and PDF cache remain **disabled by default** (`PROREZ_LOCAL_CACHE_ENABLED=false`, `PROREZ_PDF_CACHE_ENABLED=false`) and deferred unless measured production egress requires them.
+- Row-level `sync_change_journal` and timestamp-based fingerprint designs were **superseded and removed** in favor of authoritative `sync_revisions(user_id, domain, rev)` (`apps/web/docs/m20-1/SYNC_REVISIONS_MIGRATION_PROPOSAL.sql`, **deferred / NOT applied to production**) + strictly read-only consumer SQLite handles (`openLocalSqliteReadOnly`).
 - Live Supabase cross-pooler `LISTEN/NOTIFY` (`DATABASE_URL` port `6543` → `DIRECT_URL` port `5432`) verified `[V]` at `62.48 ms` RTT; `worker:cloud` listens on `prorez_wake` via `DIRECT_URL`.
-- `board_sync_runs` retention policy quantified (21.9 MB disk / 33% of DB); **no** production rows deleted and **no** `sync_revisions` migration applied pending owner approval + 7-day Phase 1 egress observation.
+- `board_sync_runs` retention policy quantified (21.9 MB disk / 33% of DB); **deferred** (no production rows deleted without owner approval).
 
 **Docs:** `apps/web/docs/database.md`, `SUPABASE_SETUP.md`, `apps/web/docs/m16/DB_ROLES_AND_RLS.md`, `DB_TEST_SETUP.md`, `apps/web/docs/m20-1/M20_1_AUDIT_AND_PLAN.md` (M20.1A/B/C/D/F audit, benchmarks, corrected sync protocol, and rollout plan).

@@ -53,6 +53,8 @@ These decisions are current. Each one gives its date and the record it comes fro
   - Approval is bound to the employer, the job, the exact answers and the exact document versions (hashes). Any material change invalidates it.
   - This does **not** authorize automatic submission now. Manual submission and every existing safeguard stay in force until the submission feature is separately implemented, security-reviewed and approved.
 
+- `[O]` **M20.1 closure (2026-12-14):** M20.1 implementation is complete (Phase 0 + Phase 1 + 60s event-driven `DIRECT_URL` `LISTEN/NOTIFY` + egress monitoring active with `PROREZ_DB_DIAGNOSTICS=true` and `PROREZ_EGRESS_ALERTS_ENABLED=true`, 67/100/167 MB thresholds). Optional single-writer SQLite/PDF cache activation (`PROREZ_LOCAL_CACHE_ENABLED`, `PROREZ_PDF_CACHE_ENABLED`), the `sync_revisions` migration proposal, and `board_sync_runs` retention cleanup stay **deferred** unless the 7-day Supabase billing observation justifies them. M20 resumes immediately, with **M21 Authorized Quick Apply** as the next major development priority.
+
 ## Project memory
 - `[O]` 2026-12-12: project memory lives in `context/` with progressive disclosure.
   - `AGENTS.md` is canonical and `CLAUDE.md` is a thin pointer to it.

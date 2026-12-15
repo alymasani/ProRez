@@ -2,6 +2,8 @@
 
 **Goal:** a reliable, deterministic-first Chromium extension that fills employer application forms from verified profile facts and confirmed Answer Bank answers. It attaches only approved documents and never submits.
 
+**Status:** Resumed as the active milestone following M20.1 closure (2026-12-14; 7-day Supabase egress observation runs in parallel and does not block M20/M21). Next major development priority after M20: **M21 Authorized Quick Apply** (binary-review contract in `context/DECISIONS.md`).
+
 Plan and brief: `apps/web/docs/m20/M20_PLAN.md`. Owner to-dos: `apps/web/docs/m20/M20_OWNER_ACTIONS.md`. Module: `context/modules/autofill.md`.
 
 ## Acceptance criteria
