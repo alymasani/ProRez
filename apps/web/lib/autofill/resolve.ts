@@ -44,18 +44,44 @@ const CHOICE_CONTROLS: ControlKind[] = ["select", "radio_group", "combobox"];
 
 const norm = (s: string) => normalizeQuestion(s);
 
+/** Safe canonical referral-source equivalents (never falls back to "Other" or invents a different channel). */
+const CAREER_SITE_VALUE_RE = /^(company|employer) (career|careers) (page|site)$|^(company|employer) website$|^careers? (page|site)$/;
+const CAREER_SITE_OPTION_RE = /^(\{employer\} s? )?(career|careers) (site|page)$|^(company|employer) (career|careers) (site|page)$|^(company|employer) website$|^careers? (site|page)$/;
+const PREV_EMP_NO_OPTION_RE = /^(no\b.*not previously been employed|i have not previously been employed|never been employed|not previously employed)\b/;
+
 /** The one option whose text equals the value (normalized), or a unique yes/no option for a boolean. */
-export function matchOption(value: unknown, options: FieldOption[]): FieldOption | null {
+export function matchOption(
+  value: unknown,
+  options: FieldOption[],
+  opts?: { intent?: Intent | null; company?: string | null },
+): FieldOption | null {
   const real = options.filter((o) => o.label.trim() && !/^(select|choose|please select|--)/i.test(o.label.trim()));
   if (typeof value === "boolean") {
     const want = value ? /^(yes|y|true)$/ : /^(no|n|false)$/;
     const hits = real.filter((o) => want.test(norm(o.label)));
-    return hits.length === 1 ? hits[0] : null;
+    if (hits.length === 1) return hits[0];
+    // For confirmed negative answers to "Have you previously been employed at {employer}?", match an unambiguous
+    // "I have not previously been employed at {employer}" option without guessing.
+    if (value === false && opts?.intent === "employment.previous_with_employer") {
+      const negHits = real.filter((o) => PREV_EMP_NO_OPTION_RE.test(normalizeQuestion(o.label, opts.company)));
+      if (negHits.length === 1) return negHits[0];
+    }
+    return null;
   }
   const v = norm(String(value ?? ""));
   if (!v) return null;
   const hits = real.filter((o) => norm(o.label) === v || norm(o.value) === v);
   if (hits.length === 1) return hits[0];
+  // Safe canonical referral-source matching ("Company Career Page" <-> "{employer}'s Career Site").
+  if (opts?.intent === "source.how_heard" && CAREER_SITE_VALUE_RE.test(v)) {
+    const siteHits = real.filter((o) => CAREER_SITE_OPTION_RE.test(normalizeQuestion(o.label, opts.company)));
+    if (siteHits.length === 1) return siteHits[0];
+  }
+  // Confirmed "No" text answer for previous employment with employer.
+  if (opts?.intent === "employment.previous_with_employer" && /^(no|false|never)$/.test(v)) {
+    const negHits = real.filter((o) => PREV_EMP_NO_OPTION_RE.test(normalizeQuestion(o.label, opts.company)));
+    if (negHits.length === 1) return negHits[0];
+  }
   // Canonical CA province / US state alias matching ("AB" <-> "Alberta" <-> "Alberta (AB)") when unique.
   const aliases = regionAliases(String(value ?? ""));
   if (aliases.length > 0) {
@@ -105,17 +131,27 @@ export function displayAnswer(value: unknown): string {
 }
 
 /** Adapts a verified value to the control, or explains why it cannot be filled. */
-function fitValue(d: FieldDescriptor, raw: unknown, fact?: Fact): { value: FillValue; display: string } | { reason: string } {
+function fitValue(
+  d: FieldDescriptor,
+  raw: unknown,
+  fact?: Fact,
+  opts?: { intent?: Intent | null; company?: string | null },
+): { value: FillValue; display: string } | { reason: string } {
   if (CHOICE_CONTROLS.includes(d.control)) {
     if (d.control === "combobox" && d.options.length === 0) {
       // Searchable combobox: the content script types the value and accepts only an exactly matching option.
       if (typeof raw === "boolean") return { reason: "Yes/no answer for a searchable list: choose it yourself" };
-      const text = fact?.format === "month" ? formatMonth(String(raw), "text", null) : String(raw);
+      let text = fact?.format === "month" ? formatMonth(String(raw), "text", null) : String(raw);
+      if (text && opts?.intent === "location.region") {
+        // Prefer full canonical province/state name ("AB" -> "Alberta") for searchable dropdowns.
+        const full = regionAliases(text).find((a) => a.length > 2 && !a.includes("("));
+        if (full) text = full;
+      }
       return text ? { value: { kind: "option", option: text }, display: text } : { reason: "No usable value" };
     }
     const candidates = fact?.format === "month" ? monthCandidates(String(raw)) : [raw];
     for (const c of candidates) {
-      const o = matchOption(c, d.options);
+      const o = matchOption(c, d.options, opts);
       if (o) return { value: { kind: "option", option: o.label }, display: o.label };
     }
     return { reason: "None of the field's choices matches the verified answer exactly (choices may have changed)" };
@@ -219,12 +255,67 @@ export function resolveField(d: FieldDescriptor, facts: ProfileFacts, bank: Bank
   if (raw === undefined) {
     return { ...base, intent, kind: "abstain", reason: intent ? `No verified value for ${intent}${expiredNote}` : `New question: answer it yourself${expiredNote}`, learnable: true };
   }
-  const fitted = fitValue(d, raw, fact);
+  const fitted = fitValue(d, raw, fact, { intent, company: ctx.company });
   if ("reason" in fitted) return { ...base, intent, kind: "abstain", reason: fitted.reason, provenance };
   if (d.hasValue && d.currentValue != null && norm(d.currentValue) !== norm(fitted.display)) {
     return { ...base, intent, kind: "existing", value: fitted.value, display: fitted.display, provenance, reason: "The field already holds a different value; replace only if you confirm" };
   }
   return { ...base, intent, kind: "fill", value: fitted.value, display: fitted.display, provenance, reason: m.via === "autocomplete" ? "Matched by the field's autocomplete type" : intent ? `Matched ${intent}` : "Exact question in your Answer Bank" };
+}
+
+export interface CoverageTier {
+  required: number;
+  optional: number;
+  total: number;
+}
+
+export interface PlanCoverageBreakdown {
+  fields: CoverageTier;
+  /** Fields with a resolved verified answer or approved document (even if dynamic DOM options aren't mounted yet). */
+  resolved: CoverageTier;
+  /** Fields executable right now in the current scanned DOM (fill or document attach). */
+  executable: CoverageTier;
+  /** Fields verified via browser read-back after Fill (0 during passive preflight/planning). */
+  verifiedFills: CoverageTier;
+  sensitive: CoverageTier;
+}
+
+/** Distinguishes resolved answers, executable Autofill actions, and verified browser fills (required vs optional). */
+export function summarizePlanCoverage(
+  descriptors: FieldDescriptor[],
+  plan: FillPlan,
+  verifiedFieldIds: ReadonlySet<string> = new Set(),
+): PlanCoverageBreakdown {
+  const byId = new Map(descriptors.map((d) => [d.id, d]));
+  const empty = (): CoverageTier => ({ required: 0, optional: 0, total: 0 });
+  const bump = (t: CoverageTier, req: boolean) => {
+    t.total += 1;
+    if (req) t.required += 1;
+    else t.optional += 1;
+  };
+  const out: PlanCoverageBreakdown = {
+    fields: empty(),
+    resolved: empty(),
+    executable: empty(),
+    verifiedFills: empty(),
+    sensitive: empty(),
+  };
+  for (const it of plan.items) {
+    const d = byId.get(it.fieldId);
+    if (!d) continue;
+    bump(out.fields, d.required);
+    if (it.kind === "sensitive") {
+      bump(out.sensitive, d.required);
+      continue;
+    }
+    const isExecutable = it.kind === "fill" || it.kind === "document";
+    const isDynamicOptionDeferred =
+      it.kind === "abstain" && it.provenance !== null && d.control === "combobox" && d.options.length === 0;
+    if (isExecutable || isDynamicOptionDeferred) bump(out.resolved, d.required);
+    if (isExecutable) bump(out.executable, d.required);
+    if (verifiedFieldIds.has(it.fieldId)) bump(out.verifiedFills, d.required);
+  }
+  return out;
 }
 
 export function resolveFields(sessionId: string, descriptors: FieldDescriptor[], facts: ProfileFacts, bank: BankEntry[], ctx: ResolveContext): FillPlan {

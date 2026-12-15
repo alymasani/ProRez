@@ -3,7 +3,7 @@ import type { FieldDescriptor } from "./protocol";
 import { extractFacets, matchIntent, normalizeQuestion, sensitiveCategory } from "./intents";
 import { emptyApplicationProfile } from "./application-profile";
 import { buildFacts, formatMonth, splitDegree } from "./facts";
-import { findAnswer, matchOption, resolveField, resolveFields, type BankEntry, type ResolveContext } from "./resolve";
+import { findAnswer, matchOption, resolveField, resolveFields, summarizePlanCoverage, type BankEntry, type ResolveContext } from "./resolve";
 
 let n = 0;
 function field(label: string, extra: Partial<FieldDescriptor> = {}): FieldDescriptor {
@@ -507,5 +507,78 @@ describe("M21 Application Profile, province/state aliases, and before/after cove
     const levAfter = measure(leverFixture, "EQ Bank", true);
     expect(levBefore).toEqual({ reqCovered: 4, reqTotal: 5, optCovered: 2, optTotal: 5, sensitiveCount: 0 });
     expect(levAfter).toEqual({ reqCovered: 5, reqTotal: 5, optCovered: 5, optTotal: 5, sensitiveCount: 0 });
+  });
+
+  it("never infers currentEmployer from student organizations or when Application Profile intentionally leaves it unset", () => {
+    const studentOrg = [{ id: "e-soar", organization: "Student Organization of Aerospace Research (SOAR), University of Calgary", title: "Avionics Software Engineer", role: "Avionics Software Engineer", isCurrent: true }];
+    const noProfile = buildFacts({ master: null, applicationProfile: null, resumeHeader: null, education: [], employment: studentOrg });
+    expect(noProfile["employer.current"]).toBeUndefined();
+    expect(noProfile["title.current"]).toBeUndefined();
+
+    const realJob = [{ id: "e-corp", organization: "Acme Corp", title: "Developer", role: "Developer", isCurrent: true }];
+    const savedUnset = { ...emptyApplicationProfile(), legalFirstName: "Sam", legalLastName: "Rivera", currentEmployer: null, updatedAt: "2026-12-15T00:00:00Z" };
+    const withSavedUnset = buildFacts({ master: null, applicationProfile: savedUnset, resumeHeader: null, education: [], employment: realJob });
+    expect(withSavedUnset["employer.current"]).toBeUndefined();
+  });
+
+  it("matches canonical referral-source equivalents without inventing discovery or falling back to Other", () => {
+    const prof = { ...confirmedProfile, commonPreferences: { referralSource: "Company Career Page", openToRelocate: true } };
+    const f = buildFacts({ master: null, applicationProfile: prof, resumeHeader: null, education: [], employment: [] });
+    const affirmOpts = opts("Affirm blog", "Affirm’s Career Site", "LinkedIn", "Indeed", "Other");
+    expect(
+      resolveField(
+        field("How did you first learn about Affirm as an employer?", { control: "select", required: true, options: affirmOpts }),
+        f,
+        [],
+        { ...ctx, company: "Affirm", employerKey: "affirm", applicationProfile: prof },
+      ),
+    ).toMatchObject({ kind: "fill", value: { kind: "option", option: "Affirm’s Career Site" } });
+
+    // Never falls back to "Other" or invents a different channel when no career-site option exists.
+    const noSiteOpts = opts("LinkedIn", "Indeed", "Other");
+    expect(
+      resolveField(
+        field("How did you first learn about Affirm as an employer?", { control: "select", required: true, options: noSiteOpts }),
+        f,
+        [],
+        { ...ctx, company: "Affirm", employerKey: "affirm", applicationProfile: prof },
+      ).kind,
+    ).toBe("abstain");
+  });
+
+  it("matches scoped Answer Bank negative answer for previous employer relationship and distinguishes resolved, executable, and verifiedFills coverage", () => {
+    const q = field("Have you previously been employed at Affirm for any length of time?", {
+      control: "select",
+      required: true,
+      options: opts(
+        "I have not previously been employed at Affirm",
+        "I have been employed at Affirm as a full-time employee",
+        "I have been employed at Affirm as an intern",
+      ),
+    });
+    const bank = [
+      entry({
+        intent: "employment.previous_with_employer",
+        scope: "employer",
+        employerKey: "affirm",
+        answer: { value: false },
+      }),
+    ];
+    const r = resolveField(q, facts, bank, { ...ctx, company: "Affirm", employerKey: "affirm" });
+    expect(r).toMatchObject({ kind: "fill", value: { kind: "option", option: "I have not previously been employed at Affirm" } });
+
+    const descriptors = [
+      field("First Name", { required: true }),
+      field("Resume/CV", { control: "file", required: true }),
+      field("Pronouns", { control: "select", required: true, options: opts("He/Him", "She/Her") }),
+      q,
+    ];
+    const plan = resolveFields("cov-1", descriptors, facts, bank, { ...ctx, company: "Affirm", employerKey: "affirm" });
+    const cov = summarizePlanCoverage(descriptors, plan, new Set([descriptors[0].id]));
+    expect(cov.fields).toEqual({ required: 4, optional: 0, total: 4 });
+    expect(cov.resolved).toEqual({ required: 3, optional: 0, total: 3 });
+    expect(cov.executable).toEqual({ required: 3, optional: 0, total: 3 });
+    expect(cov.verifiedFills).toEqual({ required: 1, optional: 0, total: 1 });
+    expect(cov.sensitive).toEqual({ required: 1, optional: 0, total: 1 });
   });
 });

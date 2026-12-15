@@ -91,26 +91,26 @@ export async function saveApplicationProfile(
     updatedAt: now.toISOString(),
   };
 
-  const existing = await db.masterResume.findUnique({
-    where: { userId },
-    select: { userId: true, letterPreferences: true },
-  });
-  const basePrefs =
-    existing?.letterPreferences && typeof existing.letterPreferences === "object"
-      ? (existing.letterPreferences as Record<string, unknown>)
-      : {};
-  const nextPrefs = { ...basePrefs, applicationProfile: profile };
-
-  if (existing) {
-    await db.masterResume.update({
+  // Row-locked transaction matches `updatePreferences` in `lib/studio/service.ts` so concurrent
+  // Application Profile and Voice Profile saves serialize cleanly and never overwrite each other.
+  // Does not invalidate Studio evidence cache (Application Profile is independent of résumé evidence).
+  await db.$transaction(async (tx) => {
+    await tx.masterResume.createMany({ data: [{ userId, letterPreferences: {} }], skipDuplicates: true });
+    await tx.$queryRaw`SELECT user_id FROM master_resumes WHERE user_id = ${userId} FOR UPDATE`;
+    const existing = await tx.masterResume.findUnique({
+      where: { userId },
+      select: { letterPreferences: true },
+    });
+    const basePrefs =
+      existing?.letterPreferences && typeof existing.letterPreferences === "object"
+        ? (existing.letterPreferences as Record<string, unknown>)
+        : {};
+    const nextPrefs = { ...basePrefs, applicationProfile: profile };
+    await tx.masterResume.update({
       where: { userId },
       data: { letterPreferences: nextPrefs as object },
     });
-  } else {
-    await db.masterResume.create({
-      data: { userId, letterPreferences: nextPrefs as object },
-    });
-  }
+  });
   return { ok: true, profile };
 }
 

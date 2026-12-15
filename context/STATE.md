@@ -1,6 +1,6 @@
 # Current state
 
-Last updated: 2026-12-15 · `main` synchronized with `origin/main` (M20 extension installed & paired, `quickApply.notifyBlockers` active, Affirm switched to `resume_only` Option A, M21 Application Profile + `/settings/profile` + province/state alias matching implemented and verified).
+Last updated: 2026-12-15 · `main` synchronized with `origin/main` (Affirm résumé v6 reformatted deterministically with Jake's Education/Dean's List/Certifications rules & adaptive ParaGuardian placement preserved; cover letter source-level authenticity audit + offline benchmark complete; Application Profile `currentEmployer` inference fixed, atomic JSONB saves, referral-source & scoped Answer Bank matching, and 3-tier coverage metrics implemented).
 
 ## Live in production (owner's PC + Supabase)
 | Area | State | Reference |
@@ -19,7 +19,8 @@ Last updated: 2026-12-15 · `main` synchronized with `origin/main` (M20 extensio
 | M20.1 Supabase egress optimizations & monitoring | `[V]` live (`6948b14`..`b77faef`) — `DIRECT_URL` `LISTEN prorez_wake`, 60s event-driven idle fallback, `PROREZ_DB_DIAGNOSTICS=true`, `PROREZ_EGRESS_ALERTS_ENABLED=true` (67/100/167 MB thresholds); app estimate `747,703 B` / `1,030` queries (`498` idle, `0` evidence) on `2026-12-15` UTC (`highestTierSent=ok`); **7-day Supabase billing observation ongoing (non-blocking)** | `apps/web/docs/m20-1/M20_1_AUDIT_AND_PLAN.md` |
 | Worker & web | `[V]` exactly one `worker:cloud` (`pid 39804`, started `2026-12-15T02:03:06Z`, `pg_wakeup_connected channel=prorez_wake`, `schema_compat ok=true`) and `web:cloud` (`pid 38624`, `http://127.0.0.1:3000`) | `modules/deployment.md` |
 | M20 Autofill extension & pairing | `[V]` **paired 2026-12-15** — `PROREZ_EXTENSION_IDS=bckkegajekbejppafailgbclppmfmbnl` active in `.env.supabase.local`, `quickApply.notifyBlockers=true` enabled, extension built against `http://127.0.0.1:3000`, device `467179a4-ae2a-4fe2-8f1f-8cff07a4004a` active | `apps/web/docs/m20/M20_STAGE2_PROPOSAL.md` |
-| M21 Application Profile (`/settings/profile`) | `[V]` **live 2026-12-15** — extends `master_resumes.letter_preferences.applicationProfile` (0 migrations, 0 extra queries); explicit legal/preferred names (never inferred from résumé header), province/state alias matching, jurisdiction-scoped read-only sensitive suggestions; Greenhouse required coverage `4/8 → 7/8` (88%) | `apps/web/docs/m21/M21_AUTOFILL_COVERAGE_ANALYSIS.md` |
+| M21 Application Profile (`/settings/profile`) | `[V]` **live 2026-12-15** — row-locked atomic JSONB merge in `master_resumes.letter_preferences` (independent of `voiceProfile`); explicit legal/preferred names (never inferred); no student-org `currentEmployer` inference; province/state + canonical referral-source + scoped employer-history matching; 3-tier coverage metrics (`resolved`/`executable`/`verifiedFills`) | `apps/web/docs/m21/M21_AUTOFILL_COVERAGE_ANALYSIS.md` |
+| Cover letter source-level authenticity audit | `[V]` **audit + offline benchmark 2026-12-15** (0 AI calls; production prompt unchanged) — identified `voice-profile.ts:101` missing sample injection, Affirm v2 score 83 blind spot (`authenticity` L5 for Voice Profile parroting), proposed Voice Profile v2.0 & writer/critique v3 | `apps/web/docs/cl/COVER_LETTER_AUTHENTICITY_AUDIT.md` |
 
 ## Committed, off by default
 | Item | State | Reference |
@@ -34,7 +35,7 @@ Last updated: 2026-12-15 · `main` synchronized with `origin/main` (M20 extensio
 
 ## Pending owner approval `[B]`
 - Live M20 Stage 2 (`apps/web/docs/m20/M20_STAGE2_PROPOSAL.md`, all 3 postings verified OPEN `HTTP 200`):
-  1. **Affirm (Greenhouse, `resume_only` Option A):** approve Résumé v4, export PDF, approve package at `/jobs/job-cdcfa74f-684f-43d3-8fdb-2609d8c5f1c9/apply`, optionally confirm legal/preferred name in `/settings/profile`, and give explicit disclosure approval before fill/attach (never submit).
+  1. **Affirm (Greenhouse, `resume_only` Option A):** approve Résumé **v6** (`res-525368eb-40ab-431e-b55a-51ecd2e5e79d`, Jake's 1 page 89.9% utilization), export PDF, approve package at `/jobs/job-cdcfa74f-684f-43d3-8fdb-2609d8c5f1c9/apply`, and give explicit disclosure approval before fill/attach (never submit).
   2. **Ashby (Feathery) & Lever (EQ Bank):** prepare/approve packages and authorize one provider at a time after Affirm.
 - M21 live submission adapters & activation (`PROREZ_M21_AUTHORIZED_APPLY`, `PROREZ_M21_AUTO_SUBMIT`): remains strictly OFF until Stage 2 succeeds and separate security review + owner approval are granted.
 - Deferred M20.1 infrastructure (only if 7-day Supabase billing justifies): `SYNC_REVISIONS_MIGRATION_PROPOSAL.sql`, `PROREZ_LOCAL_CACHE_ENABLED`, `PROREZ_PDF_CACHE_ENABLED`, `board_sync_runs` cleanup.

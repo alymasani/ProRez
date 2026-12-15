@@ -565,5 +565,24 @@ describe("M21 Authorized Quick Apply foundation", () => {
     expect(sponItem?.kind).toBe("sensitive");
     expect(sponItem?.value).toBeNull();
     expect(sponItem?.suggestion).toMatch(/Application Profile \(CA, confirmed\): No/);
+
+    // Verify Application Profile save preserves existing voiceProfile & template keys in letter_preferences.
+    await db.masterResume.update({
+      where: { userId },
+      data: {
+        letterPreferences: {
+          template: "jakes",
+          voiceProfile: { version: 1, items: [{ id: "v1", kind: "goal", text: "Build reliable systems", status: "owner_confirmed", scope: "reusable", scopeKey: null, evidenceIds: [], source: "owner", updatedAt: "2026-12-15T00:00:00Z" }], style: {}, samples: [] },
+          applicationProfile: loaded,
+        } as object,
+      },
+    });
+    const resaved = await saveApplicationProfile(db, userId, { ...loaded, preferredName: "Sammy R" });
+    expect(resaved.ok).toBe(true);
+    const after = await db.masterResume.findUnique({ where: { userId }, select: { letterPreferences: true } });
+    const prefs = after?.letterPreferences as Record<string, unknown>;
+    expect(prefs.template).toBe("jakes");
+    expect((prefs.voiceProfile as { items?: unknown[] })?.items).toHaveLength(1);
+    expect(readApplicationProfile(prefs).preferredName).toBe("Sammy R");
   });
 });

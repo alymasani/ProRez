@@ -119,11 +119,16 @@ export function buildFacts(src: FactSources): ProfileFacts {
     if (chosen.endDate) put("education.end", chosen.endDate.toISOString().slice(0, 7), p("end date"), "month");
   }
 
-  const jobs = src.employment.filter((e) => e.isCurrent && e.organization);
-  if (jobs.length === 1) {
-    const p: Provenance = { source: "profile", ref: `experience:${jobs[0].id}`, label: "Master profile: current employment" };
-    put("employer.current", jobs[0].organization, p);
-    put("title.current", jobs[0].role || jobs[0].title, p);
+  // Do NOT infer currentEmployer from active student organizations, clubs, capstones, or project participation.
+  // If the owner has explicitly saved their Application Profile and left currentEmployer unset, abstain.
+  const NON_EMPLOYER_ORG_RE = /\b(student organi[sz]ation|student club|student team|student society|student chapter|capstone|university of|college of)\b/i;
+  if (!ap?.updatedAt) {
+    const jobs = src.employment.filter((e) => e.isCurrent && e.organization && !NON_EMPLOYER_ORG_RE.test(e.organization));
+    if (jobs.length === 1) {
+      const p: Provenance = { source: "profile", ref: `experience:${jobs[0].id}`, label: "Master profile: current employment" };
+      put("employer.current", jobs[0].organization, p);
+      put("title.current", jobs[0].role || jobs[0].title, p);
+    }
   }
   return facts;
 }
