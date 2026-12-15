@@ -350,10 +350,24 @@ export async function runPackageCoordinator(db: PrismaClient, owner: string, api
       await releasePackage(db, owner, id);
     }
   }
-  // Panel v2: approved packages whose employer-site state changed (M20E) get their panel redrawn once.
+  // Panel v2: approved, submitted or cancelled packages whose state changed (M20E or web action) get their panel redrawn once.
+  // Narrow id-only projection avoids hydrating full package rows on idle coordinator passes (M20.1).
   if (telegramPanelV2() && api) {
-    const stale = await db.applicationPackage.findMany({ where: { status: { in: ["approved", "submitted"] }, progressMessageId: { not: null }, progressHash: null, telegramChatId: { not: null } }, take: 10 });
-    for (const pkg of stale) await notify(db, api, { package: pkg, becameReady: false, invalidated: false, failed: false }, now, signal).catch(() => undefined);
+    const stale = await db.applicationPackage.findMany({
+      where: {
+        status: { in: ["approved", "submitted", "cancelled"] },
+        progressMessageId: { not: null },
+        progressHash: null,
+        telegramChatId: { not: null },
+        ...(ids.length ? { id: { notIn: ids } } : {}),
+      },
+      select: { id: true },
+      take: 10,
+    });
+    for (const { id } of stale) {
+      const pkg = await db.applicationPackage.findUnique({ where: { id } });
+      if (pkg) await notify(db, api, { package: pkg, becameReady: false, invalidated: false, failed: false }, now, signal).catch(() => undefined);
+    }
   }
   for (const { id } of unannounced) {
     const pkg = await db.applicationPackage.findUnique({ where: { id } });
