@@ -11,6 +11,44 @@ import type { LetterMode } from "./config";
 import type { Concern } from "./preflight";
 import type { PackageView, Stage } from "./service";
 import { assistLabel, readAssist } from "./assist";
+import { readM21State } from "./m21/snapshot";
+
+/** M21 Telegram panel summary lines (shown only when M21 preflight/snapshot state is present). */
+export function m21PanelLines(p: PackageView["package"]): string[] {
+  const m21 = readM21State(p);
+  if (!m21?.snapshot && !m21?.execution) return [];
+  const lines: string[] = [];
+  const snap = m21.snapshot;
+  if (snap) {
+    const preflightStatus = !snap.preflight.postingOpen
+      ? "posting closed"
+      : !snap.preflight.portalSupported
+        ? "unsupported portal (manual apply)"
+        : snap.preflight.captchaPresent
+          ? "CAPTCHA present (human submission required)"
+          : snap.preflight.automatedSubmissionPermitted
+            ? "portal ready"
+            : snap.submissionReadiness.replace(/_/g, " ");
+    lines.push(`Employer preflight: ${preflightStatus}.`);
+    if (snap.unresolvedQuestions.length > 0) {
+      lines.push(`Unresolved questions: ${snap.unresolvedQuestions.length} (review before authorizing).`);
+    }
+    if (m21.authorization?.status === "authorized") {
+      lines.push(`Application snapshot v${snap.snapshotVersion}: authorized (bound to exact documents and answers).`);
+    }
+  }
+  if (m21.execution) {
+    const label = m21.execution.outcome === "submitted"
+      ? `Submitted (verified${m21.execution.receiptRef ? `, ref ${m21.execution.receiptRef}` : ""})`
+      : m21.execution.outcome === "outcome_unknown"
+        ? "Submission outcome uncertain — verify on the employer portal (auto-retry locked)"
+        : m21.execution.outcome === "human_intervention_required"
+          ? `Human action required (${m21.execution.reason})`
+          : `Not submitted (${m21.execution.reason})`;
+    lines.push(`Submission status: ${label}.`);
+  }
+  return lines;
+}
 
 const STAGE_TEXT: Record<Stage["status"], string> = {
   pending: "waiting", queued: "queued", running: "running", succeeded: "complete", failed: "failed", cancelled: "cancelled", skipped: "not requested", not_reviewed: "not reviewed for this version",
@@ -44,7 +82,7 @@ export function progressText(v: PackageView): string {
   const p = v.package;
   const head = p.status === "preparing" ? "Preparing application package" : p.status === "review_ready" ? "Application package ready for review" : p.status === "approved" ? "Application package approved" : p.status === "failed" ? "Application package could not be prepared" : p.status === "cancelled" ? "Application package cancelled" : p.status === "submitted" ? "Application recorded as submitted" : "Application package replaced";
   const lines = v.stages.filter((s) => !(s.status === "skipped" && s.id === "letter_review")).map((s) => `• ${s.label}: ${STAGE_TEXT[s.status]}${s.detail && s.status !== "failed" ? ` (${s.detail})` : ""}${s.status === "failed" && s.detail ? ` — ${s.detail.slice(0, 120)}` : ""}`);
-  return [`${head}`, `${v.job.title} · ${v.job.company}`, "", ...lines, p.error && p.status === "failed" ? `\n${p.error.slice(0, 300)}` : "", "", "Nothing is submitted to the employer."].filter((l, i, a) => !(l === "" && a[i - 1] === "")).join("\n");
+  return [`${head}`, `${v.job.title} · ${v.job.company}`, "", ...lines, ...m21PanelLines(p), p.error && p.status === "failed" ? `\n${p.error.slice(0, 300)}` : "", "", p.status === "submitted" ? "Submission recorded." : "Nothing is submitted to the employer."].filter((l, i, a) => !(l === "" && a[i - 1] === "")).join("\n");
 }
 
 export function readyText(v: PackageView): string {
@@ -70,6 +108,7 @@ export function readyText(v: PackageView): string {
     v.warnings.length ? `Warnings:\n${v.warnings.map((w) => `• ${w}`).join("\n")}` : "",
     v.risks.length ? `Gaps to check (not blocking):\n${v.risks.slice(0, 3).map((r) => `• ${r.length > 220 ? `${r.slice(0, 219)}…` : r}`).join("\n")}` : "",
     p.status === "approved" && readAssist(p) ? `Employer site: ${assistLabel(readAssist(p)!.state)}.` : "",
+    ...m21PanelLines(p),
     v.stages.some((st) => st.status === "failed") ? `Failed steps: ${v.stages.filter((st) => st.status === "failed").map((st) => st.label.toLowerCase()).join(", ")} (retry keeps everything that succeeded).` : "",
     "",
     "Nothing has been sent to the employer.",

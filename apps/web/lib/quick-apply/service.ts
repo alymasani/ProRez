@@ -261,6 +261,10 @@ export async function advancePackage(db: PrismaClient, packageId: string, now = 
     if (invalidated) await tx.applicationEvent.create({ data: { applicationId: pkg!.applicationId, type: "package_approval_invalidated", fromValue: pkg!.approvedResumeId, toValue: next.resumeId, source: "system", message: "A document changed after the package was approved; the new version needs your review and approval.", metadata: { packageId: pkg!.id, previous: { resumeId: pkg!.approvedResumeId, coverLetterId: pkg!.approvedCoverLetterId }, current: { resumeId: next.resumeId, coverLetterId: next.coverLetterId } }, occurredAt: now } });
     return next;
   });
+  if (invalidated) {
+    const { invalidateM21Authorization } = await import("./m21/snapshot");
+    await invalidateM21Authorization(db, userId, pkg.id, "Documents changed after package approval.", now).catch(() => undefined);
+  }
   return { package: pkg, becameReady, invalidated, failed, changed: true };
 }
 
@@ -427,6 +431,10 @@ export async function cancelPackage(db: PrismaClient, userId: string, packageId:
   // Queued work is dropped; a running task is asked to stop (best effort). Finished versions are kept (immutable).
   for (const runId of [pkg.resumeRunId, pkg.reviewRunId, pkg.letterRunId, pkg.letterReviewRunId]) if (runId) await cancelTask(db, userId, runId).catch(() => undefined);
   const r = await finish(db, pkg, "cancelled", "Cancelled by you. Documents already generated are kept in the Studio.", now);
+  if (pkg.progressMessageId) {
+    await db.applicationPackage.updateMany({ where: { id: pkg.id }, data: { progressHash: null } });
+    notifyWorkerLane(db, "packages");
+  }
   return { ok: true, value: { id: r.package.id } };
 }
 
@@ -465,6 +473,7 @@ export async function retryPackage(db: PrismaClient, userId: string, packageId: 
   const u = await db.applicationPackage.updateMany({ where: { id: pkg.id, status: pkg.status, revision: pkg.revision }, data });
   if (!u.count) return stale();
   await advancePackage(db, pkg.id, now);
+  notifyWorkerLane(db, "packages", "studio");
   return { ok: true, value: { id: pkg.id, retried } };
 }
 
@@ -499,7 +508,7 @@ export async function approvePackage(db: PrismaClient, userId: string, packageId
     view.letter ? db.coverLetterArtifact.findFirst({ where: { id: view.letter.id, userId, approvedAt: { not: null } }, select: { id: true, contentHash: true, version: true } }) : Promise.resolve(null),
   ]);
   if (!resume?.contentHash || (view.letter && !letter?.contentHash)) return fail("validation", "The documents could not be approved.");
-  return db.$transaction(async (tx) => {
+  const txRes = await db.$transaction(async (tx) => {
     // A Studio edit that landed after the package was last advanced: the shown version is no longer the newest.
     const [newestResume, newestLetter] = await Promise.all([
       tx.resumeArtifact.findFirst({ where: { applicationId: pkg!.applicationId, userId }, orderBy: { createdAt: "desc" }, select: { id: true } }),
@@ -508,12 +517,18 @@ export async function approvePackage(db: PrismaClient, userId: string, packageId
     if (newestResume?.id !== resume.id || (letter && newestLetter?.id !== letter.id)) return stale();
     const u = await tx.applicationPackage.updateMany({
       where: { id: pkg!.id, userId, status: "review_ready", revision, resumeId: resume.id, ...(letter ? { coverLetterId: letter.id } : {}) },
-      data: { status: "approved", approvedAt: now, approvedBy: userId, approvedResumeId: resume.id, approvedResumeHash: resume.contentHash, approvedCoverLetterId: letter?.id ?? null, approvedCoverLetterHash: letter?.contentHash ?? null, updatedAt: now },
+      data: {
+        status: "approved", approvedAt: now, approvedBy: userId, approvedResumeId: resume.id, approvedResumeHash: resume.contentHash,
+        approvedCoverLetterId: letter?.id ?? null, approvedCoverLetterHash: letter?.contentHash ?? null, updatedAt: now,
+        ...(pkg!.progressMessageId ? { progressHash: null } : {}),
+      },
     });
     if (!u.count) return stale();
     await tx.applicationEvent.create({ data: { applicationId: pkg!.applicationId, type: "package_approved", toValue: resume.id, source: "manual", message: `Approved résumé v${resume.version}${letter ? ` and cover letter v${letter.version}` : " (no cover letter)"} as the application package.`, metadata: { packageId: pkg!.id, channel: pkg!.source, resumeId: resume.id, resumeHash: resume.contentHash, coverLetterId: letter?.id ?? null, coverLetterHash: letter?.contentHash ?? null, revision }, occurredAt: now } });
     return { ok: true as const, value: { id: pkg!.id } };
   });
+  if (txRes.ok && pkg.progressMessageId) notifyWorkerLane(db, "packages");
+  return txRes;
 }
 
 /** Observed action: the owner asked ProRez for the employer link. Never a submission. */
@@ -545,7 +560,11 @@ export async function recordPackageSubmitted(db: PrismaClient, userId: string, p
   if (pkg.revision !== revision) return stale();
   const r = await markSubmitted(db, userId, { applicationId: pkg.applicationId, resumeId: pkg.approvedResumeId, coverLetterId: pkg.approvedCoverLetterId, submittedOn: today, today, applicationUrl: null, requisitionId: null, note: "Recorded by you after submitting the employer's form (via Quick Apply)." });
   if (!r.ok) return r;
-  await db.applicationPackage.updateMany({ where: { id: pkg.id, status: "approved" }, data: { status: "submitted", finishedAt: now } });
+  await db.applicationPackage.updateMany({
+    where: { id: pkg.id, status: "approved" },
+    data: { status: "submitted", finishedAt: now, ...(pkg.progressMessageId ? { progressHash: null } : {}) },
+  });
+  if (pkg.progressMessageId) notifyWorkerLane(db, "packages");
   return { ok: true, value: { id: pkg.id } };
 }
 
