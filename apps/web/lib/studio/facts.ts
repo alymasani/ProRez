@@ -250,7 +250,10 @@ export function guardResume(content: ResumeContent, evidence: Evidence): GuardIs
     const x = evidence.experiences.find((e) => e.id === entry.experienceId);
     const where = `${entry.section === "experience" ? "Experience" : entry.section === "projects" ? "Projects" : "Education"} › ${entry.title || entry.organization}`;
     if (!x) { out.push(make("blocking", "unknown_entry", where, entry.title, "This entry is not in the master résumé.")); continue; }
-    if (![x.title, x.role ?? ""].some((t) => t && t === entry.title) || (x.organization ?? "") !== entry.organization) out.push(make("blocking", "header_mismatch", where, `${entry.title} — ${entry.organization}`, "Title or organization differs from the master record.", "entry"));
+    const hasVerifiedDeansList = x.kind === "education"
+      && (x.accomplishments.some((a) => /\bdean['’]s\s+list\b/i.test(a.text)) || evidence.awards.some((a) => /\bdean['’]s\s+list\b/i.test(a.text)));
+    const allowedTitles = [x.title, x.role ?? "", ...(hasVerifiedDeansList ? [`${x.title} | Dean's List`] : [])];
+    if (!allowedTitles.some((t) => t && t === entry.title) || (x.organization ?? "") !== entry.organization) out.push(make("blocking", "header_mismatch", where, `${entry.title} — ${entry.organization}`, "Title or organization differs from the master record.", "entry"));
     const expectedDates = formatDates(x).trim();
     if (expectedDates && entry.dates.trim() !== expectedDates) {
       out.push(make("blocking", "protected_field", where, entry.dates || "(blank)", `Employment or education dates differ from the master record ("${expectedDates}").`, "dates"));
