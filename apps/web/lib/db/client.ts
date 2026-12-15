@@ -33,9 +33,25 @@ export function createPrismaClient(connectionString: string): PrismaClient {
     maxLifetimeSeconds: poolInt(process.env.PROREZ_DB_MAX_LIFETIME_SECONDS, 900, 60, 3600),
   });
   attachDiagnosticsIfEnabled(pool);
-  return new PrismaClient({
+  const client = new PrismaClient({
     adapter: new PrismaPg(pool),
   });
+  // @prisma/adapter-pg does not close an externally constructed pg.Pool on $disconnect().
+  // Since this pool is private to this PrismaClient, close it cleanly on $disconnect() so
+  // CLI scripts and tests (e.g. scripts/reset-e2e-db.ts) release sockets and exit promptly.
+  const rawDisconnect = client.$disconnect.bind(client);
+  let poolEnded = false;
+  client.$disconnect = async () => {
+    try {
+      await rawDisconnect();
+    } finally {
+      if (!poolEnded) {
+        poolEnded = true;
+        await pool.end().catch(() => undefined);
+      }
+    }
+  };
+  return client;
 }
 
 const globalForPrisma = globalThis as unknown as { prorezPrisma?: PrismaClient };
