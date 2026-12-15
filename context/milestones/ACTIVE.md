@@ -25,8 +25,8 @@ Plan and brief: `apps/web/docs/m20/M20_PLAN.md`. Stage 2 proposal: `apps/web/doc
 | M21 | M21 Authorized Quick Apply foundation + Application Profile (`/settings/profile`, province/state alias matching, before/after coverage benchmark) | `[V]` Application Profile live; preflight/snapshot/auth/executor offline behind disabled flags (`PROREZ_M21_AUTHORIZED_APPLY`, `PROREZ_M21_AUTO_SUBMIT` OFF); see `apps/web/docs/m21/M21_FOUNDATION.md` & `M21_AUTOFILL_COVERAGE_ANALYSIS.md` |
 
 ## Next task
-1. **Owner-gated Affirm live Stage 2 pilot (Option A, `resume_only`):** approve Résumé v4, export PDF, approve package at `/jobs/job-cdcfa74f-684f-43d3-8fdb-2609d8c5f1c9/apply`, optionally confirm legal/preferred name in `/settings/profile`, and give explicit disclosure approval before live Autofill fill/attach (never submit). Then repeat for Feathery (Ashby) and EQ Bank (Lever).
-2. **After Stage 2 validation:** extend M21 with live provider preflight/fill verification and owner-approved review UI, keeping automatic submission strictly disabled until separately security-reviewed and approved.
-3. **Ongoing (non-blocking):** 7-day Supabase egress billing observation.
+1. **Owner-gated Affirm live Stage 2 pilot (Option A, `resume_only`):** posting OPEN (`HTTP 200`); package `6e01b91c` and Résumé **v6** (`res-525368eb`) are already approved — export Résumé v6 PDF (`storageKey` currently `null`) at `/jobs/job-cdcfa74f-684f-43d3-8fdb-2609d8c5f1c9/apply` and give explicit disclosure approval before live Autofill fill/attach (never submit). Then repeat for Feathery (Ashby) and EQ Bank (Lever).
+2. **After Stage 2 validation:** complete M21 end-to-end integration (authorized `react-select` fill primitive, Answer Bank capture-and-reuse loop, complete-application binary review UI, provider submission adapters after separate security review & approval), keeping automatic submission strictly disabled until approved.
+3. **Ongoing (non-blocking):** 7-day Supabase egress billing observation. Resume Studio is frozen.
 
 See `STATE.md` → "Next".
