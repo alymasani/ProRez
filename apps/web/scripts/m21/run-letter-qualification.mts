@@ -1,16 +1,17 @@
 /**
- * Staged Cover Letter Qualification Benchmark (Stage 1 = 4 calls, Stage 2 = 8 calls).
+ * Staged Cover Letter Qualification Benchmark (Stage 1 = 4 calls, Stage 1 v3.1 follow-up = 3 calls, Stage 2 = 8 calls).
  *
  * Strictly DRY-RUN by default (0 AI calls). Live execution requires an explicit owner-authorized flag:
- *   --authorize-stage1   Runs Stage 1 only (1 Backend role: Writer v2 vs Writer v3, both scored by Critique v3 = 4 calls).
- *   --authorize-stage2   Runs Stage 2 only (1 ML/Data + 1 Embedded role: Writer v2 vs Writer v3, scored by Critique v3 = 8 calls).
+ *   --authorize-stage1       Runs Stage 1 (Affirm Backend: Writer v2 vs Writer v3, scored by Critique v3 = 4 calls).
+ *   --authorize-stage1-v31   Runs minimal 3-call follow-up (reuses saved Stage 1 v3 letter + 1 Writer v3.1 + 2 Critique v3.1).
+ *   --authorize-stage2       Runs Stage 2 (ML/Data + Embedded: 8 calls, gated on Stage 1 owner sign-off).
  *
- * Outputs anonymized A/B letters for owner blind review under git-ignored `docs/cl/private/qualification-stage<N>/`,
- * with a separate sealed key file mapping A/B -> v2/v3 + Critique v3 scores + exact token/latency telemetry.
+ * Outputs anonymized A/B letters for owner blind review under git-ignored `docs/cl/private/qualification-.../`,
+ * with a separate sealed key file mapping A/B -> writer version + Critique scores + exact token/latency telemetry.
  * Never modifies production env flags or defaults (`PROREZ_LETTER_WRITER` / `PROREZ_LETTER_REVIEW` stay on `v2`).
  */
 import { randomBytes } from "node:crypto";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { getPrisma } from "../../lib/db/client";
 import { loadEvidence } from "../../lib/studio/master";
@@ -25,12 +26,29 @@ import { displayEmployerName } from "../../lib/jobs/employer-display";
 const STAGE1_BACKEND_JOB_ID = "job-cdcfa74f-684f-43d3-8fdb-2609d8c5f1c9"; // Affirm — Software Engineer I, Backend
 const STAGE1_BACKEND_APP_ID = "app-3f1c1354-b065-41c1-aabf-e2b635e1daf8";
 const STAGE1_BACKEND_RESUME_ID = "res-525368eb-40ab-431e-b55a-51ecd2e5e79d"; // Affirm Résumé v6 (Jake's)
+const STAGE1_SAVED_DIR = path.join(process.cwd(), "docs", "cl", "private", "qualification-stage1-2026-12-15T04-49-37-232Z");
+
+async function loadSavedStage1V3Paragraphs(): Promise<string[]> {
+  const [blindMd, sealedRaw] = await Promise.all([
+    readFile(path.join(STAGE1_SAVED_DIR, "BLIND_AB_REVIEW.md"), "utf8"),
+    readFile(path.join(STAGE1_SAVED_DIR, "sealed-key.json"), "utf8"),
+  ]);
+  const sealed = JSON.parse(sealedRaw) as { mapping: { A: string; B: string } };
+  const letterHeading = sealed.mapping.A === "v3" ? "## Letter A" : "## Letter B";
+  const start = blindMd.indexOf(letterHeading);
+  if (start < 0) throw new Error("Could not locate saved Stage 1 v3 letter");
+  const after = blindMd.slice(start + letterHeading.length);
+  const sep = after.indexOf("\n---");
+  const section = (sep >= 0 ? after.slice(0, sep) : after).trim();
+  return section.split(/\r?\n\r?\n+/).map((p) => p.trim()).filter(Boolean);
+}
 
 async function main() {
   const args = new Set(process.argv.slice(2));
   const runStage1 = args.has("--authorize-stage1");
+  const runStage1V31 = args.has("--authorize-stage1-v31");
   const runStage2 = args.has("--authorize-stage2");
-  const dryRun = !runStage1 && !runStage2;
+  const dryRun = !runStage1 && !runStage1V31 && !runStage2;
 
   const db = getPrisma();
   try {
@@ -51,9 +69,10 @@ async function main() {
     const reviewChoice = modelFor("professional", intelCfg, "letterReview");
     const resumeContent = resumeRow.content as unknown as ResumeContent;
 
+    const savedV3Paragraphs = await loadSavedStage1V3Paragraphs().catch(() => []);
     const summary = {
-      mode: dryRun ? "DRY_RUN (0 AI calls)" : runStage1 ? "LIVE_STAGE_1 (4 AI calls)" : "LIVE_STAGE_2 (8 AI calls)",
-      stage1Target: {
+      mode: dryRun ? "DRY_RUN (0 AI calls)" : runStage1V31 ? "LIVE_STAGE_1_V31_FOLLOWUP (3 AI calls)" : runStage1 ? "LIVE_STAGE_1 (4 AI calls)" : "LIVE_STAGE_2 (8 AI calls)",
+      stage1V31FollowUp: {
         roleFamily: "backend_fullstack",
         jobId: job.id,
         company: displayEmployerName(job.company),
@@ -66,9 +85,9 @@ async function main() {
         approvedOwnerSamples: (ls.profile.styleExemplars ?? []).filter((e) => e.verdict === "approved" && e.origin === "owner_written").length
           + ls.profile.samples.filter((s) => s.status === "owner_confirmed").length,
         rejectedExamples: (ls.profile.styleExemplars ?? []).filter((e) => e.verdict === "rejected").length,
-        voiceBlockChars: ls.voice.length,
-        estimatedCalls: 4,
-        estimatedTokens: { input: 92_000, output: 7_000 },
+        reusedStage1V3Paragraphs: savedV3Paragraphs.length,
+        estimatedCalls: 3,
+        estimatedTokens: { input: 65_000, output: 4_000 },
       },
       stage2Plan: {
         status: "gated_on_stage1_owner_approval",
@@ -85,6 +104,134 @@ async function main() {
 
     if (runStage2) {
       console.log(JSON.stringify({ ok: false, message: "Stage 2 requires Stage 1 owner sign-off first. Pass Stage 2 job IDs after Stage 1 review." }, null, 2));
+      return;
+    }
+
+    if (runStage1V31) {
+      if (!savedV3Paragraphs.length) throw new Error("Saved Stage 1 v3 letter not found");
+      const makeProvider = defaultMakeProvider();
+      const fmt = applicationFormat(evidence.letterPreferences as FormatPreferences, STAGE1_BACKEND_APP_ID);
+      const outDir = path.join(process.cwd(), "docs", "cl", "private", `qualification-stage1-v31-${new Date().toISOString().replace(/[:.]/g, "-")}`);
+      await mkdir(outDir, { recursive: true });
+
+      // 1. Generate 1 new letter using Writer v3.1
+      const genV31 = await runLetterGeneration({
+        evidence,
+        job,
+        resume: resumeContent,
+        options: { tone: "formal", length: "standard", instructions: "" },
+        mode: "professional",
+        choice: writerChoice,
+        makeProvider,
+        writer: "v3",
+        voice: ls.voice,
+        employerNotes: ls.employerNotes,
+        companyDisplay: ls.display ?? displayEmployerName(job.company),
+      });
+      if (!genV31.ok) throw new Error(`Writer v3.1 failed: ${genV31.error}`);
+
+      const contentV31: LetterContent = {
+        kind: "cover_letter",
+        header: resumeContent.header,
+        date: new Date().toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" }),
+        recipient: { company: ls.display ?? displayEmployerName(job.company), lines: [] },
+        greeting: "Dear Hiring Team,",
+        paragraphs: genV31.value.paragraphs.map((p, i) => ({
+          id: `p${i + 1}`,
+          text: p.text,
+          sourceIds: p.sources.map((s) => genV31.aliases.toId.get(s.trim().toUpperCase()) ?? s),
+          origin: "ai" as const,
+        })),
+        closing: "Sincerely,",
+        signature: resumeContent.header.name,
+        tone: "formal",
+        length: "standard",
+      };
+
+      // 2. Reuse saved Stage 1 Writer v3 letter (0 regeneration calls)
+      const contentV3: LetterContent = {
+        ...contentV31,
+        paragraphs: savedV3Paragraphs.map((text, i) => ({ id: `p${i + 1}`, text, sourceIds: [], origin: "ai" as const })),
+      };
+
+      // 3. Evaluate both with Critique v3.1 (2 calls)
+      const [revV3, revV31] = await Promise.all([
+        runLetterReview({
+          letter: { id: "qual-v3-reused", version: 1, content: contentV3 },
+          resume: { id: resumeRow.id, content: resumeContent },
+          evidence,
+          job,
+          mode: "professional",
+          choice: reviewChoice,
+          makeProvider,
+          template: fmt,
+          review: "v3",
+          voice: ls.voice,
+          guard: ls.guard,
+        }),
+        runLetterReview({
+          letter: { id: "qual-v31", version: 1, content: contentV31 },
+          resume: { id: resumeRow.id, content: resumeContent },
+          evidence,
+          job,
+          mode: "professional",
+          choice: reviewChoice,
+          makeProvider,
+          template: fmt,
+          review: "v3",
+          voice: ls.voice,
+          guard: ls.guard,
+        }),
+      ]);
+      if (!revV3.ok) throw new Error(`Critique v3.1 failed on reused v3: ${revV3.error}`);
+      if (!revV31.ok) throw new Error(`Critique v3.1 failed on v3.1: ${revV31.error}`);
+
+      const v31IsA = (randomBytes(1)[0] & 1) === 1;
+      const letterA = v31IsA ? { arm: "v3.1", content: contentV31 } : { arm: "v3", content: contentV3 };
+      const letterB = v31IsA ? { arm: "v3", content: contentV3 } : { arm: "v3.1", content: contentV31 };
+
+      const blindMd = [
+        `# Stage 1 Follow-Up Blind A/B Review (v3 vs v3.1) — ${displayEmployerName(job.company)} (${job.title})`,
+        "",
+        "Review both letters for personal voice, warmth, naturalness, and motivation integrity. Writer versions and Critique v3.1 scores are sealed in `sealed-key.json`.",
+        "",
+        "## Letter A",
+        "",
+        ...letterA.content.paragraphs.map((p) => `${p.text}\n`),
+        "---",
+        "",
+        "## Letter B",
+        "",
+        ...letterB.content.paragraphs.map((p) => `${p.text}\n`),
+      ].join("\n");
+
+      await writeFile(path.join(outDir, "BLIND_AB_V3_VS_V31.md"), blindMd, "utf8");
+      await writeFile(
+        path.join(outDir, "sealed-key.json"),
+        JSON.stringify(
+          {
+            mapping: { A: letterA.arm, B: letterB.arm },
+            v3_reused: {
+              words: revV3.result.words,
+              critiqueV31Score: revV3.result.review.score,
+              critiqueV31Categories: revV3.result.review.categories,
+              reviewUsage: revV3.result.usage,
+            },
+            v3_1: {
+              words: revV31.result.words,
+              critiqueV31Score: revV31.result.review.score,
+              critiqueV31Categories: revV31.result.review.categories,
+              writerUsage: genV31.usage,
+              reviewUsage: revV31.result.usage,
+            },
+          },
+          null,
+          2,
+        ),
+        "utf8",
+      );
+
+      console.log(JSON.stringify({ ok: true, outDir, blindReviewFile: path.join(outDir, "BLIND_AB_V3_VS_V31.md") }, null, 2));
       return;
     }
 

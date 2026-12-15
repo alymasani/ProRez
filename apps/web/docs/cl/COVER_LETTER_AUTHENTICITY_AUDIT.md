@@ -111,3 +111,24 @@ Offline deterministic suite implemented in `apps/web/lib/intelligence/letter-aut
   2. **Safety gate:** 0 fact-guard blocks, 0 scope regressions, 0 invented motivations.
   3. **Authenticity gate:** ≥70% reduction in offline authenticity penalties.
 - **Adoption & Rollback:** Flip `PROREZ_LETTER_WRITER=v3` and `PROREZ_LETTER_REVIEW=v3` in `.env.supabase.local` only after owner sign-off; instant one-line rollback to `v2` at any time.
+
+---
+
+## 7. Stage 1 Findings, v3.1 Refinements & Evidence-Context Token Audit
+
+### Stage 1 Result (2026-12-15, Affirm Backend, 4 Calls, 84,995 in / 4,357 out)
+- **Blind owner preference:** **Letter B (Writer v3)** preferred over Letter A (Writer v2) for naturalness, sentence variation, and clearer decision explanations; Critique v3 aligned (**76 vs 71**).
+- **Remaining defects found in both Stage 1 letters (now addressed in v3.1):**
+  1. **Technical case-study drift:** Letter B spent 3 of 5 paragraphs on ParaGuardian's SMS alert architecture, crowding out who the candidate is as an engineer.
+  2. **Invented employer-specific technical motivation:** Both letters fabricated a specific technical curiosity about Affirm's payment retry logic, and Critique v3 erroneously rewarded it under `alignment`.
+  3. **Under-expressed personal warmth & energy:** Over-strict anti-self-narration wording stripped out natural enthusiasm for hard debugging, breakthroughs, and growth.
+- **Minimal 3-call v3 vs v3.1 follow-up (`--authorize-stage1-v31`, not yet executed):** Reuses the saved Stage 1 Writer v3 letter (0 regeneration calls for v3), generates **1** new Affirm letter with Writer v3.1, and evaluates both with Critique v3.1 (**3 calls total**, estimated **~65k input / ~4k output tokens**).
+
+### ~18k-Token Evidence Context Audit (Documented Only — Retrieval Unchanged During v3.1 Isolation)
+In Stage 1, each writer call consumed **~20.5k input tokens** (`20,524` for v3; `20,798` for v2):
+- `pipeline.ts:556` calls `evidencePack(..., { maxProjects: 1_000, maxAccomplishments: 10_000, relevanceLabels: false })`, injecting **all 21 experiences/projects** and every accomplishment verbatim (~14–16k tokens), plus the full résumé (~1.5k), full job description (~1.5k), system+skill (~1.5k), and Voice Profile (~1.1k).
+- **Future reduction levers (to evaluate ONLY after v3.1 prompt qualification isolates prompt gains):**
+  1. Compact inactive/low-relevance side projects (e.g. coursework projects outside the top ~8–10 relevant records) to 1-line title + stack summaries while keeping full accomplishments for all employment, capstone, and top-relevant projects (~40–50% token reduction).
+  2. Avoid duplicating verbatim résumé bullets already present in `<resume>` when marked `(shown)` (reference by alias + summary instead of full text).
+  3. Keep full retrieval available when the owner explicitly requests a specific project in `<owner_request>`.
+

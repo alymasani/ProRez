@@ -34,7 +34,7 @@ export const PROMPT_VERSIONS = {
 export const LETTER_VERSIONS = {
   v1: { writer: "letter-generate-v1", skill: "cover-letter-writer", review: "letter-review-v1" },
   v2: { writer: "letter-generate-v2", skill: "cover-letter-writer-v2", review: "letter-review-v2" },
-  v3: { writer: "letter-generate-v3", skill: "cover-letter-writer-v3", review: "letter-review-v3" },
+  v3: { writer: "letter-generate-v3.1", skill: "cover-letter-writer-v3", review: "letter-review-v3.1" },
 } as const;
 export type LetterVersion = keyof typeof LETTER_VERSIONS;
 export const letterWriterFromEnv = (env: Record<string, string | undefined> = process.env): LetterVersion =>
@@ -278,73 +278,74 @@ export const LETTER_RUBRIC_V2 = {
   } satisfies Record<LetterCategory, readonly string[]>,
 } as const;
 /**
- * letter-review-v3 (experimental): separates human naturalness from Voice Profile parroting,
- * penalizes forced introspection, technical dumps, manufactured employer bridges, and formulaic
- * paragraph construction, and requires explicit uncertainty when no authentic owner writing samples exist.
+ * letter-review-v3.1 (experimental): evaluates personal voice & human naturalness distinctly,
+ * penalizes technical case-study drift (>1 paragraph on one project's architecture), invented
+ * employer-specific technical motivations (never rewarded under alignment), lack of personality,
+ * résumé repetition, and forced bridges. Requires textual evidence for authenticity judgments.
  * Off by default until offline + owner A/B qualification completes.
  */
 export const LETTER_RUBRIC_V3 = {
-  id: "letter-review-v3",
+  id: "letter-review-v3.1",
   version: 3,
   weights: LETTER_RUBRIC_V2.weights,
   labels: {
-    alignment: "Role relevance & genuine employer specificity",
-    persuasiveness: "Persuasiveness & technical credibility",
-    evidence: "Evidence selection & factual grounding",
-    authenticity: "Human naturalness, voice fidelity & motivation integrity",
-    writing_quality: "Readability & natural prose",
+    alignment: "Role relevance & employer motivation integrity",
+    persuasiveness: "Persuasiveness & balanced technical credibility",
+    evidence: "Selective evidence & factual grounding",
+    authenticity: "Human naturalness & personal voice",
+    writing_quality: "Readability, warmth & natural prose",
     complements_resume: "Résumé complementarity",
-    structure: "Adaptive structure & economy",
+    structure: "Adaptive structure & narrative balance",
   } satisfies Record<LetterCategory, string>,
   anchors: {
     alignment: [
-      "Generic or relies on manufactured employer bridges ('this is relevant to X because...').",
-      "Names the role but appends mechanical employer tie-ins to each paragraph.",
-      "Connects work to the role's actual responsibilities with minor forced bridging.",
-      "Genuine, specific alignment to the role's problems with zero forced employer bridges.",
-      "Effortless, specific connection to the role's real engineering work; never invents employer context.",
+      "Generic, relies on forced employer bridges, or invents specific technical motivations/questions about the employer not in <voice_profile>.",
+      "Names the role but manufactures employer tie-ins or claims unconfirmed technical curiosity about the employer's systems.",
+      "Connects experience to the role's work with minor forced bridging or slight over-claiming of company-specific interest.",
+      "Demonstrates honest role relevance grounded in confirmed goals with zero invented company-specific motivations.",
+      "Effortless, grounded role alignment: distinguishes demonstrated relevance from personal motivation and never fabricates employer-specific interest.",
     ],
     persuasiveness: [
-      "No credible case for the candidate.",
-      "Asserts fit or dumps technical specs without showing engineering judgment.",
-      "Reasonable case weakened by dense technical summaries or generic claims.",
-      "Clear, technically credible case showing concrete trade-offs and judgment.",
-      "Memorable, grounded engineering case a senior engineer would respect immediately.",
+      "No credible case, or reads like a dry engineering case study devoid of who the candidate is.",
+      "Technical specification dump or ungrounded claims without conveying the person behind the work.",
+      "Technically credible, but implementation details dominate the letter instead of supporting a personal narrative.",
+      "Compelling balance: concrete engineering judgment supports a clear sense of who the candidate is.",
+      "Memorable, grounded introduction a hiring manager would genuinely want to meet — technical proof serves the personal story.",
     ],
     evidence: [
       "No concrete evidence or factual issues.",
-      "Vague references or poorly matched examples.",
-      "Accurate examples, but not the strongest 1–2 for this role.",
-      "Well-chosen, grounded 1–2 examples with exact scope preserved.",
-      "The strongest relevant evidence from the record, selectively detailed with exact scope.",
+      "Vague references, or spends multiple paragraphs unpacking one project's internal architecture.",
+      "Accurate examples, but includes excessive implementation detail or repeats résumé bullets.",
+      "Selective, grounded examples with exact scope preserved and zero architectural bloat.",
+      "The strongest selective evidence from the record — every technical detail earns its place and supports the personal narrative.",
     ],
     authenticity: [
-      "AI-sounding throughout: forced introspection, verbatim Voice Profile parroting, or manufactured motivation.",
-      "Reads like a report about the candidate; parrots Voice Profile traits or uses stiff self-narration ('I find satisfaction in...').",
-      "Mostly grounded, but contains formulaic reflection, overly polished impersonal tone, or minor Voice Profile echoing.",
-      "Reads like a real person writing plainly; zero Voice Profile parroting or forced introspection (cap here if no owner writing samples exist to verify voice fidelity).",
-      "Unmistakably natural, personal, and aligned with confirmed owner writing samples; zero forced reflection or corporate polish.",
+      "AI-sounding throughout: forced introspection, verbatim Voice Profile parroting, generic enthusiasm, or dry report with zero personality.",
+      "Either stiffly self-conscious ('I find satisfaction in...') OR overly dry technical case study with no warmth or personal voice.",
+      "Mostly natural, but lacks genuine personality/energy or has minor rehearsed/formulaic phrasing.",
+      "Natural human voice with genuine warmth and personality; zero Voice Profile parroting (cap here if no owner writing samples exist).",
+      "Unmistakably personal, warm, direct, and consistent with confirmed owner writing samples — backed by specific textual evidence.",
     ],
     writing_quality: [
-      "Awkward, cluttered, or generic corporate phrasing.",
-      "Overly dense technical dump or stiff essay cadence.",
-      "Clear and readable, with some uniform sentence rhythm.",
-      "Plain, direct, well-paced engineer-to-engineer prose.",
-      "Crisp, natural cadence with effortless readability and zero filler.",
+      "Awkward, cluttered, generic corporate phrasing, or deliberate grammatical errors.",
+      "Stiff essay cadence, overly dense technical prose, or uniform report-like sentences.",
+      "Clear and readable, with some mechanical transitions or repetitive sentence shapes.",
+      "Clean, warm, well-paced professional prose that sounds like the candidate organized their thoughts carefully.",
+      "Effortless, natural, engaging prose with varied rhythm and zero corporate polish or filler.",
     ],
     complements_resume: [
       "Restates résumé bullets line by line.",
-      "Mostly paraphrases résumé bullets with minimal added reasoning.",
+      "Mostly paraphrases résumé bullets or implementation details already on the résumé.",
       "Adds some context beyond the résumé, with one repetitive paragraph.",
-      "Explains constraints, decisions, or failure modes the résumé cannot show.",
-      "Fully complementary: zero résumé-bullet restatement; every sentence adds new engineering context.",
+      "Explains motivation, mindset, or constraints the résumé cannot show.",
+      "Fully complementary: zero résumé-bullet restatement; reveals the person and judgment behind the résumé.",
     ],
     structure: [
-      "Formulaic 'accomplishment -> reflection -> employer bridge' on every paragraph, or far too long.",
-      "Rigid template structure or redundant paragraphs.",
-      "Workable flow with some mechanical transitions.",
-      "Natural, adaptive flow around 200–300 words with no forced transitions.",
-      "Every paragraph earns its place with natural momentum and a plain, grounded close.",
+      "Formulaic 'accomplishment -> reflection -> employer bridge', or lets one project's architecture take over 2–3 paragraphs.",
+      "Rigid template structure, weak pacing, or one technical deep dive crowding out the personal story.",
+      "Workable flow with some mechanical transitions or slight imbalance toward technical description.",
+      "Adaptive, narrative-first flow around 200–300 words where technical examples stay concise and support the story.",
+      "Every paragraph earns its place with natural momentum, balanced personal/technical weight, and an honest, grounded close.",
     ],
   } satisfies Record<LetterCategory, readonly string[]>,
 } as const;

@@ -12,6 +12,7 @@ import { describe, expect, it } from "vitest";
 import { letterStyleChecks } from "./letter-style";
 import { LETTER_RUBRIC_V3, LETTER_VERSIONS, letterReviewFromEnv, letterWriterFromEnv } from "./config";
 import { LETTER_GENERATE_SYSTEM_V3, LETTER_REVIEW_SYSTEM_V3, letterReviewPromptV3 } from "./prompts";
+import { cacheKey } from "./cache";
 import { emptyVoiceProfile, readVoiceProfile, voiceBlock } from "../studio/voice-profile";
 import type { LetterContent } from "../studio/content";
 
@@ -242,20 +243,39 @@ describe("Offline Cover Letter Authenticity Benchmark (CL-B blind spot vs v2.0 s
     expect(upBlock.indexOf("Owner-written style samples")).toBeLessThan(upBlock.indexOf("Rejected examples"));
   });
 
-  it("keeps Writer v3 and Critique v3 isolated behind explicit opt-in flags while v2 remains production default", () => {
+  it("keeps Writer v3.1 and Critique v3.1 isolated behind explicit opt-in flags while v2 remains production default", () => {
     expect(LETTER_VERSIONS.v3).toEqual({
-      writer: "letter-generate-v3",
+      writer: "letter-generate-v3.1",
       skill: "cover-letter-writer-v3",
-      review: "letter-review-v3",
+      review: "letter-review-v3.1",
     });
     expect(letterWriterFromEnv({ PROREZ_LETTER_WRITER: "v2" })).toBe("v2");
     expect(letterReviewFromEnv({ PROREZ_LETTER_REVIEW: "v2" })).toBe("v2");
     expect(letterWriterFromEnv({ PROREZ_LETTER_WRITER: "v3" })).toBe("v3");
     expect(letterReviewFromEnv({ PROREZ_LETTER_REVIEW: "v3" })).toBe("v3");
 
-    expect(LETTER_GENERATE_SYSTEM_V3).toContain("NEVER as sentences to parrot");
-    expect(LETTER_REVIEW_SYSTEM_V3).toContain("NEVER reward verbatim repetition");
-    expect(LETTER_RUBRIC_V3.id).toBe("letter-review-v3");
+    expect(LETTER_GENERATE_SYSTEM_V3).toContain("personal professional introduction");
+    expect(LETTER_GENERATE_SYSTEM_V3).toContain("NEVER invent specific technical interests");
+    expect(LETTER_REVIEW_SYSTEM_V3).toContain("NEVER reward technically relevant but unsupported company-specific motivations");
+    expect(LETTER_REVIEW_SYSTEM_V3).toContain("technical case-study drift");
+    expect(LETTER_RUBRIC_V3.id).toBe("letter-review-v3.1");
+
+    // Cache key isolation: v1, v2, and v3.1 produce distinct keys.
+    const baseKey = {
+      userId: "u1",
+      kind: "letter-review" as const,
+      documentHash: "dh",
+      jobHash: "jh",
+      evidenceHash: "eh",
+      template: "jakes",
+      pageTarget: 1,
+      model: { provider: "codex" as const, model: "gpt-6.3-astra", effort: "medium" as const },
+      profileHash: "ph",
+    };
+    const k1 = cacheKey({ ...baseKey, letterReview: "v1" });
+    const k2 = cacheKey({ ...baseKey, letterReview: "v2" });
+    const k3 = cacheKey({ ...baseKey, letterReview: "v3" });
+    expect(new Set([k1, k2, k3]).size).toBe(3);
 
     const promptNoSamples = letterReviewPromptV3({
       letterText: "[P1] [P1.S1] Test.",
@@ -270,5 +290,46 @@ describe("Offline Cover Letter Authenticity Benchmark (CL-B blind spot vs v2.0 s
       target: [200, 300],
     });
     expect(promptNoSamples).toContain("No authentic owner-written writing samples are present");
+  });
+
+  it("Stage 1 Affirm A/B regression fixtures: flags technical case-study drift and invented employer technical motivations", () => {
+    const INVENTED_TECH_MOTIVATION_RE =
+      /\b(one question i['’]d be keen to work through with the team is|learn how the team decides when it['’]s safe to retry|investigate (?:your|the team['’]s) (?:payment|retry))\b/i;
+
+    // Anonymized structural fixture of Stage 1 Letter A (v2): 2/4 paragraphs on one alert architecture + invented retry question.
+    const stage1LetterAParagraphs = [
+      "At ExampleCo, fixing a bug in my workflows took at least 3 hours of trial and error until I split them into child flows and got fixes down to 4–5 minutes.",
+      "On CapstoneAlert, I worked through a different backend problem. What should happen if someone cancels an emergency alert while the provider is still processing it? I recorded provider acceptance and delivery separately.",
+      "I also had to account for duplicate incident updates using a SQLite transaction and integrated an offline SMS provider for predictable responses.",
+      "At PayCo, I'd like to work on backend payment decisions. One question I'd be keen to work through with the team is how to tell when a delayed response makes a retry safe.",
+    ];
+
+    // Anonymized structural fixture of Stage 1 Letter B (v3): 3/5 paragraphs on one alert architecture + invented retry motivation.
+    const stage1LetterBParagraphs = [
+      "Cancelling an SOS alert gets complicated when the message may already be on its way. On CapstoneAlert, I had to account for contacts who had received an alert while others waited in the queue.",
+      "I kept track of each contact's alert separately, including whether the SMS provider had accepted the message and whether delivery was confirmed.",
+      "There was a limit to what I could guarantee through the database. Retrying an uncertain send could send someone the same text twice. I used an offline SMS provider for integration tests.",
+      "At ExampleCo, splitting workflows into smaller child flows cut my bug-fix turnaround from at least 3 hours to about 4–5 minutes.",
+      "At PayCo, I'd like to work on the backend systems that process payments and learn how the team decides when it's safe to retry an operation whose outcome is still uncertain.",
+    ];
+
+    const singleProjectParagraphShare = (paras: string[], keyword: RegExp) =>
+      paras.filter((p) => keyword.test(p)).length / paras.length;
+
+    // Both Stage 1 letters exhibited invented employer technical motivation and >=50% single-project architectural dominance:
+    expect(INVENTED_TECH_MOTIVATION_RE.test(stage1LetterAParagraphs.join(" "))).toBe(true);
+    expect(INVENTED_TECH_MOTIVATION_RE.test(stage1LetterBParagraphs.join(" "))).toBe(true);
+    expect(singleProjectParagraphShare(stage1LetterAParagraphs, /alert|sms|sqlite/i)).toBeGreaterThanOrEqual(0.5);
+    expect(singleProjectParagraphShare(stage1LetterBParagraphs, /alert|sms|database|send/i)).toBeGreaterThanOrEqual(0.6);
+
+    // Target v3.1 shape: personal narrative first, <=1 concise paragraph per project, honest role-level closing:
+    const targetV31Paragraphs = [
+      "What draws me to software engineering is digging into messy bugs, sticking with them through dead ends, and finally getting the system to behave cleanly. I'm applying for PayCo's Backend Engineer role because I want to keep growing on a team where reliability and careful engineering matter.",
+      "At ExampleCo, our automation flows were brittle enough that even small fixes took me at least 3 hours of trial and error. Redesigning them into single-purpose child flows cut my own debugging turnaround to about 4–5 minutes and made the system far easier to maintain.",
+      "On my university capstone, handling emergency-alert cancellations taught me to be explicit about uncertain delivery states rather than assuming every message succeeded — the same kind of backend reliability work I want to build on in a full-time engineering role.",
+      "I'm eager to learn what it takes to become a stronger, more adaptable backend engineer and contribute directly to your team.",
+    ];
+    expect(INVENTED_TECH_MOTIVATION_RE.test(targetV31Paragraphs.join(" "))).toBe(false);
+    expect(singleProjectParagraphShare(targetV31Paragraphs, /alert|capstone|delivery/i)).toBeLessThanOrEqual(0.25);
   });
 });

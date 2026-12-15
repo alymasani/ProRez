@@ -136,10 +136,10 @@ export function voiceBlock(p: VoiceProfile, t: VoiceTarget, applicationNotes = "
   );
 
   const parts = [
-    // Section A: Personal motivations & engineering philosophy (background truth, NOT sentences to parrot)
-    by("identity").length && `Background identity (context only; do not parrot):\n${by("identity").join("\n")}`,
-    by("interest").length && `Confirmed interests (use naturally only if relevant):\n${by("interest").join("\n")}`,
-    by("motivation").length && `Confirmed motivations (background truth; never paraphrase verbatim as self-narration):\n${by("motivation").join("\n")}`,
+    // Section A: Personal motivations & engineering philosophy (let them come through naturally with warmth)
+    by("identity").length && `Who the candidate is as an engineer:\n${by("identity").join("\n")}`,
+    by("interest").length && `Confirmed interests (express naturally where relevant):\n${by("interest").join("\n")}`,
+    by("motivation").length && `Confirmed motivations & engineering mindset (let these come through naturally with warmth and authenticity; never copy sentences verbatim):\n${by("motivation").join("\n")}`,
     by("story").length && `Confirmed first-person stories behind their work:\n${by("story").join("\n")}`,
     by("goal").length && `Career goals:\n${by("goal").join("\n")}`,
     applicationNotes.trim() && `The candidate's own notes for this application:\n${applicationNotes.trim().slice(0, 1200)}`,
@@ -148,7 +148,7 @@ export function voiceBlock(p: VoiceProfile, t: VoiceTarget, applicationNotes = "
     s.dislikedPhrases.length && `Phrases the candidate dislikes (never use): ${s.dislikedPhrases.map((x) => `"${x}"`).join(", ")}.`,
     (s.dislikedPatterns?.length ?? 0) > 0 && `Writing patterns to avoid: ${s.dislikedPatterns!.join("; ")}.`,
     `AI: ${s.aiMention === "avoid" ? "do not mention AI." : "mention AI only where it genuinely supports the candidate's stated motivation or the role; never add it for its own sake."}`,
-    sampleBlocks.length > 0 && `Owner-written style samples (match rhythm, plainness, and directness; NEVER copy sentences or facts):\n${sampleBlocks.join("\n")}`,
+    sampleBlocks.length > 0 && `Owner-written style samples (match warmth, directness, and energy in clean professional prose; NEVER copy sentences/facts or imitate casual typos/grammar):\n${sampleBlocks.join("\n")}`,
     rejectedBlocks.length > 0 && `Rejected examples (do not write like this):\n${rejectedBlocks.join("\n")}`,
   ].filter(Boolean);
   return parts.length ? parts.join("\n\n") : "";
