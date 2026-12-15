@@ -23,6 +23,10 @@ import {
   releasePackage, requestPackage, retryPackage, setHandoffDevice, type AdvanceResult, type Package,
 } from "./service";
 import { createHash } from "node:crypto";
+import { storeFromEnv } from "../documents/store";
+import { m21AuthorizedApplyEnabled } from "./m21/config";
+import { authorizeApplicationSnapshot, invalidateM21Authorization, readM21State } from "./m21/snapshot";
+import { ensurePackageBoundPdfs } from "./pdf-prep";
 
 type Tx = Prisma.TransactionClient;
 export type QuickApplyResolution =
@@ -115,8 +119,39 @@ export async function runQuickApplyAction(db: PrismaClient, r: Extract<QuickAppl
     }
     case "approve": {
       const res = await approvePackage(db, r.userId, pkg.id, cb.revision, now);
+      if (res.ok) {
+        // Best-effort automatic PDF preparation for the exact approved versions (0 AI calls).
+        await ensurePackageBoundPdfs(db, storeFromEnv(), { userId: r.userId, packageId: pkg.id }).catch(() => undefined);
+      }
       const latest = await db.applicationPackage.findUniqueOrThrow({ where: { id: pkg.id } });
       return { answer: res.ok ? "Package approved." : res.message.slice(0, 180), reply: res.ok ? await statusReply(db, latest, secret) : { text: res.message, keyboard: (await statusReply(db, latest, secret)).keyboard } };
+    }
+    case "m21_approve": {
+      if (!m21AuthorizedApplyEnabled()) return { answer: "Authorized Quick Apply is currently disabled." };
+      const m21 = readM21State(pkg);
+      if (!m21?.snapshot) return { answer: "Complete application snapshot not ready yet; document-only approval cannot authorize submission." };
+      const auth = await authorizeApplicationSnapshot(
+        db,
+        r.userId,
+        pkg.id,
+        {
+          snapshotVersion: m21.snapshot.snapshotVersion,
+          integrityHash: m21.snapshot.integrityHash,
+          explicitCompleteApplicationApproval: true,
+          channel: "telegram",
+        },
+        now,
+      );
+      const latest = await db.applicationPackage.findUniqueOrThrow({ where: { id: pkg.id } });
+      return {
+        answer: auth.ok ? "Complete application authorized." : auth.message.slice(0, 180),
+        reply: await statusReply(db, latest, secret),
+      };
+    }
+    case "m21_needs_improvement": {
+      await invalidateM21Authorization(db, r.userId, pkg.id, "Owner selected 'Needs improvement' in Telegram.");
+      const latest = await db.applicationPackage.findUniqueOrThrow({ where: { id: pkg.id } });
+      return { answer: "Marked as needs improvement. Open ProRez on desktop to adjust.", reply: await statusReply(db, latest, secret) };
     }
     case "cancel": {
       const res = await cancelPackage(db, r.userId, pkg.id, now);

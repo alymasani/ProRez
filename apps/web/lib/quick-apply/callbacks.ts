@@ -17,12 +17,15 @@ const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 export const PACKAGE_ACTIONS = {
   v: "status", a: "approve", c: "cancel", r: "retry", g: "regenerate", G: "regenerate_confirm",
   d: "documents", o: "open_employer", w: "desktop", s: "submitted", S: "submitted_confirm",
+  A: "m21_approve", N: "m21_needs_improvement",
 } as const;
 export type PackageAction = (typeof PACKAGE_ACTIONS)[keyof typeof PACKAGE_ACTIONS];
 const ACTION_CODE = Object.fromEntries(Object.entries(PACKAGE_ACTIONS).map(([k, v]) => [v, k])) as Record<PackageAction, string>;
 
-/** Actions that must act on exactly the documents the message showed. */
-export const REVISION_BOUND: ReadonlySet<PackageAction> = new Set(["approve", "regenerate_confirm", "documents", "submitted_confirm"]);
+/** Actions that must act on exactly the documents/snapshot the message showed. */
+export const REVISION_BOUND: ReadonlySet<PackageAction> = new Set([
+  "approve", "regenerate_confirm", "documents", "submitted_confirm", "m21_approve", "m21_needs_improvement",
+]);
 
 export type QuickApplyCallback =
   | { kind: "plan"; outboxId: string }

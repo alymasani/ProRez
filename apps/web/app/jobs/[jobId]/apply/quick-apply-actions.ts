@@ -8,7 +8,11 @@ import { z } from "zod";
 import { requireMutationAccess } from "@/lib/auth/server-actor";
 import { getPrisma } from "@/lib/db/client";
 import { fail, type MutationResult } from "@/lib/mutations/result";
+import { storeFromEnv } from "@/lib/documents/store";
 import { quickApplyEnabled } from "@/lib/quick-apply/config";
+import { m21AuthorizedApplyEnabled } from "@/lib/quick-apply/m21/config";
+import { authorizeApplicationSnapshot, invalidateM21Authorization } from "@/lib/quick-apply/m21/snapshot";
+import { ensurePackageBoundPdfs } from "@/lib/quick-apply/pdf-prep";
 import { approvePackage, cancelPackage, requestPackage, retryPackage, setHandoffDevice } from "@/lib/quick-apply/service";
 
 const uuid = z.string().uuid();
@@ -31,7 +35,41 @@ export async function quickApplyAction(form: FormData): Promise<MutationResult<{
         r = out.kind === "blocked" ? fail("validation", out.reason) : { ok: true, value: { id: out.package.id } };
         break;
       }
-      case "approve": r = await approvePackage(db, userId, uuid.parse(form.get("packageId")), z.coerce.number().int().min(1).parse(form.get("revision"))); break;
+      case "approve": {
+        const packageId = uuid.parse(form.get("packageId"));
+        r = await approvePackage(db, userId, packageId, z.coerce.number().int().min(1).parse(form.get("revision")));
+        if (r.ok) {
+          // Best-effort automatic PDF preparation for the exact approved document versions (0 AI calls).
+          await ensurePackageBoundPdfs(db, storeFromEnv(), { userId, packageId }).catch(() => undefined);
+        }
+        break;
+      }
+      case "prepare_pdfs": {
+        const packageId = uuid.parse(form.get("packageId"));
+        const prep = await ensurePackageBoundPdfs(db, storeFromEnv(), { userId, packageId });
+        r = prep.ok ? { ok: true, value: { id: packageId } } : fail("validation", prep.errors.join("; ") || "PDF preparation failed.");
+        break;
+      }
+      case "m21_approve": {
+        if (!m21AuthorizedApplyEnabled()) return fail("forbidden", "M21 Authorized Quick Apply is currently disabled.");
+        const packageId = uuid.parse(form.get("packageId"));
+        const snapshotVersion = z.coerce.number().int().min(1).parse(form.get("snapshotVersion"));
+        const expectedIntegrityHash = z.string().min(16).max(128).parse(form.get("integrityHash"));
+        const auth = await authorizeApplicationSnapshot(db, userId, packageId, {
+          snapshotVersion,
+          integrityHash: expectedIntegrityHash,
+          explicitCompleteApplicationApproval: true,
+          channel: "web",
+        });
+        r = auth.ok ? { ok: true, value: { id: packageId } } : fail("validation", auth.message);
+        break;
+      }
+      case "m21_needs_improvement": {
+        const packageId = uuid.parse(form.get("packageId"));
+        await invalidateM21Authorization(db, userId, packageId, "Owner selected 'Needs improvement' during complete-application review.");
+        r = { ok: true, value: { id: packageId } };
+        break;
+      }
       case "cancel": r = await cancelPackage(db, userId, uuid.parse(form.get("packageId"))); break;
       case "retry": r = await retryPackage(db, userId, uuid.parse(form.get("packageId"))); break;
       case "regenerate": {

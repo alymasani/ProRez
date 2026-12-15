@@ -42,7 +42,7 @@ describe("callbacks", () => {
     const a = callbackSecret({ TELEGRAM_BOT_TOKEN: "123:abc" })!;
     expect(a.toString("hex")).not.toContain("abc");
     expect(callbackSecret({})).toBeNull();
-    expect([...REVISION_BOUND].sort()).toEqual(["approve", "documents", "regenerate_confirm", "submitted_confirm"]);
+    expect([...REVISION_BOUND].sort()).toEqual(["approve", "documents", "m21_approve", "m21_needs_improvement", "regenerate_confirm", "submitted_confirm"]);
   });
 });
 

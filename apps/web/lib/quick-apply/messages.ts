@@ -12,7 +12,8 @@ import type { LetterMode } from "./config";
 import type { Concern } from "./preflight";
 import type { PackageView, Stage } from "./service";
 import { assistLabel, readAssist } from "./assist";
-import { readM21State } from "./m21/snapshot";
+import { m21AuthorizedApplyEnabled } from "./m21/config";
+import { buildBinaryReviewSummary, readM21State } from "./m21/snapshot";
 
 /** M21 Telegram panel summary lines (shown only when M21 preflight/snapshot state is present). */
 export function m21PanelLines(p: PackageView["package"]): string[] {
@@ -164,7 +165,14 @@ export function packageKeyboard(v: PackageView, secret: Buffer, studioUrl: strin
   if (studioUrl) rows.push([{ text: "Review in ProRez", url: studioUrl }]);
   if (p.status === "preparing") rows.push([cb("Status", "status"), cb("Cancel preparation", "cancel")]);
   if (p.status === "review_ready") rows.push([cb("Approve package", "approve"), cb("Send PDFs here", "documents")]);
-  if (p.status === "approved") rows.push([cb("Open employer application", "open_employer"), cb("Send PDFs here", "documents")], [cb("I submitted it", "submitted")]);
+  if (p.status === "approved") {
+    const m21 = readM21State(p);
+    const binary = m21?.snapshot ? buildBinaryReviewSummary(m21.snapshot) : null;
+    if (m21AuthorizedApplyEnabled() && binary?.canApproveCompleteApplication && m21?.authorization?.status !== "authorized") {
+      rows.push([cb("Everything looks good", "m21_approve"), cb("Needs improvement", "m21_needs_improvement")]);
+    }
+    rows.push([cb("Open employer application", "open_employer"), cb("Send PDFs here", "documents")], [cb("I submitted it", "submitted")]);
+  }
   if (v.stages.some((s) => s.status === "failed") || p.status === "failed") rows.push([cb("Retry failed step", "retry")]);
   if (["review_ready", "approved", "failed"].includes(p.status)) rows.push([cb("Continue on desktop", "desktop"), cb("Regenerate…", "regenerate")]);
   return { inline_keyboard: rows };

@@ -12,6 +12,14 @@ import {
   type SubmissionAuthorization,
 } from "./snapshot";
 import { m21PanelLines } from "../messages";
+import { packageCallback, parseQuickApplyCallback, REVISION_BOUND } from "../callbacks";
+import {
+  createAshbySubmissionAdapter,
+  createGreenhouseSubmissionAdapter,
+  createLeverHumanAssistedAdapter,
+  type BrowserSubmitDriver,
+} from "./adapters";
+import type { SubmissionAdapterContext } from "./executor";
 import type { PackageView } from "../service";
 
 const field = (over: Partial<FieldDescriptor>): FieldDescriptor => ({
@@ -254,5 +262,112 @@ describe("M21.2 & M21.3 complete application snapshot and approval-bound authori
     expect(lines.join("\n")).toContain("Employer preflight: portal ready.");
     expect(lines.join("\n")).toContain("Application snapshot v1: authorized");
     expect(lines.join("\n")).toContain("Submission outcome uncertain");
+  });
+
+  it("Greenhouse, Ashby, and Lever adapters enforce provider-specific confirmation, origin checks, ambiguous outcome lock, and CAPTCHA human-assist", async () => {
+    const ghUrl = `https://job-boards.greenhouse.io/${snap.employer.boardToken}/jobs/${snap.employer.postingId}`;
+    const ghCtx: SubmissionAdapterContext = {
+      attemptId: "att-gh-1",
+      snapshot: snap,
+      authorization: validAuth,
+      postingUrl: ghUrl,
+    };
+    const makeDriver = (over: Partial<BrowserSubmitDriver> = {}): BrowserSubmitDriver => ({
+      getUrl: async () => ghUrl,
+      detectBlocker: async () => null,
+      listRequiredQuestions: async () => ["First Name"],
+      clickSubmit: async () => ({ clicked: true }),
+      waitForObservation: async () => ({
+        url: `${ghUrl}/confirmation`,
+        confirmationSelectorMatched: true,
+        confirmationText: "Thank you for applying!",
+        receiptRef: "GH-9912",
+      }),
+      ...over,
+    });
+
+    // 1. Greenhouse verified confirmation -> submitted
+    const ghOk = createGreenhouseSubmissionAdapter(makeDriver());
+    expect(await ghOk.preflightCheck(ghCtx)).toMatchObject({ ok: true });
+    expect(await ghOk.executeSubmit(ghCtx)).toMatchObject({ outcome: "submitted", receiptRef: "GH-9912" });
+
+    // 2. Greenhouse click without confirmation (e.g. silent HTTP 200) -> outcome_unknown (locks blind retry!)
+    const ghAmbiguous = createGreenhouseSubmissionAdapter(
+      makeDriver({
+        waitForObservation: async () => ({ url: ghUrl, confirmationText: null }),
+      }),
+    );
+    expect(await ghAmbiguous.executeSubmit(ghCtx)).toMatchObject({ outcome: "outcome_unknown" });
+
+    // 3. Greenhouse form validation rejection -> not_submitted (safe to fix & re-authorize)
+    const ghValidation = createGreenhouseSubmissionAdapter(
+      makeDriver({
+        waitForObservation: async () => ({
+          url: ghUrl,
+          validationErrors: ["Province is required"],
+        }),
+      }),
+    );
+    expect(await ghValidation.executeSubmit(ghCtx)).toMatchObject({ outcome: "not_submitted" });
+
+    // 4. Greenhouse unexpected navigation to another employer -> preflight fails & submit aborts as not_submitted
+    const ghWrongOrigin = createGreenhouseSubmissionAdapter(
+      makeDriver({ getUrl: async () => "https://job-boards.greenhouse.io/otherco/jobs/9999" }),
+    );
+    expect(await ghWrongOrigin.preflightCheck(ghCtx)).toMatchObject({ ok: false });
+    expect(await ghWrongOrigin.executeSubmit(ghCtx)).toMatchObject({ outcome: "not_submitted" });
+
+    // 5. Ashby verified confirmation vs MFA blocker
+    const ashbyId = "11111111-2222-4333-8444-555555555555";
+    const ashbySnap = {
+      ...snap,
+      employer: { company: "Feathery", provider: "ashby" as const, boardToken: "feathery", postingId: ashbyId },
+      destinationOrigin: "https://jobs.ashbyhq.com",
+    };
+    const ashbyCtx: SubmissionAdapterContext = {
+      attemptId: "att-ashby-1",
+      snapshot: ashbySnap,
+      authorization: { ...validAuth, employer: ashbySnap.employer, destinationOrigin: "https://jobs.ashbyhq.com" },
+      postingUrl: `https://jobs.ashbyhq.com/feathery/${ashbyId}/application`,
+    };
+    const ashbyOk = createAshbySubmissionAdapter(
+      makeDriver({
+        getUrl: async () => `https://jobs.ashbyhq.com/feathery/${ashbyId}/application`,
+        waitForObservation: async () => ({
+          url: `https://jobs.ashbyhq.com/feathery/${ashbyId}/submitted`,
+          confirmationText: "Your application has been submitted.",
+        }),
+      }),
+    );
+    expect(await ashbyOk.executeSubmit(ashbyCtx)).toMatchObject({ outcome: "submitted" });
+
+    const ashbyAuthBlocker = createAshbySubmissionAdapter(
+      makeDriver({
+        getUrl: async () => `https://jobs.ashbyhq.com/feathery/${ashbyId}/application`,
+        detectBlocker: async () => ({ kind: "mfa", detail: "Email verification code required" }),
+      }),
+    );
+    expect(await ashbyAuthBlocker.preflightCheck(ashbyCtx)).toMatchObject({ ok: false, requiresHuman: true });
+    expect(await ashbyAuthBlocker.executeSubmit(ashbyCtx)).toMatchObject({ outcome: "human_intervention_required" });
+
+    // 6. Lever remains human-assisted (hCaptcha / anti-bot)
+    const lever = createLeverHumanAssistedAdapter(makeDriver({ getUrl: async () => "https://jobs.lever.co/eqbank/1234/apply" }));
+    expect(lever.supportsAutomatedSubmit).toBe(false);
+    expect(await lever.executeSubmit(ghCtx)).toMatchObject({ outcome: "human_intervention_required" });
+  });
+
+  it("signs and verifies revision-bound Telegram binary approval callbacks (m21_approve / m21_needs_improvement)", () => {
+    const secret = Buffer.from("0123456789abcdef0123456789abcdef");
+    const pkgId = "6e01b91c-659e-4afa-9322-451040ba279a";
+    expect(REVISION_BOUND.has("m21_approve")).toBe(true);
+    expect(REVISION_BOUND.has("m21_needs_improvement")).toBe(true);
+
+    const approveData = packageCallback("m21_approve", pkgId, 3, secret);
+    const improveData = packageCallback("m21_needs_improvement", pkgId, 3, secret);
+    expect(approveData.length).toBeLessThanOrEqual(64);
+    expect(parseQuickApplyCallback(approveData, secret)).toEqual({ kind: "package", action: "m21_approve", packageId: pkgId, revision: 3 });
+    expect(parseQuickApplyCallback(improveData, secret)).toEqual({ kind: "package", action: "m21_needs_improvement", packageId: pkgId, revision: 3 });
+    // Tampered callback fails closed:
+    expect(parseQuickApplyCallback(`${approveData.slice(0, -1)}X`, secret)).toBeNull();
   });
 });
