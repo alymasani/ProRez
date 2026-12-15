@@ -30,6 +30,19 @@ function optionLabelOf(i: HTMLInputElement) {
   return [...(i.labels ?? [])].map((l) => l.textContent ?? "").join(" ") || i.getAttribute("aria-label") || i.value;
 }
 
+const PLACEHOLDER_RE = /^(select\b.*|choose\b.*|--+|none)$/i;
+
+function readReactSelectSingleValue(el: Control): string | null {
+  const container =
+    el.closest(".select-shell, .select__control, [class*='select__container'], [class*='react-select']") ??
+    el.parentElement;
+  if (!container) return null;
+  const single = container.querySelector<HTMLElement>(".select__single-value, [class*='singleValue']");
+  if (!single) return null;
+  const text = (single.textContent ?? "").trim();
+  return text && !PLACEHOLDER_RE.test(text) ? text : "";
+}
+
 /** Current value as text, as the owner would see it. */
 export function readValue(d: FieldDescriptor, els: Control[]): string {
   const el = els[0];
@@ -40,33 +53,91 @@ export function readValue(d: FieldDescriptor, els: Control[]): string {
     const o = el.selectedIndex >= 0 ? el.options[el.selectedIndex] : null;
     return o && o.value !== "" && !o.disabled ? o.text : "";
   }
+  if (d.control === "combobox") {
+    const rs = readReactSelectSingleValue(el);
+    if (rs !== null) return rs;
+    const i = el instanceof HTMLInputElement ? el : el.querySelector("input");
+    const raw = (i?.value || (el as HTMLElement).innerText || "").trim();
+    return PLACEHOLDER_RE.test(raw) ? "" : raw;
+  }
   if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) return el.value;
-  if (d.control === "combobox") { const i = el.querySelector("input"); return (i?.value || (el as HTMLElement).innerText || "").trim(); }
   return "";
 }
 
-async function fillCombobox(el: Control, option: string): Promise<FillStatus> {
+/**
+ * Authorized dynamic dropdown primitive (Greenhouse react-select & standard ARIA comboboxes).
+ * Called ONLY during an owner-authorized fill — never during passive scan/preflight.
+ * - Revalidates page origin/URL before and during interaction.
+ * - Keeps input focused while typing so react-select menus stay mounted (no premature blur).
+ * - Requires an exact, unambiguous single option match (abstains on 0 or >1 matches).
+ * - Presses Escape on miss/ambiguity and verifies read-back after selection.
+ */
+async function fillCombobox(d: FieldDescriptor, el: Control, option: string): Promise<FillStatus> {
+  const current = readValue(d, [el]);
+  if (current && norm(current) === norm(option)) return "already_correct";
+
+  const doc = el.ownerDocument;
+  const startOrigin = doc.location?.origin ?? "";
+  const startHref = doc.location?.href ?? "";
   const input = el instanceof HTMLInputElement ? el : (el.querySelector("input") as HTMLInputElement | null);
-  const opener = el as HTMLElement;
-  if (isSubmitter(opener)) return "unsupported";
-  opener.click();
-  if (input) setValue(input, option);
-  let match: HTMLElement | undefined;
-  for (let i = 0; i < 40 && !match; i++) {
-    await sleep(50);
-    const id = el.getAttribute("aria-controls") ?? el.getAttribute("aria-owns") ?? input?.getAttribute("aria-controls");
-    const list = id ? el.ownerDocument.getElementById(id) : null;
-    const opts = [...(list ?? el.ownerDocument).querySelectorAll<HTMLElement>("[role='option']")];
-    match = opts.find((o) => norm(o.textContent) === norm(option));
+  const control =
+    (el.closest(".select__control, [class*='select__control']") as HTMLElement | null) ??
+    (el as HTMLElement);
+  if (isSubmitter(control) || (input && isSubmitter(input))) return "unsupported";
+
+  const closeMenu = () => {
+    if (input) {
+      nativeSetter(input).call(input, "");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      input.blur();
+    }
+    doc.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  };
+
+  // Open react-select / ARIA combobox menu without triggering blur.
+  control.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+  control.click();
+  if (input) {
+    input.focus({ preventScroll: true });
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+    nativeSetter(input).call(input, option);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.dispatchEvent(new Event("change", { bubbles: true }));
   }
-  if (!match || isSubmitter(match)) {
-    if (input) setValue(input, "");
-    el.ownerDocument.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+
+  const target = norm(option);
+  let matches: HTMLElement[] = [];
+  for (let i = 0; i < 40 && matches.length === 0; i++) {
+    await sleep(50);
+    // Abort immediately if navigation/origin changed mid-interaction.
+    if ((doc.location?.origin ?? "") !== startOrigin || (doc.location?.href ?? "") !== startHref) {
+      closeMenu();
+      return "error";
+    }
+    const id = el.getAttribute("aria-controls") ?? el.getAttribute("aria-owns") ?? input?.getAttribute("aria-controls") ?? input?.getAttribute("aria-owns");
+    const list = id ? doc.getElementById(id) : null;
+    const scope = list ?? doc;
+    const opts = [...scope.querySelectorAll<HTMLElement>("[role='option'], .select__option, [id*='-option-']")].filter(
+      (o) => o.getAttribute("aria-disabled") !== "true",
+    );
+    matches = opts.filter((o) => norm(o.textContent) === target);
+  }
+
+  // Strictly require an exact, unambiguous single match.
+  if (matches.length !== 1 || isSubmitter(matches[0])) {
+    closeMenu();
     return "option_missing";
   }
-  match.click();
-  await sleep(80);
-  return "filled_verified";
+
+  matches[0].dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+  matches[0].click();
+  await sleep(100);
+  if (input) input.blur();
+
+  const after = readValue(d, [el]);
+  if (after && (norm(after) === target || norm(after).includes(target))) return "filled_verified";
+  return "readback_mismatch";
 }
 
 /** Applies one value. Returns the status before read-back (read-back happens after all fields settle). */
@@ -95,7 +166,7 @@ export async function applyValue(d: FieldDescriptor, els: Control[], value: Fill
       target.click();
       return "filled_verified";
     }
-    if (d.control === "combobox") return fillCombobox(el, value.option);
+    if (d.control === "combobox") return fillCombobox(d, el, value.option);
     return "unsupported";
   }
   return "unsupported"; // checkboxes (consent-like) and documents are never handled here
