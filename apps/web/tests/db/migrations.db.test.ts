@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync } from "node:fs";
 import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { createTestPrisma } from "./helpers";
@@ -41,21 +41,13 @@ describe("migrations", () => {
     // Prisma cannot express `ON DELETE SET NULL (column)` (PostgreSQL 15+), so the M16 migration hand-writes four composite
     // foreign keys that schema.prisma models as NoAction. Any OTHER difference is real drift.
     const known = new Set(["contributions_repository_fkey", "contributions_subsystem_fkey", "evidence_sources_repository_fkey", "repositories_experience_fkey"]);
-    // Pending production rollout: the telemetry migration's columns stay undeclared in schema.prisma until production
-    // applies it (see the note on ProjectAiUsage). Only exactly those columns are tolerated, read from the migration itself.
-    const telemetrySql = readFileSync(path.join(APP_ROOT, "prisma", "migrations", "20270125000000_ai_usage_telemetry", "migration.sql"), "utf8");
-    const telemetryCols = new Set([...telemetrySql.matchAll(/ADD COLUMN IF NOT EXISTS "(\w+)"/g)].map((m) => m[1]));
-    const telemetryDrop = (l: string) => {
-      const m = /^(?:ALTER TABLE "project_ai_usage" )?DROP COLUMN "(\w+)"[,;]?$/.exec(l.trim());
-      return !!m && telemetryCols.has(m[1]);
-    };
     const script = prismaCli(["migrate", "diff", "--from-config-datasource", "--to-schema", "prisma/schema.prisma", "--script"]);
     const statements = script
       .split(/\r?\n/)
       .filter((l) => l.trim() && !l.startsWith("--") && !l.startsWith("Loaded Prisma config"))
       .filter((l) => {
         const m = /CONSTRAINT "([^"]+)"/.exec(l);
-        return !(m && known.has(m[1])) && !telemetryDrop(l) && l.trim() !== "-- AlterTable";
+        return !(m && known.has(m[1]));
       });
     expect(statements).toEqual([]);
   });

@@ -2308,11 +2308,34 @@ model ProjectAiUsage {
   costUsd      Decimal  @default(0) @map("cost_usd") @db.Decimal(10, 4)
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  // Telemetry columns from migration 20270125000000_ai_usage_telemetry are deliberately NOT declared until that migration
-  // is applied in production: Prisma selects every declared column, so declaring them earlier breaks every read and insert
-  // on an unmigrated database (found 2026-12-13). recordAiUsage writes them with raw SQL only when the live table has them
-  // (cached check in lib/projects/usage.ts); on an unmigrated database it writes the base columns only.
-  // After production applies the migration, declare them here and drop the allowance in tests/db/migrations.db.test.ts.
+  // Provider-level telemetry (migration 20270125000000_ai_usage_telemetry, applied to production 2026-12-14; all nullable).
+  runId                 String?   @map("run_id")
+  benchmarkId           String?   @map("benchmark_id")
+  requestedModel        String?   @map("requested_model")
+  reportedModel         String?   @map("reported_model")
+  reasoningEffort       String?   @map("reasoning_effort")
+  operationType         String?   @map("operation_type")
+  jobId                 String?   @map("job_id")
+  documentVersionId     String?   @map("document_version_id")
+  pipelineVersion       String?   @map("pipeline_version")
+  promptVersion         String?   @map("prompt_version")
+  sessionId             String?   @map("session_id")
+  cachedInputTokens     Int?      @map("cached_input_tokens")
+  uncachedInputTokens   Int?      @map("uncached_input_tokens")
+  cacheWriteInputTokens Int?      @map("cache_write_input_tokens")
+  reasoningOutputTokens Int?      @map("reasoning_output_tokens")
+  totalReportedTokens   Int?      @map("total_reported_tokens")
+  usageSource           String?   @map("usage_source")
+  startedAt             DateTime? @map("started_at") @db.Timestamptz(3)
+  completedAt           DateTime? @map("completed_at") @db.Timestamptz(3)
+  wallClockDurationMs   Int?      @map("wall_clock_duration_ms")
+  providerDurationMs    Int?      @map("provider_duration_ms")
+  modelCalls            Int?      @map("model_calls")
+  retryCount            Int?      @map("retry_count")
+  cacheHits             Int?      @map("cache_hits")
+  completionStatus      String?   @map("completion_status")
+  errorCategory         String?   @map("error_category")
+  subscriptionLimits    Json?     @map("subscription_limits")
 
   user  AppUser       @relation(fields: [userId], references: [id], onDelete: Cascade, map: "project_ai_usage_user_fkey")
   build ProjectBuild? @relation(fields: [buildId], references: [id], onDelete: SetNull, map: "project_ai_usage_build_fkey")

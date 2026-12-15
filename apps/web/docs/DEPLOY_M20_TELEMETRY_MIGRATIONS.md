@@ -1,6 +1,6 @@
 # Deployment plan: `20270120000000_m20_autofill` and `20270125000000_ai_usage_telemetry`
 
-Status 2026-12-13: **prepared, not applied** `[PEND]`. Production's last applied migration is `20270115000000_m19_quick_apply` `[V]` (read-only check, 2026-12-13).
+Status 2026-12-14: **APPLIED & VERIFIED IN PRODUCTION** `[V]`. Both `20270120000000_m20_autofill` and `20270125000000_ai_usage_telemetry` were deployed to Supabase after taking and verifying a full logical backup (`D:/Side Projects/ProRez/backups/prorez-pre-m20-telemetry-20261214.dump`, 10,747,386 bytes, 670 TOC entries). `prisma migrate status` reports all 23 migrations up to date; `sync_revisions` was **not** applied; RLS is enabled with `anon`/`authenticated` revoked on all 4 new M20 tables and `project_ai_usage`; `project_ai_usage` has 37 columns and 2 partial indexes; all existing Studio/Quick Apply row counts are intact (`resume_artifacts: 34`, `cover_letter_artifacts: 18`, `application_packages: 4`, `project_ai_usage: 82`, `applications: 18`, `job_postings: 199`); the 27 deferred Prisma declarations were restored in `schema.prisma` and `checkSchemaCompat` reports `ok=true (essential=ok, optional=ok)` on production.
 
 ## What each migration does
 
