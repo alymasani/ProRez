@@ -403,4 +403,82 @@ describe("Offline Cover Letter Authenticity Benchmark (CL-B blind spot vs v2.0 s
       "I'm applying for Affirm's Backend Engineer role after seeing Affirm's June 2026 Stripe partnership for flexible UK checkout, which connects directly to the Stripe PaymentIntents checkout I built in Java and React.";
     expect(specificLetter).toMatch(/Stripe partnership|flexible UK checkout/i);
   });
+
+  it("covers v3.1 refinement fixtures: contribution/curiosity balance, transferable principles, natural reflection, domain equivalence guard, and non-hardcoded adaptive instructions", async () => {
+    const { readFile } = await import("node:fs/promises");
+    const path = await import("node:path");
+    const skillText = await readFile(
+      path.join(process.cwd(), "lib", "studio", "skills", "cover-letter-writer-v3", "SKILL.md"),
+      "utf8",
+    );
+
+    // General writer instructions must NOT hardcode specific projects or employers and must NOT impose a rigid template.
+    for (const forbidden of ["ParaGuardian", "ATCO", "Stripe", "Affirm"]) {
+      expect(skillText).not.toContain(forbidden);
+      expect(LETTER_GENERATE_SYSTEM_V3).not.toContain(forbidden);
+    }
+    expect(skillText).toContain("Balance contribution and curiosity");
+    expect(skillText).toContain("Transferable engineering principles");
+    expect(skillText).toContain("Strictly distinguish transferable understanding from direct industry experience");
+    expect(skillText).toContain("NOT a rigid paragraph template");
+    expect(LETTER_REVIEW_SYSTEM_V3).toContain("excessive learner-focused framing");
+    expect(LETTER_REVIEW_SYSTEM_V3).toContain("unsupported equivalence");
+
+    const EXCESSIVE_LEARNER_RE = /\b(learn from experienced engineers|grow into an engineer|want to learn how|develop the judgment|eager to learn from your team)\b/gi;
+    const CONTRIBUTION_RE = /\b(bring|built|redesigned|cut|reduced|isolated|prevented|coordinated|can contribute)\b/gi;
+    const SUPERFICIAL_TECH_MATCH_RE = /\b(you use \w+ and i (?:also )?know \w+|since both (?:of us|your stack and my project) use)\b/i;
+    const UNSUPPORTED_EQUIVALENCE_RE = /\b(just like operating production financial infrastructure|equivalent to running production (?:payments|financial) systems|same as production banking)\b/i;
+    const AWKWARD_QUALIFIER_RE = /\bat least about\b/i;
+
+    // 1. Excessively learner-focused fixture vs 2. Confident, evidence-grounded contribution fixture:
+    const learnerHeavy =
+      "I want to grow into an engineer who can learn from experienced engineers. I want to learn how your team works and develop the judgment to handle complex systems.";
+    expect((learnerHeavy.match(EXCESSIVE_LEARNER_RE) ?? []).length).toBeGreaterThanOrEqual(3);
+    expect((learnerHeavy.match(CONTRIBUTION_RE) ?? []).length).toBe(0);
+
+    const balancedContribution =
+      "I redesigned our internal workflows around isolated child flows, cutting my bug-fix turnaround from 3 hours to 4–5 minutes. I bring that same focus on maintainability and root-cause isolation to your backend team while continuing to deepen my production systems judgment.";
+    expect((balancedContribution.match(CONTRIBUTION_RE) ?? []).length).toBeGreaterThanOrEqual(2);
+    expect((balancedContribution.match(EXCESSIVE_LEARNER_RE) ?? []).length).toBe(0);
+
+    // 3. Transferable engineering principles across industries (valid, grounded, no domain equivalence):
+    const transferable =
+      "Working on an emergency alerting capstone forced me to reason carefully about uncertain delivery outcomes, duplicate prevention, and state consistency — principles that transfer directly to reliable backend transaction workflows, even at a much smaller scale than production payments.";
+    expect(transferable).toMatch(/uncertain delivery|duplicate prevention|state consistency/i);
+    expect(UNSUPPORTED_EQUIVALENCE_RE.test(transferable)).toBe(false);
+
+    // 4. Superficial technology matching fixture:
+    const superficialTech =
+      "You use Java and I also know Java, and since both your stack and my project use REST APIs, I am a strong fit.";
+    expect(SUPERFICIAL_TECH_MATCH_RE.test(superficialTech)).toBe(true);
+
+    // 5. Unsupported equivalence between different engineering domains fixture:
+    const unsupportedEquiv =
+      "Building my course capstone alerting queue is equivalent to running production financial systems at scale.";
+    expect(UNSUPPORTED_EQUIVALENCE_RE.test(unsupportedEquiv)).toBe(true);
+
+    // 6. Natural personal reflection fixture (preserved, passes style checks with 0 issues):
+    const naturalReflection =
+      "After spending hours working through those flows, it felt good to have a design that made the next problem easier to isolate.";
+    const reflectionSignals = evaluateAuthenticitySignals(
+      naturalReflection,
+      ["enjoy debugging", "root cause"],
+      ["Redesigned Power Automate flows into child flows, reducing runtime from 2 minutes to 15 seconds."],
+    );
+    expect(reflectionSignals.forcedIntrospection).toEqual([]);
+    expect(reflectionSignals.manufacturedBridges).toEqual([]);
+    expect(reflectionSignals.naturalnessPenalty).toBe(0);
+
+    // 7. Awkward stacked qualifier fixture ("at least about") vs clean phrasing:
+    expect(AWKWARD_QUALIFIER_RE.test("Fixing a bug took at least about 3 hours.")).toBe(true);
+    expect(AWKWARD_QUALIFIER_RE.test("Fixing a bug took roughly 3 hours.")).toBe(false);
+
+    // 8. Technical case-study prose vs personal narrative check:
+    const caseStudyOnly = [
+      "The queue tracks provider acceptance separately from delivery confirmation in SQLite.",
+      "Retry workers poll pending rows and compare monotonic revision counters.",
+      "Offline mock adapters simulate delayed provider webhooks during integration runs.",
+    ];
+    expect(caseStudyOnly.every((p) => !/\b(i|my|i['’]m)\b/i.test(p))).toBe(true);
+  });
 });

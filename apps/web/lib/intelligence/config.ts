@@ -308,18 +308,18 @@ export const LETTER_RUBRIC_V3 = {
   } satisfies Record<LetterCategory, string>,
   anchors: {
     alignment: [
-      "Generic, fails the employer-swap test (replacing the company name leaves the letter unchanged), relies on forced bridges, or invents unsupported company-specific motivations.",
-      "Names the role but fails the employer-swap test, manufactures tie-ins, or claims unconfirmed technical curiosity about the employer's systems.",
-      "Connects experience to the role's work with minor forced bridging or limited employer specificity.",
-      "Passes the employer-swap test with honest, grounded role & company relevance and zero invented motivations.",
-      "Effortless, grounded company & role specificity that clearly passes the employer-swap test while never fabricating personal interest.",
+      "Generic, fails the employer-swap test, relies on forced bridges, equates academic work with production infrastructure, or invents unsupported company-specific motivations.",
+      "Names the role but relies on superficial tech/industry matching, fails the employer-swap test, or claims unconfirmed technical curiosity about the employer's systems.",
+      "Connects experience to the role's work with minor forced bridging, overly learner-focused framing, or limited employer specificity.",
+      "Passes the employer-swap test with honest, grounded transferable engineering alignment integrated across the narrative and balanced contribution/curiosity.",
+      "Effortless, grounded transferable engineering & role alignment throughout the letter that clearly passes the employer-swap test while never fabricating personal interest or overstating scope.",
     ],
     persuasiveness: [
       "No credible case, or reads like a dry engineering case study devoid of who the candidate is.",
-      "Technical specification dump or ungrounded claims without conveying the person behind the work.",
-      "Technically credible, but implementation details dominate the letter instead of supporting a personal narrative.",
-      "Compelling balance: concrete engineering judgment supports a clear sense of who the candidate is.",
-      "Memorable, grounded introduction a hiring manager would genuinely want to meet — technical proof serves the personal story.",
+      "Technical specification dump, exaggerated self-promotion, or overly passive learner framing without conveying concrete contribution.",
+      "Technically credible, but implementation details or learner-heavy framing overshadow why the employer should interview the candidate.",
+      "Compelling balance: confident, evidence-grounded engineering capability and curiosity support a clear sense of who the candidate is.",
+      "Memorable, grounded introduction a hiring manager would genuinely want to meet — transferable engineering judgment and confidence serve the personal story.",
     ],
     evidence: [
       "No concrete evidence or factual issues.",

@@ -156,7 +156,11 @@ async function main() {
         paragraphs: genV31.value.paragraphs.map((p, i) => ({
           id: `p${i + 1}`,
           text: p.text,
-          sourceIds: p.sources.map((s) => genV31.aliases.toId.get(s.trim().toUpperCase()) ?? s),
+          sourceIds: p.sources.map((s) => {
+            const k = s.trim().toUpperCase();
+            const id = genV31.aliases.toId.get(k);
+            return id ? (k.startsWith("E") ? `exp:${id}` : id) : s;
+          }),
           origin: "ai" as const,
         })),
         closing: "Sincerely,",

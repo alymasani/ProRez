@@ -55,6 +55,10 @@ These decisions are current. Each one gives its date and the record it comes fro
 
 - `[O]` **M20.1 closure (2026-12-14):** M20.1 implementation is complete (Phase 0 + Phase 1 + 60s event-driven `DIRECT_URL` `LISTEN/NOTIFY` + egress monitoring active with `PROREZ_DB_DIAGNOSTICS=true` and `PROREZ_EGRESS_ALERTS_ENABLED=true`, 67/100/167 MB thresholds). Optional single-writer SQLite/PDF cache activation (`PROREZ_LOCAL_CACHE_ENABLED`, `PROREZ_PDF_CACHE_ENABLED`), the `sync_revisions` migration proposal, and `board_sync_runs` retention cleanup stay **deferred** unless the 7-day Supabase billing observation justifies them. M20 resumes immediately, with **M21 Authorized Quick Apply** as the next major development priority.
 
+## 2026-12-15 cover letter qualification closure
+- `[PEND]` **Writer v3.1 + Critique v3.1 + Voice Profile v2.0** qualified on Affirm blind review (Letter A `v3.1_jd_only` 83/100 human, 55 Critique v3.1 vs Letter B `v3_historical_baseline` 65/100 human, 39 Critique v3.1) and refined offline for contribution/curiosity balance and transferable engineering principles. Production remains on `v2` until owner approves flipping `PROREZ_LETTER_WRITER=v3` and `PROREZ_LETTER_REVIEW=v3`; after approval, Resume Studio is frozen unless genuine defects or application-outcome evidence arise, and work returns to M20/M21.
+- `[O]` **Gemini Search Grounding Employer Intelligence stays OFF:** Google's Gemini API Additional Terms of Service (*Grounding with Google Search*) prohibit caching/storing Grounded Results for 30 days, reusing them across applications, or piping them to a third-party model (Astra) without mandatory Google Search Suggestions display. No workarounds permitted; future supplementary employer research requires an appropriately licensed source or owner-curated `employer_notes`.
+
 ## Project memory
 - `[O]` 2026-12-12: project memory lives in `context/` with progressive disclosure.
   - `AGENTS.md` is canonical and `CLAUDE.md` is a thin pointer to it.
