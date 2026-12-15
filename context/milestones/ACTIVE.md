@@ -18,14 +18,14 @@ Plan and brief: `apps/web/docs/m20/M20_PLAN.md`. Stage 2 proposal: `apps/web/doc
 | RC | Adversarial security, regression, migration rehearsal | `[V]` 2026-12-12 (see `M20_SECURITY.md`) |
 | L1 | Stage 1 live scan-only on 1–2 postings each for Greenhouse, Ashby and Lever | `[V]` 2026-12-13 `43a35a4`; D7–D10 fixed (`d871223`); D11 Ashby Yes/No → `custom` + Greenhouse react-select read-only reader (2026-12-14, Stage 1 e2e 11/11); D12 known (Lever hCaptcha) |
 | L2 | Stage 2 live fill and attach, no submission | `[V]` offline (`31d4b9c`, extension e2e 10/10); live `[B]` owner authorization — 3 candidate proposals in `M20_STAGE2_PROPOSAL.md` |
-| P | Production migration and `PROREZ_EXTENSION_IDS` | Migration `20270120000000_m20_autofill` `[V]` applied 2026-12-14; `PROREZ_EXTENSION_IDS` `[B]` owner approval (verified ID `bckkegajekbejppafailgbclppmfmbnl`) |
+| P | Production migration and `PROREZ_EXTENSION_IDS` | `[V]` Migration `20270120000000_m20_autofill` applied 2026-12-14; `PROREZ_EXTENSION_IDS=bckkegajekbejppafailgbclppmfmbnl` active and extension paired 2026-12-15 |
 | C | M20C: semantic Answer Bank and AI answer drafts | `[P]` not started |
 | D | M20D: remote access, Telegram hand-off, tracking events | Telegram Option B (`PROREZ_TELEGRAM_PANEL=v2`) `[V]` **live 2026-12-14**; remote access `[P]` |
 | E | M20E: resumable applications, employer-auth states | `[V]` offline (`0aa2105` + 2026-12-14 `/applications` Queue tab on `dashboardApplicationQueue`, narrow projections); live sign-in observation `[B]` |
-| M21 | M21 Authorized Quick Apply foundation (preflight, snapshot, authorization, synthetic executor, Telegram lines) | `[V]` offline behind disabled flags (`PROREZ_M21_AUTHORIZED_APPLY`, `PROREZ_M21_AUTO_SUBMIT` OFF); see `apps/web/docs/m21/M21_FOUNDATION.md` |
+| M21 | M21 Authorized Quick Apply foundation + Application Profile (`/settings/profile`, province/state alias matching, before/after coverage benchmark) | `[V]` Application Profile live; preflight/snapshot/auth/executor offline behind disabled flags (`PROREZ_M21_AUTHORIZED_APPLY`, `PROREZ_M21_AUTO_SUBMIT` OFF); see `apps/web/docs/m21/M21_FOUNDATION.md` & `M21_AUTOFILL_COVERAGE_ANALYSIS.md` |
 
 ## Next task
-1. **Owner approval for M20 live Stage 2:** approve package documents (Affirm résumé v4; generate/approve packages for Feathery and EQ Bank), enable `PROREZ_EXTENSION_IDS=bckkegajekbejppafailgbclppmfmbnl`, load unpacked extension (`apps/web/extension/dist`), and explicitly authorize live Stage 2 disclosure per posting (`M20_STAGE2_PROPOSAL.md`).
+1. **Owner-gated Affirm live Stage 2 pilot (Option A, `resume_only`):** approve Résumé v4, export PDF, approve package at `/jobs/job-cdcfa74f-684f-43d3-8fdb-2609d8c5f1c9/apply`, optionally confirm legal/preferred name in `/settings/profile`, and give explicit disclosure approval before live Autofill fill/attach (never submit). Then repeat for Feathery (Ashby) and EQ Bank (Lever).
 2. **After Stage 2 validation:** extend M21 with live provider preflight/fill verification and owner-approved review UI, keeping automatic submission strictly disabled until separately security-reviewed and approved.
 3. **Ongoing (non-blocking):** 7-day Supabase egress billing observation.
 
