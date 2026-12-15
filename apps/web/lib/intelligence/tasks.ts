@@ -12,6 +12,7 @@ import { approvedFormat, formatKey, formatSchema, templateCacheTag, versionForma
 import { currentBuildId, INTEL_LETTER_CONTRACT, INTEL_REVIEW_CONTRACT, INTEL_REVIEW_CONTRACT_V3, STUDIO_TASK_PROTOCOL } from "../studio/protocol";
 import type { PrismaClient } from "../generated/prisma/client";
 import { contentHash } from "../studio/content";
+import { applyResumePresentationRules } from "../studio/presentation";
 import type { Evidence } from "../studio/master";
 import type { PdfRenderer } from "../studio/pdf";
 import { toParagraphs, type JobContext, type LetterOptions } from "../studio/proposals";
@@ -168,7 +169,7 @@ export async function runIntelTask(task: string, ctx: IntelTaskContext): Promise
         userId: ctx.userId,
         applicationId: ctx.applicationId,
         jobId: ctx.job.id,
-        content: r.content,
+        content: applyResumePresentationRules(r.content, ctx.evidence),
         source: "ai_proposal",
         baseTemplate: composition ? "intel-compose-m15" : direct ? `intel-${generator}` : "intel-fresh-v1",
         parentId: null,

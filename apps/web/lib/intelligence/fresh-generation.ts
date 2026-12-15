@@ -21,6 +21,7 @@ import { bulletLineCapacity } from "../studio/fit";
 import { formatKey, TEMPLATE_CAPABILITIES, toFormat, type Layout } from "../studio/format";
 import { inspectLayout, layoutHints, templateCapacity } from "../studio/layout-tools";
 import { CLAIMED_SKILL_STATES, entryFromExperience, type Evidence } from "../studio/master";
+import { applyResumePresentationRules } from "../studio/presentation";
 import type { PdfRenderer } from "../studio/pdf";
 import { jobBlock, type Aliases, type JobContext } from "../studio/proposals";
 import type { GenerateResult, Usage } from "../studio/providers";
@@ -469,7 +470,7 @@ export function assembleFreshResume(
 
   if (errors.length) return { ok: false, errors, dropped };
 
-  const candidate: ResumeContent = {
+  const candidate: ResumeContent = applyResumePresentationRules({
     kind: "resume",
     header: evidence.header,
     summary,
@@ -478,7 +479,7 @@ export function assembleFreshResume(
     awards,
     sectionOrder,
     pageLimit,
-  };
+  }, evidence);
   const parsed = resumeContentSchema.safeParse(candidate);
   if (!parsed.success) {
     return {
@@ -898,9 +899,10 @@ export async function runFreshGeneration(input: {
     generatedAt: new Date().toISOString(),
   };
 
+  const normalizedFinal = applyResumePresentationRules(final.content, input.evidence);
   return {
     ok: true,
-    content: final.content,
+    content: normalizedFinal,
     strategy: out.strategy,
     gaps: out.gaps.slice(0, 15),
     dropped: finalAssembled.dropped,

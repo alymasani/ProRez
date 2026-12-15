@@ -21,6 +21,7 @@ import { resumeContentChecks } from "../studio/ats";
 import { contentHash, letterContentSchema, resumeContentSchema, type LetterContent, type ResumeContent } from "../studio/content";
 import { blocking, guardLetter, guardResume } from "../studio/facts";
 import { loadEvidence, type Evidence } from "../studio/master";
+import { applyResumePresentationRules } from "../studio/presentation";
 import type { JobContext } from "../studio/proposals";
 import { createLetterVersion, createResumeVersion, loadJobContext, ownedLetter, ownedResume, planFollowUpReview, scheduleFollowUpReview, type FollowUpOutcome } from "../studio/service";
 import { fail, type MutationResult } from "../mutations/result";
@@ -721,7 +722,7 @@ export async function applyResumeRecommendationsAction(db: PrismaClient, userId:
       if (prior && JSON.stringify(priorIds) === JSON.stringify(sortedIds)) return { ok: true as const, value: { id: newest.id, existing: true } };
       return fail("version_conflict", `Version ${newest.version} was saved after this review; nothing was changed. Review the latest version first.`);
     }
-    const created = await createResumeVersion(tx, { userId, applicationId: parent.applicationId!, jobId: parent.jobId!, content: parsed.data, source: "ai_proposal", parentId: parent.id, jobDescriptionHash: job?.hash ?? parent.jobDescriptionHash ?? "" });
+    const created = await createResumeVersion(tx, { userId, applicationId: parent.applicationId!, jobId: parent.jobId!, content: applyResumePresentationRules(parsed.data, evidence), source: "ai_proposal", parentId: parent.id, jobDescriptionHash: job?.hash ?? parent.jobDescriptionHash ?? "" });
     if (created.unchanged) return fail("validation", "These recommendations do not change the résumé.");
     await tx.documentCheck.create({ data: { userId, applicationId: parent.applicationId!, artifactKind: "resume", artifactId: created.id, kind: "alignment", provider: providerTag("applied", check.id), jobDescriptionHash: job?.hash ?? "", schemaVersion: INTEL_SCHEMA_VERSION, result: { fromVersionId: parent.id, reviewCheckId: check.id, recommendationIds: recs.map((r) => r.id), titles: recs.map((r) => r.title) } } });
     const review = await scheduleFollowUpReview(tx, { userId, applicationId: parent.applicationId!, artifactId: created.id, plan });

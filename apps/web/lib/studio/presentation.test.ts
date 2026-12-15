@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { applyResumePresentationRules } from "./presentation";
+import { guardResume } from "./facts";
 import { resumeBlocks, blocksText } from "./render";
+import { assembleFreshResume } from "../intelligence/fresh-generation";
 import type { ResumeContent } from "./content";
+import type { Evidence } from "./master";
 
 function sampleResume(): ResumeContent {
   return {
@@ -150,5 +153,110 @@ describe("applyResumePresentationRules", () => {
     expect(rendered).not.toContain("Co-op program");
     expect(rendered).not.toContain("Schulich School of Engineering");
     expect(rendered).toContain("Certifications: AWS Certified Cloud Practitioner");
+  });
+
+  it("assembleFreshResume deterministically overrides AI sectionOrder=['experience','projects','skills','education'], preserves Dean's List, removes co-op bullet, and passes guardResume", () => {
+    const evidence: Evidence = {
+      hash: "ev-hash",
+      header: {
+        name: "Sam Rivera",
+        headline: "",
+        email: "sam@example.test",
+        phone: "+1 403 555 0100",
+        location: "Calgary, AB",
+        links: [{ label: "GitHub", url: "github.com/sam-example" }],
+      },
+      summary: "",
+      letterPreferences: {},
+      awards: [],
+      skills: [{ skillId: "java", name: "Java", category: "languages", verification: "user_confirmed" }],
+      experiences: [
+        {
+          id: "exp-edu",
+          kind: "education",
+          title: "BSc Software Engineering, Minor in Mechatronics",
+          organization: "University of Calgary",
+          role: null,
+          location: "Calgary, AB",
+          startDate: new Date("2022-09-01T00:00:00Z"),
+          endDate: new Date("2028-01-31T00:00:00Z"),
+          isCurrent: true,
+          description: "",
+          technologies: [],
+          source: "imported",
+          attribution: "personal",
+          accomplishments: [
+            { id: "a-dean", text: "Expected May 2027 | GPA: 3.6 | Dean's List", verification: "verified", archived: false, note: null, tags: [] },
+            { id: "a-coop", text: "Co-op program, Schulich School of Engineering", verification: "verified", archived: false, note: null, tags: [] },
+          ],
+        },
+        {
+          id: "exp-cert",
+          kind: "certification",
+          title: "AWS Certified Cloud Practitioner",
+          organization: "Amazon Web Services",
+          role: null,
+          location: null,
+          startDate: new Date("2024-01-01T00:00:00Z"),
+          endDate: new Date("2024-12-31T00:00:00Z"),
+          isCurrent: false,
+          description: "",
+          technologies: ["AWS"],
+          source: "imported",
+          attribution: "personal",
+          accomplishments: [],
+        },
+        {
+          id: "exp-work",
+          kind: "employment",
+          title: "Software Developer Intern",
+          organization: "Example Corp",
+          role: "Software Developer Intern",
+          location: "Calgary, AB",
+          startDate: new Date("2025-05-01T00:00:00Z"),
+          endDate: new Date("2026-08-31T00:00:00Z"),
+          isCurrent: false,
+          description: "",
+          technologies: ["Java"],
+          source: "imported",
+          attribution: "personal",
+          accomplishments: [
+            { id: "a-w1", text: "Built Java backend APIs for checkout processing", verification: "verified", archived: false, note: null, tags: [] },
+          ],
+        },
+      ],
+    } as unknown as Evidence;
+
+    const aliases = {
+      toId: new Map([["E1", "exp-work"], ["A1", "a-w1"]]),
+      toAlias: new Map([["exp-work", "E1"], ["a-w1", "A1"]]),
+    };
+
+    const assembled = assembleFreshResume(
+      {
+        strategy: { roleFocus: "Backend", lead: ["A1"], excluded: [], spacePlan: "1 page", risks: [] },
+        summary: { include: false, text: null, sources: [], reason: "Omit" },
+        // AI tries to put education at the bottom (the exact Capital One regression):
+        sectionOrder: ["experience", "projects", "skills", "education"],
+        entries: [{ entry: "E1", reason: "Relevant", technologies: ["Java"], bullets: [{ text: "Built Java backend APIs for checkout processing", sources: ["A1"] }] }],
+        skills: [{ group: "Languages", items: ["Java"] }],
+        awards: [],
+        gaps: [],
+        reserves: [],
+      },
+      evidence,
+      aliases,
+      1,
+    );
+
+    expect(assembled.ok).toBe(true);
+    if (!assembled.ok) return;
+    expect(assembled.content.sectionOrder).toEqual(["education", "experience", "skills"]);
+    const edu = assembled.content.entries.filter((e) => e.section === "education");
+    expect(edu).toHaveLength(1);
+    expect(edu[0]?.title).toBe("BSc Software Engineering, Minor in Mechatronics | Dean's List");
+    expect(edu[0]?.bullets).toHaveLength(0);
+    expect(assembled.content.skills.find((g) => g.group === "Certifications")?.items).toEqual(["AWS Certified Cloud Practitioner"]);
+    expect(guardResume(assembled.content, evidence)).toEqual([]);
   });
 });

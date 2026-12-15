@@ -128,7 +128,8 @@ describe("messages", () => {
     const t = progressText(view({ status: "preparing" }));
     expect(t).toMatch(/^Preparing application package/);
     expect(t).toMatch(/• Résumé: complete \(v3\)/);
-    expect(t).toMatch(/• Cover letter: failed — Codex usage limit reached/);
+    expect(t).toMatch(/• Cover letter: failed/);
+    expect(t).toMatch(/Failure: Codex usage limit reached/);
     expect(t).not.toMatch(/%/);
   });
   it("offers state-appropriate, signed, revision-bound actions", () => {

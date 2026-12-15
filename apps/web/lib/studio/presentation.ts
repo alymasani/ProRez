@@ -50,15 +50,15 @@ export function applyResumePresentationRules(
         continue;
       }
 
-      // Always preserve Dean's List on the degree line (`Degree | Dean's List`) when present in entry or master education.
+      // Always preserve verified Dean's List on the degree line (`Degree | Dean's List`) when present in entry or master education.
       const hasDeansListInEntry =
         DEANS_LIST_RE.test(entry.title) || entry.bullets.some((b) => DEANS_LIST_RE.test(b.text));
       const hasDeansListInMaster =
         Boolean(masterExp && (
           DEANS_LIST_RE.test(masterExp.title) ||
-          masterExp.accomplishments.some((a) => DEANS_LIST_RE.test(a.text))
+          masterExp.accomplishments.some((a) => !a.archived && a.verification !== "unverified" && DEANS_LIST_RE.test(a.text))
         )) ||
-        Boolean(evidence?.awards?.some((a) => DEANS_LIST_RE.test(a.text)));
+        Boolean(evidence?.awards?.some((a) => a.verification !== "unverified" && DEANS_LIST_RE.test(a.text)));
 
       if ((hasDeansListInEntry || hasDeansListInMaster) && !DEANS_LIST_RE.test(entry.title)) {
         entry.title = `${entry.title.trim()} | Dean's List`;
