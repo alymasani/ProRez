@@ -12,9 +12,12 @@ import type { FieldDescriptor } from "@/lib/autofill/protocol";
 import {
   authorizeApplicationSnapshot,
   buildApplicationSnapshot,
+  buildBinaryReviewSummary,
   createSyntheticSubmissionAdapter,
   executeAuthorizedSubmission,
+  invalidateM21Authorization,
   readM21State,
+  reconcileInterruptedExecution,
   runPackagePortalPreflight,
   saveApplicationSnapshot,
 } from "@/lib/quick-apply/m21";
@@ -345,5 +348,166 @@ describe("M21 Authorized Quick Apply foundation", () => {
       if (prevQa === undefined) delete process.env.PROREZ_QUICK_APPLY;
       else process.env.PROREZ_QUICK_APPLY = prevQa;
     }
+  });
+
+  it("security races: concurrent workers, mid-execution revocation, unexpected employer navigation, post-approval new required questions, worker crash, expiry, and changed document artifacts", async () => {
+    const userId = await seedOwner(db);
+    const otherUserId = await seedOwner(db);
+    const env = { PROREZ_M21_AUTHORIZED_APPLY: "on", PROREZ_M21_AUTO_SUBMIT: "on" };
+
+    // 1. Concurrent workers: exactly one wins atomic claim, second is refused with 0 extra submits
+    const sConc = await seedApprovedPackage(db, store, { userId, postingId: "5200001" });
+    const pConc = await prepareSnapshotFor(userId, sConc, [field({ id: "f0", label: "First Name", required: true })]);
+    const summary = buildBinaryReviewSummary(pConc.snap);
+    expect(summary).toMatchObject({ canApproveCompleteApplication: true, choices: ["Everything looks good", "Needs improvement"], answersCount: 1 });
+    const aConc = await authorizeApplicationSnapshot(db, userId, sConc.packageId, {
+      snapshotVersion: pConc.snap.snapshotVersion, integrityHash: pConc.snap.integrityHash, explicitCompleteApplicationApproval: true, channel: "web",
+    });
+    if (!aConc.ok) throw new Error("expected auth");
+    let submitCalls = 0;
+    const concAdapter = createSyntheticSubmissionAdapter("greenhouse", {
+      submit: async () => {
+        submitCalls += 1;
+        return { outcome: "submitted", reason: "OK", receiptRef: "CONC-1" };
+      },
+    });
+    const [rA, rB] = await Promise.all([
+      executeAuthorizedSubmission(db, { adapters: { greenhouse: concAdapter }, env, today: "2026-12-14" }, { userId, packageId: sConc.packageId, authorizationId: aConc.authorization.authorizationId, nonce: aConc.authorization.nonce }),
+      executeAuthorizedSubmission(db, { adapters: { greenhouse: concAdapter }, env, today: "2026-12-14" }, { userId, packageId: sConc.packageId, authorizationId: aConc.authorization.authorizationId, nonce: aConc.authorization.nonce }),
+    ]);
+    expect(submitCalls).toBe(1);
+    expect([rA.ok, rB.ok].sort()).toEqual([false, true]);
+
+    // 2. Approval revocation mid-execution (during preflightCheck) -> aborts before executeSubmit
+    const sRev = await seedApprovedPackage(db, store, { userId, postingId: "5200002" });
+    const pRev = await prepareSnapshotFor(userId, sRev, [field({ id: "f0", label: "First Name", required: true })]);
+    const aRev = await authorizeApplicationSnapshot(db, userId, sRev.packageId, {
+      snapshotVersion: pRev.snap.snapshotVersion, integrityHash: pRev.snap.integrityHash, explicitCompleteApplicationApproval: true, channel: "web",
+    });
+    if (!aRev.ok) throw new Error("expected auth");
+    let revSubmitCalls = 0;
+    const revResult = await executeAuthorizedSubmission(
+      db,
+      {
+        adapters: {
+          greenhouse: {
+            provider: "greenhouse",
+            supportsAutomatedSubmit: true,
+            async preflightCheck() {
+              await invalidateM21Authorization(db, userId, sRev.packageId, "Owner revoked during execution");
+              return { ok: true };
+            },
+            async executeSubmit() {
+              revSubmitCalls += 1;
+              return { outcome: "submitted", reason: "should not run" };
+            },
+          },
+        },
+        env,
+      },
+      { userId, packageId: sRev.packageId, authorizationId: aRev.authorization.authorizationId, nonce: aRev.authorization.nonce },
+    );
+    expect(revSubmitCalls).toBe(0);
+    expect(revResult).toMatchObject({ ok: true, record: { outcome: "not_submitted" } });
+
+    // 3. Browser navigated to unexpected employer -> aborts before executeSubmit
+    const sNav = await seedApprovedPackage(db, store, { userId, postingId: "5200003" });
+    const pNav = await prepareSnapshotFor(userId, sNav, [field({ id: "f0", label: "First Name", required: true })]);
+    const aNav = await authorizeApplicationSnapshot(db, userId, sNav.packageId, {
+      snapshotVersion: pNav.snap.snapshotVersion, integrityHash: pNav.snap.integrityHash, explicitCompleteApplicationApproval: true, channel: "web",
+    });
+    if (!aNav.ok) throw new Error("expected auth");
+    let navSubmitCalls = 0;
+    const navResult = await executeAuthorizedSubmission(
+      db,
+      {
+        adapters: {
+          greenhouse: createSyntheticSubmissionAdapter("greenhouse", {
+            preflight: { ok: true, observedUrl: "https://job-boards.greenhouse.io/othercompany/jobs/9999999" },
+            submit: async () => { navSubmitCalls += 1; return { outcome: "submitted", reason: "nope" }; },
+          }),
+        },
+        env,
+      },
+      { userId, packageId: sNav.packageId, authorizationId: aNav.authorization.authorizationId, nonce: aNav.authorization.nonce },
+    );
+    expect(navSubmitCalls).toBe(0);
+    expect(navResult).toMatchObject({ ok: true, record: { outcome: "not_submitted" } });
+
+    // 4. Required application questions changed after approval -> pauses as human_intervention_required
+    const sQ = await seedApprovedPackage(db, store, { userId, postingId: "5200004" });
+    const pQ = await prepareSnapshotFor(userId, sQ, [field({ id: "f0", label: "First Name", required: true })]);
+    const aQ = await authorizeApplicationSnapshot(db, userId, sQ.packageId, {
+      snapshotVersion: pQ.snap.snapshotVersion, integrityHash: pQ.snap.integrityHash, explicitCompleteApplicationApproval: true, channel: "web",
+    });
+    if (!aQ.ok) throw new Error("expected auth");
+    let qSubmitCalls = 0;
+    const qResult = await executeAuthorizedSubmission(
+      db,
+      {
+        adapters: {
+          greenhouse: createSyntheticSubmissionAdapter("greenhouse", {
+            preflight: { ok: true, observedRequiredQuestions: ["First Name", "Security Clearance Level"] },
+            submit: async () => { qSubmitCalls += 1; return { outcome: "submitted", reason: "nope" }; },
+          }),
+        },
+        env,
+      },
+      { userId, packageId: sQ.packageId, authorizationId: aQ.authorization.authorizationId, nonce: aQ.authorization.nonce },
+    );
+    expect(qSubmitCalls).toBe(0);
+    expect(qResult).toMatchObject({ ok: true, record: { outcome: "human_intervention_required" } });
+
+    // 5. Worker crash during submission (stuck in `consuming`) -> blocks retry & reconciles to outcome_unknown
+    const sCrash = await seedApprovedPackage(db, store, { userId, postingId: "5200005" });
+    const pCrash = await prepareSnapshotFor(userId, sCrash, [field({ id: "f0", label: "First Name", required: true })]);
+    const aCrash = await authorizeApplicationSnapshot(db, userId, sCrash.packageId, {
+      snapshotVersion: pCrash.snap.snapshotVersion, integrityHash: pCrash.snap.integrityHash, explicitCompleteApplicationApproval: true, channel: "web",
+    });
+    if (!aCrash.ok) throw new Error("expected auth");
+    const crashPkg = await db.applicationPackage.findUniqueOrThrow({ where: { id: sCrash.packageId }, select: { handoff: true } });
+    const crashM21 = readM21State(crashPkg)!;
+    crashM21.authorization!.status = "consuming";
+    await db.$executeRaw`UPDATE application_packages SET handoff = jsonb_set(COALESCE(handoff, '{}'::jsonb), '{m21}', ${JSON.stringify(crashM21)}::jsonb) WHERE id = ${sCrash.packageId}::uuid`;
+    const blockedCrash = await executeAuthorizedSubmission(
+      db,
+      { adapters: { greenhouse: createSyntheticSubmissionAdapter("greenhouse", {}) }, env },
+      { userId, packageId: sCrash.packageId, authorizationId: aCrash.authorization.authorizationId, nonce: aCrash.authorization.nonce },
+    );
+    expect(blockedCrash).toMatchObject({ ok: false, code: "outcome_unknown_locked" });
+    const reconciled = await reconcileInterruptedExecution(db, userId, sCrash.packageId);
+    expect(reconciled).toMatchObject({ reconciled: true, record: { outcome: "outcome_unknown", retryAllowed: false } });
+
+    // 6. Cross-user, expired, and changed document artifacts all refused
+    const sGuard = await seedApprovedPackage(db, store, { userId, postingId: "5200006" });
+    const pGuard = await prepareSnapshotFor(userId, sGuard, [field({ id: "f0", label: "First Name", required: true })]);
+    const aGuard = await authorizeApplicationSnapshot(db, userId, sGuard.packageId, {
+      snapshotVersion: pGuard.snap.snapshotVersion, integrityHash: pGuard.snap.integrityHash, explicitCompleteApplicationApproval: true, channel: "web", ttlMinutes: 10,
+    });
+    if (!aGuard.ok) throw new Error("expected auth");
+    // Cross-user refused
+    const cross = await executeAuthorizedSubmission(
+      db,
+      { adapters: { greenhouse: createSyntheticSubmissionAdapter("greenhouse", {}) }, env },
+      { userId: otherUserId, packageId: sGuard.packageId, authorizationId: aGuard.authorization.authorizationId, nonce: aGuard.authorization.nonce },
+    );
+    expect(cross).toMatchObject({ ok: false, code: "not_found" });
+    // Expired refused
+    const future = new Date(Date.now() + 60 * 60_000);
+    const expired = await executeAuthorizedSubmission(
+      db,
+      { adapters: { greenhouse: createSyntheticSubmissionAdapter("greenhouse", {}) }, env },
+      { userId, packageId: sGuard.packageId, authorizationId: aGuard.authorization.authorizationId, nonce: aGuard.authorization.nonce },
+      future,
+    );
+    expect(expired).toMatchObject({ ok: false, code: "expired" });
+    // Changed approved resume hash refused
+    await db.applicationPackage.update({ where: { id: sGuard.packageId }, data: { approvedResumeHash: "changed-hash-after-auth" } });
+    const changedDoc = await executeAuthorizedSubmission(
+      db,
+      { adapters: { greenhouse: createSyntheticSubmissionAdapter("greenhouse", {}) }, env },
+      { userId, packageId: sGuard.packageId, authorizationId: aGuard.authorization.authorizationId, nonce: aGuard.authorization.nonce },
+    );
+    expect(changedDoc).toMatchObject({ ok: false, code: "wrong_document" });
   });
 });

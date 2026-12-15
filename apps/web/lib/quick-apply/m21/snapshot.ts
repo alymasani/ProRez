@@ -19,6 +19,7 @@ import type { PrismaClient } from "../../generated/prisma/client";
 import type { AccessState } from "../../autofill/access";
 import type { Provider } from "../../autofill/protocol";
 import { notifyWorkerLane } from "../../worker/pg-wakeup";
+import { notifyActionableBlocker, type ActionableBlocker } from "../blockers";
 import { telegramPanelV2 } from "../config";
 import type { Package } from "../service";
 import { M21_DEFAULT_AUTH_TTL_MINUTES } from "./config";
@@ -223,6 +224,45 @@ export function deriveSubmissionReadiness(input: {
   return "ready_for_approval";
 }
 
+export interface BinaryReviewSummary {
+  snapshotVersion: number;
+  integrityHash: string;
+  employer: string;
+  destinationOrigin: string | null;
+  documents: { resumeVersion: string; resumeHash: string; coverLetterVersion: string | null; coverLetterHash: string | null };
+  answersCount: number;
+  unresolvedCount: number;
+  consentManualCount: number;
+  readiness: SubmissionReadiness;
+  canApproveCompleteApplication: boolean;
+  choices: readonly ["Everything looks good", "Needs improvement"];
+}
+
+/** Builds the single binary-review summary representing the complete application (never just the résumé). */
+export function buildBinaryReviewSummary(snapshot: ApplicationSnapshot): BinaryReviewSummary {
+  const consentManualCount = snapshot.consentDecisions.filter(
+    (c) => c.decision === "owner_manual_only" || c.decision === "declined",
+  ).length;
+  return {
+    snapshotVersion: snapshot.snapshotVersion,
+    integrityHash: snapshot.integrityHash,
+    employer: snapshot.employer.company,
+    destinationOrigin: snapshot.destinationOrigin,
+    documents: {
+      resumeVersion: snapshot.documents.resumeVersion,
+      resumeHash: snapshot.documents.resumeHash,
+      coverLetterVersion: snapshot.documents.coverLetterVersion,
+      coverLetterHash: snapshot.documents.coverLetterHash,
+    },
+    answersCount: snapshot.answers.length,
+    unresolvedCount: snapshot.unresolvedQuestions.length,
+    consentManualCount,
+    readiness: snapshot.submissionReadiness,
+    canApproveCompleteApplication: snapshot.submissionReadiness === "ready_for_approval",
+    choices: ["Everything looks good", "Needs improvement"] as const,
+  };
+}
+
 /** Pure builder for a complete, hash-bound application snapshot. */
 export function buildApplicationSnapshot(input: {
   previousVersion?: number;
@@ -340,7 +380,7 @@ export async function saveApplicationSnapshot(
 ): Promise<{ ok: true; state: M21PackageState } | { ok: false; code: string; message: string }> {
   const pkg = await db.applicationPackage.findFirst({
     where: { id: packageId, userId },
-    select: { id: true, status: true, revision: true, handoff: true, progressMessageId: true, telegramChatId: true },
+    select: { id: true, userId: true, jobId: true, status: true, revision: true, handoff: true, progressMessageId: true, telegramChatId: true },
   });
   if (!pkg) return { ok: false, code: "not_found", message: "Application package not found." };
   if (pkg.status === "submitted" || pkg.status === "cancelled" || pkg.status === "superseded") {
@@ -381,8 +421,51 @@ export async function saveApplicationSnapshot(
     WHERE id = ${pkg.id}::uuid AND user_id = ${userId}::uuid AND revision = ${pkg.revision}
   `;
   if (updated !== 1) return { ok: false, code: "version_conflict", message: "Package changed concurrently." };
-  if (telegramPanelV2() && pkg.progressMessageId) notifyWorkerLane(db, "packages");
+  const panelDirty = telegramPanelV2() && Boolean(pkg.progressMessageId);
+  if (panelDirty) notifyWorkerLane(db, "packages");
+  const blocker = actionableBlockerFromSnapshot(snapshot);
+  if (blocker && pkg.telegramChatId) {
+    await notifyActionableBlocker(db, pkg, blocker, { panelAlreadyDirty: panelDirty, now }).catch(() => undefined);
+  }
   return { ok: true, state: nextState };
+}
+
+/** Classifies the primary actionable blocker on a snapshot, if any. */
+export function actionableBlockerFromSnapshot(snapshot: ApplicationSnapshot): ActionableBlocker | null {
+  if (
+    snapshot.authStatus === "authentication_required"
+    || snapshot.authStatus === "registration_required"
+    || snapshot.authStatus === "verification_required"
+  ) {
+    return { kind: "authentication", subkind: snapshot.authStatus };
+  }
+  if (snapshot.authStatus === "human_intervention_required" || snapshot.preflight.captchaPresent) {
+    return { kind: "captcha", subkind: snapshot.preflight.captchaPresent ? "captcha_present" : "human_intervention_required" };
+  }
+  const manualConsents = snapshot.consentDecisions.filter((c) => c.decision === "owner_manual_only" || c.decision === "declined");
+  if (manualConsents.length > 0) {
+    return {
+      kind: "consent",
+      subkind: "consent_required",
+      items: manualConsents.map((c) => c.label),
+    };
+  }
+  const reqUnresolved = snapshot.unresolvedQuestions.filter((q) => q.required);
+  if (reqUnresolved.length > 0) {
+    return {
+      kind: "unresolved_answers",
+      subkind: "missing_required_answers",
+      items: reqUnresolved.map((q) => q.label),
+    };
+  }
+  if (snapshot.submissionReadiness === "blocked" && snapshot.preflight.blockingReasons.some((r) => /unsupported/i.test(r))) {
+    return {
+      kind: "unsupported_controls",
+      subkind: "unsupported_required_controls",
+      detail: snapshot.preflight.blockingReasons.find((r) => /unsupported/i.test(r)) ?? null,
+    };
+  }
+  return null;
 }
 
 export interface LiveAuthorizationContext {

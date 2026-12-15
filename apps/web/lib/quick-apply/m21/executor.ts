@@ -13,7 +13,8 @@
  */
 import { randomBytes } from "node:crypto";
 import type { PrismaClient } from "../../generated/prisma/client";
-import { identityFromUrl } from "../../autofill/binding";
+import { identityFromUrl, urlInBinding } from "../../autofill/binding";
+import { normalizeQuestion } from "../../autofill/intents";
 import type { Provider } from "../../autofill/protocol";
 import { markSubmitted } from "../../studio/service";
 import { notifyWorkerLane } from "../../worker/pg-wakeup";
@@ -41,6 +42,10 @@ export interface AdapterPreflightCheck {
   ok: boolean;
   requiresHuman?: boolean;
   reason?: string;
+  /** Optional live browser URL observed right before submit; validated against the authorized posting binding. */
+  observedUrl?: string | null;
+  /** Optional live required question labels observed right before submit; any new question outside the approved snapshot aborts execution. */
+  observedRequiredQuestions?: string[];
 }
 
 export interface AdapterSubmitResult {
@@ -133,6 +138,13 @@ export async function executeAuthorizedSubmission(
       message: "Previous submission outcome is uncertain. Never retry automatically — verify on the employer portal first.",
     };
   }
+  if (m21?.authorization?.status === "consuming") {
+    return {
+      ok: false,
+      code: "outcome_unknown_locked",
+      message: "A previous submission attempt was interrupted before completion. Reconcile and verify on the employer portal before any retry.",
+    };
+  }
 
   const snap = m21?.snapshot ?? null;
   const auth = m21?.authorization ?? null;
@@ -215,8 +227,56 @@ export async function executeAuthorizedSubmission(
         outcome: pre.requiresHuman ? "human_intervention_required" : "not_submitted",
         reason: pre.reason ?? "Pre-submission portal compatibility check failed.",
       };
+    } else if (pre.observedUrl && !urlInBinding(pre.observedUrl, binding)) {
+      result = {
+        outcome: "not_submitted",
+        reason: "Browser navigated outside the authorized employer posting; submission aborted before submit.",
+      };
     } else {
-      result = await adapter.executeSubmit(ctx);
+      // Check for newly added required application questions after approval.
+      const approvedLabels = new Set(snap!.answers.map((a) => normalizeQuestion(a.label)));
+      const unexpectedRequired = (pre.observedRequiredQuestions ?? []).filter(
+        (q) => !approvedLabels.has(normalizeQuestion(q)),
+      );
+      if (unexpectedRequired.length > 0) {
+        result = {
+          outcome: "human_intervention_required",
+          reason: `Employer form added ${unexpectedRequired.length} required question(s) after approval; re-review required.`,
+        };
+      } else {
+        // Re-check approval & document hashes immediately before calling executeSubmit (guards mid-execution revocation/edits).
+        const fresh = await db.applicationPackage.findFirst({
+          where: { id: pkg.id, userId: req.userId },
+          select: {
+            status: true,
+            revision: true,
+            approvedResumeId: true,
+            approvedResumeHash: true,
+            approvedCoverLetterId: true,
+            approvedCoverLetterHash: true,
+            handoff: true,
+          },
+        });
+        const freshAuth = fresh ? readM21State(fresh)?.authorization : null;
+        const stillValid =
+          fresh !== null
+          && fresh.status === "approved"
+          && fresh.revision === pkg.revision
+          && fresh.approvedResumeId === pkg.approvedResumeId
+          && fresh.approvedResumeHash === pkg.approvedResumeHash
+          && (fresh.approvedCoverLetterId ?? null) === (pkg.approvedCoverLetterId ?? null)
+          && (fresh.approvedCoverLetterHash ?? null) === (pkg.approvedCoverLetterHash ?? null)
+          && freshAuth?.authorizationId === auth.authorizationId
+          && freshAuth?.status === "consuming";
+        if (!stillValid) {
+          result = {
+            outcome: "not_submitted",
+            reason: "Approval was revoked or documents changed during execution; aborted before submit.",
+          };
+        } else {
+          result = await adapter.executeSubmit(ctx);
+        }
+      }
     }
   } catch (err) {
     // An unexpected exception during submit leaves the remote outcome uncertain: NEVER blindly retry!
@@ -308,6 +368,65 @@ export async function executeAuthorizedSubmission(
 
   if (telegramPanelV2() && pkg.progressMessageId) notifyWorkerLane(db, "packages");
   return { ok: true, record };
+}
+
+/**
+ * Reconciles a package left in `authorization.status === "consuming"` after a worker crash during submission.
+ * Marks the outcome as `outcome_unknown` (`retryAllowed: false`) so it is NEVER blindly retried and surfaces
+ * clearly to the owner for manual portal verification.
+ */
+export async function reconcileInterruptedExecution(
+  db: PrismaClient,
+  userId: string,
+  packageId: string,
+  now = new Date(),
+): Promise<{ reconciled: boolean; record: M21ExecutionRecord | null }> {
+  const pkg = await db.applicationPackage.findFirst({
+    where: { id: packageId, userId },
+    select: { id: true, applicationId: true, handoff: true, progressMessageId: true },
+  });
+  if (!pkg) return { reconciled: false, record: null };
+  const m21 = readM21State(pkg);
+  if (!m21?.snapshot || !m21.authorization || m21.authorization.status !== "consuming") {
+    return { reconciled: false, record: m21?.execution ?? null };
+  }
+  const provider: Provider = m21.snapshot.employer.provider ?? "greenhouse";
+  const record: M21ExecutionRecord = {
+    attemptId: `interrupted-${randomBytes(8).toString("hex")}`,
+    authorizationId: m21.authorization.authorizationId,
+    provider,
+    outcome: "outcome_unknown",
+    reason: "Worker crashed or was interrupted during submission; verify on employer portal before taking action.",
+    receiptRef: null,
+    retryAllowed: false,
+    recordedAt: now.toISOString(),
+  };
+  const nextState: M21PackageState = {
+    snapshot: m21.snapshot,
+    authorization: { ...m21.authorization, status: "consumed" },
+    execution: record,
+  };
+  await db.$executeRaw`
+    UPDATE application_packages
+    SET handoff = jsonb_set(COALESCE(handoff, '{}'::jsonb), '{m21}', ${JSON.stringify(nextState)}::jsonb),
+        updated_at = ${now},
+        progress_hash = CASE WHEN ${telegramPanelV2()} AND progress_message_id IS NOT NULL THEN NULL ELSE progress_hash END
+    WHERE id = ${pkg.id}::uuid AND user_id = ${userId}::uuid
+  `;
+  await db.applicationEvent
+    .create({
+      data: {
+        applicationId: pkg.applicationId,
+        type: "preparation_status_changed",
+        source: "system",
+        message: `Interrupted submission reconciled as outcome_unknown (${provider}): auto-retry locked; verify on employer portal.`,
+        metadata: { packageId: pkg.id, execution: record as object, observed: true },
+        occurredAt: now,
+      },
+    })
+    .catch(() => undefined);
+  if (telegramPanelV2() && pkg.progressMessageId) notifyWorkerLane(db, "packages");
+  return { reconciled: true, record };
 }
 
 /** Local synthetic adapter factory for offline fixture tests (zero network traffic). */
