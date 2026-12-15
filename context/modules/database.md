@@ -9,7 +9,7 @@
 - Remote migrations need `PROREZ_ALLOW_REMOTE_MIGRATIONS=true` and owner approval.
 - Back up before any production migration (`D:/Side Projects/ProRez/backups/`).
 
-**Pending on production `[B]`:** `20270120000000_m20_autofill`, `20270125000000_ai_usage_telemetry` (`migrate deploy` applies them in that order). Deployment plan: `apps/web/docs/DEPLOY_M20_TELEMETRY_MIGRATIONS.md`.
+**Production migrations `[V]` (2026-12-14):** `20270120000000_m20_autofill` and `20270125000000_ai_usage_telemetry` applied to production Supabase after verified `pg_dump` backup (`D:/Side Projects/ProRez/backups/prorez-pre-m20-telemetry-20261214.dump`, 10.75 MB, 670 TOC entries). `prisma migrate status` reports all 23 migrations up to date. All 27 telemetry columns restored in `schema.prisma`; `migrations.db.test.ts` passes with zero drift apart from the 4 known M16 column-list SET NULL FKs. `sync_revisions` was **not** applied. Deployment record: `apps/web/docs/DEPLOY_M20_TELEMETRY_MIGRATIONS.md`.
 
 **Schema compatibility gate `[V]`** (`lib/db/schema-compat.ts`, 2026-12-13): the generated client's columns vs `information_schema`, cached. Essential AI tables incompatible → Studio task refused before the model call; telemetry incompatible → logged only.
 - Never declare a pending migration's columns in `schema.prisma` before production has them: Prisma selects every declared column (see `modules/analytics.md`).

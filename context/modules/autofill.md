@@ -8,20 +8,15 @@
 
 **Status**
 - `[V]` Committed (`baab332`); off by default (`PROREZ_EXTENSION_IDS` unset gives 404).
-- `[B]` Migration `20270120000000_m20_autofill` is not applied to production; it needs owner approval.
-- `[V]` 2026-12-13 Stage 1 live scan-only on the 6 approved postings (`43a35a4`): all forms read after fixes D1–D6 (choice controls match profile facts by own label only; yes/no questions never take profile values; Ashby read-query allowlist, best-root, styled radios; Lever upload area and question container). Open D7–D12 in `apps/web/docs/m20/M20_ACCEPTANCE_RESULTS.md`. Filling and attaching on live forms `[PEND]` Stage 2.
-- `[V]` 2026-12-14 Stage 1 rerun after D7–D11 fixes (`d871223`):
-  - required read from the heading's class and CSS `*`;
-  - the nearest question text is used;
-  - same-name checkboxes are split by container;
-  - consent wording is caught;
-  - a new `custom` control kind (Ashby Yes/No buttons) is reported and never operated.
-- `[V]` Stage 2 offline: `e2e-extension/stage2.spec.ts`.
-- `[V]` M20E offline (`0aa2105`):
-  - `lib/autofill/access.ts` classifies a page as form, sign-in, registration, verification, challenge or none;
-  - the content script `readAccess` collects the page signals;
-  - `POST /api/extension/sessions/:id/access` and `reportAccess` decide which URL may claim which state; IdP pages can only report an access state;
-  - `createSession` records the resume with the same approved documents.
+- `[V]` **2026-12-14 Production migration `20270120000000_m20_autofill` applied and verified** (4 tables with RLS on & `anon`/`authenticated` revoked, composite owner FKs, `application_packages_id_owner_key`). Autofill remains OFF until `PROREZ_EXTENSION_IDS` is configured and live Stage 2 is authorized.
+- `[V]` 2026-12-13 Stage 1 live scan-only on the 6 approved postings (`43a35a4`): all forms read after fixes D1–D6.
+- `[V]` 2026-12-14 Stage 1 rerun after D7–D11 fixes (`d871223`) + Greenhouse `react-select` read-only reader (`extension/src/content/scan.ts`: reads mounted options, `<datalist>`, backing `<select>`, and `.select__single-value` without operating the widget; Stage 1 e2e 11/11).
+- `[V]` Stage 2 offline (`e2e-extension/stage2.spec.ts`); extension built to `extension/dist` with verified ID `bckkegajekbejppafailgbclppmfmbnl`; 3 live Stage 2 candidate proposals ready for owner approval in `apps/web/docs/m20/M20_STAGE2_PROPOSAL.md`.
+- `[V]` M20E (`0aa2105` + 2026-12-14 dashboard queue UI):
+  - `lib/autofill/access.ts` classifies form, sign-in, registration, verification, challenge or none;
+  - `POST /api/extension/sessions/:id/access` + `reportAccess` enforce IdP/origin rules without requesting broad browser host permissions (Google/Microsoft redirects safely pause the session with zero URL/cookie/credential access);
+  - `createSession` resumes with the exact same approved documents (zero regeneration);
+  - `/applications` "Queue" tab renders `dashboardApplicationQueue` (`needs_you`, `paused`, `awaiting_approval`, `ready_to_fill`, `review_before_submitting`, `submitted`).
   - Design and limits: `apps/web/docs/m20/M20_EMPLOYER_AUTH_AND_RESUME.md` §7.
 
 **Safety:**

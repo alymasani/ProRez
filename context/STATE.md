@@ -1,53 +1,54 @@
 # Current state
 
-Last updated: 2026-12-14 · `main` synchronized with `origin/main` (M20.1 complete and pushed).
+Last updated: 2026-12-14 · `main` synchronized with `origin/main` (production M20 + telemetry migrations applied, Telegram panel v2 active, M20 Stage 2 readiness + M20E dashboard queue + M21 Authorized Quick Apply foundation complete offline).
 
 ## Live in production (owner's PC + Supabase)
 | Area | State | Reference |
 |---|---|---|
-| Résumé Studio (Direct V2.1, critique v3, structured evidence) | `[V]` live | `modules/resume-studio.md` |
-| Cover letters CL-B | `[V]` live | `modules/cover-letters.md` |
+| Résumé Studio (Direct V2.1, critique v3, structured evidence) | `[V]` live (unchanged) | `modules/resume-studio.md` |
+| Cover letters CL-B | `[V]` live (unchanged) | `modules/cover-letters.md` |
 | Quick Apply (M19) | `[V]` live | `modules/quick-apply.md` |
-| Writer and critic model | `[V]` `gpt-6.3-astra` (medium; ATS low). Checked with the worker's two env files; served model independently reported in 3 live calls (2026-12-13) | `modules/ai-providers.md` |
+| Telegram Option B (panel v2, `PROREZ_TELEGRAM_PANEL=v2`) | `[V]` **active 2026-12-14** — single bot, in-place panel updates, silent routine updates/PDFs, narrow id-only coordinator projection (`4 B` idle pass), event-driven `prorez_wake` | `modules/quick-apply.md` |
+| Writer and critic model | `[V]` `gpt-6.3-astra` (medium; ATS low) | `modules/ai-providers.md` |
 | Attribution | `[V]` entries with every unit owner-confirmed are "units": personal wording allowed, sole-authorship wording blocked (`50f7815`) | `modules/evidence.md` |
-| Composition v2.2 (`PROREZ_INTEL_COMPOSITION=structure-v2`, original writer prompt) | `[V]` **active 2026-12-13** (owner-approved); effective config checked with the worker's env files | `modules/resume-studio.md` |
-| Schema compatibility gate | `[V]` AI Studio tasks refused before the model call if essential tables are incompatible; worker logs `schema_compat` (production: ok) | `apps/web/docs/DEPLOY_M20_TELEMETRY_MIGRATIONS.md` |
-| Jake's résumé default | `[V]` new résumés use Jake's; the 8 unapproved/legacy drafts were pinned to their current format first (`6d095b2`, applied 2026-12-13) | `modules/resume-studio.md` |
-| AI usage telemetry | `[V]` columns written only when the live table has them (cached check); production (unmigrated) writes base rows as before (`dcda600`) | `apps/web/docs/DEPLOY_M20_TELEMETRY_MIGRATIONS.md` |
-| M20.1 Supabase egress optimizations & monitoring | `[V]` **complete & live** (`6948b14`..`b60700e`) — idle Quick Apply loop eliminated (`-99.25%` rows/min over 2.63h), 60s event-driven worker fallback (`DIRECT_URL` `LISTEN prorez_wake`, `29/29` heartbeats connected), monitoring active (`PROREZ_DB_DIAGNOSTICS=true`, `PROREZ_EGRESS_ALERTS_ENABLED=true`, 67/100/167 MB thresholds); **7-day Supabase billing observation ongoing** (does not block M20/M21) | `apps/web/docs/m20-1/M20_1_AUDIT_AND_PLAN.md` |
-| Worker | `[V]` one `worker:cloud` (pid 9116, `pg_wakeup_connected channel=prorez_wake`, 60s event-driven idle fallback, diagnostics + alerts enabled) and `web:cloud` (`127.0.0.1:3000`); `schema_compat ok=true essential=ok optional=ok` | `modules/deployment.md` |
+| Composition v2.2 (`PROREZ_INTEL_COMPOSITION=structure-v2`, original writer prompt) | `[V]` active (`structure-pref-v2` off) | `modules/resume-studio.md` |
+| Schema compatibility gate | `[V]` `schema_compat ok=true essential=ok optional=ok` on production with all 37 `project_ai_usage` columns declared | `apps/web/docs/DEPLOY_M20_TELEMETRY_MIGRATIONS.md` |
+| Jake's résumé default | `[V]` new résumés use Jake's; existing drafts pinned (`6d095b2`) | `modules/resume-studio.md` |
+| Production migrations (`20270120000000_m20_autofill`, `20270125000000_ai_usage_telemetry`) | `[V]` **applied 2026-12-14** after verified `pg_dump` backup (`prorez-pre-m20-telemetry-20261214.dump`, 10.75 MB, 670 TOC entries); 23/23 up to date; RLS on & `anon`/`authenticated` revoked; `sync_revisions` NOT applied | `apps/web/docs/DEPLOY_M20_TELEMETRY_MIGRATIONS.md` |
+| AI usage telemetry | `[V]` live (`project_ai_usage` has 37 columns + 2 partial indexes, restored in `schema.prisma` `1221242`; `recordAiUsage` keeps base row vs best-effort telemetry separation) | `modules/analytics.md` |
+| M20.1 Supabase egress optimizations & monitoring | `[V]` live (`6948b14`..`b77faef`) — `DIRECT_URL` `LISTEN prorez_wake`, 60s event-driven idle fallback, `PROREZ_DB_DIAGNOSTICS=true`, `PROREZ_EGRESS_ALERTS_ENABLED=true` (67/100/167 MB thresholds); app estimate `747,703 B` / `1,030` queries (`498` idle, `0` evidence) on `2026-12-15` UTC (`highestTierSent=ok`); **7-day Supabase billing observation ongoing (non-blocking)** | `apps/web/docs/m20-1/M20_1_AUDIT_AND_PLAN.md` |
+| Worker & web | `[V]` exactly one `worker:cloud` (`pid 30284`, started `2026-12-15T01:39:29Z`, `pg_wakeup_connected channel=prorez_wake`, `schema_compat ok=true`) and `web:cloud` (`pid 37240`, `http://127.0.0.1:3000`, HTTP 200 smoke verified) | `modules/deployment.md` |
 
 ## Committed, off by default
 | Item | State | Reference |
 |---|---|---|
-| M20.1 Single-Writer SQLite & `sync_revisions` | `[V]` **deferred / OFF by default** (`PROREZ_LOCAL_CACHE_ENABLED=false`, `PROREZ_PDF_CACHE_ENABLED=false`); `SYNC_REVISIONS_MIGRATION_PROPOSAL.sql` and `board_sync_runs` retention cleanup deferred unless 7-day billing telemetry justifies them | `apps/web/docs/m20-1/SYNC_REVISIONS_MIGRATION_PROPOSAL.sql` |
-| M20 Autofill | `[V]` off (`PROREZ_EXTENSION_IDS` unset); **active milestone resumed** (M20.1 closed) | `milestones/ACTIVE.md` |
-| M20E resumable applications | `[V]` offline; needs Autofill on | `apps/web/docs/m20/M20_EMPLOYER_AUTH_AND_RESUME.md` §7 |
-| Telegram Option B (panel v2) | `[V]` offline; off until `PROREZ_TELEGRAM_PANEL=v2` | `apps/web/docs/telegram/TELEGRAM_MESSAGING_AUDIT.md` §8 |
-| Structure prompt `structure-pref-v2` | `[D]` kept off (lower live qualification on 3 of 3 jobs) | `apps/web/docs/benchmarks/composition-v2.1-2026-12-13.md` |
+| M20 Autofill (`PROREZ_EXTENSION_IDS` unset) | `[V]` production tables migrated; extension built (`extension/dist`, ID `bckkegajekbejppafailgbclppmfmbnl`); D11 Greenhouse react-select read-only reader added; 3 live Stage 2 candidates proposed | `apps/web/docs/m20/M20_STAGE2_PROPOSAL.md` |
+| M20E resumable applications & dashboard queue | `[V]` offline + `/applications` Queue tab (`c844a34`); needs Autofill enabled for live site interaction | `apps/web/docs/m20/M20_EMPLOYER_AUTH_AND_RESUME.md` §7 |
+| M21 Authorized Quick Apply foundation | `[V]` offline behind disabled flags (`PROREZ_M21_AUTHORIZED_APPLY`, `PROREZ_M21_AUTO_SUBMIT` OFF); preflight, complete snapshot, approval-bound single-use authorization, synthetic executor, Telegram lines (`9e1e7d8`) | `apps/web/docs/m21/M21_FOUNDATION.md` |
+| M20.1 Single-Writer SQLite & `sync_revisions` | `[V]` deferred / OFF (`PROREZ_LOCAL_CACHE_ENABLED=false`, `PROREZ_PDF_CACHE_ENABLED=false`); `SYNC_REVISIONS_MIGRATION_PROPOSAL.sql` and `board_sync_runs` cleanup deferred unless 7-day billing telemetry justifies | `apps/web/docs/m20-1/SYNC_REVISIONS_MIGRATION_PROPOSAL.sql` |
+| Structure prompt `structure-pref-v2` | `[D]` kept off | `apps/web/docs/benchmarks/composition-v2.1-2026-12-13.md` |
 
-## Commits 2026-12-14
-`d871223` M20 adapters D7–D11 · `dcda600` telemetry persistence · `267398d` Telegram Option B (flag) · `0aa2105` M20E · `31d4b9c` Stage 2 offline + live plan · `2534ab3` handoff · `6948b14` M20.1 Phase 0 · `beaa561` M20.1 Phase 1 · `882ac50` M20.1 Phase 2 foundation · `f88bd51` M20.1 docs · `7331a8e` M20.1 simplified `sync_revisions` + single-writer SQLite · `b60700e` M20.1 event-driven 60s fallback + egress monitor (+ M20.1 closure commit). Earlier: `6d095b2` Jake's default.
+## Commits 2026-12-14 (latest)
+`1221242` restore telemetry Prisma declarations · `6b4e860` Telegram panel v2 M20.1 narrow projection · `c844a34` M20 Stage 2 (D11 Greenhouse react-select reader, proposal) + M20E dashboard queue UI · `9e1e7d8` M21 Authorized Quick Apply foundation (behind disabled flags) (+ context handoff commit). Earlier: `b77faef` M20.1 closure · `6948b14`..`b60700e` M20.1 · `6d095b2`..`2534ab3` Jake's default / M20 / Telegram v2 / M20E / telemetry.
 
 ## Pending owner approval `[B]`
-- Production migrations `20270120000000_m20_autofill` then `20270125000000_ai_usage_telemetry`: plan in `apps/web/docs/DEPLOY_M20_TELEMETRY_MIGRATIONS.md`.
-- Turn on Telegram Option B (`PROREZ_TELEGRAM_PANEL=v2`, then restart the worker).
-- Live M20 Stage 2 (`apps/web/docs/m20/M20_OWNER_ACTIONS.md` §4) and `PROREZ_EXTENSION_IDS`.
-- Deferred M20.1 infrastructure (only if 7-day Supabase billing justifies): `SYNC_REVISIONS_MIGRATION_PROPOSAL.sql`, `PROREZ_LOCAL_CACHE_ENABLED`, `PROREZ_PDF_CACHE_ENABLED`, and `board_sync_runs.details` retention cleanup.
-- Optional: `quickApply.notifyBlockers` (Telegram line when the employer's site needs you); the CL-B evidence reconciliation (ParaGuardian sole developer).
+- Live M20 Stage 2 (`apps/web/docs/m20/M20_STAGE2_PROPOSAL.md`): approve package documents (Affirm résumé v4; generate/approve Feathery and EQ Bank packages), enable `PROREZ_EXTENSION_IDS=bckkegajekbejppafailgbclppmfmbnl`, load unpacked extension, and authorize employer disclosure per posting.
+- M21 live submission adapters & activation (`PROREZ_M21_AUTHORIZED_APPLY`, `PROREZ_M21_AUTO_SUBMIT`): remains strictly OFF until Stage 2 succeeds and separate security review + owner approval are granted.
+- Deferred M20.1 infrastructure (only if 7-day Supabase billing justifies): `SYNC_REVISIONS_MIGRATION_PROPOSAL.sql`, `PROREZ_LOCAL_CACHE_ENABLED`, `PROREZ_PDF_CACHE_ENABLED`, `board_sync_runs` cleanup.
+- Optional: `quickApply.notifyBlockers`; CL-B ParaGuardian evidence reconciliation; Workday sign-in read-only observation (M20E §6.5).
 
-## Tests (latest runs: 2026-12-14 at `b60700e` for M20.1 closure; full e2e baseline at `31d4b9c`)
+## Tests (latest runs: 2026-12-14 at `9e1e7d8`)
 | Suite | Result |
 |---|---|
-| tsc (`b60700e`) | clean |
-| ESLint (`31d4b9c`; M20.1 files 0 errors / 0 warnings) | 0 errors, 10 warnings (unchanged) |
-| Unit (`b60700e`, 114 files) | 1,484 / 1,484 passed (1 transient timeout in `composition.test.ts:357` during parallel DB run; reran `composition.test.ts` cleanly 52/52) |
-| Targeted DB regression (`b60700e`, 12 suites incl. M20.1/M19/M20/Studio/ATS/Telegram/Worker) | 131 / 131 passed (baseline full `test:db` at `31d4b9c`: 352 passed, 5 skipped) |
-| Fixture e2e (`31d4b9c`, includes `next build`) | 124 passed, 106 skipped |
-| DB e2e (`31d4b9c`) | 156 passed, 74 skipped |
-| Render / extension / Stage 1 e2e (`31d4b9c`) | 3 / 10 / 10 passed |
+| `tsc --noEmit` | clean (0 errors) |
+| ESLint (full `apps/web`) | 0 errors, 10 pre-existing warnings (0 new) |
+| Production build (`next build`) | passed (33/33 routes compiled & prerendered) |
+| Unit (`vitest run`, 115 files) | **1,490 / 1,490 passed** (incl. Resume Studio, Cover Letters, Composition, M19, M20, M20.1, M21) |
+| Targeted DB regression (11 suites: migrations, ai-usage-telemetry, m20-1 egress + sync, m19-quick-apply, m20-autofill, m21-authorized-apply, telegram-actions, studio, m17-studio-critique, worker-coordination) | **109 / 109 passed** |
+| Stage 1 e2e (`playwright.stage1.config.ts`) | **11 / 11 passed** (incl. D11 Greenhouse react-select + M20E access fixtures) |
+| Fixture / DB / render / extension e2e baseline (`31d4b9c`) | 124 / 156 / 3 / 10 passed |
 
 ## Next
-1. **Active milestone (M20 continuation):** M20E dashboard queue UI on `assistQueue`, Greenhouse react-select reader (D11), and (with owner approval) M20/telemetry migrations + live Stage 2. See `milestones/ACTIVE.md`.
-2. **Next major priority (M21):** Authorized Quick Apply (long-term binary-review contract in `context/DECISIONS.md`), followed by Gmail correlation.
-3. **Ongoing operational validation (non-blocking):** 7-day Supabase egress billing observation after M20.1 closure.
+1. **Owner-gated:** M20 live Stage 2 fill-and-attach validation on the 3 proposed Wave 1 applications (`M20_STAGE2_PROPOSAL.md`).
+2. **M21 continuation:** Build owner-facing complete-application snapshot review UI and live read-only preflight wiring on top of `lib/quick-apply/m21/`, keeping automatic submission disabled until separately approved.
+3. **Ongoing operational validation (non-blocking):** 7-day Supabase billed egress observation.

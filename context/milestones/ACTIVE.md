@@ -2,9 +2,9 @@
 
 **Goal:** a reliable, deterministic-first Chromium extension that fills employer application forms from verified profile facts and confirmed Answer Bank answers. It attaches only approved documents and never submits.
 
-**Status:** Resumed as the active milestone following M20.1 closure (2026-12-14; 7-day Supabase egress observation runs in parallel and does not block M20/M21). Next major development priority after M20: **M21 Authorized Quick Apply** (binary-review contract in `context/DECISIONS.md`).
+**Status:** Production migrations (`20270120000000_m20_autofill` + `20270125000000_ai_usage_telemetry`) applied and verified (`2026-12-14`), Telegram Option B (`PROREZ_TELEGRAM_PANEL=v2`) activated, Greenhouse react-select read-only reader (D11) and M20E dashboard queue UI implemented, 3 live Stage 2 candidate proposals prepared, and **M21 Authorized Quick Apply foundation** implemented offline behind disabled flags. M20.1 7-day Supabase egress billing observation continues in parallel (non-blocking).
 
-Plan and brief: `apps/web/docs/m20/M20_PLAN.md`. Owner to-dos: `apps/web/docs/m20/M20_OWNER_ACTIONS.md`. Module: `context/modules/autofill.md`.
+Plan and brief: `apps/web/docs/m20/M20_PLAN.md`. Stage 2 proposal: `apps/web/docs/m20/M20_STAGE2_PROPOSAL.md`. Owner to-dos: `apps/web/docs/m20/M20_OWNER_ACTIONS.md`. M21 foundation: `apps/web/docs/m21/M21_FOUNDATION.md`. Module: `context/modules/autofill.md`.
 
 ## Acceptance criteria
 | # | Criterion | Status |
@@ -16,19 +16,17 @@ Plan and brief: `apps/web/docs/m20/M20_PLAN.md`. Owner to-dos: `apps/web/docs/m2
 | B6–B7 | Answer Bank (exact, alias, facet), sensitive fields stay manual | `[V]` DB 19, unit |
 | B8 | Side panel review UI | `[V]` fixture e2e |
 | RC | Adversarial security, regression, migration rehearsal | `[V]` 2026-12-12 (see `M20_SECURITY.md`) |
-| L1 | Stage 1 live scan-only on 1–2 postings each for Greenhouse, Ashby and Lever | `[V]` 2026-12-13 `43a35a4`; D7–D10 fixed and rescanned 2026-12-14 (`d871223`, same approved list); D11 partly (Ashby Yes/No → `custom`, never operated); D12 known (Lever hCaptcha) |
-| L2 | Stage 2 live fill and attach, no submission | `[V]` offline (`31d4b9c`, extension e2e 10/10); live `[B]` owner authorization, plan in `M20_OWNER_ACTIONS.md` §4 |
-| P | Production migration and `PROREZ_EXTENSION_IDS` | `[B]` owner authorization |
+| L1 | Stage 1 live scan-only on 1–2 postings each for Greenhouse, Ashby and Lever | `[V]` 2026-12-13 `43a35a4`; D7–D10 fixed (`d871223`); D11 Ashby Yes/No → `custom` + Greenhouse react-select read-only reader (2026-12-14, Stage 1 e2e 11/11); D12 known (Lever hCaptcha) |
+| L2 | Stage 2 live fill and attach, no submission | `[V]` offline (`31d4b9c`, extension e2e 10/10); live `[B]` owner authorization — 3 candidate proposals in `M20_STAGE2_PROPOSAL.md` |
+| P | Production migration and `PROREZ_EXTENSION_IDS` | Migration `20270120000000_m20_autofill` `[V]` applied 2026-12-14; `PROREZ_EXTENSION_IDS` `[B]` owner approval (verified ID `bckkegajekbejppafailgbclppmfmbnl`) |
 | C | M20C: semantic Answer Bank and AI answer drafts | `[P]` not started |
-| D | M20D: remote access, Telegram hand-off, tracking events | Telegram Option B `[V]` offline behind `PROREZ_TELEGRAM_PANEL=v2` (`267398d`), off in production; remote access `[P]` |
-| E | M20E: resumable applications, employer-auth states | `[V]` offline (`0aa2105`): page classifier, pause/resume with the same approved documents, server-checked access reports, queue, Telegram panel line; state in `handoff.assist` (no migration). Dashboard queue UI `[P]`; live sign-in observation `[B]` |
+| D | M20D: remote access, Telegram hand-off, tracking events | Telegram Option B (`PROREZ_TELEGRAM_PANEL=v2`) `[V]` **live 2026-12-14**; remote access `[P]` |
+| E | M20E: resumable applications, employer-auth states | `[V]` offline (`0aa2105` + 2026-12-14 `/applications` Queue tab on `dashboardApplicationQueue`, narrow projections); live sign-in observation `[B]` |
+| M21 | M21 Authorized Quick Apply foundation (preflight, snapshot, authorization, synthetic executor, Telegram lines) | `[V]` offline behind disabled flags (`PROREZ_M21_AUTHORIZED_APPLY`, `PROREZ_M21_AUTO_SUBMIT` OFF); see `apps/web/docs/m21/M21_FOUNDATION.md` |
 
 ## Next task
-Live Stage 2 needs owner authorization: the production M20 migration, `PROREZ_EXTENSION_IDS` and one approved package per provider (`M20_OWNER_ACTIONS.md` §4).
+1. **Owner approval for M20 live Stage 2:** approve package documents (Affirm résumé v4; generate/approve packages for Feathery and EQ Bank), enable `PROREZ_EXTENSION_IDS=bckkegajekbejppafailgbclppmfmbnl`, load unpacked extension (`apps/web/extension/dist`), and explicitly authorize live Stage 2 disclosure per posting (`M20_STAGE2_PROPOSAL.md`).
+2. **After Stage 2 validation:** extend M21 with live provider preflight/fill verification and owner-approved review UI, keeping automatic submission strictly disabled until separately security-reviewed and approved.
+3. **Ongoing (non-blocking):** 7-day Supabase egress billing observation.
 
-Without authorization:
-- build the M20E dashboard queue view on `assistQueue` (`lib/quick-apply/assist.ts`);
-- add a Greenhouse react-select reader (D11) that reports options without operating the widget.
-
-Long-term target: the Quick Apply binary-review contract in `context/DECISIONS.md` (2026-12-14). It is not active.
 See `STATE.md` → "Next".
