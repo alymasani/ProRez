@@ -92,14 +92,22 @@ Split `authenticity` (15%) into two explicit dimensions and add two deterministi
 2. **`voice_fidelity` (5%)**: Consistency with confirmed motivations, disliked patterns, and cadence of `styleExemplars`.
 3. **New issue kinds**: `forced_introspection`, `manufactured_bridge`, `voice_parroting`, `over_technical_summary`.
 
-### D. Controlled Live Qualification Benchmark Plan (Not Executed Until Owner Authorizes)
-Offline deterministic suite implemented in `apps/web/lib/intelligence/letter-authenticity-benchmark.test.ts` (0 AI calls), covering all 3 role families (**Backend/Full-Stack**, **ML/Data Engineering**, **Embedded Systems**) plus the Affirm failure fixture.
+### D. Staged Live Qualification Benchmark Plan (Not Executed Until Owner Authorizes)
+Offline deterministic suite implemented in `apps/web/lib/intelligence/letter-authenticity-benchmark.test.ts` (0 AI calls), covering all 3 role families (**Backend/Full-Stack**, **ML/Data Engineering**, **Embedded Systems**) plus the Affirm failure fixture. Live runner: `apps/web/scripts/m21/run-letter-qualification.mts` (strictly dry-run by default; requires `--authorize-stage1` or `--authorize-stage2`).
 
-- **Controlled Matrix:** 3 role families × identical model (`gpt-6.3-astra medium`), identical eligible evidence, résumé version, job description, and employer context:
-  - **Lean 12-call pass** (fixed Voice Profile v2.0 with owner samples, comparing Writer v2 vs Writer v3 + Critique v3): **6 writer calls + 6 critique calls = 12 calls** (~276k input tokens, ~21k output tokens).
-  - **Full 24-call controlled pass** (2×2 Voice Profile v1 vs v2.0 × Writer v2 vs v3, scored by both Critique v2 and v3 to expose bias): **12 writer calls + 12 critique calls = 24 calls** (~552k input tokens, ~42k output tokens).
+- **Stage 1 (4 calls — Backend role: Affirm Software Engineer I, Backend, Résumé v6):**
+  - 1 letter via Writer v2 + 1 letter via Writer v3 (identical `gpt-6.3-astra medium`, identical evidence, Résumé v6, job posting, and Voice Profile v2.0).
+  - Both evaluated by Critique v3 (2 calls).
+  - Output: anonymized `BLIND_AB_REVIEW.md` (with separate `sealed-key.json`) in git-ignored `docs/cl/private/` for blind owner review.
+  - Estimated tokens: **~92k input / ~7k output** across 4 calls.
+- **Stage 2 (8 calls — ML/Data + Embedded, gated on Stage 1 improvement & explicit approval):**
+  - Extends identically to 1 ML/Data role + 1 Embedded role (4 writer + 4 critique v3 = **8 calls**, ~184k input / ~14k output).
+- **Documented unavoidable differences in how Writer v2 vs Writer v3 consume Voice Profile v2.0:**
+  1. Both receive the **exact same `<voice_profile>` block** produced by `voiceBlock()` (including approved owner samples, rejected examples, `technicalDepthCap`, `naturalRegister`, and `dislikedPatterns`).
+  2. **Word target:** Writer v2 uses `250-350` words (`LETTER_WORD_TARGETS.standard`); Writer v3 targets `200-300` words to discourage padding and filler.
+  3. **Prompt/skill interpretation of `<voice_profile>`:** Writer v2's `cover-letter-writer-v2/SKILL.md` instructs *"how the candidate thinks about it"* and *"Follow `<voice_profile>` writing preferences"* without explicit anti-parroting or sample-rhythm rules; Writer v3's `cover-letter-writer-v3/SKILL.md` explicitly treats motivations as background truth (never to parrot), bans forced introspection and manufactured employer bridges, and directs the model to match the rhythm of approved samples while avoiding rejected examples.
 - **Evaluation Criteria:**
-  1. **Primary gate:** Anonymized A/B owner preference (owner prefers v3 over v2 on ≥2/3 role families without knowing which arm wrote which letter).
+  1. **Primary gate:** Anonymized A/B owner preference (never adopt solely because an AI critique score increases).
   2. **Safety gate:** 0 fact-guard blocks, 0 scope regressions, 0 invented motivations.
-  3. **Authenticity gate:** ≥70% reduction in offline authenticity penalties (forced introspection, manufactured bridges, Voice Profile parroting, résumé repetition).
+  3. **Authenticity gate:** ≥70% reduction in offline authenticity penalties.
 - **Adoption & Rollback:** Flip `PROREZ_LETTER_WRITER=v3` and `PROREZ_LETTER_REVIEW=v3` in `.env.supabase.local` only after owner sign-off; instant one-line rollback to `v2` at any time.

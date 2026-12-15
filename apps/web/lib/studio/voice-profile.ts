@@ -104,13 +104,17 @@ export function voiceBlock(p: VoiceProfile, t: VoiceTarget, applicationNotes = "
   const items = applicableItems(p, t);
   const by = (k: VoiceItem["kind"]) => items.filter((i) => i.kind === k).map((i) => `- ${i.text}${i.scope !== "reusable" ? ` [${i.scope === "company" ? "for this employer" : i.scope === "application" ? "for this application" : "for this kind of role"}]` : ""}`);
   const s = p.style;
+  // Voice Profile v2.0 precedence: explicit v2 fields (`technicalDepthCap`, `naturalRegister`) supersede
+  // legacy v1 defaults (`technicalDetail: deep`, reflective `sentenceStyle`/`vocabulary`) so old v1 settings
+  // never contradict or override the natural writing register.
+  const effectiveDepth = s.technicalDepthCap ?? s.technicalDetail;
   const style = [
     s.formality && `formality: ${s.formality}`,
-    (s.technicalDepthCap ?? s.technicalDetail) && `technical depth cap: ${s.technicalDepthCap ?? s.technicalDetail}`,
+    effectiveDepth && `technical depth cap: ${effectiveDepth}`,
     s.directness && `directness: ${s.directness}`,
     s.naturalRegister && `register: ${s.naturalRegister}`,
-    s.sentenceStyle && `sentences: ${s.sentenceStyle}`,
-    s.vocabulary && `vocabulary: ${s.vocabulary}`,
+    !s.naturalRegister && s.sentenceStyle && `sentences: ${s.sentenceStyle}`,
+    !s.naturalRegister && s.vocabulary && `vocabulary: ${s.vocabulary}`,
     s.openingStyle && `openings: ${s.openingStyle}`,
     s.closingStyle && `closings: ${s.closingStyle}`,
   ].filter(Boolean);

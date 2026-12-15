@@ -49,14 +49,21 @@ export async function saveVoiceProfileV2Action(input: {
       });
     }
 
+    const nextRegister = input.naturalRegister?.trim() || null;
+    const nextDepthCap = input.technicalDepthCap ?? "moderate";
     const candidate = voiceProfileSchema.parse({
       ...current,
       version: 2,
       style: {
         ...current.style,
         formality: input.formality,
-        technicalDepthCap: input.technicalDepthCap ?? "moderate",
-        naturalRegister: input.naturalRegister?.trim() || null,
+        // Sync legacy technicalDetail so v1 "deep" never persists alongside a v2 cap.
+        technicalDetail: nextDepthCap,
+        technicalDepthCap: nextDepthCap,
+        naturalRegister: nextRegister,
+        // Clear legacy reflective sentenceStyle/vocabulary when naturalRegister is explicitly configured.
+        sentenceStyle: nextRegister ? null : current.style.sentenceStyle,
+        vocabulary: nextRegister ? null : current.style.vocabulary,
         dislikedPhrases: input.dislikedPhrases.map((s) => s.trim()).filter(Boolean).slice(0, 60),
         dislikedPatterns: input.dislikedPatterns.map((s) => s.trim()).filter(Boolean).slice(0, 40),
       },

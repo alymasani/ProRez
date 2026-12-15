@@ -202,6 +202,44 @@ describe("Offline Cover Letter Authenticity Benchmark (CL-B blind spot vs v2.0 s
     expect(block).toContain("Rejected examples");
     expect(block).toContain("Forced introspection");
     expect(block).toContain("Writing patterns to avoid: Forced personal introspection; Manufactured employer bridges.");
+
+    // Verify v2 precedence: legacy v1 technicalDetail="deep" & reflective sentenceStyle/vocabulary NEVER override v2 settings.
+    const upgraded = readVoiceProfile({
+      voiceProfile: {
+        version: 2,
+        items: [],
+        style: {
+          formality: "balanced",
+          technicalDetail: "deep",
+          technicalDepthCap: "moderate",
+          naturalRegister: "Plain, direct engineer-to-engineer note",
+          directness: "direct",
+          sentenceStyle: "Reflective, technically curious, cause-and-effect-oriented.",
+          vocabulary: "Precise engineering mechanisms and concrete outcomes.",
+          openingStyle: null,
+          closingStyle: null,
+          dislikedPhrases: [],
+          dislikedPatterns: [],
+          aiMention: "natural",
+        },
+        samples: [],
+        styleExemplars: [
+          { id: "ok1", label: "Real note", text: "Kept it direct.", verdict: "approved", reason: "Natural", origin: "owner_written", status: "owner_confirmed" },
+          { id: "bad1", label: "AI slop", text: "I find satisfaction in tracing failures.", verdict: "rejected", reason: "Stiff", origin: "ai_rejected", status: "owner_confirmed" },
+          // Even if verdict=approved, an ai_rejected origin is NEVER injected as an approved owner sample:
+          { id: "bad2", label: "Mislabelled AI", text: "Should never appear as owner sample.", verdict: "approved", reason: "", origin: "ai_rejected", status: "owner_confirmed" },
+        ],
+      },
+    });
+    const upBlock = voiceBlock(upgraded, { applicationId: "app-1", company: "Affirm" });
+    expect(upBlock).toContain("technical depth cap: moderate");
+    expect(upBlock).not.toContain("technical depth cap: deep");
+    expect(upBlock).toContain("register: Plain, direct engineer-to-engineer note");
+    expect(upBlock).not.toContain("Reflective, technically curious");
+    expect(upBlock).not.toContain("Precise engineering mechanisms");
+    expect(upBlock).toContain("Kept it direct.");
+    expect(upBlock).not.toContain("Should never appear as owner sample.");
+    expect(upBlock.indexOf("Owner-written style samples")).toBeLessThan(upBlock.indexOf("Rejected examples"));
   });
 
   it("keeps Writer v3 and Critique v3 isolated behind explicit opt-in flags while v2 remains production default", () => {
