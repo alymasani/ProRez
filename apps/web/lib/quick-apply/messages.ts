@@ -5,6 +5,7 @@
  * a score is shown only when the review belongs to the current version; no percentages of progress or time
  * estimates; "nothing is submitted" is stated wherever an action could be mistaken for applying.
  */
+import { displayEmployerName } from "../jobs/employer-display";
 import type { InlineKeyboard } from "../telegram/api";
 import { packageCallback, startCallback, type PackageAction } from "./callbacks";
 import type { LetterMode } from "./config";
@@ -56,8 +57,9 @@ const STAGE_TEXT: Record<Stage["status"], string> = {
 const VERDICT: Record<string, string> = { ready: "ready", ready_after_fixes: "ready after fixes", not_ready: "not ready" };
 
 export function planText(input: { title: string; company: string; defaultMode: LetterMode; letterRequested: boolean; concerns: Concern[]; draftVersion: string | null; model: string }): string {
+  const company = displayEmployerName(input.company);
   return [
-    `Quick Apply · ${input.title} · ${input.company}`,
+    `Quick Apply · ${input.title} · ${company}`,
     "",
     "What happens if you start:",
     `1. A tailored résumé is written from your master evidence by ${input.model} (the same Resume Studio generation, fact guard and page fitting).`,
@@ -78,11 +80,48 @@ export function planKeyboard(outboxId: string, defaultMode: LetterMode, hasDraft
   return { inline_keyboard: rows };
 }
 
+function conciseStageFailureReason(detail: string | null): string {
+  if (!detail) return "";
+  if (/structural checks|placeholder|formatting risks/i.test(detail)) return " — validation check failed";
+  if (/fact guard|unsupported|attribution/i.test(detail)) return " — evidence check failed";
+  if (/timed out|timeout|rate limit|quota/i.test(detail)) return " — provider limit or timeout";
+  return "";
+}
+
+function formatFailureBlock(error: string): string {
+  const savedMarker = "The provider response was saved: retrying makes no new generation call while the inputs are unchanged.";
+  const hasSaved = error.includes(savedMarker);
+  const core = error.replace(savedMarker, "").trim();
+  const lines = [`Failure: ${core.slice(0, 600)}`];
+  if (hasSaved) {
+    lines.push("Saved output available: “Retry failed step” reruns validation without a new generation call (while inputs are unchanged). Use “Regenerate…” only if you want a fresh draft.");
+  }
+  return `\n${lines.join("\n")}`;
+}
+
 export function progressText(v: PackageView): string {
   const p = v.package;
+  const company = displayEmployerName(v.job.company);
   const head = p.status === "preparing" ? "Preparing application package" : p.status === "review_ready" ? "Application package ready for review" : p.status === "approved" ? "Application package approved" : p.status === "failed" ? "Application package could not be prepared" : p.status === "cancelled" ? "Application package cancelled" : p.status === "submitted" ? "Application recorded as submitted" : "Application package replaced";
-  const lines = v.stages.filter((s) => !(s.status === "skipped" && s.id === "letter_review")).map((s) => `• ${s.label}: ${STAGE_TEXT[s.status]}${s.detail && s.status !== "failed" ? ` (${s.detail})` : ""}${s.status === "failed" && s.detail ? ` — ${s.detail.slice(0, 120)}` : ""}`);
-  return [`${head}`, `${v.job.title} · ${v.job.company}`, "", ...lines, ...m21PanelLines(p), p.error && p.status === "failed" ? `\n${p.error.slice(0, 300)}` : "", "", p.status === "submitted" ? "Submission recorded." : "Nothing is submitted to the employer."].filter((l, i, a) => !(l === "" && a[i - 1] === "")).join("\n");
+  const lines = v.stages
+    .filter((s) => !(s.status === "skipped" && s.id === "letter_review"))
+    .map((s) => `• ${s.label}: ${STAGE_TEXT[s.status]}${s.detail && s.status !== "failed" ? ` (${s.detail})` : ""}${s.status === "failed" ? conciseStageFailureReason(s.detail) : ""}`);
+  const failureDetail = p.status === "failed" && p.error
+    ? formatFailureBlock(p.error)
+    : (() => {
+        const failedStage = v.stages.find((s) => s.status === "failed" && s.detail);
+        return failedStage?.detail ? formatFailureBlock(failedStage.detail) : "";
+      })();
+  return [
+    `${head}`,
+    `${v.job.title} · ${company}`,
+    "",
+    ...lines,
+    ...m21PanelLines(p),
+    failureDetail,
+    "",
+    p.status === "submitted" ? "Submission recorded." : "Nothing is submitted to the employer.",
+  ].filter((l, i, a) => !(l === "" && a[i - 1] === "")).join("\n");
 }
 
 export function readyText(v: PackageView): string {
@@ -97,7 +136,7 @@ export function readyText(v: PackageView): string {
   if (p.letterMode === "with_letter") assess.push(`• Cover letter review: ${s.letter === null ? "not available" : `${Math.round(s.letter)}%`}`);
   return [
     p.status === "approved" ? "Application package approved" : "Application package ready for review",
-    `${v.job.title} · ${v.job.company}${v.job.locations ? ` · ${v.job.locations}` : ""}`,
+    `${v.job.title} · ${displayEmployerName(v.job.company)}${v.job.locations ? ` · ${v.job.locations}` : ""}`,
     `Package ${p.status.replace("_", " ")} · revision ${p.revision}`,
     docs,
     "",
@@ -138,7 +177,7 @@ export function confirmKeyboard(p: PackageView["package"], action: "regenerate_c
 export function handoffText(v: PackageView, url: string | null): string {
   const docs = [v.resume ? `résumé v${v.resume.version}` : null, v.letter && v.package.letterMode === "with_letter" ? `cover letter v${v.letter.version}` : null].filter(Boolean).join(" and ");
   return [
-    `Employer application · ${v.job.title} · ${v.job.company}`,
+    `Employer application · ${v.job.title} · ${displayEmployerName(v.job.company)}`,
     url ? "Open the button below. Telegram opens it in your browser (or its in-app browser on phones)." : "No verified application link is stored for this job. Open the posting from ProRez.",
     docs ? `Upload ${docs} (use “Send PDFs here” or download them from ProRez).` : "",
     "Opening the page is not applying. After you submit the employer's form, tap “I submitted it” to record it.",

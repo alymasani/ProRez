@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { displayEmployerName } from "../jobs/employer-display";
 import type { PrismaClient } from "../generated/prisma/client";
 import { listAlertRecommendations } from "../recommend/service";
 import { ANALYSIS_VERSION, geographyTier, recommendationLabels, roleCategories } from "../recommend/engine";
@@ -201,7 +202,7 @@ export async function technicalInternshipCandidates(
     if (prefs.regions.length && !prefs.regions.includes(notificationRegion(geoTier))) continue;
     if (prefs.roleCategories.length && !prefs.roleCategories.includes(areaRole[hit.area])) continue;
     out.push({ jobId: job.id, geoTier, area: hit.area, score: rec?.score ?? null, category: rec?.category ?? null,
-      job: { id: job.id, title: job.title, company: job.company, postingUrl: job.postingUrl, createdAt: job.createdAt } });
+      job: { id: job.id, title: job.title, company: displayEmployerName(job.company), postingUrl: job.postingUrl, createdAt: job.createdAt } });
   }
   return out;
 }

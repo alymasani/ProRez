@@ -8,6 +8,7 @@
  *   applicationLetters[applicationId]  { requirement: required | optional | omitted, notes: string }
  */
 import { createHash } from "node:crypto";
+import { displayEmployerName } from "../jobs/employer-display";
 import { z } from "zod";
 import type { LetterGuardOptions } from "./facts";
 import type { Evidence } from "./master";
@@ -51,7 +52,8 @@ export function letterSettings(evidence: Pick<Evidence, "letterPreferences">, ap
   const profile = readVoiceProfile(prefs);
   const target: VoiceTarget = { applicationId, company: job.company };
   const app = applicationLetter(prefs, applicationId);
-  const display = employerDisplayName(prefs, job.company);
+  const normalized = displayEmployerName(job.company);
+  const display = employerDisplayName(prefs, job.company) ?? (normalized && normalized !== job.company.trim() ? normalized : null);
   const notes = employerNotes(prefs, job.company);
   const guard: LetterGuardOptions = { motivations: confirmedMotivations(profile, target, app.notes), employerFacts: notes, companyNames: display ? [display] : [] };
   const profileHash = createHash("sha256").update(JSON.stringify([voiceHash(profile, target, app.notes), notes, display])).digest("hex").slice(0, 16);
