@@ -61,9 +61,11 @@ export async function saveVoiceProfileV2Action(input: {
         technicalDetail: nextDepthCap,
         technicalDepthCap: nextDepthCap,
         naturalRegister: nextRegister,
-        // Clear legacy reflective sentenceStyle/vocabulary when naturalRegister is explicitly configured.
+        // Clear legacy reflective v1 fields when naturalRegister is explicitly configured.
         sentenceStyle: nextRegister ? null : current.style.sentenceStyle,
         vocabulary: nextRegister ? null : current.style.vocabulary,
+        openingStyle: nextRegister ? null : current.style.openingStyle,
+        closingStyle: nextRegister ? null : current.style.closingStyle,
         dislikedPhrases: input.dislikedPhrases.map((s) => s.trim()).filter(Boolean).slice(0, 60),
         dislikedPatterns: input.dislikedPatterns.map((s) => s.trim()).filter(Boolean).slice(0, 40),
       },

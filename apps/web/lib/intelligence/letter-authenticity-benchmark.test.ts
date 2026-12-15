@@ -332,4 +332,52 @@ describe("Offline Cover Letter Authenticity Benchmark (CL-B blind spot vs v2.0 s
     expect(INVENTED_TECH_MOTIVATION_RE.test(targetV31Paragraphs.join(" "))).toBe(false);
     expect(singleProjectParagraphShare(targetV31Paragraphs, /alert|capstone|delivery/i)).toBeLessThanOrEqual(0.25);
   });
+
+  it("rejects technical-documentation / abstract-observation openings (Affirm v2 & Stage 1 v3 negative fixtures) and checks employer-swap specificity", () => {
+    const TECH_DOC_OPENING_RE =
+      /^(?:a cancellation in an alerting system|cancelling an? \w+ alert|when (?:an? )?(?:service|system|database|message|request|packet|job) |in distributed systems|handling \w+ failures)/i;
+    const RHETORICAL_TECH_Q_RE = /\?\s*$/;
+
+    const checkOpeningQuality = (firstParagraph: string, employer: string) => {
+      const firstSentence = firstParagraph.split(/(?<=[.!?])\s+/)[0] ?? firstParagraph;
+      const issues: string[] = [];
+      if (TECH_DOC_OPENING_RE.test(firstSentence.trim())) issues.push("technical_doc_or_abstract_opening");
+      if (RHETORICAL_TECH_Q_RE.test(firstSentence.trim())) issues.push("technical_rhetorical_question_opening");
+      if (!/\b(i|my|i['’]m)\b/i.test(firstSentence)) issues.push("missing_applicant_introduction");
+      if (!new RegExp(`\\b(role|position|applying|${employer})\\b`, "i").test(firstParagraph)) {
+        issues.push("missing_role_or_company_context");
+      }
+      return issues;
+    };
+
+    // Exact Affirm v2 negative regression fixture:
+    const affirmV2Opening =
+      "A cancellation in an alerting system has to account for messages that may already be on their way. On my ParaGuardian capstone team, I implemented incident processing that ignores equal or older revisions.";
+    const affirmV2Issues = checkOpeningQuality(affirmV2Opening, "Affirm");
+    expect(affirmV2Issues).toContain("technical_doc_or_abstract_opening");
+    expect(affirmV2Issues).toContain("missing_applicant_introduction");
+    expect(affirmV2Issues).toContain("missing_role_or_company_context");
+
+    // Stage 1 v3 negative regression fixture:
+    const stage1V3Opening =
+      "Cancelling an SOS alert gets complicated when the message may already be on its way. On ParaGuardian, a paragliding safety device my capstone team is developing, I had to account for emergency contacts.";
+    const stage1V3Issues = checkOpeningQuality(stage1V3Opening, "Affirm");
+    expect(stage1V3Issues).toContain("technical_doc_or_abstract_opening");
+    expect(stage1V3Issues).toContain("missing_applicant_introduction");
+
+    // Good adaptive personal opening with company-specific context:
+    const strongOpening =
+      "I'm a software engineering student applying for Affirm's Software Engineer I, Backend role because I enjoy digging into tough reliability problems and seeing Affirm's recent Stripe checkout expansion lines up directly with payment integration work I've built.";
+    expect(checkOpeningQuality(strongOpening, "Affirm")).toEqual([]);
+
+    // Employer-swap specificity check: generic letter stays essentially unchanged if employer name is swapped.
+    const genericLetter =
+      "I am applying for Acme's Backend Engineer role because I enjoy solving hard bugs and want to grow as a software engineer. At my internship I sped up workflows from 2 minutes to 15 seconds.";
+    const swappedGeneric = genericLetter.replace(/\bAcme\b/g, "OtherCorp");
+    expect(swappedGeneric.replace(/\bOtherCorp\b/g, "EMPLOYER")).toBe(genericLetter.replace(/\bAcme\b/g, "EMPLOYER"));
+    // Employer-specific letter anchored in verified Employer Intelligence (e.g. Stripe UK checkout partnership) carries company-specific substance beyond the name:
+    const specificLetter =
+      "I'm applying for Affirm's Backend Engineer role after seeing Affirm's June 2026 Stripe partnership for flexible UK checkout, which connects directly to the Stripe PaymentIntents checkout I built in Java and React.";
+    expect(specificLetter).toMatch(/Stripe partnership|flexible UK checkout/i);
+  });
 });

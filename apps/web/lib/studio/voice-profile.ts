@@ -115,8 +115,8 @@ export function voiceBlock(p: VoiceProfile, t: VoiceTarget, applicationNotes = "
     s.naturalRegister && `register: ${s.naturalRegister}`,
     !s.naturalRegister && s.sentenceStyle && `sentences: ${s.sentenceStyle}`,
     !s.naturalRegister && s.vocabulary && `vocabulary: ${s.vocabulary}`,
-    s.openingStyle && `openings: ${s.openingStyle}`,
-    s.closingStyle && `closings: ${s.closingStyle}`,
+    !s.naturalRegister && s.openingStyle && `openings: ${s.openingStyle}`,
+    !s.naturalRegister && s.closingStyle && `closings: ${s.closingStyle}`,
   ].filter(Boolean);
 
   const confirmedSamples = p.samples.filter((x) => x.status === "owner_confirmed").slice(0, 2);

@@ -299,11 +299,11 @@ export const LETTER_RUBRIC_V3 = {
   } satisfies Record<LetterCategory, string>,
   anchors: {
     alignment: [
-      "Generic, relies on forced employer bridges, or invents specific technical motivations/questions about the employer not in <voice_profile>.",
-      "Names the role but manufactures employer tie-ins or claims unconfirmed technical curiosity about the employer's systems.",
-      "Connects experience to the role's work with minor forced bridging or slight over-claiming of company-specific interest.",
-      "Demonstrates honest role relevance grounded in confirmed goals with zero invented company-specific motivations.",
-      "Effortless, grounded role alignment: distinguishes demonstrated relevance from personal motivation and never fabricates employer-specific interest.",
+      "Generic, fails the employer-swap test (replacing the company name leaves the letter unchanged), relies on forced bridges, or invents unsupported company-specific motivations.",
+      "Names the role but fails the employer-swap test, manufactures tie-ins, or claims unconfirmed technical curiosity about the employer's systems.",
+      "Connects experience to the role's work with minor forced bridging or limited employer specificity.",
+      "Passes the employer-swap test with honest, grounded role & company relevance and zero invented motivations.",
+      "Effortless, grounded company & role specificity that clearly passes the employer-swap test while never fabricating personal interest.",
     ],
     persuasiveness: [
       "No credible case, or reads like a dry engineering case study devoid of who the candidate is.",
@@ -341,11 +341,11 @@ export const LETTER_RUBRIC_V3 = {
       "Fully complementary: zero résumé-bullet restatement; reveals the person and judgment behind the résumé.",
     ],
     structure: [
-      "Formulaic 'accomplishment -> reflection -> employer bridge', or lets one project's architecture take over 2–3 paragraphs.",
-      "Rigid template structure, weak pacing, or one technical deep dive crowding out the personal story.",
-      "Workable flow with some mechanical transitions or slight imbalance toward technical description.",
-      "Adaptive, narrative-first flow around 200–300 words where technical examples stay concise and support the story.",
-      "Every paragraph earns its place with natural momentum, balanced personal/technical weight, and an honest, grounded close.",
+      "Opens like technical documentation/abstract engineering observation without introducing the applicant & role, uses a rigid template, or lets one project dominate 2–3 paragraphs.",
+      "Weak or technical-doc opening, rigid template structure, weak narrative coherence, or one technical deep dive crowding out the personal story.",
+      "Workable flow with a serviceable opening, some mechanical transitions, or slight imbalance toward technical description.",
+      "Strong, natural personal opening (applicant + role + reason), coherent narrative around 200–300 words where technical examples support the story.",
+      "Compelling, adaptive personal opening and effortless narrative coherence that makes a hiring manager genuinely want to learn more about the applicant.",
     ],
   } satisfies Record<LetterCategory, readonly string[]>,
 } as const;
