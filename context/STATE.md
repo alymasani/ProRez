@@ -28,7 +28,7 @@ Last updated: 2026-12-15 · `main` synchronized with `origin/main` (Capital One 
 | Item | State | Reference |
 |---|---|---|
 | M20E resumable applications & dashboard queue | `[V]` offline + `/applications` Queue tab (`c844a34`); ready for live Stage 2 observation | `apps/web/docs/m20/M20_EMPLOYER_AUTH_AND_RESUME.md` §7 |
-| M21 Authorized Quick Apply foundation | `[V]` offline behind disabled flags (`PROREZ_M21_AUTHORIZED_APPLY`, `PROREZ_M21_AUTO_SUBMIT` OFF); preflight, complete snapshot, approval-bound single-use authorization, synthetic executor, Telegram lines (`9e1e7d8`) | `apps/web/docs/m21/M21_FOUNDATION.md` |
+| M21 Authorized Quick Apply foundation & adapters | `[V]` offline behind disabled flags (`PROREZ_M21_AUTHORIZED_APPLY`, `PROREZ_M21_AUTO_SUBMIT` OFF); preflight, complete snapshot, approval-bound single-use authorization, web + Telegram v2 binary review actions (`m21_approve`/`m21_needs_improvement`), Greenhouse/Ashby/Lever(human-assisted) submission adapters (`lib/quick-apply/m21/adapters.ts`), auto PDF prep (`lib/quick-apply/pdf-prep.ts`) | `apps/web/docs/m21/M21_FOUNDATION.md` |
 | M20.1 Single-Writer SQLite & `sync_revisions` | `[V]` deferred / OFF (`PROREZ_LOCAL_CACHE_ENABLED=false`, `PROREZ_PDF_CACHE_ENABLED=false`); `SYNC_REVISIONS_MIGRATION_PROPOSAL.sql` and `board_sync_runs` cleanup deferred unless 7-day billing telemetry justifies | `apps/web/docs/m20-1/SYNC_REVISIONS_MIGRATION_PROPOSAL.sql` |
 | Structure prompt `structure-pref-v2` | `[D]` kept off | `apps/web/docs/benchmarks/composition-v2.1-2026-12-13.md` |
 
@@ -37,7 +37,7 @@ Last updated: 2026-12-15 · `main` synchronized with `origin/main` (Capital One 
 
 ## Pending owner approval `[B]`
 - Live M20 Stage 2 (`apps/web/docs/m20/M20_STAGE2_PROPOSAL.md`, all 3 postings verified OPEN `HTTP 200`):
-  1. **Affirm (Greenhouse, `resume_only` Option A):** posting OPEN (`HTTP 200`); package `6e01b91c` and Résumé **v6** (`res-525368eb`, Jake's) are already **approved** (`2026-12-15T05:40Z`); only **Export PDF** (`storageKey` currently `null`) + explicit owner disclosure approval remain before live fill/attach (never submit).
+  1. **Affirm (Greenhouse, `resume_only` Option A):** posting verified **genuinely open** (`boards-api` + HTML form `200`, 19 questions / 11 required); package `6e01b91c` and Résumé **v6** (`res-525368eb`, Jake's) approved, and **PDF automatically prepared & SHA-256 verified** (`versionId: c8123bce`, `pdfSha256: bce9e2c1...`, 1 page, `64,780 B`); ready for explicit owner disclosure approval before live fill/attach (never submit).
   2. **Ashby (Feathery) & Lever (EQ Bank):** prepare/approve packages and authorize one provider at a time after Affirm.
 - M21 live submission adapters & activation (`PROREZ_M21_AUTHORIZED_APPLY`, `PROREZ_M21_AUTO_SUBMIT`): remains strictly OFF until Stage 2 succeeds and separate security review + owner approval are granted.
 - Deferred M20.1 infrastructure (only if 7-day Supabase billing justifies): `SYNC_REVISIONS_MIGRATION_PROPOSAL.sql`, `PROREZ_LOCAL_CACHE_ENABLED`, `PROREZ_PDF_CACHE_ENABLED`, `board_sync_runs` cleanup.
