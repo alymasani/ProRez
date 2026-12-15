@@ -6,9 +6,9 @@
  */
 import type { PrismaClient } from "../generated/prisma/client";
 import type { AccessState } from "../autofill/access";
-import { enqueueNotification } from "../telegram/outbox";
 import { notifyWorkerLane } from "../worker/pg-wakeup";
-import { quickApplyPrefs, telegramPanelV2 } from "./config";
+import { notifyActionableBlocker, type BlockerKind } from "./blockers";
+import { telegramPanelV2 } from "./config";
 import { ownedPackage, type Package } from "./service";
 
 export const ASSIST_STATES = [
@@ -75,25 +75,39 @@ export async function recordAssistState(db: PrismaClient, userId: string, packag
     WHERE id = ${pkg.id}::uuid AND user_id = ${userId}::uuid AND status = 'approved' AND revision = ${pkg.revision}`;
   if (n !== 1) return { ok: false, code: "version_conflict", message: "The package changed; reopen it." };
   await db.applicationEvent.create({ data: { applicationId: pkg.applicationId, type: "preparation_status_changed", source: "manual", message: `Employer site: ${LABEL[input.state]}${input.event === "resumed" ? " (resumed with the same approved documents)" : ""}. Not a submission.`, metadata: { packageId: pkg.id, assist: entry as object, observed: true }, occurredAt: now } }).catch(() => undefined);
-  await afterChange(db, pkg, prev?.state ?? null, input.state, now);
+  await afterChange(db, pkg, prev?.state ?? null, input.state, input.reason ?? null, now);
   return { ok: true, changed: true, assist };
 }
 
-/** Telegram: the panel shows the state (v2 redraws it); a notifying line only for "needs you" and only if enabled. */
-async function afterChange(db: PrismaClient, pkg: Package, prev: AssistState | null, next: AssistState, now: Date) {
+function blockerKindForAssist(state: AssistState, reason: string | null): BlockerKind {
+  if (state === "human_intervention_required") {
+    return !reason || /captcha|challenge|robot|human|cloudflare|turnstile|security/i.test(reason)
+      ? "captcha"
+      : "unsupported_controls";
+  }
+  return "authentication";
+}
+
+/** Telegram: the panel shows the state (v2 redraws it silently); a notifying line only for distinct actionable blockers when enabled. */
+async function afterChange(db: PrismaClient, pkg: Package, prev: AssistState | null, next: AssistState, reason: string | null, now: Date) {
   if (!pkg.telegramChatId) return;
+  let panelAlreadyDirty = false;
   if (telegramPanelV2() && pkg.progressMessageId) {
     await db.applicationPackage.updateMany({ where: { id: pkg.id }, data: { progressHash: null } });
     notifyWorkerLane(db, "packages");
+    panelAlreadyDirty = true;
   }
   if (!NEEDS_YOU.has(next) || prev === next) return;
-  const master = await db.masterResume.findUnique({ where: { userId: pkg.userId }, select: { letterPreferences: true } });
-  if (!quickApplyPrefs(master?.letterPreferences).notifyBlockers) return;
-  const job = await db.jobPosting.findUnique({ where: { id: pkg.jobId }, select: { title: true, company: true } });
-  await enqueueNotification(db, {
-    userId: pkg.userId, type: "package_ready", jobId: pkg.jobId, dedupeKey: `package-blocker:${pkg.id}:${next}:${pkg.revision}:${now.toISOString().slice(0, 10)}`, extra: { packageId: pkg.id },
-    text: `Needs you on the employer's site: ${job?.title ?? "application"} · ${job?.company ?? ""}. ${LABEL[next][0].toUpperCase()}${LABEL[next].slice(1)}. ProRez never asks for passwords or codes; it resumes with the same approved documents.`,
-  });
+  await notifyActionableBlocker(
+    db,
+    pkg,
+    {
+      kind: blockerKindForAssist(next, reason),
+      subkind: next,
+      detail: reason ?? LABEL[next],
+    },
+    { panelAlreadyDirty, now },
+  );
 }
 
 export type QueueGroup = "ready_to_fill" | "needs_you" | "review_before_submitting" | "submitted";
