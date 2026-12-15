@@ -1,0 +1,76 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { requireOwner } from "@/lib/auth/session";
+import { getPrisma } from "@/lib/db/client";
+import { readVoiceProfile, voiceProfileSchema, type VoiceProfile } from "@/lib/studio/voice-profile";
+
+export async function saveVoiceProfileV2Action(input: {
+  formality: "formal" | "balanced" | "conversational" | null;
+  technicalDepthCap: "light" | "moderate" | "deep" | null;
+  naturalRegister: string | null;
+  dislikedPhrases: string[];
+  dislikedPatterns: string[];
+  newExemplar?: {
+    label: string;
+    text: string;
+    verdict: "approved" | "rejected";
+    reason: string;
+    origin: "owner_written" | "ai_rejected";
+  } | null;
+  removeExemplarId?: string | null;
+}): Promise<{ ok: true; profile: VoiceProfile } | { ok: false; message: string }> {
+  const { userId } = await requireOwner();
+  const db = getPrisma();
+
+  let saved: VoiceProfile | null = null;
+  await db.$transaction(async (tx) => {
+    await tx.masterResume.createMany({ data: [{ userId, letterPreferences: {} }], skipDuplicates: true });
+    await tx.$queryRaw`SELECT user_id FROM master_resumes WHERE user_id = ${userId} FOR UPDATE`;
+    const row = await tx.masterResume.findUnique({ where: { userId }, select: { letterPreferences: true } });
+    const basePrefs = (row?.letterPreferences && typeof row.letterPreferences === "object"
+      ? (row.letterPreferences as Record<string, unknown>)
+      : {});
+    const current = readVoiceProfile(basePrefs);
+
+    let exemplars = [...(current.styleExemplars ?? [])];
+    if (input.removeExemplarId) {
+      exemplars = exemplars.filter((e) => e.id !== input.removeExemplarId);
+    }
+    if (input.newExemplar && input.newExemplar.text.trim()) {
+      exemplars.push({
+        id: `ex-${Date.now()}`,
+        label: input.newExemplar.label.trim() || "Writing sample",
+        text: input.newExemplar.text.trim().slice(0, 1800),
+        verdict: input.newExemplar.verdict,
+        reason: input.newExemplar.reason.trim().slice(0, 300),
+        origin: input.newExemplar.verdict === "rejected" ? "ai_rejected" : input.newExemplar.origin,
+        status: "owner_confirmed",
+      });
+    }
+
+    const candidate = voiceProfileSchema.parse({
+      ...current,
+      version: 2,
+      style: {
+        ...current.style,
+        formality: input.formality,
+        technicalDepthCap: input.technicalDepthCap ?? "moderate",
+        naturalRegister: input.naturalRegister?.trim() || null,
+        dislikedPhrases: input.dislikedPhrases.map((s) => s.trim()).filter(Boolean).slice(0, 60),
+        dislikedPatterns: input.dislikedPatterns.map((s) => s.trim()).filter(Boolean).slice(0, 40),
+      },
+      styleExemplars: exemplars.slice(0, 8),
+    });
+
+    await tx.masterResume.update({
+      where: { userId },
+      data: { letterPreferences: { ...basePrefs, voiceProfile: candidate } as object },
+    });
+    saved = candidate;
+  });
+
+  revalidatePath("/settings/voice");
+  revalidatePath("/settings");
+  return { ok: true, profile: saved! };
+}

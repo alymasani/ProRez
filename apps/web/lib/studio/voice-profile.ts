@@ -31,26 +31,46 @@ export type VoiceItem = z.infer<typeof voiceItemSchema>;
 export const voiceStyleSchema = z.strictObject({
   formality: z.enum(["formal", "balanced", "conversational"]).nullable().default(null),
   technicalDetail: z.enum(["light", "moderate", "deep"]).nullable().default(null),
+  /** Voice Profile v2.0: caps technical depth in cover letters (recommended "moderate" when configured). */
+  technicalDepthCap: z.enum(["light", "moderate", "deep"]).nullable().optional().default(null),
+  /** Voice Profile v2.0: natural writing register guidance (separate from personal motivations). */
+  naturalRegister: z.string().max(400).nullable().optional().default(null),
   directness: z.enum(["direct", "measured"]).nullable().default(null),
   sentenceStyle: z.string().max(300).nullable().default(null),
   vocabulary: z.string().max(300).nullable().default(null),
   openingStyle: z.string().max(300).nullable().default(null),
   closingStyle: z.string().max(300).nullable().default(null),
   dislikedPhrases: z.array(z.string().max(120)).max(60).default([]),
+  /** Voice Profile v2.0: structural anti-patterns to avoid (e.g. forced introspection, manufactured employer bridges). */
+  dislikedPatterns: z.array(z.string().max(160)).max(40).optional().default([]),
   /** "natural": AI may be mentioned when it genuinely supports motivation or role relevance; never forced. */
   aiMention: z.enum(["natural", "avoid"]).default("natural"),
 });
 export const voiceSampleSchema = z.strictObject({ id: z.string().max(80), text: z.string().min(1).max(6000), source: z.string().max(200), status: z.enum(["owner_confirmed", "unconfirmed"]) });
 
+/** Voice Profile v2.0: explicit owner-approved or owner-rejected writing exemplars with reasons. */
+export const voiceExemplarSchema = z.strictObject({
+  id: z.string().min(1).max(80),
+  label: z.string().min(1).max(120),
+  text: z.string().min(1).max(1800),
+  verdict: z.enum(["approved", "rejected"]),
+  reason: z.string().max(300).default(""),
+  /** Explicitly records provenance ("owner_written" vs "ai_rejected"); never silently classifies AI text as owner-written. */
+  origin: z.enum(["owner_written", "ai_rejected"]).default("owner_written"),
+  status: z.enum(["owner_confirmed", "unconfirmed"]).default("owner_confirmed"),
+});
+export type VoiceExemplar = z.infer<typeof voiceExemplarSchema>;
+
 export const voiceProfileSchema = z.strictObject({
-  version: z.literal(1),
+  version: z.union([z.literal(1), z.literal(2)]).default(2),
   items: z.array(voiceItemSchema).max(300).default([]),
   style: voiceStyleSchema.default(() => voiceStyleSchema.parse({})),
   samples: z.array(voiceSampleSchema).max(10).default([]),
+  styleExemplars: z.array(voiceExemplarSchema).max(8).optional().default([]),
 });
 export type VoiceProfile = z.infer<typeof voiceProfileSchema>;
 
-export const emptyVoiceProfile = (): VoiceProfile => voiceProfileSchema.parse({ version: 1 });
+export const emptyVoiceProfile = (): VoiceProfile => voiceProfileSchema.parse({ version: 2 });
 export function readVoiceProfile(prefs: unknown): VoiceProfile {
   const raw = prefs && typeof prefs === "object" ? (prefs as Record<string, unknown>).voiceProfile : undefined;
   const parsed = voiceProfileSchema.safeParse(raw);
@@ -77,28 +97,55 @@ export function confirmedMotivations(p: VoiceProfile, t: VoiceTarget, applicatio
 }
 
 /**
- * The prompt block. Samples inform style only and are summarised, never pasted as text to imitate, so the writer
- * produces original prose rather than recycling approved paragraphs.
+ * The prompt block (Voice Profile v2.0). Separates personal motivations/context from writing-style guidance,
+ * and injects bounded, owner-confirmed writing samples & style exemplars as cadence/register reference only.
  */
 export function voiceBlock(p: VoiceProfile, t: VoiceTarget, applicationNotes = ""): string {
   const items = applicableItems(p, t);
   const by = (k: VoiceItem["kind"]) => items.filter((i) => i.kind === k).map((i) => `- ${i.text}${i.scope !== "reusable" ? ` [${i.scope === "company" ? "for this employer" : i.scope === "application" ? "for this application" : "for this kind of role"}]` : ""}`);
   const s = p.style;
   const style = [
-    s.formality && `formality: ${s.formality}`, s.technicalDetail && `technical detail: ${s.technicalDetail}`, s.directness && `directness: ${s.directness}`,
-    s.sentenceStyle && `sentences: ${s.sentenceStyle}`, s.vocabulary && `vocabulary: ${s.vocabulary}`, s.openingStyle && `openings: ${s.openingStyle}`, s.closingStyle && `closings: ${s.closingStyle}`,
+    s.formality && `formality: ${s.formality}`,
+    (s.technicalDepthCap ?? s.technicalDetail) && `technical depth cap: ${s.technicalDepthCap ?? s.technicalDetail}`,
+    s.directness && `directness: ${s.directness}`,
+    s.naturalRegister && `register: ${s.naturalRegister}`,
+    s.sentenceStyle && `sentences: ${s.sentenceStyle}`,
+    s.vocabulary && `vocabulary: ${s.vocabulary}`,
+    s.openingStyle && `openings: ${s.openingStyle}`,
+    s.closingStyle && `closings: ${s.closingStyle}`,
   ].filter(Boolean);
+
+  const confirmedSamples = p.samples.filter((x) => x.status === "owner_confirmed").slice(0, 2);
+  const approvedExemplars = (p.styleExemplars ?? []).filter((e) => e.status === "owner_confirmed" && e.verdict === "approved" && e.origin === "owner_written").slice(0, 3);
+  const rejectedExemplars = (p.styleExemplars ?? []).filter((e) => e.status === "owner_confirmed" && e.verdict === "rejected").slice(0, 2);
+
+  const sampleBlocks: string[] = [];
+  for (const ex of approvedExemplars) {
+    sampleBlocks.push(`- [Approved owner sample — ${ex.label}${ex.reason ? `; why it works: ${ex.reason}` : ""}]:\n  "${ex.text.trim().slice(0, 900)}"`);
+  }
+  for (const sm of confirmedSamples) {
+    if (sampleBlocks.length >= 3) break;
+    sampleBlocks.push(`- [Approved owner sample — ${sm.source}]:\n  "${sm.text.trim().slice(0, 900)}"`);
+  }
+  const rejectedBlocks = rejectedExemplars.map(
+    (ex) => `- [Rejected example — ${ex.label}${ex.reason ? `; avoid because: ${ex.reason}` : ""}]:\n  "${ex.text.trim().slice(0, 500)}"`,
+  );
+
   const parts = [
-    by("identity").length && `How the candidate describes themselves:\n${by("identity").join("\n")}`,
-    by("interest").length && `Confirmed interests:\n${by("interest").join("\n")}`,
-    by("motivation").length && `Confirmed motivations:\n${by("motivation").join("\n")}`,
-    by("story").length && `Context behind their work (what they found meaningful, why they made choices):\n${by("story").join("\n")}`,
+    // Section A: Personal motivations & engineering philosophy (background truth, NOT sentences to parrot)
+    by("identity").length && `Background identity (context only; do not parrot):\n${by("identity").join("\n")}`,
+    by("interest").length && `Confirmed interests (use naturally only if relevant):\n${by("interest").join("\n")}`,
+    by("motivation").length && `Confirmed motivations (background truth; never paraphrase verbatim as self-narration):\n${by("motivation").join("\n")}`,
+    by("story").length && `Confirmed first-person stories behind their work:\n${by("story").join("\n")}`,
     by("goal").length && `Career goals:\n${by("goal").join("\n")}`,
     applicationNotes.trim() && `The candidate's own notes for this application:\n${applicationNotes.trim().slice(0, 1200)}`,
-    style.length && `Writing preferences: ${style.join("; ")}.`,
+    // Section B: Writing-style instructions (separate from motivations)
+    style.length && `Writing style & register: ${style.join("; ")}.`,
     s.dislikedPhrases.length && `Phrases the candidate dislikes (never use): ${s.dislikedPhrases.map((x) => `"${x}"`).join(", ")}.`,
+    (s.dislikedPatterns?.length ?? 0) > 0 && `Writing patterns to avoid: ${s.dislikedPatterns!.join("; ")}.`,
     `AI: ${s.aiMention === "avoid" ? "do not mention AI." : "mention AI only where it genuinely supports the candidate's stated motivation or the role; never add it for its own sake."}`,
-    p.samples.some((x) => x.status === "owner_confirmed") && `The candidate has approved ${p.samples.filter((x) => x.status === "owner_confirmed").length} writing sample(s); match the voice described above, not any sample's sentences.`,
+    sampleBlocks.length > 0 && `Owner-written style samples (match rhythm, plainness, and directness; NEVER copy sentences or facts):\n${sampleBlocks.join("\n")}`,
+    rejectedBlocks.length > 0 && `Rejected examples (do not write like this):\n${rejectedBlocks.join("\n")}`,
   ].filter(Boolean);
   return parts.length ? parts.join("\n\n") : "";
 }
