@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import { PageHeader } from "@/components/page-header";
 import { FormSkeleton } from "@/components/page-skeletons";
@@ -23,6 +24,7 @@ export default function AnswersPage() {
 }
 
 async function Answers() {
+  await connection();
   if (!autofillEnabled()) return <p className="text-sm">ProRez Autofill is turned off on this server. To turn it on, set <code>PROREZ_EXTENSION_IDS</code> to the extension&apos;s ID (see docs/m20/M20_OWNER_ACTIONS.md).</p>;
   if (resolveDataSource(process.env) !== "database") return <p className="text-sm">The Answer Bank needs ProRez running against its database.</p>;
   const { userId } = await requireOwner();
