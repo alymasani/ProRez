@@ -4,18 +4,35 @@
  * exported PDF/DOCX text. These verify that software can read the document;
  * they say nothing about interview chances.
  */
+import { displayEmployerName } from "../jobs/employer-display";
 import { resumeSections, type LetterContent, type ResumeContent } from "./content";
 import { words } from "./master";
 import type { DocxCrossValidation } from "./docx";
 import type { PdfCrossValidation, PdfInfo } from "./pdf";
 
-export const ATS_SCHEMA_VERSION = 1;
+export const ATS_SCHEMA_VERSION = 2;
 export interface AtsCheck { id: string; label: string; status: "pass" | "warn" | "fail"; detail: string }
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const PHONE = /^\+?[\d\s().-]{7,20}$/;
 const ODD_CHARS = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}-←-⇿■-◿✀-➿]/u;
-const PLACEHOLDER = /\b(?:to confirm|to verify|todo|tbd|lorem ipsum|xx+)\b|\?\?|\[[^\]]*\]|\{[^}]*\}/i;
+/**
+ * Genuine placeholder tokens and unconfirmed-draft markers.
+ * Carefully avoids matching normal infinitive engineering verb phrases such as
+ * "to confirm payment", "to verify signatures", or "to confirm booking".
+ */
+const PLACEHOLDER_TOKEN = /\b(?:todo|tbd|lorem ipsum|xx+)\b|\?\?|\[[^\]]*\]|\{[^}]*\}/i;
+const UNCONFIRMED_MARKER = /\(\s*(?:to confirm|to verify|confirm|verify|tbd|todo|unconfirmed)\s*\)|(?:^|[:;—–-]\s*|\b(?:need|needs|still|yet)\s+)(?:to confirm|to verify)\b|\b(?:to confirm|to verify)\s*(?:[.,;!?)]|$)/i;
+
+/** Returns the exact matched placeholder token/marker, or null when clean. */
+export function findPlaceholderMatch(text: string): string | null {
+  const m1 = text.match(PLACEHOLDER_TOKEN);
+  if (m1) return m1[0];
+  const m2 = text.match(UNCONFIRMED_MARKER);
+  if (m2) return m2[0].trim();
+  return null;
+}
+
 const BRANDING = /\b(?:as an ai(?:\s+(?:assistant|model|language model))?|i am an ai\b|as a (?:large )?language model|generated (?:by|with|using) (?:an? ai|chatgpt|openai|claude|anthropic|prorez|a (?:large )?language model)|written (?:by|with|using) (?:an? ai|chatgpt|openai|claude|anthropic|prorez)|created (?:by|with|using) (?:chatgpt|prorez)|ai[- ]generated (?:r[eé]sum[eé]|cover letter|cv)|prorez (?:ai|resume generator|cover letter generator))\b/i;
 
 const check = (id: string, label: string, status: AtsCheck["status"], detail: string): AtsCheck => ({ id, label, status, detail });
@@ -47,10 +64,16 @@ export function resumeContentChecks(c: ResumeContent): AtsCheck[] {
   const long = c.entries.flatMap((e) => e.bullets).filter((b) => b.text.length > 260).length;
   const dupes = duplicates(c.entries.flatMap((e) => e.bullets.map((b) => b.text.trim().toLowerCase())));
   const odd = all.filter((t) => ODD_CHARS.test(t)).length;
-  const placeholders = all.filter((t) => PLACEHOLDER.test(t));
-  out.push(check("formatting", "Formatting risks", odd || placeholders.length ? "fail" : long || dupes ? "warn" : "pass",
-    odd ? `${odd} item(s) contain symbols or icons that ATS parsers drop.` : placeholders.length ? `Placeholder or unconfirmed text: "${placeholders[0].slice(0, 80)}".` :
-    long ? `${long} bullet(s) are over 260 characters.` : dupes ? `${dupes} duplicated bullet(s).` : "Plain text, standard characters, no placeholders."));
+  const placeholderHits = all
+    .map((text) => ({ text, match: findPlaceholderMatch(text) }))
+    .filter((x): x is { text: string; match: string } => x.match !== null);
+  out.push(check("formatting", "Formatting risks", odd ? "fail" : long || dupes ? "warn" : "pass",
+    odd ? `${odd} item(s) contain symbols or icons that ATS parsers drop.` :
+    long ? `${long} bullet(s) are over 260 characters.` : dupes ? `${dupes} duplicated bullet(s).` : "Plain text, standard characters, no formatting defects."));
+  out.push(check("placeholders", "No placeholders or unconfirmed markers", placeholderHits.length ? "fail" : "pass",
+    placeholderHits.length
+      ? `Matched "${placeholderHits[0].match}" in: "${placeholderHits[0].text.slice(0, 180)}".`
+      : "No placeholder tokens or unconfirmed markers found."));
   out.push(check("branding", "No tool or AI references", all.some((t) => BRANDING.test(t)) ? "fail" : "pass", all.some((t) => BRANDING.test(t)) ? "Text mentions an AI tool or ProRez." : "None found."));
   return out;
 }
@@ -58,10 +81,17 @@ export function resumeContentChecks(c: ResumeContent): AtsCheck[] {
 export function letterContentChecks(c: LetterContent): AtsCheck[] {
   const text = c.paragraphs.map((p) => p.text).join("\n");
   const contactIssues = [!c.header.name && "name", !EMAIL.test(c.header.email) && "email"].filter(Boolean);
+  const rawCompany = c.recipient.company?.trim() ?? "";
+  const displayCompany = rawCompany ? displayEmployerName(rawCompany) : "";
+  const namesEmployer = Boolean(
+    rawCompany && (text.toLowerCase().includes(rawCompany.toLowerCase()) || (displayCompany && text.toLowerCase().includes(displayCompany.toLowerCase()))),
+  );
+  const placeholderHit = findPlaceholderMatch(text);
   return [
     check("contact", "Contact information", contactIssues.length ? "fail" : "pass", contactIssues.length ? `Missing or malformed: ${contactIssues.join(", ")}.` : "Name and email present."),
-    check("employer", "Addressed to the employer", c.recipient.company && text.includes(c.recipient.company) ? "pass" : "warn", c.recipient.company && text.includes(c.recipient.company) ? "Names the employer in the body." : "The body does not name the employer."),
-    check("formatting", "Formatting risks", ODD_CHARS.test(text) || PLACEHOLDER.test(text) ? "fail" : "pass", ODD_CHARS.test(text) ? "Contains symbols or icons." : PLACEHOLDER.test(text) ? "Contains placeholder text." : "Plain text, no placeholders."),
+    check("employer", "Addressed to the employer", namesEmployer ? "pass" : "warn", namesEmployer ? "Names the employer in the body." : "The body does not name the employer."),
+    check("formatting", "Formatting risks", ODD_CHARS.test(text) ? "fail" : "pass", ODD_CHARS.test(text) ? "Contains symbols or icons." : "Plain text, standard characters."),
+    check("placeholders", "No placeholders or unconfirmed markers", placeholderHit ? "fail" : "pass", placeholderHit ? `Contains placeholder marker "${placeholderHit}".` : "No placeholders."),
     check("branding", "No tool or AI references", BRANDING.test(text) ? "fail" : "pass", BRANDING.test(text) ? "Text mentions an AI tool or ProRez." : "None found."),
   ];
 }
