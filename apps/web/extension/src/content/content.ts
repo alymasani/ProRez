@@ -222,7 +222,7 @@ declare global { interface Window { __prorezAutofill?: boolean } }
             const confEl = document.querySelector<HTMLElement>(confirmSel);
             const bodyText = (document.body?.innerText ?? "").slice(0, 4000);
             if (confEl || confirmRe.test(bodyText)) {
-              const refMatch = /\b(?:confirmation|reference|application)\s*(?:#|id|code)?[:\s]+([A-Z0-9-]{4,32})\b/i.exec(
+              const refMatch = /\b(?:confirmation|reference|application)\s*(?:#|id|code)\s*:?\s*([A-Z0-9-]{4,32})\b/i.exec(
                 confEl?.textContent ?? bodyText,
               );
               return {

@@ -59,25 +59,6 @@ async function api<T>(path: string, body: unknown, opts: { auth?: boolean; binar
   return data as T;
 }
 
-async function apiGet<T>(path: string): Promise<T> {
-  const token = await getToken();
-  if (!token) throw new ApiError("unpaired", "Pair the extension with ProRez first.", 401);
-  let res: Response;
-  try {
-    res = await fetch(`${BACKEND}${path}`, {
-      method: "GET",
-      credentials: "omit",
-      cache: "no-store",
-      headers: { authorization: `Bearer ${token}` },
-    });
-  } catch {
-    throw new ApiError("offline", `ProRez is not reachable at ${BACKEND}.`, 0);
-  }
-  const data = await res.json().catch(() => ({ ok: false, code: "bad_response", message: "Unexpected response from ProRez." }));
-  if (!res.ok || data.ok === false) throw new ApiError(data.code ?? "error", data.message ?? `ProRez error ${res.status}`, res.status);
-  return data as T;
-}
-
 const nextSeq = async (s: Stored) => { s.seq += 1; await chrome.storage.session.set({ state: s }); return s.seq; };
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -331,12 +312,12 @@ function scheduleM21Alarm(periodInMinutes: number) {
   chrome.alarms?.create(M21_ALARM, { delayInMinutes: periodInMinutes, periodInMinutes });
 }
 
-async function waitForTabComplete(tabId: number, timeoutMs = 20_000): Promise<chrome.tabs.Tab | null> {
+async function waitForTabComplete(tabId: number, expectedOrigin: string, timeoutMs = 20_000): Promise<chrome.tabs.Tab | null> {
   const start = Date.now();
   while (Date.now() - start < timeoutMs) {
     const tab = await chrome.tabs.get(tabId).catch(() => null);
     if (!tab) return null;
-    if (tab.status === "complete") return tab;
+    if (tab.status === "complete" && tab.url && tab.url.startsWith(expectedOrigin)) return tab;
     await new Promise((r) => setTimeout(r, 250));
   }
   return chrome.tabs.get(tabId).catch(() => null);
@@ -348,7 +329,7 @@ async function m21PollAndExecute(): Promise<void> {
   m21Polling = true;
   let foundWork = false;
   try {
-    const pending = await apiGet<{ ok: true; enabled: boolean; jobs: M21PendingJob[] }>("/api/extension/m21/pending");
+    const pending = await api<{ ok: true; enabled: boolean; jobs: M21PendingJob[] }>("/api/extension/m21/pending", {});
     if (!pending.enabled || !pending.jobs.length) return;
     foundWork = true;
     const job = pending.jobs[0];
@@ -362,6 +343,7 @@ async function m21PollAndExecute(): Promise<void> {
     const exec = claimed.execution;
     let createdTabId: number | null = null;
     let submitDispatched = false;
+    let observedTabUrl = "";
 
     const reportComplete = async (
       outcome: "submitted" | "not_submitted" | "outcome_unknown" | "human_intervention_required",
@@ -380,9 +362,10 @@ async function m21PollAndExecute(): Promise<void> {
     };
 
     try {
-      // Non-disruptive tab selection: reuse matching tab or open in background (active: false), never stealing focus.
-      const existingTabs = await chrome.tabs.query({ url: `${exec.postingUrl.split("?")[0]}*` }).catch(() => []);
-      let tab = existingTabs[0] ?? null;
+      // Non-disruptive tab selection: reuse matching tab (strictly matching host-permitted URL) or open in background (active: false), never stealing focus.
+      const baseUrl = exec.postingUrl.split("?")[0];
+      const existingTabs = await chrome.tabs.query({ url: `${baseUrl}*` }).catch(() => []);
+      let tab = existingTabs.find((t) => Boolean(t.url && t.url.startsWith(baseUrl))) ?? null;
       if (!tab) {
         tab = await chrome.tabs.create({ url: exec.postingUrl, active: false });
         createdTabId = tab.id ?? null;
@@ -391,7 +374,9 @@ async function m21PollAndExecute(): Promise<void> {
         await reportComplete("not_submitted", "Could not create background tab for employer portal.");
         return;
       }
-      const loaded = await waitForTabComplete(tab.id);
+      const expectedOrigin = exec.snapshot.destinationOrigin ?? new URL(exec.postingUrl).origin;
+      const loaded = await waitForTabComplete(tab.id, expectedOrigin);
+      observedTabUrl = loaded?.url ?? "";
       if (!loaded?.url) {
         await reportComplete("not_submitted", "Background employer portal tab did not finish loading.");
         return;
@@ -439,7 +424,6 @@ async function m21PollAndExecute(): Promise<void> {
       await api(`/api/extension/sessions/${bgState.session!.sessionId}/status`, { url: loaded.url });
 
       submitDispatched = true;
-      const expectedOrigin = exec.snapshot.destinationOrigin ?? new URL(exec.postingUrl).origin;
       const subReply = await toContent(tab.id, {
         type: "m21_submit",
         nonce: bgState.nonce,
@@ -461,7 +445,7 @@ async function m21PollAndExecute(): Promise<void> {
         submitDispatched ? "outcome_unknown" : "not_submitted",
         submitDispatched
           ? `Interrupted after submit click (${msg.slice(0, 180)}); manual verification required.`
-          : `Failed before submit (${msg.slice(0, 180)}).`,
+          : `Failed before submit (${msg.slice(0, 140)}; url=${observedTabUrl.slice(0, 80)}).`,
       );
     } finally {
       // Never close an unrelated or pre-existing user tab; only close a background tab we created.
