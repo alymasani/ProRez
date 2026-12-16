@@ -32,11 +32,29 @@ export function m21PanelLines(p: PackageView["package"]): string[] {
             ? "portal ready"
             : snap.submissionReadiness.replace(/_/g, " ");
     lines.push(`Employer preflight: ${preflightStatus}.`);
+    const profileCount = snap.answers.filter((a) => a.source === "profile").length;
+    const bankCount = snap.answers.filter((a) => a.source === "answer_bank").length;
+    const ownerCount = snap.answers.filter((a) => a.source === "owner").length;
+    if (snap.answers.length > 0 || snap.disclosures.documentKinds.length > 0) {
+      const parts = [
+        profileCount ? `${profileCount} profile` : null,
+        bankCount ? `${bankCount} Answer Bank` : null,
+        ownerCount ? `${ownerCount} owner` : null,
+      ].filter(Boolean);
+      lines.push(
+        `Prepared answers: ${snap.answers.length}${parts.length ? ` (${parts.join(", ")})` : ""} · Disclosures: ${snap.disclosures.documentKinds.join(" + ") || "none"}${snap.consentDecisions.length ? ` · Consents: ${snap.consentDecisions.length}` : ""}.`,
+      );
+    }
+    if (snap.authStatus !== "none") {
+      lines.push(`Authentication status: ${snap.authStatus.replace(/_/g, " ")}.`);
+    }
     if (snap.unresolvedQuestions.length > 0) {
       lines.push(`Unresolved questions: ${snap.unresolvedQuestions.length} (review before authorizing).`);
     }
     if (m21.authorization?.status === "authorized") {
       lines.push(`Application snapshot v${snap.snapshotVersion}: authorized (bound to exact documents and answers).`);
+    } else if (m21AuthorizedApplyEnabled() && snap.submissionReadiness === "ready_for_approval") {
+      lines.push("Binary review: tapping “Everything looks good” authorizes execution and submission on supported portals once auto-submit is enabled (document-only approval never submits).");
     }
   }
   if (m21.execution) {

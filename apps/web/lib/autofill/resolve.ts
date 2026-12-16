@@ -331,3 +331,49 @@ export function resolveFields(sessionId: string, descriptors: FieldDescriptor[],
   for (const it of items) counts[it.kind]++;
   return { sessionId, items, counts };
 }
+
+export interface AnswerBankLearningMetrics {
+  totalFields: number;
+  resolvedFromProfile: number;
+  resolvedFromAnswerBank: number;
+  resolvedDocuments: number;
+  requiresOwnerInput: number;
+  mandatoryHumanIntervention: number;
+  /** Fraction of non-sensitive, non-document fields resolved automatically from profile + Answer Bank (0..1). */
+  reusableCoverageRate: number;
+}
+
+/**
+ * Computes Answer Bank learning & reuse coverage metrics for a resolved FillPlan.
+ */
+export function computeAnswerBankMetrics(plan: FillPlan): AnswerBankLearningMetrics {
+  let resolvedFromProfile = 0;
+  let resolvedFromAnswerBank = 0;
+  let resolvedDocuments = 0;
+  let requiresOwnerInput = 0;
+  let mandatoryHumanIntervention = 0;
+  for (const it of plan.items) {
+    if (it.kind === "document") {
+      resolvedDocuments++;
+    } else if (it.kind === "sensitive") {
+      mandatoryHumanIntervention++;
+    } else if (it.kind === "fill") {
+      if (it.provenance?.source === "answer_bank") resolvedFromAnswerBank++;
+      else resolvedFromProfile++;
+    } else if (it.kind === "abstain" || it.kind === "manual") {
+      requiresOwnerInput++;
+    }
+  }
+  const autoEligible = resolvedFromProfile + resolvedFromAnswerBank + requiresOwnerInput;
+  const reusableCoverageRate =
+    autoEligible > 0 ? Number(((resolvedFromProfile + resolvedFromAnswerBank) / autoEligible).toFixed(3)) : 1;
+  return {
+    totalFields: plan.items.length,
+    resolvedFromProfile,
+    resolvedFromAnswerBank,
+    resolvedDocuments,
+    requiresOwnerInput,
+    mandatoryHumanIntervention,
+    reusableCoverageRate,
+  };
+}

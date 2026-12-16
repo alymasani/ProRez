@@ -14,14 +14,19 @@ import {
   authorizeApplicationSnapshot,
   buildApplicationSnapshot,
   buildBinaryReviewSummary,
+  claimAuthorizedExecutionForExtension,
+  completeExtensionExecution,
+  createGreenhouseSubmissionAdapter,
   createSyntheticSubmissionAdapter,
   executeAuthorizedSubmission,
   invalidateM21Authorization,
+  listAuthorizedExecutionsForDevice,
   readM21State,
   reconcileInterruptedExecution,
   runPackagePortalPreflight,
   saveApplicationSnapshot,
 } from "@/lib/quick-apply/m21";
+import { computeAnswerBankMetrics } from "@/lib/autofill/resolve";
 import { dashboardApplicationQueue, readAssist } from "@/lib/quick-apply/assist";
 import { runPackageCoordinator } from "@/lib/quick-apply/telegram";
 import { createTestPrisma, truncateAll } from "./helpers";
@@ -584,5 +589,119 @@ describe("M21 Authorized Quick Apply foundation", () => {
     expect(prefs.template).toBe("jakes");
     expect((prefs.voiceProfile as { items?: unknown[] })?.items).toHaveLength(1);
     expect(readApplicationProfile(prefs).preferredName).toBe("Sammy R");
+  });
+
+  it("connected end-to-end synthetic workflow: preflight -> snapshot -> Telegram authorization -> provider gate -> extension atomic claim -> Greenhouse adapter -> history persistence", async () => {
+    const userId = await seedOwner(db);
+    const seeded = await seedApprovedPackage(db, store, { userId, postingId: "5900001" });
+    const fields = [field({ id: "f0", label: "First Name", required: true }), field({ id: "f1", label: "Email", required: true })];
+
+    // 1. Portal preflight + Answer Bank coverage metrics
+    const { preflight, snap } = await prepareSnapshotFor(userId, seeded, fields);
+    const metrics = computeAnswerBankMetrics(preflight.plan!);
+    expect(metrics.resolvedFromProfile).toBe(2);
+    expect(metrics.requiresOwnerInput).toBe(0);
+    expect(metrics.reusableCoverageRate).toBe(1);
+
+    // 2. Owner grants explicit complete-application authorization via Telegram channel
+    const auth = await authorizeApplicationSnapshot(db, userId, seeded.packageId, {
+      snapshotVersion: snap.snapshotVersion,
+      integrityHash: snap.integrityHash,
+      explicitCompleteApplicationApproval: true,
+      channel: "telegram",
+    });
+    expect(auth.ok).toBe(true);
+    if (!auth.ok) return;
+
+    // 3. Provider-specific activation gate: Ashby-only allowlist excludes Greenhouse; Greenhouse allowlist includes it
+    const ashbyOnlyEnv = { PROREZ_M21_AUTHORIZED_APPLY: "on", PROREZ_M21_AUTO_SUBMIT: "on", PROREZ_M21_AUTO_SUBMIT_PROVIDERS: "ashby" };
+    const pendingAshbyOnly = await listAuthorizedExecutionsForDevice(db, userId, ashbyOnlyEnv);
+    expect(pendingAshbyOnly.enabled).toBe(true);
+    expect(pendingAshbyOnly.jobs).toHaveLength(0);
+
+    const ghOnlyEnv = { PROREZ_M21_AUTHORIZED_APPLY: "on", PROREZ_M21_AUTO_SUBMIT: "on", PROREZ_M21_AUTO_SUBMIT_PROVIDERS: "greenhouse" };
+    const pendingGh = await listAuthorizedExecutionsForDevice(db, userId, ghOnlyEnv);
+    expect(pendingGh.jobs).toHaveLength(1);
+    expect(pendingGh.jobs[0].packageId).toBe(seeded.packageId);
+
+    // 4. Paired Chrome extension claims single-use execution atomically; concurrent claim / restart is rejected
+    const [claim1, claim2] = await Promise.all([
+      claimAuthorizedExecutionForExtension(db, {
+        userId,
+        deviceId: "dev-pc-1",
+        packageId: seeded.packageId,
+        authorizationId: auth.authorization.authorizationId,
+        nonce: auth.authorization.nonce,
+        env: ghOnlyEnv,
+      }),
+      claimAuthorizedExecutionForExtension(db, {
+        userId,
+        deviceId: "dev-pc-2",
+        packageId: seeded.packageId,
+        authorizationId: auth.authorization.authorizationId,
+        nonce: auth.authorization.nonce,
+        env: ghOnlyEnv,
+      }),
+    ]);
+    const winners = [claim1, claim2].filter((c) => c.ok);
+    const losers = [claim1, claim2].filter((c) => !c.ok);
+    expect(winners).toHaveLength(1);
+    expect(losers).toHaveLength(1);
+    const claimed = winners[0];
+    if (!claimed.ok) return;
+
+    // 5. Greenhouse submission adapter executes against synthetic confirmation page
+    const adapter = createGreenhouseSubmissionAdapter({
+      getUrl: async () => claimed.execution.postingUrl,
+      detectBlocker: async () => null,
+      listRequiredQuestions: async () => ["First Name", "Email"],
+      clickSubmit: async () => ({ clicked: true }),
+      waitForObservation: async () => ({
+        url: `${claimed.execution.postingUrl}/confirmation`,
+        confirmationSelectorMatched: true,
+        confirmationText: "Thank you for applying!",
+        receiptRef: "GH-E2E-1",
+      }),
+    });
+    const submitRes = await adapter.executeSubmit({
+      attemptId: claimed.execution.attemptId,
+      snapshot: claimed.execution.snapshot,
+      authorization: auth.authorization,
+      postingUrl: claimed.execution.postingUrl,
+    });
+    expect(submitRes).toMatchObject({ outcome: "submitted", receiptRef: "GH-E2E-1" });
+
+    // 6. Extension reports verified outcome -> authoritative history & package updated, duplicates blocked
+    const done = await completeExtensionExecution(db, {
+      userId,
+      deviceId: "dev-pc-1",
+      packageId: seeded.packageId,
+      attemptId: claimed.execution.attemptId,
+      authorizationId: auth.authorization.authorizationId,
+      provider: "greenhouse",
+      outcome: submitRes.outcome,
+      reason: submitRes.reason,
+      receiptRef: submitRes.receiptRef,
+      today: "2026-12-15",
+    });
+    expect(done).toMatchObject({ ok: true, record: { outcome: "submitted", receiptRef: "GH-E2E-1" } });
+
+    const finalPkg = await db.applicationPackage.findUniqueOrThrow({ where: { id: seeded.packageId }, select: { status: true } });
+    expect(finalPkg.status).toBe("submitted");
+    const appRow = await db.application.findUniqueOrThrow({ where: { id: seeded.applicationId }, select: { submissionStatus: true, submittedResumeId: true } });
+    expect(appRow.submissionStatus).toBe("submitted");
+    expect(appRow.submittedResumeId).toBe(seeded.resumeId);
+
+    // 7. Queue is now empty and duplicate claim is strictly refused
+    expect((await listAuthorizedExecutionsForDevice(db, userId, ghOnlyEnv)).jobs).toHaveLength(0);
+    const dup = await claimAuthorizedExecutionForExtension(db, {
+      userId,
+      deviceId: "dev-pc-1",
+      packageId: seeded.packageId,
+      authorizationId: auth.authorization.authorizationId,
+      nonce: auth.authorization.nonce,
+      env: ghOnlyEnv,
+    });
+    expect(dup).toMatchObject({ ok: false, code: "duplicate_submission" });
   });
 });
