@@ -44,12 +44,22 @@ export function m21PanelLines(p: PackageView["package"]): string[] {
       lines.push(
         `Prepared answers: ${snap.answers.length}${parts.length ? ` (${parts.join(", ")})` : ""} · Disclosures: ${snap.disclosures.documentKinds.join(" + ") || "none"}${snap.consentDecisions.length ? ` · Consents: ${snap.consentDecisions.length}` : ""}.`,
       );
+      for (const a of snap.answers.slice(0, 8)) {
+        const val = typeof a.value === "boolean" ? (a.value ? "Yes" : "No") : String(a.value).slice(0, 60);
+        lines.push(`  • ${a.label.slice(0, 50)}: ${val}`);
+      }
+      if (snap.answers.length > 8) {
+        lines.push(`  • …and ${snap.answers.length - 8} more answer(s) in ProRez.`);
+      }
+    }
+    if (snap.consentDecisions.length > 0) {
+      lines.push(`Consents/attestations: ${snap.consentDecisions.slice(0, 4).map((c) => `${c.label.slice(0, 45)} (${c.decision.replace(/_/g, " ")})`).join("; ")}.`);
     }
     if (snap.authStatus !== "none") {
       lines.push(`Authentication status: ${snap.authStatus.replace(/_/g, " ")}.`);
     }
     if (snap.unresolvedQuestions.length > 0) {
-      lines.push(`Unresolved questions: ${snap.unresolvedQuestions.length} (review before authorizing).`);
+      lines.push(`Unresolved questions (${snap.unresolvedQuestions.length}): ${snap.unresolvedQuestions.slice(0, 4).map((q) => q.label.slice(0, 50)).join("; ")}.`);
     }
     if (m21.authorization?.status === "authorized") {
       lines.push(`Application snapshot v${snap.snapshotVersion}: authorized (bound to exact documents and answers).`);

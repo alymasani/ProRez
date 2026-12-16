@@ -303,6 +303,14 @@ export async function completeExtensionExecution(
   });
   if (!pkg) return { ok: false, code: "not_found", message: "Application package not found." };
   const m21 = readM21State(pkg);
+  // Idempotent completion reporting: if this exact attempt was already recorded, return the stored record cleanly.
+  if (
+    m21?.execution
+    && m21.execution.attemptId === req.attemptId
+    && m21.execution.authorizationId === req.authorizationId
+  ) {
+    return { ok: true, record: m21.execution };
+  }
   const auth = m21?.authorization ?? null;
   if (!auth || auth.authorizationId !== req.authorizationId || auth.status !== "consuming") {
     return { ok: false, code: "not_claimed", message: "This execution is not currently claimed by an active authorization." };
