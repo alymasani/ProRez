@@ -59,6 +59,25 @@ async function api<T>(path: string, body: unknown, opts: { auth?: boolean; binar
   return data as T;
 }
 
+async function apiGet<T>(path: string): Promise<T> {
+  const token = await getToken();
+  if (!token) throw new ApiError("unpaired", "Pair the extension with ProRez first.", 401);
+  let res: Response;
+  try {
+    res = await fetch(`${BACKEND}${path}`, {
+      method: "GET",
+      credentials: "omit",
+      cache: "no-store",
+      headers: { authorization: `Bearer ${token}` },
+    });
+  } catch {
+    throw new ApiError("offline", `ProRez is not reachable at ${BACKEND}.`, 0);
+  }
+  const data = await res.json().catch(() => ({ ok: false, code: "bad_response", message: "Unexpected response from ProRez." }));
+  if (!res.ok || data.ok === false) throw new ApiError(data.code ?? "error", data.message ?? `ProRez error ${res.status}`, res.status);
+  return data as T;
+}
+
 const nextSeq = async (s: Stored) => { s.seq += 1; await chrome.storage.session.set({ state: s }); return s.seq; };
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -250,6 +269,10 @@ async function handle(req: PanelRequest): Promise<void> {
         s.notice = "Saved to your Answer Bank. Rescan to use it.";
         break;
       }
+      case "m21_poll_now": {
+        await m21PollAndExecute();
+        break;
+      }
       case "stop": {
         if (s.boundTabId != null) await toContent(s.boundTabId, { type: "teardown" }).catch(() => undefined);
         if (s.session) await api(`/api/extension/sessions/${s.session.sessionId}/close`, { seq: await nextSeq(s), reason: "stopped by owner" }).catch(() => undefined);
@@ -276,4 +299,184 @@ chrome.runtime.onMessage.addListener((msg: PanelRequest, sender, reply) => {
   if (!msg || typeof msg !== "object" || typeof (msg as { type?: unknown }).type !== "string" || (msg as { type: string }).type === "state_changed") return false;
   void serial(() => handle(msg)).then(async () => reply(await load()), async () => reply(await load()));
   return true;
+});
+
+// ---------------------------------------------------------------------------------------------------------------
+// M21 Non-Disruptive Background Execution Dispatcher (chrome.alarms, adaptive 1m -> 5m idle backoff)
+// ---------------------------------------------------------------------------------------------------------------
+
+const M21_ALARM = "prorez-m21-poll";
+const M21_ACTIVE_PERIOD_MIN = 1;
+const M21_IDLE_PERIOD_MIN = 5;
+let m21Polling = false;
+
+interface M21PendingJob {
+  packageId: string;
+  provider: "greenhouse" | "ashby" | "lever";
+  postingUrl: string;
+  authorizationId: string;
+  nonce: string;
+}
+
+interface M21ClaimedExecution {
+  attemptId: string;
+  packageId: string;
+  provider: "greenhouse" | "ashby" | "lever";
+  postingUrl: string;
+  authorizationId: string;
+  snapshot: { destinationOrigin: string | null; documents: { resumeFileSha256: string | null; coverLetterFileSha256: string | null } };
+}
+
+function scheduleM21Alarm(periodInMinutes: number) {
+  chrome.alarms?.create(M21_ALARM, { delayInMinutes: periodInMinutes, periodInMinutes });
+}
+
+async function waitForTabComplete(tabId: number, timeoutMs = 20_000): Promise<chrome.tabs.Tab | null> {
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    const tab = await chrome.tabs.get(tabId).catch(() => null);
+    if (!tab) return null;
+    if (tab.status === "complete") return tab;
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  return chrome.tabs.get(tabId).catch(() => null);
+}
+
+async function m21PollAndExecute(): Promise<void> {
+  if (m21Polling) return;
+  if (!(await getToken())) return;
+  m21Polling = true;
+  let foundWork = false;
+  try {
+    const pending = await apiGet<{ ok: true; enabled: boolean; jobs: M21PendingJob[] }>("/api/extension/m21/pending");
+    if (!pending.enabled || !pending.jobs.length) return;
+    foundWork = true;
+    const job = pending.jobs[0];
+    if (job.provider !== "greenhouse" && job.provider !== "ashby") return;
+
+    const claimed = await api<{ ok: true; execution: M21ClaimedExecution }>("/api/extension/m21/claim", {
+      packageId: job.packageId,
+      authorizationId: job.authorizationId,
+      nonce: job.nonce,
+    });
+    const exec = claimed.execution;
+    let createdTabId: number | null = null;
+    let submitDispatched = false;
+
+    const reportComplete = async (
+      outcome: "submitted" | "not_submitted" | "outcome_unknown" | "human_intervention_required",
+      reason: string,
+      receiptRef?: string | null,
+    ) => {
+      await api("/api/extension/m21/complete", {
+        packageId: exec.packageId,
+        attemptId: exec.attemptId,
+        authorizationId: exec.authorizationId,
+        provider: exec.provider,
+        outcome,
+        reason,
+        receiptRef: receiptRef ?? null,
+      }).catch(() => undefined);
+    };
+
+    try {
+      // Non-disruptive tab selection: reuse matching tab or open in background (active: false), never stealing focus.
+      const existingTabs = await chrome.tabs.query({ url: `${exec.postingUrl.split("?")[0]}*` }).catch(() => []);
+      let tab = existingTabs[0] ?? null;
+      if (!tab) {
+        tab = await chrome.tabs.create({ url: exec.postingUrl, active: false });
+        createdTabId = tab.id ?? null;
+      }
+      if (tab.id == null) {
+        await reportComplete("not_submitted", "Could not create background tab for employer portal.");
+        return;
+      }
+      const loaded = await waitForTabComplete(tab.id);
+      if (!loaded?.url) {
+        await reportComplete("not_submitted", "Background employer portal tab did not finish loading.");
+        return;
+      }
+
+      // Bind a standard M20 session on this background tab to fill & attach exact approved artifacts.
+      const sessionRes = await api<{ session: SessionInfo }>("/api/extension/sessions", {
+        packageId: exec.packageId,
+        url: loaded.url,
+        tabId: tab.id,
+        frameId: 0,
+      });
+      const bgState: Stored = {
+        ...EMPTY,
+        paired: true,
+        session: sessionRes.session,
+        boundTabId: tab.id,
+        sessionStatus: "active",
+      };
+      await scan(bgState);
+      if (bgState.structure?.access && bgState.structure.access.state !== "form_ready") {
+        await reportComplete(
+          "human_intervention_required",
+          `Employer portal requires owner intervention (${bgState.structure.access.state.replace(/_/g, " ")}).`,
+        );
+        // Keep tab open when owner intervention is genuinely needed.
+        createdTabId = null;
+        return;
+      }
+
+      const fillableIds = (bgState.plan?.items ?? []).filter((i) => i.kind === "fill").map((i) => i.fieldId);
+      if (fillableIds.length) await fill(bgState, fillableIds, []);
+
+      const docItems = (bgState.plan?.items ?? []).filter((i) => i.kind === "document" && i.value?.kind === "document");
+      for (const d of docItems) {
+        const docKind = d.value!.kind === "document" ? d.value!.document : "resume";
+        const att = await attach(bgState, d.fieldId, docKind, false);
+        if (att.status === "integrity_failed" || att.status === "rejected" || att.status === "manual_required") {
+          await reportComplete("not_submitted", `Attachment failed before submit (${docKind}: ${att.detail ?? att.status}).`);
+          return;
+        }
+      }
+
+      // Re-validate session right before submitting (catches mid-execution revocation or drift).
+      await api(`/api/extension/sessions/${bgState.session!.sessionId}/status`, { url: loaded.url });
+
+      submitDispatched = true;
+      const expectedOrigin = exec.snapshot.destinationOrigin ?? new URL(exec.postingUrl).origin;
+      const subReply = await toContent(tab.id, {
+        type: "m21_submit",
+        nonce: bgState.nonce,
+        provider: exec.provider as "greenhouse" | "ashby",
+        expectedOrigin,
+      });
+      if (!subReply.ok || !("m21Outcome" in subReply)) {
+        await reportComplete(
+          "outcome_unknown",
+          `Submission reply lost after click (${subReply.ok ? "missing outcome" : subReply.error}); verify on employer portal.`,
+        );
+        return;
+      }
+      if (subReply.m21Outcome === "human_intervention_required") createdTabId = null;
+      await reportComplete(subReply.m21Outcome, subReply.reason, subReply.receiptRef);
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      await reportComplete(
+        submitDispatched ? "outcome_unknown" : "not_submitted",
+        submitDispatched
+          ? `Interrupted after submit click (${msg.slice(0, 180)}); manual verification required.`
+          : `Failed before submit (${msg.slice(0, 180)}).`,
+      );
+    } finally {
+      // Never close an unrelated or pre-existing user tab; only close a background tab we created.
+      if (createdTabId != null) await chrome.tabs.remove(createdTabId).catch(() => undefined);
+    }
+  } catch {
+    // Offline or unpaired: fail silently and back off to idle polling.
+  } finally {
+    m21Polling = false;
+    scheduleM21Alarm(foundWork ? M21_ACTIVE_PERIOD_MIN : M21_IDLE_PERIOD_MIN);
+  }
+}
+
+chrome.runtime.onInstalled.addListener(() => scheduleM21Alarm(M21_IDLE_PERIOD_MIN));
+chrome.runtime.onStartup.addListener(() => scheduleM21Alarm(M21_IDLE_PERIOD_MIN));
+chrome.alarms?.onAlarm.addListener((alarm) => {
+  if (alarm.name === M21_ALARM) void serial(() => m21PollAndExecute());
 });

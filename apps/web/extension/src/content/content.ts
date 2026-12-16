@@ -183,6 +183,72 @@ declare global { interface Window { __prorezAutofill?: boolean } }
           const a = await attach(msg);
           return { ok: true, attach: a, blockedSubmits: blocked };
         }
+        case "m21_submit": {
+          if (msg.nonce !== nonce) return { ok: false, error: "Stale scan nonce; refusing to submit." };
+          if (document.location.origin !== msg.expectedOrigin) {
+            return { ok: true, m21Outcome: "not_submitted", reason: "Origin mismatch right before submit; aborted." };
+          }
+          const { structure } = scanWithStructure(document, adapter);
+          if (structure.access && structure.access.state !== "form_ready") {
+            return {
+              ok: true,
+              m21Outcome: "human_intervention_required",
+              reason: `Portal requires human action before submit (${structure.access.state.replace(/_/g, " ")}).`,
+            };
+          }
+          const btn = document.querySelector<HTMLElement>(
+            "button[type='submit']:not([disabled]), input[type='submit']:not([disabled]), #submit_app:not([disabled])",
+          );
+          if (!btn) {
+            return { ok: true, m21Outcome: "not_submitted", reason: "No enabled submit button found on the form." };
+          }
+          // Explicitly authorized M21 submission: suspend accidental-submit guard only for this click.
+          setGuard(false);
+          btn.click();
+          const confirmRe =
+            msg.provider === "greenhouse"
+              ? /\b(thank you for applying|application (?:has been )?(?:submitted|received)|we(?:'ve| have) received your application)\b/i
+              : /\b(your application (?:has been )?submitted|thanks? for applying|application received)\b/i;
+          const confirmSel =
+            msg.provider === "greenhouse"
+              ? "#application_confirmation, [data-qa='confirmation']"
+              : "[data-testid='application-confirmation']";
+          const deadline = Date.now() + 12_000;
+          while (Date.now() < deadline) {
+            await sleep(250);
+            if (document.location.origin !== msg.expectedOrigin) {
+              return { ok: true, m21Outcome: "outcome_unknown", reason: "Origin changed after submit click; manual verification required." };
+            }
+            const confEl = document.querySelector<HTMLElement>(confirmSel);
+            const bodyText = (document.body?.innerText ?? "").slice(0, 4000);
+            if (confEl || confirmRe.test(bodyText)) {
+              const refMatch = /\b(?:confirmation|reference|application)\s*(?:#|id|code)?[:\s]+([A-Z0-9-]{4,32})\b/i.exec(
+                confEl?.textContent ?? bodyText,
+              );
+              return {
+                ok: true,
+                m21Outcome: "submitted",
+                reason: `Verified ${msg.provider} submission confirmation on authorized origin.`,
+                receiptRef: refMatch?.[1] ?? null,
+              };
+            }
+            const errs = [...document.querySelectorAll<HTMLElement>("[role='alert'], .field_with_errors, [aria-invalid='true']")]
+              .map((e) => (e.textContent ?? "").trim())
+              .filter(Boolean);
+            if (errs.length > 0) {
+              return {
+                ok: true,
+                m21Outcome: "not_submitted",
+                reason: `Form validation errors prevented submission: ${errs.slice(0, 2).join("; ").slice(0, 200)}`,
+              };
+            }
+          }
+          return {
+            ok: true,
+            m21Outcome: "outcome_unknown",
+            reason: `Submit was clicked on ${msg.provider} but no confirmation signal appeared within 12s (automatic retry locked).`,
+          };
+        }
         case "teardown": {
           observer?.disconnect(); fields = new Map(); chunks.clear(); chunkBytes = 0; nonce = ""; guard = 0; setGuard(false);
           return { ok: true };

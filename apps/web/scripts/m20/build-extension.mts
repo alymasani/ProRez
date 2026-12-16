@@ -42,7 +42,7 @@ const manifest = {
   background: { service_worker: "service-worker.js" },
   action: { default_title: "ProRez Autofill" },
   side_panel: { default_path: "panel.html" },
-  permissions: ["storage", "scripting", "sidePanel"],
+  permissions: ["storage", "scripting", "sidePanel", "alarms"],
   host_permissions: [`${backend}/*`, "https://job-boards.greenhouse.io/*", "https://boards.greenhouse.io/*", "https://jobs.lever.co/*", "https://jobs.ashbyhq.com/*"],
   content_security_policy: { extension_pages: "script-src 'self'; object-src 'self'" },
 };

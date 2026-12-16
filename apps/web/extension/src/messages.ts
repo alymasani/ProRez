@@ -20,6 +20,7 @@ export type PanelRequest =
   | { type: "fill"; fieldIds: string[]; replace: string[] }
   | { type: "attach"; fieldId: string; document: DocumentKind; replace: boolean }
   | { type: "save_answer"; fieldId: string; answer: string | boolean; scope: "global" | "employer" | "job" }
+  | { type: "m21_poll_now" }
   | { type: "stop" };
 
 export interface PanelState {
@@ -47,11 +48,13 @@ export type ContentRequest =
   | { type: "fill"; nonce: string; items: { fieldId: string; value: FillValue; replace: boolean }[] }
   | { type: "chunk"; nonce: string; transferId: string; index: number; data: string }
   | { type: "attach"; nonce: string; transferId: string; count: number; sha256: string; size: number; fieldId: string; name: string; mime: string; document: DocumentKind; replace: boolean }
+  | { type: "m21_submit"; nonce: string; provider: "greenhouse" | "ashby"; expectedOrigin: string }
   | { type: "teardown" };
 
 export type ContentReply =
   | { ok: true; fields: FieldDescriptor[]; provider: string | null; embeddedFrames?: number; structure?: FormStructure }
   | { ok: true; results: FieldResult[]; contamination: ContaminationFinding[]; blockedSubmits: number }
   | { ok: true; attach: AttachResult; blockedSubmits: number }
+  | { ok: true; m21Outcome: "submitted" | "not_submitted" | "outcome_unknown" | "human_intervention_required"; reason: string; receiptRef?: string | null }
   | { ok: true }
   | { ok: false; error: string };
