@@ -20,7 +20,7 @@ import { markSubmitted } from "../../studio/service";
 import { notifyWorkerLane } from "../../worker/pg-wakeup";
 import { recordAssistState } from "../assist";
 import { telegramPanelV2 } from "../config";
-import { m21AutoSubmitEnabled } from "./config";
+import { m21AutoSubmitEnabled, m21ProviderAutoSubmitEnabled } from "./config";
 import {
   readM21State,
   verifySubmissionAuthorization,
@@ -173,6 +173,14 @@ export async function executeAuthorizedSubmission(
   );
   if (!verified.ok) {
     return { ok: false, code: verified.code, message: verified.reason };
+  }
+
+  if (!m21ProviderAutoSubmitEnabled(binding.provider, deps.env)) {
+    return {
+      ok: false,
+      code: "provider_disabled",
+      message: `Automated submission is not enabled for provider '${binding.provider}' (check PROREZ_M21_AUTO_SUBMIT_PROVIDERS).`,
+    };
   }
 
   const adapter = deps.adapters[binding.provider];
