@@ -9,7 +9,7 @@ import type { ContentReply, ContentRequest } from "../messages";
 import { adapterFor } from "./adapters";
 import { scanFields, type ScannedField } from "./scan";
 import { scanWithStructure } from "./structure";
-import { applyValue, expectedText, norm, readValue } from "./widgets";
+import { applyValue, comboboxReadbackMatches, expectedText, norm, readValue } from "./widgets";
 
 declare global { interface Window { __prorezAutofill?: boolean } }
 
@@ -95,7 +95,7 @@ declare global { interface Window { __prorezAutofill?: boolean } }
       if (want === undefined) continue;
       const f = fields.get(r.fieldId)!;
       const got = readValue(f.descriptor, f.elements);
-      if (norm(got) !== norm(want) && !(f.descriptor.control === "combobox" && norm(got).includes(norm(want)))) { r.status = "readback_mismatch"; r.detail = "The page changed or rejected the value"; }
+      if (norm(got) !== norm(want) && !(f.descriptor.control === "combobox" && comboboxReadbackMatches(got, want))) { r.status = "readback_mismatch"; r.detail = "The page changed or rejected the value"; }
     }
     for (const [id, f] of fields) {
       if (touched.has(id)) continue;

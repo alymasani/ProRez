@@ -6,6 +6,7 @@
  * Elements that could submit the form are never clicked.
  */
 import type { FieldDescriptor, FillStatus, FillValue } from "../../../lib/autofill/protocol";
+import { regionAliases } from "../../../lib/autofill/application-profile";
 import type { Control } from "./scan";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -64,17 +65,45 @@ export function readValue(d: FieldDescriptor, els: Control[]): string {
   return "";
 }
 
+const CAREER_SITE_VALUE_RE = /^(company|employer) (career|careers) (page|site)$|^(company|employer) website$|^careers? (page|site)$/;
+const CAREER_SITE_OPTION_RE = /^(?:\w+ s )?(?:career|careers) (?:site|page)$|^(?:company|employer) (?:career|careers) (?:site|page)$|^(?:company|employer) website$|^careers? (?:site|page)$/;
+
+function candidateTargets(option: string): { exact: Set<string>; careerSite: boolean } {
+  const exact = new Set<string>([norm(option)]);
+  for (const a of regionAliases(option)) exact.add(norm(a));
+  return { exact, careerSite: CAREER_SITE_VALUE_RE.test(norm(option)) };
+}
+
+function optionMatches(label: string, target: { exact: Set<string>; careerSite: boolean }): boolean {
+  const n = norm(label);
+  if (!n) return false;
+  if (target.exact.has(n)) return true;
+  if (target.careerSite && CAREER_SITE_OPTION_RE.test(n)) return true;
+  return false;
+}
+
+export function comboboxReadbackMatches(got: string, want: string): boolean {
+  if (!got) return false;
+  const g = norm(got);
+  const w = norm(want);
+  if (g === w || g.includes(w)) return true;
+  return optionMatches(got, candidateTargets(want));
+}
+
 /**
  * Authorized dynamic dropdown primitive (Greenhouse react-select & standard ARIA comboboxes).
  * Called ONLY during an owner-authorized fill — never during passive scan/preflight.
  * - Revalidates page origin/URL before and during interaction.
- * - Keeps input focused while typing so react-select menus stay mounted (no premature blur).
+ * - Opens the menu FIRST without typing so canonical aliases (e.g. "AB" -> "Alberta",
+ *   "Company Career Page" -> "Affirm’s Career Site") are never filtered out by react-select.
+ * - Falls back to typing filter text only when no options mount on open (async comboboxes).
  * - Requires an exact, unambiguous single option match (abstains on 0 or >1 matches).
  * - Presses Escape on miss/ambiguity and verifies read-back after selection.
  */
 async function fillCombobox(d: FieldDescriptor, el: Control, option: string): Promise<FillStatus> {
+  const target = candidateTargets(option);
   const current = readValue(d, [el]);
-  if (current && norm(current) === norm(option)) return "already_correct";
+  if (current && optionMatches(current, target)) return "already_correct";
 
   const doc = el.ownerDocument;
   const startOrigin = doc.location?.origin ?? "";
@@ -95,33 +124,51 @@ async function fillCombobox(d: FieldDescriptor, el: Control, option: string): Pr
     doc.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
   };
 
-  // Open react-select / ARIA combobox menu without triggering blur.
+  const readOptions = (): HTMLElement[] => {
+    const id = el.getAttribute("aria-controls") ?? el.getAttribute("aria-owns") ?? input?.getAttribute("aria-controls") ?? input?.getAttribute("aria-owns");
+    const list = id ? doc.getElementById(id) : null;
+    const container = el.closest(".select-shell, .select__container, [class*='select-shell'], [class*='select__container'], [class*='react-select']");
+    const scope = list ?? container ?? doc;
+    return [...scope.querySelectorAll<HTMLElement>("[role='option'], .select__option, [id*='-option-']")].filter(
+      (o) => o.getAttribute("aria-disabled") !== "true",
+    );
+  };
+
+  // Step 1: Open react-select / ARIA combobox menu WITHOUT typing so client-side filtering cannot hide aliases.
   control.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
   control.click();
   if (input) {
     input.focus({ preventScroll: true });
     input.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
-    nativeSetter(input).call(input, option);
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-    input.dispatchEvent(new Event("change", { bubbles: true }));
   }
 
-  const target = norm(option);
   let matches: HTMLElement[] = [];
-  for (let i = 0; i < 40 && matches.length === 0; i++) {
+  let sawAnyOption = false;
+  for (let i = 0; i < 16 && matches.length === 0; i++) {
     await sleep(50);
-    // Abort immediately if navigation/origin changed mid-interaction.
     if ((doc.location?.origin ?? "") !== startOrigin || (doc.location?.href ?? "") !== startHref) {
       closeMenu();
       return "error";
     }
-    const id = el.getAttribute("aria-controls") ?? el.getAttribute("aria-owns") ?? input?.getAttribute("aria-controls") ?? input?.getAttribute("aria-owns");
-    const list = id ? doc.getElementById(id) : null;
-    const scope = list ?? doc;
-    const opts = [...scope.querySelectorAll<HTMLElement>("[role='option'], .select__option, [id*='-option-']")].filter(
-      (o) => o.getAttribute("aria-disabled") !== "true",
-    );
-    matches = opts.filter((o) => norm(o.textContent) === target);
+    const opts = readOptions();
+    if (opts.length > 0) sawAnyOption = true;
+    matches = opts.filter((o) => optionMatches(o.textContent ?? "", target));
+  }
+
+  // Step 2: Only type the value if no options mounted on open (async/remote comboboxes).
+  if (matches.length === 0 && !sawAnyOption && input) {
+    nativeSetter(input).call(input, option);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+    for (let i = 0; i < 24 && matches.length === 0; i++) {
+      await sleep(50);
+      if ((doc.location?.origin ?? "") !== startOrigin || (doc.location?.href ?? "") !== startHref) {
+        closeMenu();
+        return "error";
+      }
+      const opts = readOptions();
+      matches = opts.filter((o) => optionMatches(o.textContent ?? "", target));
+    }
   }
 
   // Strictly require an exact, unambiguous single match.
@@ -132,11 +179,12 @@ async function fillCombobox(d: FieldDescriptor, el: Control, option: string): Pr
 
   matches[0].dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
   matches[0].click();
-  await sleep(100);
+  await sleep(120);
   if (input) input.blur();
 
   const after = readValue(d, [el]);
-  if (after && (norm(after) === target || norm(after).includes(target))) return "filled_verified";
+  if (after && optionMatches(after, target)) return "filled_verified";
+  if (after && norm(after).includes(norm(option))) return "filled_verified";
   return "readback_mismatch";
 }
 
