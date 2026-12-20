@@ -59,6 +59,9 @@ export function workerConfigFromEnv(env: Readonly<Record<string, string | undefi
   };
 }
 
+/** Retry interval for a source behind a bot-protection challenge. */
+export const BOT_CHALLENGE_RETRY_MS = 24 * 60 * 60_000;
+
 export type RunOutcome =
   | { status: "succeeded" | "partial" }
   | { status: "failed"; errorCode: string; retryAfterMs?: number }
@@ -101,6 +104,8 @@ export function nextSyncAfter(input: {
       return at(jitter(Math.min(intervalMs, 5 * 60_000), random));
     case "failed": {
       if (isPermanentConfigError(outcome.errorCode)) return null;
+      // Bot challenge: not transient and not a configuration error. Probe once a day so a lifted challenge is noticed.
+      if (outcome.errorCode === "bot_challenge") return at(Math.max(BOT_CHALLENGE_RETRY_MS, jitter(intervalMs, random)));
       const floor = outcome.retryAfterMs ?? 0;
       if (consecutiveFailures > config.maxRetries) return at(Math.max(floor, jitter(intervalMs, random)));
       const backoff = Math.min(intervalMs, config.retryBaseMs * 2 ** Math.max(0, consecutiveFailures - 1));

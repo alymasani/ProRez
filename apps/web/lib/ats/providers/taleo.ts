@@ -137,7 +137,7 @@ export const taleoAdapter: AtsAdapter = {
     const items = [...byId.values()];
     const details = new Map<string, { description: string; locations: string[]; country: string | null; employment: string | null; date: string | null; org: string | null }>();
     let detailFailures = 0;
-    for (const item of enrichmentOrder(items, options.enrichedPostingIds, (i) => CANADA_HINT.test(i.columns.join(" "))).slice(0, lim.maxDetailPages)) {
+    for (const item of enrichmentOrder(items, options.enrichedPostingIds, (i) => CANADA_HINT.test(i.columns.join(" ")), (i) => i.title).slice(0, lim.maxDetailPages)) {
       await pause(lim.minIntervalMs, signal);
       try {
         const d = await getHtml(site, `${host}/careersection/${section}/jobdetail.ftl?job=${encodeURIComponent(item.id)}&lang=en`, "A Taleo job", signal);

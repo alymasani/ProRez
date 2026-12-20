@@ -64,6 +64,10 @@ export interface FakeWorkdaySite {
   pageOverride?: Record<number, unknown>;
   /** Report total on later pages too (some tenants do). */
   totalOnEveryPage?: boolean;
+  /** First-page `facets` (Workday shape). */
+  facets?: unknown[];
+  /** Listing under an applied facet value id (values of one parameter are OR-ed). */
+  facetItems?: Record<string, FakeWorkdaySite["items"]>;
 }
 
 /** Workday CXS fake keyed by cxs base ("https://acme.wd3.myworkdayjobs.com/wday/cxs/acme/external"). */
@@ -83,7 +87,13 @@ export function fakeWorkday(sites: Record<string, FakeWorkdaySite>, site?: SiteF
         return o;
       }
       const limit = (body as { limit: number }).limit;
-      return { total: offset === 0 || s.totalOnEveryPage ? s.total : 0, jobPostings: s.items.slice(offset, offset + limit), facets: [] };
+      const applied = Object.values((body as { appliedFacets?: Record<string, string[]> }).appliedFacets ?? {}).flat();
+      if (applied.length) {
+        const seen = new Set<string>();
+        const list = applied.flatMap((id) => s.facetItems?.[id] ?? []).filter((i) => (seen.has(i.externalPath) ? false : (seen.add(i.externalPath), true)));
+        return { total: offset === 0 ? list.length : 0, jobPostings: list.slice(offset, offset + limit), facets: [] };
+      }
+      return { total: offset === 0 || s.totalOnEveryPage ? s.total : 0, jobPostings: s.items.slice(offset, offset + limit), facets: offset === 0 ? (s.facets ?? []) : [] };
     },
     async getJson(url) {
       calls.push(`GET ${url}`);

@@ -66,7 +66,7 @@ export const icimsAdapter: AtsAdapter = {
     const items = [...links.entries()].map(([id, v]) => ({ id, ...v }));
     const postings: ProviderPosting[] = [];
     let failures = 0;
-    for (const item of enrichmentOrder(items, options.enrichedPostingIds).slice(0, lim.maxDetailPages)) {
+    for (const item of enrichmentOrder(items, options.enrichedPostingIds, undefined, (i) => i.title).slice(0, lim.maxDetailPages)) {
       await pause(lim.minIntervalMs, options.signal);
       const r = await site.fetchPage(`${item.url}?in_iframe=1`, options.signal);
       const job = r.ok && r.html && !isChallengePage(r.html) ? extractPageJob(r.html, r.finalUrl, { description: [/\bclass="[^"]*\biCIMS_JobContent\b/i], title: [/<h1\b/i], location: [/\bclass="[^"]*\biCIMS_JobHeaderData\b/i] }) : null;

@@ -65,7 +65,7 @@ export async function loadSourceHealth(prisma: PrismaClient, now = new Date()): 
         COUNT(*) FILTER (WHERE r."complete") AS complete,
         COUNT(*) FILTER (WHERE r."description_complete") AS desc_complete,
         COUNT(*) FILTER (WHERE r."error_code" = 'rate_limited') AS rate_limited,
-        COUNT(*) FILTER (WHERE r."error_code" = 'blocked_host') AS blocked,
+        COUNT(*) FILTER (WHERE r."error_code" IN ('blocked_host', 'bot_challenge')) AS blocked,
         AVG(r."duration_ms")::float AS avg_ms
       FROM "board_sync_runs" r JOIN "employer_boards" b ON b."id" = r."board_id"
       WHERE r."started_at" >= ${since30} AND r."status" <> 'running' AND NOT b."is_demo"

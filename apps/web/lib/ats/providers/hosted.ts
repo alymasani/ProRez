@@ -7,6 +7,7 @@
  * and access refusals are reported as blocked — never worked around.
  */
 import type { PageResult, SiteFetcher } from "../../discovery/net";
+import { titleMayQualify } from "../classify";
 import { AtsError, type HttpTransport } from "../http";
 
 export function siteFrom(options: { site?: SiteFetcher; transport: HttpTransport }): SiteFetcher {
@@ -26,7 +27,7 @@ export function isChallengePage(html: string): boolean {
 export function failFor(result: PageResult, what: string): never {
   if (result.ok) {
     if (result.html === null) throw new AtsError("invalid_board", `${what} redirected to another job board (${result.atsRedirect}).`);
-    throw new AtsError("blocked_host", `${what} is protected by a bot challenge; ProRez does not bypass it.`);
+    throw new AtsError("bot_challenge", `${what} is protected by a bot challenge; ProRez does not bypass it, so it is retried once a day.`);
   }
   switch (result.failure) {
     case "robots_disallowed":
@@ -86,8 +87,18 @@ export function pause(ms: number, signal?: AbortSignal): Promise<void> {
 }
 
 /** Detail requests are capped per sync: postings without a stored description first. */
-export function enrichmentOrder<T extends { id: string }>(items: T[], enriched: ReadonlySet<string> | undefined, relevant: (t: T) => boolean = () => false): T[] {
-  return [...items].sort((a, b) => Number(!!enriched?.has(a.id.toLowerCase())) - Number(!!enriched?.has(b.id.toLowerCase())) || Number(relevant(b)) - Number(relevant(a)));
+/**
+ * Detail-request order under a per-sync cap: titles that can qualify first,
+ * then not-yet-enriched, then likely-Canadian. Without the title key, postings
+ * filtered out on every sync never become "enriched" (they have no
+ * observation) and take the capped slots forever, starving relevant ones.
+ */
+export function enrichmentOrder<T extends { id: string }>(items: T[], enriched: ReadonlySet<string> | undefined, relevant: (t: T) => boolean = () => false, title?: (t: T) => string | null | undefined): T[] {
+  const qualifies = (t: T) => { const x = title?.(t); return x ? titleMayQualify(x) : true; };
+  return [...items].sort((a, b) =>
+    Number(qualifies(b)) - Number(qualifies(a))
+    || Number(!!enriched?.has(a.id.toLowerCase())) - Number(!!enriched?.has(b.id.toLowerCase()))
+    || Number(relevant(b)) - Number(relevant(a)));
 }
 
 export const CANADA_HINT = /canada|\b(ON|QC|BC|AB|MB|SK|NS|NB|NL|PE|YT|NT|NU)\b|ontario|quebec|qu[eé]bec|british columbia|alberta|toronto|montr[eé]al|vancouver|ottawa|waterloo|calgary|edmonton|winnipeg|halifax|remote/i;

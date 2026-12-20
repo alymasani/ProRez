@@ -117,7 +117,7 @@ export const avatureAdapter: AtsAdapter = {
     const items = [...links.entries()].map(([id, v]) => ({ id, ...v }));
     const pages = new Map<string, NonNullable<ReturnType<typeof extractPageJob>>>();
     let failures = 0;
-    for (const item of enrichmentOrder(items, options.enrichedPostingIds, (i) => CANADA_HINT.test(i.title)).slice(0, lim.maxDetailPages)) {
+    for (const item of enrichmentOrder(items, options.enrichedPostingIds, (i) => CANADA_HINT.test(i.title), (i) => i.title).slice(0, lim.maxDetailPages)) {
       await pause(lim.minIntervalMs, options.signal);
       const r = await site.fetchPage(item.url, options.signal);
       if (!r.ok || r.html === null || isChallengePage(r.html)) {

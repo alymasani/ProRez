@@ -46,7 +46,9 @@ export type AtsErrorCode =
   | "network"
   | "too_large"
   | "invalid_response"
-  | "blocked_host";
+  | "blocked_host"
+  /** A bot-protection challenge (e.g. Cloudflare `cf-mitigated: challenge`). Never worked around. */
+  | "bot_challenge";
 
 /** Structured failure returned by adapters (never thrown past the sync service). */
 export class AtsError extends Error {
@@ -83,6 +85,22 @@ export function isTransientError(error: unknown): boolean {
 }
 
 export { isPermanentConfigError } from "./errors";
+
+/**
+ * True when a 403/429/503 response is a bot-protection challenge rather than
+ * a real rate limit or access refusal: Cloudflare marks it `cf-mitigated:
+ * challenge`; an HTML body on a JSON endpoint behind Cloudflare is the same.
+ */
+export function isBotChallenge(status: number, headers: Pick<Headers, "get">): boolean {
+  if (status !== 403 && status !== 429 && status !== 503) return false;
+  if ((headers.get("cf-mitigated") ?? "").toLowerCase() === "challenge") return true;
+  const html = /text\/html/i.test(headers.get("content-type") ?? "");
+  return html && /cloudflare/i.test(headers.get("server") ?? "");
+}
+
+export function botChallengeMessage(host: string, status: number): string {
+  return `${host} answered with a bot-protection challenge (HTTP ${status}). ProRez does not work around it, so this source cannot be read automatically; it is retried once a day.`;
+}
 
 /** Parses Retry-After (delta-seconds or HTTP date). */
 export function parseRetryAfter(value: string | null, now: number = Date.now()): number | undefined {
@@ -153,6 +171,10 @@ export function createFetchTransport(fetchImpl: typeof fetch = fetch, userAgent 
 
     if (response.status === 404) throw new AtsError("not_found", "The provider has no public board with this identifier.", 404);
     const retryAfterMs = parseRetryAfter(response.headers.get("retry-after"));
+    if (isBotChallenge(response.status, response.headers)) {
+      // A challenge page is not a rate limit: retrying soon cannot help, and solving it is not permitted.
+      throw new AtsError("bot_challenge", botChallengeMessage(target.hostname, response.status), response.status);
+    }
     if (response.status === 429) {
       throw new AtsError("rate_limited", "The provider is rate-limiting requests. Try again later.", 429, retryAfterMs);
     }

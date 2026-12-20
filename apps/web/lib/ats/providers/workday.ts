@@ -28,7 +28,8 @@
  * tracked separately — it never affects listing completeness.
  */
 import { workdayEndpoints } from "../../boards/board-url";
-import { provinceFrom } from "../canada";
+import { provinceFrom, resolveCanadianLocations } from "../canada";
+import { titleMayQualify } from "../classify";
 import { htmlToText } from "../html";
 import { AtsError } from "../http";
 import { completeness, MALFORMED_REASON, type AtsAdapter, type ExtractionLimits, type ProviderPosting } from "../types";
@@ -91,6 +92,47 @@ function structured(info: Json | null): ProviderPosting["structuredLocations"] {
   return [{ country, region, city: null, remote: null, hybrid: null }];
 }
 
+/**
+ * The career site's own Canadian location filter, from the first page's
+ * `facets` (tenant-defined, e.g. `locationCountry` → "Canada", or
+ * `locationMainGroup` → `locations` → "Toronto, ON"). A country facet is
+ * preferred; otherwise every Canadian value of one location facet (values of
+ * one parameter are OR-ed by Workday). Null when nothing Canadian is offered.
+ */
+export function workdayCanadaFacet(facets: unknown): { parameter: string; ids: string[]; descriptors: string[] } | null {
+  const groups: { parameter: string; values: { id: string; descriptor: string }[] }[] = [];
+  const walk = (list: unknown, depth: number) => {
+    if (!Array.isArray(list) || depth > 3) return;
+    for (const f of list) {
+      if (!isObject(f)) continue;
+      const parameter = str(f.facetParameter);
+      if (!parameter || !Array.isArray(f.values)) continue;
+      const leaves: { id: string; descriptor: string }[] = [];
+      for (const v of f.values) {
+        if (!isObject(v)) continue;
+        if (str(v.facetParameter)) walk([v], depth + 1);
+        else if (str(v.id) && str(v.descriptor)) leaves.push({ id: str(v.id)!, descriptor: str(v.descriptor)! });
+      }
+      if (leaves.length) groups.push({ parameter, values: leaves });
+    }
+  };
+  walk(facets, 0);
+  const SAFE_ID = /^[A-Za-z0-9_-]{1,80}$/;
+  const isLocationGroup = (p: string) => /location|country|region|state|province|city/i.test(p);
+  for (const g of groups) {
+    if (!/country/i.test(g.parameter)) continue;
+    const ca = g.values.filter((v) => /^(canada|ca|can)$/i.test(v.descriptor.trim()) && SAFE_ID.test(v.id));
+    if (ca.length) return { parameter: g.parameter, ids: ca.map((v) => v.id), descriptors: ca.map((v) => v.descriptor) };
+  }
+  let best: { parameter: string; ids: string[]; descriptors: string[] } | null = null;
+  for (const g of groups) {
+    if (!isLocationGroup(g.parameter) || /country/i.test(g.parameter)) continue;
+    const ca = g.values.filter((v) => SAFE_ID.test(v.id) && (/\bcanada\b/i.test(v.descriptor) || resolveCanadianLocations({ texts: [v.descriptor], structured: [], workplace: null }).canadian));
+    if (ca.length && (!best || ca.length > best.ids.length)) best = { parameter: g.parameter, ids: ca.map((v) => v.id).slice(0, 50), descriptors: ca.map((v) => v.descriptor) };
+  }
+  return best;
+}
+
 function siteFor(transport: { site?: () => import("../../discovery/net").SiteFetcher }) {
   return transport.site?.() ?? null;
 }
@@ -104,6 +146,7 @@ export const workdayAdapter: AtsAdapter = {
     if (!transport.postJson) throw new AtsError("blocked_host", "This transport cannot read Workday career sites.");
     const lim = { ...WORKDAY_DEFAULT_LIMITS, ...limits };
     const warnings: string[] = [];
+    const diagnostics: string[] = [];
     let requests = 0;
 
     // robots.txt of the career-site host is honoured for the JSON endpoints too.
@@ -117,65 +160,101 @@ export const workdayAdapter: AtsAdapter = {
 
     // --- Listing
     const byId = new Map<string, { title: string; path: string; locations: string | null; bullets: string[]; postedOn: string | null }>();
-    let total: number | null = null;
     let malformed = 0;
-    let truncated = false;
-    let shortPage = false;
-    for (let page = 0; ; page++) {
-      if (page >= lim.maxListingPages) {
-        truncated = true;
-        break;
-      }
-      if (page > 0) await sleep(lim.minIntervalMs, signal);
-      const data = expectObject(
-        await transport.postJson(`${ep.cxsBase}/jobs`, { appliedFacets: {}, limit: WORKDAY_PAGE_SIZE, offset: page * WORKDAY_PAGE_SIZE, searchText: "" }, { signal, timeoutMs }),
-        "Workday",
-      );
-      requests++;
-      if (!Array.isArray(data.jobPostings)) throw new AtsError("invalid_response", "Workday response has no jobPostings list.");
-      if (page === 0) {
-        if (typeof data.total !== "number" || !Number.isInteger(data.total) || data.total < 0) throw new AtsError("invalid_response", "Workday response has no total.");
-        total = data.total;
-      }
-      for (const item of data.jobPostings) {
-        const path = isObject(item) ? str(item.externalPath) : null;
-        const id = path ? workdayPostingId(path) : null;
-        const title = isObject(item) ? str(item.title) : null;
-        if (!isObject(item) || !id || !title || !path) {
-          malformed++;
-          continue;
+    const listPages = async (appliedFacets: Record<string, string[]>, firstPage?: Json) => {
+      let total: number | null = null;
+      let truncated = false;
+      let shortPage = false;
+      let facets: unknown = null;
+      for (let page = 0; ; page++) {
+        if (page >= lim.maxListingPages) {
+          truncated = true;
+          break;
         }
-        if (!byId.has(id)) {
-          byId.set(id, {
-            title,
-            path,
-            locations: str(item.locationsText),
-            bullets: Array.isArray(item.bulletFields) ? item.bulletFields.map(str).filter((b): b is string => !!b).slice(0, 5) : [],
-            postedOn: str(item.postedOn),
-          });
+        let data: Json;
+        if (page === 0 && firstPage) data = firstPage;
+        else {
+          if (page > 0) await sleep(lim.minIntervalMs, signal);
+          data = expectObject(
+            await transport.postJson!(`${ep.cxsBase}/jobs`, { appliedFacets, limit: WORKDAY_PAGE_SIZE, offset: page * WORKDAY_PAGE_SIZE, searchText: "" }, { signal, timeoutMs }),
+            "Workday",
+          );
+          requests++;
+        }
+        if (!Array.isArray(data.jobPostings)) throw new AtsError("invalid_response", "Workday response has no jobPostings list.");
+        if (page === 0) {
+          if (typeof data.total !== "number" || !Number.isInteger(data.total) || data.total < 0) throw new AtsError("invalid_response", "Workday response has no total.");
+          total = data.total;
+          facets = data.facets ?? null;
+        }
+        for (const item of data.jobPostings) {
+          const path = isObject(item) ? str(item.externalPath) : null;
+          const id = path ? workdayPostingId(path) : null;
+          const title = isObject(item) ? str(item.title) : null;
+          if (!isObject(item) || !id || !title || !path) {
+            malformed++;
+            continue;
+          }
+          if (!byId.has(id)) {
+            byId.set(id, {
+              title,
+              path,
+              locations: str(item.locationsText),
+              bullets: Array.isArray(item.bulletFields) ? item.bulletFields.map(str).filter((b): b is string => !!b).slice(0, 5) : [],
+              postedOn: str(item.postedOn),
+            });
+          }
+        }
+        const seenSoFar = (page + 1) * WORKDAY_PAGE_SIZE;
+        if (seenSoFar >= (total ?? 0)) break;
+        if (data.jobPostings.length < WORKDAY_PAGE_SIZE) {
+          shortPage = true; // fewer than promised before reaching total: a gap
+          break;
         }
       }
-      const seenSoFar = (page + 1) * WORKDAY_PAGE_SIZE;
-      if (seenSoFar >= (total ?? 0)) break;
-      if (data.jobPostings.length < WORKDAY_PAGE_SIZE) {
-        shortPage = true; // fewer than promised before reaching total: a gap
-        break;
-      }
+      return { total, truncated, shortPage, facets };
+    };
+
+    // First page unfiltered. When the full catalogue cannot be read completely
+    // (Workday caps `total` at 2000, or it exceeds the page budget), list the
+    // postings under the site's own Canadian location facet instead: the same
+    // filter the career site's UI applies. The run then stays incomplete
+    // (nothing is ever marked missing from a filtered listing).
+    const first = expectObject(
+      await transport.postJson(`${ep.cxsBase}/jobs`, { appliedFacets: {}, limit: WORKDAY_PAGE_SIZE, offset: 0, searchText: "" }, { signal, timeoutMs }),
+      "Workday",
+    );
+    requests++;
+    const firstTotal = typeof first.total === "number" ? first.total : null;
+    const overBudget = firstTotal !== null && (firstTotal >= WORKDAY_TOTAL_CAP || firstTotal > lim.maxListingPages * WORKDAY_PAGE_SIZE);
+    const canada = overBudget ? workdayCanadaFacet(first.facets) : null;
+    let listing: Awaited<ReturnType<typeof listPages>>;
+    let filteredNote: string | false = false;
+    if (canada) {
+      await sleep(lim.minIntervalMs, signal);
+      listing = await listPages({ [canada.parameter]: canada.ids });
+      filteredNote = `Listed only the ${listing.total ?? 0} postings under the site's Canadian location filter (${canada.descriptors.slice(0, 4).join("; ")}${canada.descriptors.length > 4 ? "; …" : ""}) because the full listing of ${firstTotal} cannot be read completely.`;
+    } else {
+      listing = await listPages({}, first);
     }
+    const { total, truncated, shortPage } = listing;
     if (malformed > 0) warnings.push(`Skipped ${malformed} Workday listing${malformed === 1 ? "" : "s"} without a usable path or title.`);
 
     // --- Details (description, full locations), capped and prioritised:
-    // not-yet-enriched first; among them, ones whose listing mentions Canada or
-    // has several locations (only the detail says where).
+    // titles that can qualify first (a filtered posting never gets an
+    // observation, so it would otherwise stay "not enriched" and take the
+    // capped slots on every sync), then not-yet-enriched, then listings that
+    // mention Canada or several locations (only the detail says where).
     const ids = [...byId.keys()];
     const likelyRelevant = (id: string) => {
       const l = byId.get(id)!.locations ?? "";
       return /canada|\b(ON|QC|BC|AB|MB|SK|NS|NB|NL|PE|YT|NT|NU)\b|toronto|montr[eé]al|vancouver|ottawa|waterloo|calgary|edmonton|remote|\d+ locations?/i.test(l);
     };
+    const qualifies = (id: string) => titleMayQualify(byId.get(id)!.title);
     const order = [...ids].sort((a, b) => {
       const ea = enrichedPostingIds?.has(a) ? 1 : 0;
       const eb = enrichedPostingIds?.has(b) ? 1 : 0;
-      return ea - eb || Number(likelyRelevant(b)) - Number(likelyRelevant(a));
+      return Number(qualifies(b)) - Number(qualifies(a)) || ea - eb || Number(likelyRelevant(b)) - Number(likelyRelevant(a));
     });
     const details = new Map<string, Json>();
     let detailFailures = 0;
@@ -230,12 +309,14 @@ export const workdayAdapter: AtsAdapter = {
       invalidItems: malformed,
       enrichmentDeferred: deferred,
       strategy: "workday_cxs",
+      diagnostics,
       ...completeness(
+        filteredNote,
         MALFORMED_REASON(malformed),
         truncated && `Stopped listing after ${lim.maxListingPages} pages of ${WORKDAY_PAGE_SIZE}.`,
         shortPage && "Workday returned a short page before the reported total.",
-        total !== null && total >= WORKDAY_TOTAL_CAP && `Workday reports at most ${WORKDAY_TOTAL_CAP} postings, so a listing this large cannot be proven complete.`,
-        total !== null && total < WORKDAY_TOTAL_CAP && !truncated && !shortPage && malformed === 0 && byId.size !== total && `Workday reported ${total} jobs but ${byId.size} distinct postings were listed.`,
+        !canada && total !== null && total >= WORKDAY_TOTAL_CAP && `Workday reports at most ${WORKDAY_TOTAL_CAP} postings, so a listing this large cannot be proven complete.`,
+        !canada && total !== null && total < WORKDAY_TOTAL_CAP && !truncated && !shortPage && malformed === 0 && byId.size !== total && `Workday reported ${total} jobs but ${byId.size} distinct postings were listed.`,
       ),
     };
   },

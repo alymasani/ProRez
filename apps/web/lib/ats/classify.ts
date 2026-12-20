@@ -31,6 +31,15 @@ export function classifyEmployment(title: string, employmentType: string | null)
   return { ok: false, reason: "Not an internship, co-op, new-grad or junior role" };
 }
 
+/**
+ * Whether a title alone can pass `classifyEmployment`. Only a provider
+ * employment type containing "intern" can rescue a title that fails, so detail
+ * requests (which carry that type) go to qualifying titles first.
+ */
+export function titleMayQualify(title: string): boolean {
+  return classifyEmployment(title, null).ok;
+}
+
 const NUMBER_WORDS: Record<string, number> = { four: 4, eight: 8, twelve: 12, sixteen: 16, three: 3, six: 6, ten: 10, five: 5, two: 2 };
 
 /**

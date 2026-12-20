@@ -54,7 +54,7 @@ export const bambooHrAdapter: AtsAdapter = {
 
     const details = new Map<string, Json>();
     let detailFailures = 0;
-    const order = enrichmentOrder(items, options.enrichedPostingIds, (i) => CANADA_HINT.test(place(i.raw.location).text ?? "") || i.raw.isRemote === true);
+    const order = enrichmentOrder(items, options.enrichedPostingIds, (i) => CANADA_HINT.test(place(i.raw.location).text ?? "") || i.raw.isRemote === true, (i) => str(i.raw.jobOpeningName));
     for (const item of order.slice(0, lim.maxDetailPages)) {
       await pause(lim.minIntervalMs, options.signal);
       try {
