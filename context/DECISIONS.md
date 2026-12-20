@@ -59,6 +59,10 @@ These decisions are current. Each one gives its date and the record it comes fro
 - `[O]` **Writer v3.1 + Critique v3.1 + Voice Profile v2.0 ACTIVATED (`2026-12-15`):** `PROREZ_LETTER_WRITER=v3`, `PROREZ_LETTER_REVIEW=v3`, `PROREZ_EMPLOYER_INTELLIGENCE=off` live in production. **Resume Studio is frozen** for this milestone (reopen only for genuine production defects, factual/grounding failures, owner feedback from real applications, measurable application outcomes, or performance regressions). Priority returns to **M20 Autofill / M20E / M21 Authorized Quick Apply**.
 - `[O]` **Gemini Search Grounding Employer Intelligence stays OFF:** Google's Gemini API Additional Terms of Service (*Grounding with Google Search*) prohibit caching/storing Grounded Results for 30 days, reusing them across applications, or piping them to a third-party model (Astra) without mandatory Google Search Suggestions display. No workarounds permitted; future supplementary employer research requires an appropriately licensed source or owner-curated `employer_notes`.
 
+## 2026-12-19 Discovery traffic
+- `[P]` **Bot challenges are a source state, not a rate limit (2026-12-18):** a Cloudflare/CAPTCHA challenge is recorded as `bot_challenge`, retried at most once a day, and never worked around (no browser impersonation, cookie reuse or challenge solving). Missed jobs on such sites are reported as `SOURCE_UNAVAILABLE`.
+- `[P]` **Adaptive source health (2026-12-19):** governed providers (Workday first, `PROREZ_SOURCE_GOVERNOR`) get one sync at a time across processes, ≥1 s between requests, a shared daily budget that counts retries and manual syncs, and a five-state health machine. A challenge means a cooldown (72 h, doubling; manual only after three); an explicit 401/403/robots refusal stops automatic syncing at once. No proxies, cookie reuse, browser impersonation or challenge solving. Request volume is not assumed to be the cause of the December blocks; the 14-day dashboard decides.
+
 ## Project memory
 - `[O]` 2026-12-12: project memory lives in `context/` with progressive disclosure.
   - `AGENTS.md` is canonical and `CLAUDE.md` is a thin pointer to it.

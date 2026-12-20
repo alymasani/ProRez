@@ -124,6 +124,8 @@ export interface HttpTransport {
    * sources). Fresh per sync so robots.txt is re-read and requests are counted.
    */
   site?(options?: { strictRobots?: boolean; minIntervalMs?: number }): SiteFetcher;
+  /** The transport inside `withRetries`, so a source traffic policy can pace and count every attempt. */
+  unwrapped?: HttpTransport;
 }
 
 /** Throws unless `url` is https on an allow-listed host with no credentials or custom port. */
@@ -329,6 +331,7 @@ export function withRetries(
     getJsonOnce: transport.getJsonOnce ?? transport.getJson,
     ...(transport.postJson ? { postJson: (url: string, body: unknown, options: { signal?: AbortSignal; timeoutMs?: number; headers?: SafeHeaders }) => retrying(url, options, () => transport.postJson!(url, body, options)) } : {}),
     ...(transport.site ? { site: transport.site } : {}),
+    unwrapped: transport,
   };
 }
 

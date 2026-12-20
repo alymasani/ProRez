@@ -8,6 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { SOURCE_PROVIDER_LABELS } from "@/lib/labels";
 import type { SourceHealth } from "@/lib/monitoring/health";
+import { GovernedSources } from "@/components/boards/governed-sources";
 
 const pct = (part: number, whole: number) => (whole > 0 ? `${Math.round((part / whole) * 100)}%` : "—");
 const secs = (ms: number | null) => (ms === null ? "—" : ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(1)} s`);
@@ -90,6 +91,8 @@ export function SourceHealthPanel({ data, saving }: { data: SourceHealth; saving
             {notice ? <p role="status" className="text-xs text-foreground">{notice}</p> : null}
           </section>
         ) : null}
+
+        {data.governed ? <GovernedSources view={data.governed} saving={saving} /> : null}
 
         <section aria-label="Platform health" className="space-y-2.5">
           <h3 className="text-xs font-semibold tracking-[0.06em] text-muted-foreground uppercase">Platforms (last 30 days)</h3>

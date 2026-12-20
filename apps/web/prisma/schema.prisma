@@ -1259,6 +1259,7 @@ model EmployerBoard {
   observations SourceObservation[]
   syncRuns     BoardSyncRun[]
   discovery    DiscoveryCandidate?
+  health       SourceHealth?
 
   @@unique([provider, boardToken])
   @@index([enabled, lastCheckedAt])
@@ -2839,4 +2840,44 @@ model EvidenceEvent {
 
   @@index([userId, entityType, entityId, createdAt], map: "evidence_events_entity_idx")
   @@map("evidence_events")
+}
+
+/// Adaptive health of a board whose provider has a source traffic policy
+/// (lib/ats/source-policy.ts). Created on the board's first governed sync.
+model SourceHealth {
+  boardId             String         @id @map("board_id") @db.Uuid
+  provider            SourceProvider
+  /// healthy | degraded | blocked | recovering | manual_only
+  state               String         @default("healthy")
+  stateSince          DateTime       @default(now()) @map("state_since") @db.Timestamptz(3)
+  reason              String?
+  /// Bot challenges since the board was last healthy (drives the cooldown length and manual_only).
+  blockedCount        Int            @default(0) @map("blocked_count")
+  recoverySuccesses   Int            @default(0) @map("recovery_successes")
+  consecutiveFailures Int            @default(0) @map("consecutive_failures")
+  cooldownUntil       DateTime?      @map("cooldown_until") @db.Timestamptz(3)
+  lastOutcome         String?        @map("last_outcome")
+  /// Requests the board's last governed sync used (to check the budget before starting).
+  lastRequests        Int?           @map("last_requests")
+  updatedAt           DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  board EmployerBoard @relation(fields: [boardId], references: [id], onDelete: Cascade)
+
+  @@index([provider, state])
+  @@map("source_health")
+}
+
+/// Shared traffic state of a governed provider, used by every process: daily
+/// request budget, the one-sync-at-a-time slot and the last request time.
+model SourceTraffic {
+  provider       SourceProvider @id
+  /// UTC day ("YYYY-MM-DD") that `requestsUsed` counts.
+  budgetDay      String         @map("budget_day")
+  requestsUsed   Int            @default(0) @map("requests_used")
+  leaseOwner     String?        @map("lease_owner")
+  leaseExpiresAt DateTime?      @map("lease_expires_at") @db.Timestamptz(3)
+  lastRequestAt  DateTime?      @map("last_request_at") @db.Timestamptz(3)
+  updatedAt      DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("source_traffic")
 }

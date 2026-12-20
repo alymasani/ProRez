@@ -258,7 +258,9 @@ export const workdayAdapter: AtsAdapter = {
     });
     const details = new Map<string, Json>();
     let detailFailures = 0;
-    for (const id of order.slice(0, lim.maxDetailPages)) {
+    // Under a traffic policy, titles that cannot qualify get no detail request at all.
+    const detailIds = lim.detailScope === "qualifying" ? order.filter(qualifies) : order;
+    for (const id of detailIds.slice(0, lim.maxDetailPages)) {
       if (signal?.aborted) throw new AtsError("cancelled", "The sync was cancelled.");
       await sleep(lim.minIntervalMs, signal);
       try {
@@ -268,7 +270,8 @@ export const workdayAdapter: AtsAdapter = {
         else detailFailures++;
       } catch (error) {
         requests++;
-        if (error instanceof AtsError && (error.code === "cancelled" || error.code === "rate_limited")) throw error;
+        // Stop at once on a challenge, a refusal or an exhausted budget: the remaining details would meet the same answer.
+        if (error instanceof AtsError && (error.code === "cancelled" || error.code === "rate_limited" || error.code === "bot_challenge" || error.code === "quota_exhausted" || error.status === 401 || error.status === 403)) throw error;
         detailFailures++;
       }
     }

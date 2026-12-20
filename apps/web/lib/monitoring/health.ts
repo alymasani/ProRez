@@ -5,6 +5,7 @@
  */
 import type { PrismaClient } from "../generated/prisma/client";
 import { SOURCE_PROVIDERS, type AtsProvider, type JobFreshness } from "../types";
+import type { GovernedSourcesView } from "./source-traffic";
 
 export interface ProviderHealth {
   provider: AtsProvider;
@@ -46,6 +47,8 @@ export interface SourceHealth {
     registered30d: number;
   };
   attention: { boardId: string; employerName: string; provider: AtsProvider; reason: string }[];
+  /** Governed sources (source traffic policy); absent unless PROREZ_SOURCE_GOVERNOR is set. */
+  governed?: GovernedSourcesView | null;
 }
 
 export async function loadSourceHealth(prisma: PrismaClient, now = new Date()): Promise<SourceHealth> {

@@ -70,6 +70,11 @@ export interface ExtractionLimits {
   maxRenders: number;
   /** Pause between requests to the same host, ms. */
   minIntervalMs: number;
+  /**
+   * Which postings get detail requests: "all" (default) or only titles that
+   * can pass the employment filter ("qualifying"; source traffic policies).
+   */
+  detailScope?: "all" | "qualifying";
 }
 
 export interface FetchResult {

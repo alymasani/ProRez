@@ -108,6 +108,10 @@ export interface WorkerDeps {
   revalidation?: { config: RevalidationConfig; site: () => SiteFetcher };
   /** Milestone 3D: Workday / generic extraction limits (lib/careers/limits.ts). */
   limits?: SyncOptions["limits"];
+  /** Source traffic policies of governed providers (PROREZ_SOURCE_GOVERNOR). */
+  trafficPolicies?: SyncOptions["trafficPolicies"];
+  /** Test hook: the governor's wait between requests. */
+  governorSleep?: SyncOptions["governorSleep"];
   /** M20.1F: callback fired when synced boards create, update, or reactivate jobs (wakes recommendations/alerts). */
   onJobsChanged?: () => void;
 }
@@ -149,6 +153,8 @@ export async function runClaimedBoard(deps: WorkerDeps, board: ClaimedBoard, sig
       schedule: config,
       adapter: deps.adapterFor?.(board.provider),
       limits: deps.limits,
+      trafficPolicies: deps.trafficPolicies,
+      governorSleep: deps.governorSleep,
     });
     if (!result.ok) {
       // Disabled or removed between claim and run: stop scheduling it.

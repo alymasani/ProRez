@@ -222,8 +222,11 @@ export async function getSourceHealth(): Promise<import("@/lib/monitoring/health
   const { connection } = await import("next/server");
   await connection();
   await (await import("@/lib/auth/session")).requireOwner();
-  const [{ getPrisma }, { loadSourceHealth }] = await Promise.all([import("@/lib/db/client"), import("@/lib/monitoring/health")]);
-  return loadSourceHealth(getPrisma());
+  const [{ getPrisma }, { loadSourceHealth }, { loadGovernedSources }, { trafficPoliciesFromEnv }] = await Promise.all([
+    import("@/lib/db/client"), import("@/lib/monitoring/health"), import("@/lib/monitoring/source-traffic"), import("@/lib/ats/source-policy"),
+  ]);
+  const [health, governed] = await Promise.all([loadSourceHealth(getPrisma()), loadGovernedSources(getPrisma(), trafficPoliciesFromEnv(process.env))]);
+  return { ...health, governed };
 }
 
 export async function getDiscoveryDashboard(queue?: import("@/lib/discovery/queue-filters").DiscoveryQueueOptions): Promise<import("@/lib/discovery/dashboard").DiscoveryDashboard | null> {

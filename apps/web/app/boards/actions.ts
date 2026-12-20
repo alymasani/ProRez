@@ -9,6 +9,8 @@ import { createBoard, deleteBoard, setBoardEnabled, updateBoard } from "@/lib/bo
 import { resolveTransport } from "@/lib/ats/http";
 import { syncBoard, type SyncSummary } from "@/lib/ats/sync";
 import { extractionLimitsFromEnv } from "@/lib/careers/limits";
+import { trafficPoliciesFromEnv } from "@/lib/ats/source-policy";
+import { resumeSource } from "@/lib/ats/source-governor";
 import { getPrisma } from "@/lib/db/client";
 import { fail, type MutationResult } from "@/lib/mutations/result";
 import type { EmployerBoard } from "@/lib/types";
@@ -80,7 +82,22 @@ export async function syncBoardAction(id: unknown): Promise<MutationResult<SyncS
   return run(async () => {
     const bid = idSchema.safeParse(id);
     if (!bid.success) return fail("validation", "Invalid request.");
-    return syncBoard(getPrisma(), bid.data, { transport: resolveTransport(), limits: extractionLimitsFromEnv(process.env) });
+    return syncBoard(getPrisma(), bid.data, { transport: resolveTransport(), limits: extractionLimitsFromEnv(process.env), trafficPolicies: trafficPoliciesFromEnv(process.env) });
+  });
+}
+
+/**
+ * Source traffic policy: gives a MANUAL_ONLY source one limited
+ * probe now (RECOVERING). Only while PROREZ_SOURCE_GOVERNOR governs its provider.
+ */
+export async function resumeSourceAction(id: unknown): Promise<MutationResult<{ id: string }>> {
+  return run(async () => {
+    const bid = idSchema.safeParse(id);
+    if (!bid.success) return fail("validation", "Invalid request.");
+    const board = await getPrisma().employerBoard.findUnique({ where: { id: bid.data }, select: { provider: true } });
+    if (!board || !trafficPoliciesFromEnv(process.env)[board.provider as keyof ReturnType<typeof trafficPoliciesFromEnv>]) return fail("validation", "This board has no traffic policy.");
+    const r = await resumeSource(getPrisma(), bid.data, new Date());
+    return r.ok ? { ok: true, value: { id: bid.data } } : fail("invalid_transition", r.message);
   });
 }
 

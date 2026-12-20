@@ -24,6 +24,7 @@ import { consoleLogger, drainDueBoards, newWorkerId, startWorker } from "../lib/
 import { resolveDataSource } from "../lib/repositories/source";
 import { discoveryDepsFromEnv } from "../lib/discovery/factory";
 import { extractionLimitsFromEnv } from "../lib/careers/limits";
+import { trafficPoliciesFromEnv } from "../lib/ats/source-policy";
 import { revalidationConfigFromEnv, runDueRevalidations } from "../lib/careers/revalidate";
 import { startCareerAutomation } from "../lib/telegram/worker";
 import { startProjectWorker } from "../lib/projects/runner";
@@ -48,9 +49,12 @@ async function main() {
   // Validates PROREZ_DISCOVERY_* at start-up; discovery runs only when enabled or requested.
   const discovery = discoveryDepsFromEnv(prisma, process.env, consoleLogger);
   const limits = extractionLimitsFromEnv(process.env);
+  // Off unless PROREZ_SOURCE_GOVERNOR names providers (needs migration 20270201000000_source_health).
+  const trafficPolicies = trafficPoliciesFromEnv(process.env);
+  if (Object.keys(trafficPolicies).length) consoleLogger("source_governor", { providers: Object.keys(trafficPolicies).join(","), budgets: Object.values(trafficPolicies).map((p) => `${p!.provider}=${p!.dailyRequestBudget}/day`).join(",") });
   const revalidationConfig = revalidationConfigFromEnv(process.env);
   const revalidation = { config: revalidationConfig, site: () => transport.site?.() ?? createSafeSiteFetcher({ minIntervalMs: 1000 }) };
-  const deps = { prisma, transport, config, owner, log: consoleLogger, discovery, limits, revalidation };
+  const deps = { prisma, transport, config, owner, log: consoleLogger, discovery, limits, revalidation, trafficPolicies };
 
   if (process.argv.includes("--revalidate")) {
     // One revalidation batch now (job-level freshness checks), then exit.

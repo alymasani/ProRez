@@ -45,6 +45,8 @@ import { AtsError, type HttpTransport } from "./http";
 import { normalizePosting, type ImportedJob } from "./normalize";
 import { ATS_ADAPTERS } from "./registry";
 import { nextSyncAfter, type RunOutcome, type WorkerConfig } from "./schedule";
+import { classifyHealthOutcome, limitsFor, mayStart, nextSourceHealth, phaseFraction, type SourceTrafficPolicy } from "./source-policy";
+import { acquireSlot, governTransport, loadHealth, releaseSlot, saveHealth, type GovernedTransport, type StoredHealth } from "./source-governor";
 import type { AtsAdapter, ExtractionLimits, ProviderPosting } from "./types";
 import type { SiteFetcher } from "../discovery/net";
 import { isManifestCandidate, isManualManifestBoard, manifestNextAllowedAt, manifestPollFloor, manifestRequestLimit, supportsManifestSync } from "../discovery/manifest-policy";
@@ -134,6 +136,10 @@ export interface SyncOptions {
   site?: SiteFetcher;
   /** Per-provider extraction limits (Workday / generic). */
   limits?: Partial<Record<AtsProvider, Partial<ExtractionLimits>>>;
+  /** Source traffic policies of governed providers (lib/ats/source-policy.ts; PROREZ_SOURCE_GOVERNOR). */
+  trafficPolicies?: Partial<Record<AtsProvider, SourceTrafficPolicy>>;
+  /** Test hook: the governor's wait between requests (simulated time). */
+  governorSleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
 }
 
 type Outcome = "created" | "updated" | "unchanged" | "reactivated" | "duplicate";
@@ -157,6 +163,41 @@ export async function syncBoard(prisma: PrismaClient, boardId: string, options: 
   if (manifest && (!pollFloor || !requestLimit || !supportsManifestSync(provider))) {
     return fail("validation", "This career manifest board needs a valid access review.");
   }
+
+  // --- 0. Source traffic policy (governed providers only): health gate, then the provider's one sync slot.
+  const policy = manifest || manualManifest ? undefined : options.trafficPolicies?.[provider];
+  let governed: { policy: SourceTrafficPolicy; owner: string; health: StoredHealth; transport: GovernedTransport } | null = null;
+  if (policy) {
+    const at = now();
+    const health = await loadHealth(prisma, board, policy, at);
+    const gate = mayStart(health, trigger, at);
+    if (!gate.ok) {
+      if (!health.exists) {
+        await saveHealth(prisma, { boardId, provider, previous: null, next: { ...health, reason: "Already failing on a bot-protection challenge when the traffic policy started: paused for a cooldown." }, outcome: "challenge", lastRequests: null, now: at });
+      }
+      if (trigger === "manual") return fail("invalid_transition", gate.message);
+      return { ok: true, value: await recordSkipped(prisma, board, at, options, undefined, { nextSyncAt: board.enabled ? gate.nextSyncAt : null, code: health.state === "blocked" ? "cooldown" : "manual_only", message: gate.message }) };
+    }
+    const owner = `${options.leaseOwner ?? "manual"}:${randomUUID().slice(0, 8)}`;
+    const slot = await acquireSlot(prisma, { policy, owner, now: at, needed: health.lastRequests ?? policy.minRequestsToStart });
+    if (!slot.ok) {
+      const message = slot.reason === "busy"
+        ? `Another ${provider} sync is running; ${provider} sources sync one at a time.`
+        : `The daily ${provider} request budget is used up (${slot.used}/${policy.dailyRequestBudget}); it resets at ${slot.retryAt.toISOString()}.`;
+      if (trigger === "manual") return fail(slot.reason === "busy" ? "sync_in_progress" : "invalid_transition", message);
+      const spread = Math.floor(phaseFraction(boardId) * (slot.reason === "busy" ? 2 * 60_000 : 3 * 3_600_000));
+      return { ok: true, value: await recordSkipped(prisma, board, at, options, undefined, { nextSyncAt: new Date(slot.retryAt.getTime() + spread), code: slot.reason === "busy" ? "provider_busy" : "budget_exhausted", message }) };
+    }
+    governed = {
+      policy,
+      owner,
+      health,
+      transport: governTransport(options.transport, { policy, allowance: slot.allowance, lastRequestAt: slot.lastRequestAt, clock: () => now().getTime(), sleep: options.governorSleep }),
+    };
+  }
+  const releaseUnused = async () => {
+    if (governed) await releaseSlot(prisma, { provider, owner: governed.owner, now: now(), used: governed.transport.used, lastRequestAt: governed.transport.lastRequestAt });
+  };
 
   // --- 1. Claim the board
   const startedAt = now();
@@ -194,6 +235,7 @@ export async function syncBoard(prisma: PrismaClient, boardId: string, options: 
       runId = (await createRun(prisma)).id;
     }
   } catch (error) {
+    await releaseUnused();
     if (prismaErrorCode(error) !== "P2002") throw error;
     if (trigger === "manual") return fail("sync_in_progress", "This board is already syncing. Wait for it to finish.");
     // Scheduled run collided with a running (usually manual) sync: record it as skipped and look again soon.
@@ -222,13 +264,19 @@ export async function syncBoard(prisma: PrismaClient, boardId: string, options: 
 
   const finish = async (
     status: "succeeded" | "partial" | "failed",
-    error: { code: string; message: string; retryAfterMs?: number } | null,
+    error: { code: string; message: string; retryAfterMs?: number; httpStatus?: number } | null,
   ): Promise<SyncSummary> => {
     const finishedAt = now();
     const durationMs = Math.max(0, finishedAt.getTime() - startedAt.getTime());
     const failures = status === "failed" ? board.consecutiveFailures + 1 : 0;
     const outcome: RunOutcome = status === "failed" ? { status, errorCode: error?.code ?? "unexpected", retryAfterMs: error?.retryAfterMs } : { status };
-    const scheduled = nextSyncAfter({
+    // Governed: the health state machine decides the next sync, and every request sent is recorded.
+    const healthKind = governed ? classifyHealthOutcome({ status, errorCode: error?.code, httpStatus: error?.httpStatus, fetched: counts.fetched }) : null;
+    const transition = governed && healthKind
+      ? nextSourceHealth({ current: governed.health, outcome: healthKind, now: finishedAt, policy: governed.policy, sourceId: boardId, retryAfterMs: error?.retryAfterMs, detail: status === "failed" ? error?.message : null })
+      : null;
+    if (governed) extraction.pages = governed.transport.used;
+    const scheduled = transition ? (board.enabled && !board.isDemo ? transition.nextSyncAt : null) : nextSyncAfter({
       outcome,
       now: finishedAt,
       intervalMinutes: board.pollIntervalMinutes,
@@ -259,6 +307,10 @@ export async function syncBoard(prisma: PrismaClient, boardId: string, options: 
         },
       }),
       ...releaseLease(prisma, boardId, options.leaseOwner),
+      ...(governed && transition && healthKind ? [
+        releaseSlot(prisma, { provider, owner: governed.owner, now: finishedAt, used: governed.transport.used, lastRequestAt: governed.transport.lastRequestAt }),
+        saveHealth(prisma, { boardId, provider, previous: governed.health.exists ? governed.health.state : null, next: transition, outcome: healthKind, lastRequests: healthKind === "success" || healthKind === "empty" ? governed.transport.used : null, now: finishedAt }),
+      ] : []),
       prisma.employerBoard.update({
         where: { id: boardId },
         data:
@@ -298,7 +350,7 @@ export async function syncBoard(prisma: PrismaClient, boardId: string, options: 
     const signal = options.signal ? AbortSignal.any([options.signal, AbortSignal.timeout(limit)]) : AbortSignal.timeout(limit);
     const boardObs = await boardObservationIndex(prisma, provider, board.boardToken);
     const result = await adapter.fetchPostings(board.boardToken, {
-      transport: publicManifestApi ? manifestTransport(options.transport, manifest ? requestLimit : 170) : options.transport,
+      transport: governed ? governed.transport : publicManifestApi ? manifestTransport(options.transport, manifest ? requestLimit : 170) : options.transport,
       signal,
       region: board.region === "eu" ? "eu" : null,
       includeCompensation: publicManifestApi,
@@ -306,7 +358,7 @@ export async function syncBoard(prisma: PrismaClient, boardId: string, options: 
       site: manualManifest && !publicManifestApi
         ? options.transport.site?.({ minIntervalMs: 1000, strictRobots: true }) ?? options.site
         : options.site,
-      limits: options.limits?.[provider],
+      limits: governed ? { ...options.limits?.[provider], ...limitsFor(governed.policy, governed.health.state) } : options.limits?.[provider],
     });
     extraction.strategy = result.strategy ?? (provider === "workday" ? "workday_cxs" : provider === "company_site" ? null : "ats_api");
     extraction.pages = result.requests;
@@ -431,7 +483,7 @@ export async function syncBoard(prisma: PrismaClient, boardId: string, options: 
     if (toEvaluate.size > 0) {
       await prisma.$transaction((tx) => reevaluateJobsInTx(tx, { jobIds: [...toEvaluate] }), { timeout: 60_000 }).catch(() => undefined);
     }
-    return { ok: true, value: await finish("failed", { code, message, retryAfterMs: error instanceof AtsError ? error.retryAfterMs : undefined }) };
+    return { ok: true, value: await finish("failed", { code, message, retryAfterMs: error instanceof AtsError ? error.retryAfterMs : undefined, httpStatus: error instanceof AtsError ? error.status : undefined }) };
   }
 }
 
@@ -449,9 +501,11 @@ async function recordSkipped(
   at: Date,
   options: SyncOptions,
   due?: Date,
+  /** Source traffic policy skip: its own next time (null = not automatically), code and message. */
+  policySkip?: { nextSyncAt: Date | null; code: string; message: string },
 ): Promise<SyncSummary> {
-  const message = due ? "Skipped: the reviewed polling interval has not elapsed." : "Skipped: another sync of this board was already running.";
-  const nextSyncAt = due ?? nextSyncAfter({
+  const message = policySkip?.message ?? (due ? "Skipped: the reviewed polling interval has not elapsed." : "Skipped: another sync of this board was already running.");
+  const nextSyncAt = policySkip ? policySkip.nextSyncAt : due ?? nextSyncAfter({
     outcome: { status: "skipped" },
     now: at,
     intervalMinutes: board.pollIntervalMinutes,
@@ -463,7 +517,7 @@ async function recordSkipped(
   });
   const [run] = await prisma.$transaction([
     prisma.boardSyncRun.create({
-      data: { boardId: board.id, trigger: "scheduled", status: "skipped", startedAt: at, finishedAt: at, durationMs: 0, errorCode: due ? "polling_limit" : "sync_in_progress", errorMessage: message },
+      data: { boardId: board.id, trigger: "scheduled", status: "skipped", startedAt: at, finishedAt: at, durationMs: 0, errorCode: policySkip?.code ?? (due ? "polling_limit" : "sync_in_progress"), errorMessage: message },
       select: { id: true },
     }),
     prisma.employerBoard.update({ where: { id: board.id }, data: { nextSyncAt } }),
