@@ -3,7 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { requireOwner } from "@/lib/auth/session";
 import { getPrisma } from "@/lib/db/client";
-import { readVoiceProfile, voiceProfileSchema, type VoiceProfile } from "@/lib/studio/voice-profile";
+import { z } from "zod";
+import { addPersonalItem, applyPersonalAction } from "@/lib/studio/personal-intelligence";
+import { readVoiceProfile, VOICE_KINDS, voiceProfileSchema, type VoiceProfile } from "@/lib/studio/voice-profile";
 
 export async function saveVoiceProfileV2Action(input: {
   formality: "formal" | "balanced" | "conversational" | null;
@@ -82,4 +84,43 @@ export async function saveVoiceProfileV2Action(input: {
   revalidatePath("/settings/voice");
   revalidatePath("/settings");
   return { ok: true, profile: saved! };
+}
+
+// ---------------------------------------------------------------------------
+// Cover Letter Studio V2: Personal Intelligence items (review, promote, edit, add, remove)
+// ---------------------------------------------------------------------------
+
+const personalActionSchema = z.discriminatedUnion("op", [
+  z.object({ op: z.literal("promote"), id: z.string().min(1).max(80), certainty: z.enum(["confirmed_fact", "confirmed_aspiration", "documented_evidence"]) }),
+  z.object({ op: z.literal("unconfirm"), id: z.string().min(1).max(80) }),
+  z.object({ op: z.literal("remove"), id: z.string().min(1).max(80) }),
+  z.object({ op: z.literal("edit"), id: z.string().min(1).max(80), text: z.string().min(1).max(1500), title: z.string().max(120).optional(), tags: z.array(z.string().max(40)).max(16).optional() }),
+  z.object({ op: z.literal("add"), kind: z.enum(VOICE_KINDS), text: z.string().min(1).max(1500), title: z.string().max(120).optional(), tags: z.array(z.string().max(40)).max(16).optional() }),
+]);
+
+export async function personalItemAction(raw: unknown): Promise<{ ok: true; profile: VoiceProfile } | { ok: false; message: string }> {
+  const parsed = personalActionSchema.safeParse(raw);
+  if (!parsed.success) return { ok: false, message: "That change is not valid." };
+  const input = parsed.data;
+  const { userId } = await requireOwner();
+  const db = getPrisma();
+  let saved: VoiceProfile | null = null;
+  let message: string | null = null;
+  await db.$transaction(async (tx) => {
+    await tx.masterResume.createMany({ data: [{ userId, letterPreferences: {} }], skipDuplicates: true });
+    await tx.$queryRaw`SELECT user_id FROM master_resumes WHERE user_id = ${userId} FOR UPDATE`;
+    const row = await tx.masterResume.findUnique({ where: { userId }, select: { letterPreferences: true } });
+    const prefs = (row?.letterPreferences && typeof row.letterPreferences === "object" ? row.letterPreferences : {}) as Record<string, unknown>;
+    const current = readVoiceProfile(prefs);
+    const next = input.op === "add"
+      ? addPersonalItem(current, { kind: input.kind, text: input.text, title: input.title, tags: input.tags })
+      : applyPersonalAction(current, input.id, input.op === "promote" ? { op: "promote", certainty: input.certainty } : input.op === "edit" ? { op: "edit", text: input.text, title: input.title, tags: input.tags } : { op: input.op });
+    if (!next) { message = "That item no longer exists."; return; }
+    const candidate = voiceProfileSchema.parse(next);
+    await tx.masterResume.update({ where: { userId }, data: { letterPreferences: { ...prefs, voiceProfile: candidate } as object } });
+    saved = candidate;
+  });
+  if (!saved) return { ok: false, message: message ?? "Not saved." };
+  revalidatePath("/settings/voice");
+  return { ok: true, profile: saved };
 }

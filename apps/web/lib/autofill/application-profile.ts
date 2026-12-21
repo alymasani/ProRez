@@ -17,12 +17,39 @@ const optText = (max = 200) =>
   z.string().trim().max(max).transform((s) => (s.length ? s : null)).nullable().optional().default(null);
 
 export const JURISDICTIONS = ["CA", "US", "GB", "EU"] as const;
+export const WORK_ARRANGEMENTS = ["remote", "hybrid", "onsite"] as const;
+export type WorkArrangement = (typeof WORK_ARRANGEMENTS)[number];
+
+/** Time-sensitive preferences go stale: after this many days ProRez asks again instead of reusing them. */
+export const PREFERENCE_RECONFIRM_DAYS = 180;
+export const INTERNSHIP_RECONFIRM_DAYS = 120;
+
+const month = z
+  .string()
+  .trim()
+  .regex(/^(\d{4}-(0[1-9]|1[0-2]))?$/, "Use YYYY-MM.")
+  .transform((s) => (s.length ? s : null))
+  .nullable()
+  .optional()
+  .default(null);
+
+/** True when a time-sensitive group was confirmed recently enough to reuse. */
+export function isFresh(confirmedAt: string | null | undefined, days: number, now: Date): boolean {
+  if (!confirmedAt) return false;
+  const age = now.getTime() - new Date(confirmedAt).getTime();
+  return age >= 0 && age <= days * 86_400_000;
+}
 export type JurisdictionCode = (typeof JURISDICTIONS)[number];
 
 export const workAuthorizationEntrySchema = z.object({
   jurisdiction: z.enum(JURISDICTIONS),
   legallyAuthorized: z.boolean().nullable().default(null),
+  /** Requires sponsorship now OR in the future (the usual form wording). */
   requiresSponsorship: z.boolean().nullable().default(null),
+  /** Requires sponsorship to start work now (separate fact; optional). */
+  requiresSponsorshipNow: z.boolean().nullable().optional().default(null),
+  /** Owner explicitly allowed these answers to be filled automatically (also needs PROREZ_AUTOFILL_WORK_AUTH=on). */
+  autofillApproved: z.boolean().optional().default(false),
   confirmedAt: z.string().nullable().default(null),
 });
 export type WorkAuthorizationEntry = z.infer<typeof workAuthorizationEntrySchema>;
@@ -45,9 +72,34 @@ export const applicationProfileSchema = z.object({
   commonPreferences: z
     .object({
       referralSource: optText(160),
+      /** Willingness to relocate (a preference). */
       openToRelocate: z.boolean().nullable().optional().default(null),
+      /** Ability to relocate (a fact; never derived from willingness). */
+      ableToRelocate: z.boolean().nullable().optional().default(null),
+      /** Places the owner would relocate to or work in (free text, e.g. "Calgary", "Toronto", "Remote in Canada"). */
+      preferredLocations: z.array(z.string().trim().min(1).max(80)).max(12).optional().default([]),
+      /** Work arrangements the owner accepts. */
+      workArrangements: z.array(z.enum(WORK_ARRANGEMENTS)).max(3).optional().default([]),
+      confirmedAt: z.string().nullable().optional().default(null),
     })
-    .default({ referralSource: null, openToRelocate: null }),
+    .default({ referralSource: null, openToRelocate: null, ableToRelocate: null, preferredLocations: [], workArrangements: [], confirmedAt: null }),
+  /** Time-sensitive internship availability (reconfirm after INTERNSHIP_RECONFIRM_DAYS). */
+  internship: z
+    .object({
+      availableFrom: month,
+      availableUntil: month,
+      preferredDurationMonths: z.number().int().min(1).max(24).nullable().optional().default(null),
+      acceptableDurationsMonths: z.array(z.number().int().min(1).max(24)).max(6).optional().default([]),
+      confirmedAt: z.string().nullable().optional().default(null),
+    })
+    .default({ availableFrom: null, availableUntil: null, preferredDurationMonths: null, acceptableDurationsMonths: [], confirmedAt: null }),
+  /** Expected graduation (overrides the master education end date for "expected graduation" questions). */
+  education: z
+    .object({
+      expectedGraduation: month,
+      confirmedAt: z.string().nullable().optional().default(null),
+    })
+    .default({ expectedGraduation: null, confirmedAt: null }),
   workAuthorizationByJurisdiction: z.array(workAuthorizationEntrySchema).max(8).default([]),
   updatedAt: z.string().nullable().optional().default(null),
 });
@@ -81,12 +133,22 @@ export async function saveApplicationProfile(
   const normalizedAuth = parsed.data.workAuthorizationByJurisdiction.map((entry) => ({
     ...entry,
     confirmedAt:
-      entry.legallyAuthorized !== null || entry.requiresSponsorship !== null
+      entry.legallyAuthorized !== null || entry.requiresSponsorship !== null || entry.requiresSponsorshipNow !== null
         ? entry.confirmedAt ?? now.toISOString()
         : null,
+    // Autofill approval is meaningless without a confirmed answer.
+    autofillApproved: entry.autofillApproved && (entry.legallyAuthorized !== null || entry.requiresSponsorship !== null || entry.requiresSponsorshipNow !== null),
   }));
+  // Stamp each time-sensitive group when it holds a value (kept when unchanged, so staleness is real).
+  const stamp = <T extends { confirmedAt?: string | null }>(g: T, hasValue: boolean): T => ({ ...g, confirmedAt: hasValue ? g.confirmedAt ?? now.toISOString() : null });
+  const cp = parsed.data.commonPreferences;
+  const ip = parsed.data.internship;
+  const ep = parsed.data.education;
   const profile: ApplicationProfile = {
     ...parsed.data,
+    commonPreferences: stamp(cp, cp.openToRelocate !== null || cp.ableToRelocate !== null || cp.preferredLocations.length > 0 || cp.workArrangements.length > 0),
+    internship: stamp(ip, !!(ip.availableFrom || ip.availableUntil || ip.preferredDurationMonths || ip.acceptableDurationsMonths.length)),
+    education: stamp(ep, !!ep.expectedGraduation),
     workAuthorizationByJurisdiction: normalizedAuth,
     updatedAt: now.toISOString(),
   };

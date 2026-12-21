@@ -328,7 +328,9 @@ export interface PackageView {
   stages: Stage[];
   resume: { id: string; version: string; approved: boolean; hash: string | null } | null;
   letter: { id: string; version: string; approved: boolean; hash: string | null; writtenFor: string | null; boundToCurrent: boolean; blocking: number; semantic: number } | null;
-  scores: { qualification: number | null; qualificationStatus: string | null; hiring: number | null; verdict: string | null; letter: number | null; current: boolean };
+  scores: { qualification: number | null; qualificationStatus: string | null; hiring: number | null; verdict: string | null; letter: number | null; current: boolean;
+    /** Résumé quality gate (PROREZ_RESUME_QUALITY_GATE): status and why optimization stopped; null when off or not run. */
+    quality?: { status: string; stopReason: string; kept: string; limiting: string[] } | null };
   blocking: string[]; warnings: string[]; risks: string[];
   submitted: boolean;
 }
@@ -350,6 +352,7 @@ export async function packageView(
   const blocking: string[] = [], warnings: string[] = [], risks: string[] = [];
   const hiring = reviewCheck?.hiring as { score?: number; verdict?: { status?: string } } | undefined;
   const qualification = reviewCheck?.qualification as { score?: number | null; status?: string } | undefined;
+  const gate = reviewCheck?.qualityGate as { final?: { status?: string }; stopReason?: string; kept?: string; limiting?: { unit: string }[] } | undefined;
   for (const b of (reviewCheck?.blocking as { label?: string }[] | undefined) ?? []) if (b?.label) blocking.push(b.label);
   // A risk's label is "<requirement>: <why>" (it already contains the text).
   for (const r of (reviewCheck?.risks as { label?: string; text?: string }[] | undefined) ?? []) risks.push((r.label ?? r.text ?? "").trim());
@@ -397,6 +400,7 @@ export async function packageView(
       verdict: reviewCurrent ? hiring?.verdict?.status ?? null : null,
       letter: letterCheck && runStatus(runs.letterReview) === "succeeded" ? (letterCheck.review as { score?: number } | undefined)?.score ?? null : null,
       current: reviewCurrent,
+      quality: reviewCurrent && gate?.final?.status ? { status: gate.final.status, stopReason: gate.stopReason ?? "", kept: gate.kept ?? "original", limiting: (gate.limiting ?? []).map((g) => g.unit).slice(0, 3) } : null,
     },
     blocking, warnings, risks: risks.filter(Boolean).slice(0, 5),
     submitted: !!app?.submittedResumeId,

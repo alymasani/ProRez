@@ -843,7 +843,8 @@ async function reconcileMissing(
     for (const jobId of new Set(toInactivate.map((m) => m.jobId))) {
       const job = await tx.jobPosting.findUnique({
         where: { id: jobId },
-        select: { origin: true, discoveryStatus: true, observations: { where: { closedAt: null }, select: { id: true } } },
+        // A LinkedIn sighting is never authoritative: when the employer's own posting closes, the job expires (Workstream C).
+        select: { origin: true, discoveryStatus: true, observations: { where: { closedAt: null, sourceId: { not: "src-linkedin" } }, select: { id: true } } },
       });
       if (!job || job.origin !== "automatic" || job.observations.length > 0) continue;
       if (job.discoveryStatus !== "discovered" && job.discoveryStatus !== "saved") continue;

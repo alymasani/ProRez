@@ -5,10 +5,13 @@
  * Bank → abstain. A value is filled only when it fits the control (an option that exists, a length that fits);
  * otherwise the field is left for the owner with the reason.
  */
-import type { ControlKind, FieldDescriptor, FieldOption, FillPlan, FillValue, PlanItem, PlanKind, Provenance } from "./protocol";
+import type { ControlKind, FieldDescriptor, FieldOption, FillPlan, FillValue, PlanItem, PlanKind, Provenance, ResolutionStage } from "./protocol";
 import { EMPLOYER_TOKEN, PROFILE_INTENTS, extractFacets, fieldText, matchIntent, normalizeQuestion, sensitiveCategory, type Facets, type Intent } from "./intents";
 import { formatMonth, type Fact, type ProfileFacts } from "./facts";
 import { regionAliases, type ApplicationProfile } from "./application-profile";
+import { booleanToOption, deriveResidencyAnswer, isCompoundQuestion, transformTextToOption } from "./semantic/transform";
+import { resolveLegalAnswer } from "./semantic/legal";
+import { INTERNSHIP_RECONFIRM_DAYS, PREFERENCE_RECONFIRM_DAYS, isFresh, type WorkArrangement } from "./application-profile";
 
 export interface BankEntry {
   id: string;
@@ -36,6 +39,26 @@ export interface ResolveContext {
   documents: { resume: boolean; cover_letter: boolean };
   /** Optional M21 Application Profile (explicit common preferences & jurisdiction-confirmed sensitive reference answers). */
   applicationProfile?: ApplicationProfile | null;
+  /**
+   * Resolver v2 (`PROREZ_AUTOFILL_RESOLVER=v2`): unique-only answer transformations (Yes/No-prefixed options, codes
+   * and parentheticals, country aliases, degree levels) and residency yes/no answers from verified location facts.
+   */
+  v2?: boolean;
+  /**
+   * `PROREZ_AUTOFILL_WORK_AUTH=on` (v2 only): fill work authorization / sponsorship from Application Profile entries
+   * the owner approved for autofill (`semantic/legal.ts`). Off: those fields stay sensitive, as always.
+   */
+  workAuth?: boolean;
+  /** Where the form lives (knowledge-base scope: host, then ATS provider, then global). */
+  scope?: { provider?: string | null; host?: string | null };
+}
+
+/** An intent found by a later identification stage (knowledge base, semantic matcher, AI) instead of the rules. */
+export interface IdentifiedIntent {
+  intent: Intent;
+  stage: Exclude<ResolutionStage, "deterministic">;
+  confidence: number;
+  mappingKey?: string;
 }
 
 const SCOPE_RANK: Record<string, number> = { job: 0, employer: 1, global: 2 };
@@ -51,6 +74,17 @@ const PREV_EMP_NO_OPTION_RE = /^(no\b.*not previously been employed|i have not p
 
 /** The one option whose text equals the value (normalized), or a unique yes/no option for a boolean. */
 export function matchOption(
+  value: unknown,
+  options: FieldOption[],
+  opts?: { intent?: Intent | null; company?: string | null; v2?: boolean },
+): FieldOption | null {
+  const found = matchOptionV1(value, options, opts);
+  if (found || !opts?.v2) return found;
+  if (typeof value === "boolean") return booleanToOption(value, options);
+  return transformTextToOption(String(value ?? ""), options, opts.intent ?? null);
+}
+
+function matchOptionV1(
   value: unknown,
   options: FieldOption[],
   opts?: { intent?: Intent | null; company?: string | null },
@@ -135,7 +169,7 @@ function fitValue(
   d: FieldDescriptor,
   raw: unknown,
   fact?: Fact,
-  opts?: { intent?: Intent | null; company?: string | null },
+  opts?: { intent?: Intent | null; company?: string | null; v2?: boolean },
 ): { value: FillValue; display: string } | { reason: string } {
   if (CHOICE_CONTROLS.includes(d.control)) {
     if (d.control === "combobox" && d.options.length === 0) {
@@ -172,10 +206,54 @@ function monthCandidates(ym: string): string[] {
   return [`${MONTHS[m - 1]} ${y}`, `${MONTHS[m - 1].slice(0, 3)} ${y}`, `${String(m).padStart(2, "0")}/${y}`, String(y)];
 }
 
+const RELOCATE_ABILITY = /\b(able|ability|in a position|can you|could you|free) to (relocat|move)|\bcan you relocat|\bcould you relocat/;
+
+/**
+ * A5: a negated relocation question may be answered by inverting the verified answer only for one simple negation
+ * ("Are you unwilling to relocate?", "Are you not able to relocate?"). Anything else ("Would you not be unwilling…",
+ * "...relocate, or not?") is unsafe and abstains.
+ */
+function relocationInversion(q: string, ability: boolean): "invert" | "plain" | "unsafe" {
+  const negs = q.match(/\b(not|never|unwilling|unable|cannot|cant|wont|dont|isnt|arent)\b/g) ?? [];
+  if (negs.length !== 1) return "unsafe";
+  const simple = ability ? /\b(unable|not able|cannot|cant) (to )?(relocat|move)|\bnot in a position to (relocat|move)/ : /\b(unwilling|not willing|not open|not interested) (to )?(relocat|move)/;
+  return simple.test(q) ? "invert" : "unsafe";
+}
+
+/** The one option naming the preferred duration (or, failing that, the only option naming an acceptable one). */
+function durationOption(preferred: number, acceptable: number[], options: FieldOption[]): FieldOption | null {
+  const months = (o: FieldOption) => { const m = norm(o.label).match(/^(\d{1,2}) ?(months?|mos?)\b/); return m ? Number(m[1]) : null; };
+  const exact = options.filter((o) => months(o) === preferred);
+  if (exact.length === 1) return exact[0];
+  const ok = options.filter((o) => { const n = months(o); return n !== null && acceptable.includes(n); });
+  return ok.length === 1 ? ok[0] : null;
+}
+
+const ARRANGEMENT_WORDS: [WorkArrangement, RegExp][] = [["remote", /\bremote(ly)?\b|\bwork from home\b|\bwfh\b/], ["hybrid", /\bhybrid\b/], ["onsite", /\bon ?site\b|\bin (the )?office\b|\bin person\b/]];
+
+/**
+ * Yes/no "Are you comfortable working on-site?" → Yes only when that arrangement is one the owner accepts (a missing
+ * arrangement is not a refusal, so never "No"). A choice "Preferred work arrangement" → the option, when the owner
+ * accepts exactly one arrangement. Otherwise null (abstain).
+ */
+function arrangementAnswer(q: string, d: FieldDescriptor, accepted: WorkArrangement[]): string | boolean | null {
+  const named = ARRANGEMENT_WORDS.filter(([, re]) => re.test(q)).map(([a]) => a);
+  const yesNo = d.options.length > 0 && d.options.every((o) => /^(yes|no)\b/.test(norm(o.label)) || !o.label.trim() || /^(select|choose|--)/i.test(o.label.trim()));
+  if (yesNo) {
+    if (named.length !== 1) return null;
+    return accepted.includes(named[0]) ? true : null;
+  }
+  if (CHOICE_CONTROLS.includes(d.control) && named.length === 0 && accepted.length === 1) {
+    const hits = d.options.filter((o) => ARRANGEMENT_WORDS.find(([a]) => a === accepted[0])![1].test(norm(o.label)));
+    return hits.length === 1 ? hits[0].label : null;
+  }
+  return null;
+}
+
 const DOC_RESUME = /\b(resume|cv|curriculum vitae)\b/;
 const DOC_LETTER = /\bcover ?letter\b/;
 
-export function resolveField(d: FieldDescriptor, facts: ProfileFacts, bank: BankEntry[], ctx: ResolveContext): PlanItem {
+export function resolveField(d: FieldDescriptor, facts: ProfileFacts, bank: BankEntry[], ctx: ResolveContext, identified?: IdentifiedIntent): PlanItem {
   const base = { fieldId: d.id, intent: null, value: null, display: null, provenance: null } as const;
   const t = fieldText(d);
 
@@ -190,6 +268,22 @@ export function resolveField(d: FieldDescriptor, facts: ProfileFacts, bank: Bank
   const normalized = normalizeQuestion(d.label, ctx.company);
   const facets = extractFacets(d.label);
   const cat = sensitiveCategory(d);
+  let legalNote: string | null = null;
+  if (cat && ctx.v2 && ctx.workAuth && (cat === "work_authorization" || cat === "sponsorship") && d.control !== "checkbox") {
+    const la = resolveLegalAnswer(d.label, cat, facets, ctx.applicationProfile, ctx.now);
+    if (la.ok) {
+      const fitted = fitValue(d, la.value, undefined, { intent: null, company: ctx.company, v2: true });
+      const provenance: Provenance = { source: "profile", ref: `application_profile.work_auth.${la.jurisdiction}`, label: la.basis };
+      const resolution = { stage: "deterministic" as const, canonicalId: `legal.${la.category}`, confidence: 1 };
+      if (!("reason" in fitted)) {
+        if (d.hasValue && d.currentValue != null && norm(d.currentValue) !== norm(fitted.display)) {
+          return { ...base, kind: "existing", value: fitted.value, display: fitted.display, provenance, reason: "The field already holds a different value; replace only if you confirm", resolution, legalCategory: la.category };
+        }
+        return { ...base, kind: "fill", value: fitted.value, display: fitted.display, provenance, reason: `From your ${la.basis}`, resolution, legalCategory: la.category };
+      }
+      legalNote = fitted.reason;
+    } else legalNote = la.reason;
+  }
   if (cat) {
     const { match, expired } = findAnswer(bank, { intent: null, normalized, facets, sensitive: true }, ctx);
     let suggestion: string | null = match
@@ -210,7 +304,7 @@ export function resolveField(d: FieldDescriptor, facts: ProfileFacts, bank: Bank
       }
     }
     return {
-      ...base, kind: "sensitive", reason: `Sensitive (${cat.replace(/_/g, " ")}): you answer this yourself`,
+      ...base, kind: "sensitive", reason: `Sensitive (${cat.replace(/_/g, " ")}): you answer this yourself${legalNote ? ` (${legalNote})` : ""}`,
       suggestion,
       provenance: prov,
     };
@@ -219,8 +313,14 @@ export function resolveField(d: FieldDescriptor, facts: ProfileFacts, bank: Bank
   if (d.control === "checkbox_group") return { ...base, kind: "manual", reason: "Multiple-choice checkboxes are left for you" };
   if (d.control === "custom") return { ...base, kind: "manual", reason: "Custom button control (e.g. Yes/No buttons): answer it yourself" };
 
-  const m = matchIntent(d);
-  if (!m.intent && m.ambiguous.length) return { ...base, kind: "abstain", reason: `Ambiguous field (could be ${m.ambiguous.join(" or ")})` };
+  const m = identified ? { intent: identified.intent, ambiguous: [] as Intent[], via: null } : matchIntent(d);
+  const resolution = ctx.v2
+    ? identified
+      ? { stage: identified.stage, canonicalId: identified.intent, confidence: identified.confidence, ...(identified.mappingKey ? { mappingKey: identified.mappingKey } : {}) }
+      : m.intent ? { stage: "deterministic" as const, canonicalId: m.intent, confidence: 1 } : undefined
+    : undefined;
+  const withRes = (item: PlanItem): PlanItem => (resolution ? { ...item, resolution } : item);
+  if (!m.intent && m.ambiguous.length) return { ...base, kind: "abstain", reason: `Ambiguous field (could be ${m.ambiguous.join(" or ")})`, ...(ctx.v2 ? { exception: "ambiguous" as const } : {}) };
 
   // Repeated sections (education[1], employment[2], ...): ProRez holds one verified fact per intent, so only the
   // first entry of a repeated group may take it; later entries are the owner's to fill (never duplicated).
@@ -232,6 +332,8 @@ export function resolveField(d: FieldDescriptor, facts: ProfileFacts, bank: Bank
   }
 
   let raw: unknown = undefined, provenance: Provenance | null = null, fact: Fact | undefined, intent: Intent | null = m.intent;
+  /** True when the value answers exactly this question (owner-confirmed text match), not just its intent. */
+  let exactQuestion = false;
   if (intent && PROFILE_INTENTS.has(intent)) {
     fact = facts[intent as keyof ProfileFacts];
     if (fact) { raw = fact.value; provenance = fact.provenance; }
@@ -239,28 +341,76 @@ export function resolveField(d: FieldDescriptor, facts: ProfileFacts, bank: Bank
   let expiredNote = "";
   if (raw === undefined) {
     const { match, expired } = findAnswer(bank, { intent, normalized, facets, sensitive: false }, ctx);
-    if (match) { raw = match.entry.answer!.value; provenance = bankProvenance(match.entry); if (!intent) intent = (match.entry.intent as Intent) ?? null; }
+    if (match) { raw = match.entry.answer!.value; provenance = bankProvenance(match.entry); exactQuestion = match.via === "question"; if (!intent) intent = (match.entry.intent as Intent) ?? null; }
     else if (expired) expiredNote = " (a saved answer expired: reconfirm it)";
   }
+  /** Set when a negated question is answered by inverting a verified yes/no (only for simple, safe wordings). */
+  let inverted = false;
   if (raw === undefined && ctx.applicationProfile) {
-    const prefs = ctx.applicationProfile.commonPreferences;
-    if (intent === "relocation.willing" && prefs.openToRelocate !== null) {
-      raw = prefs.openToRelocate;
-      provenance = { source: "profile", ref: "application_profile.openToRelocate", label: "Application Profile preference" };
+    const ap = ctx.applicationProfile;
+    const prefs = ap.commonPreferences;
+    // Legacy profiles saved before confirmedAt existed keep their willingness/referral answers (stable since M21).
+    const prefsFresh = !prefs.confirmedAt || isFresh(prefs.confirmedAt, PREFERENCE_RECONFIRM_DAYS, ctx.now);
+    const internFresh = isFresh(ap.internship.confirmedAt, INTERNSHIP_RECONFIRM_DAYS, ctx.now);
+    const apProv = (ref: string, label: string): Provenance => ({ source: "profile", ref: `application_profile.${ref}`, label: `Application Profile: ${label}` });
+    if (intent === "relocation.willing" && prefsFresh) {
+      // Willingness and ability are different facts: "Are you able to relocate?" never takes the willingness answer.
+      const ability = RELOCATE_ABILITY.test(normalized);
+      const val = ability ? prefs.ableToRelocate : prefs.openToRelocate;
+      if (val !== null && val !== undefined) {
+        const inv = facets.polarity === "negated" ? relocationInversion(normalized, ability) : "plain";
+        // "unsafe" keeps the plain value so the negation guard below abstains with the "negated" exception.
+        raw = inv === "invert" ? !val : val; inverted = inv === "invert";
+        provenance = apProv(ability ? "ableToRelocate" : "openToRelocate", ability ? "able to relocate" : "willing to relocate");
+      }
     } else if (intent === "source.how_heard" && prefs.referralSource) {
       raw = prefs.referralSource;
       provenance = { source: "profile", ref: "application_profile.referralSource", label: "Application Profile preference" };
+    } else if ((intent === "availability.start" || intent === "availability.end") && internFresh) {
+      const v = intent === "availability.start" ? ap.internship.availableFrom : ap.internship.availableUntil;
+      if (v) { raw = v; fact = { value: v, provenance: apProv(intent === "availability.start" ? "internship.availableFrom" : "internship.availableUntil", intent === "availability.start" ? "available from" : "available until"), format: "month" }; provenance = fact.provenance; }
+    } else if (intent === "internship.duration" && internFresh && ap.internship.preferredDurationMonths) {
+      const n = ap.internship.preferredDurationMonths;
+      const opt = CHOICE_CONTROLS.includes(d.control) ? durationOption(n, ap.internship.acceptableDurationsMonths, d.options) : null;
+      raw = opt ? opt.label : `${n} months`;
+      provenance = apProv("internship.preferredDurationMonths", "preferred internship duration");
+    } else if (intent === "work.arrangement" && prefsFresh && prefs.workArrangements.length) {
+      const a = arrangementAnswer(normalized, d, prefs.workArrangements);
+      if (a !== null) { raw = a; provenance = apProv("workArrangements", `accepted work arrangements (${prefs.workArrangements.join(", ")})`); }
+    }
+  }
+  if (raw === undefined && ctx.v2 && !intent && CHOICE_CONTROLS.includes(d.control)) {
+    // "Do you currently reside in Canada?" from the verified location (never negated, compound or future questions).
+    const derived = facets.polarity === "affirmative" ? deriveResidencyAnswer(d.label, facts) : null;
+    if (derived) {
+      raw = derived.value;
+      provenance = { source: "derived", ref: derived.factKey, label: `Derived from ${derived.basis}` };
+      const fitted = fitValue(d, raw, undefined, { intent: null, company: ctx.company, v2: true });
+      if (!("reason" in fitted)) {
+        if (d.hasValue && d.currentValue != null && norm(d.currentValue) !== norm(fitted.display)) {
+          return { ...base, kind: "existing", value: fitted.value, display: fitted.display, provenance, reason: "The field already holds a different value; replace only if you confirm", resolution: { stage: "deterministic", canonicalId: `derived.residency`, confidence: 1 } };
+        }
+        return { ...base, kind: "fill", value: fitted.value, display: fitted.display, provenance, reason: "Answered from your verified location", resolution: { stage: "deterministic", canonicalId: "derived.residency", confidence: 1 } };
+      }
+      raw = undefined; provenance = null;
     }
   }
   if (raw === undefined) {
-    return { ...base, intent, kind: "abstain", reason: intent ? `No verified value for ${intent}${expiredNote}` : `New question: answer it yourself${expiredNote}`, learnable: true };
+    return withRes({ ...base, intent, kind: "abstain", reason: intent ? `No verified value for ${intent}${expiredNote}` : `New question: answer it yourself${expiredNote}`, learnable: true, ...(ctx.v2 ? { exception: intent ? "no_verified_value" as const : "unfamiliar" as const } : {}) });
   }
-  const fitted = fitValue(d, raw, fact, { intent, company: ctx.company });
-  if ("reason" in fitted) return { ...base, intent, kind: "abstain", reason: fitted.reason, provenance };
+  // A yes/no value saved for an intent (not for this exact question) answers only the plain, affirmative, single
+  // question: "Are you unwilling to relocate?" or "...relocate, and do you have a car?" would invert or merge it.
+  if (typeof raw === "boolean" && !exactQuestion) {
+    if (facets.polarity === "negated" && !inverted) return withRes({ ...base, intent, kind: "abstain", provenance, reason: "Negated question: your saved yes/no answer may not apply, answer it yourself", ...(ctx.v2 ? { exception: "negated" as const } : {}) });
+    if (isCompoundQuestion(d.label)) return withRes({ ...base, intent, kind: "abstain", provenance, reason: "This question asks more than one thing: answer it yourself", ...(ctx.v2 ? { exception: "compound" as const } : {}) });
+  }
+  const fitted = fitValue(d, raw, fact, { intent, company: ctx.company, v2: ctx.v2 });
+  if ("reason" in fitted) return withRes({ ...base, intent, kind: "abstain", reason: fitted.reason, provenance });
   if (d.hasValue && d.currentValue != null && norm(d.currentValue) !== norm(fitted.display)) {
-    return { ...base, intent, kind: "existing", value: fitted.value, display: fitted.display, provenance, reason: "The field already holds a different value; replace only if you confirm" };
+    return withRes({ ...base, intent, kind: "existing", value: fitted.value, display: fitted.display, provenance, reason: "The field already holds a different value; replace only if you confirm" });
   }
-  return { ...base, intent, kind: "fill", value: fitted.value, display: fitted.display, provenance, reason: m.via === "autocomplete" ? "Matched by the field's autocomplete type" : intent ? `Matched ${intent}` : "Exact question in your Answer Bank" };
+  const how = identified ? `Identified as ${intent} (${identified.stage}, confidence ${identified.confidence.toFixed(2)})` : m.via === "autocomplete" ? "Matched by the field's autocomplete type" : intent ? `Matched ${intent}` : "Exact question in your Answer Bank";
+  return withRes({ ...base, intent, kind: "fill", value: fitted.value, display: fitted.display, provenance, reason: how });
 }
 
 export interface CoverageTier {
@@ -319,7 +469,11 @@ export function summarizePlanCoverage(
 }
 
 export function resolveFields(sessionId: string, descriptors: FieldDescriptor[], facts: ProfileFacts, bank: BankEntry[], ctx: ResolveContext): FillPlan {
-  const items = descriptors.map((d) => resolveField(d, facts, bank, ctx));
+  return finalizePlan(sessionId, descriptors.map((d) => resolveField(d, facts, bank, ctx)));
+}
+
+/** One document per kind, then counts (shared by the v1 resolver and the v2 pipeline). */
+export function finalizePlan(sessionId: string, items: PlanItem[]): FillPlan {
   // One document per kind: the first matching upload field gets it, any other is manual.
   const seen = new Set<string>();
   for (const it of items) {

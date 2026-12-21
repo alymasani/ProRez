@@ -19,7 +19,9 @@ import { readApplicationProfile } from "./application-profile";
 import { buildFacts } from "./facts";
 import { employerKey, normalizeQuestion, extractFacets } from "./intents";
 import { MAX_DOCUMENT_BYTES, type AttachResult, type DocumentKind, type FieldDescriptor, type FieldResult, type FillPlan, type SessionDocument, type SessionInfo } from "./protocol";
-import { resolveFields, type BankEntry } from "./resolve";
+import type { BankEntry } from "./resolve";
+import { resolvePlan, type ResolveDeps } from "./semantic/service";
+import { parseMappingKey, recordMappingExecution } from "./semantic/knowledge";
 
 export const PAIRING_TTL_MS = 10 * 60_000;
 export const DEVICE_TTL_MS = 30 * 24 * 3600_000;
@@ -288,13 +290,17 @@ export async function bankFor(db: PrismaClient, userId: string, employer: string
   return rows.map((r) => ({ ...r, answer: (r.answer as { value: unknown } | null) ?? null }));
 }
 
-export async function resolveForSession(db: PrismaClient, s: AutofillSession, descriptors: FieldDescriptor[], now = new Date()): Promise<FillPlan> {
+export async function resolveForSession(db: PrismaClient, s: AutofillSession, descriptors: FieldDescriptor[], now = new Date(), deps: ResolveDeps = {}): Promise<FillPlan> {
   const job = await db.jobPosting.findUnique({ where: { id: s.jobId }, select: { company: true } });
   const company = job?.company ?? "";
   const key = employerKey(company);
   const docs = s.documents as unknown as SessionDocument[];
   const [{ facts, applicationProfile }, bank] = await Promise.all([loadFactsAndProfile(db, s.userId, s.approvedResumeId), bankFor(db, s.userId, key, s.jobId)]);
-  const plan = resolveFields(s.id, descriptors, facts, bank, { company, employerKey: key, jobId: s.jobId, now, applicationProfile, documents: { resume: docs.some((d) => d.kind === "resume"), cover_letter: docs.some((d) => d.kind === "cover_letter") } });
+  let host: string | null = null;
+  try { host = new URL(s.allowedOrigin).hostname; } catch { /* no usable origin */ }
+  const { plan, version, stats } = await resolvePlan(db, s.userId, s.id, descriptors, facts, bank, { company, employerKey: key, jobId: s.jobId, now, applicationProfile, scope: { provider: s.provider, host }, documents: { resume: docs.some((d) => d.kind === "resume"), cover_letter: docs.some((d) => d.kind === "cover_letter") } }, deps);
+  // Resolver v2: fields whose meaning came from a mapping; a read-back later records execution evidence only.
+  const mappingKeys = Object.fromEntries(plan.items.filter((i) => i.kind === "fill" && i.resolution?.mappingKey && i.resolution.stage !== "deterministic").map((i) => [i.fieldId, i.resolution!.mappingKey!]));
   // Unresolved new questions are queued (question text only, job scope) so the owner can answer them in ProRez.
   const learn = plan.items.filter((i) => i.kind === "abstain" && i.learnable && !i.intent);
   for (const it of learn.slice(0, 40)) {
@@ -306,7 +312,8 @@ export async function resolveForSession(db: PrismaClient, s: AutofillSession, de
     const f = extractFacets(d.label);
     await db.answerBankEntry.create({ data: { userId: s.userId, intent: "custom", questionOriginal: d.label.slice(0, 500), questionNormalized: normalized, answerType: d.options.length ? "choice" : "text", status: "pending", source: "owner", scope: "job", jobId: s.jobId, jurisdiction: f.jurisdiction, temporal: f.temporal, polarity: f.polarity, provenance: { capturedFrom: s.provider, sessionId: s.id, options: d.options.slice(0, 30).map((o) => o.label) } } });
   }
-  await db.autofillSession.update({ where: { id: s.id }, data: { telemetry: { ...(s.telemetry as object), scanned: descriptors.length, plan: plan.counts, resolvedAt: now.toISOString() } } });
+  const resolver = stats ? { version, filledBy: stats.filledBy, exceptions: stats.exceptions, aiCalls: stats.aiCalls, aiFieldsSent: stats.aiFieldsSent, aiAccepted: stats.aiAccepted, mappingKeys } : { version };
+  await db.autofillSession.update({ where: { id: s.id }, data: { telemetry: { ...(s.telemetry as object), scanned: descriptors.length, plan: plan.counts, resolver, resolvedAt: now.toISOString() } } });
   return plan;
 }
 
@@ -334,6 +341,11 @@ export async function recordReport(db: PrismaClient, s: AutofillSession, report:
   const fields = tally(report.fields), attachments = tally(report.attachments);
   const t = s.telemetry as Record<string, unknown>;
   await db.autofillSession.update({ where: { id: s.id }, data: { telemetry: { ...t, fields, attachments, contamination: report.contamination ?? 0, blockedSubmits: ((t.blockedSubmits as number) ?? 0) + (report.blockedSubmits ?? 0), reportedAt: now.toISOString() } } });
+  // Resolver v2 (A3): a read-back proves the value was entered, not that the field was understood. It is recorded as
+  // execution evidence on the mapping and never confirms it (confirmation comes only from an owner-approved review).
+  const mappingKeys = ((t.resolver as { mappingKeys?: Record<string, string> } | undefined)?.mappingKeys) ?? {};
+  const verifiedKeys = (report.fields ?? []).filter((f) => f.status === "filled_verified" && mappingKeys[f.fieldId]).map((f) => parseMappingKey(mappingKeys[f.fieldId])).filter((k): k is NonNullable<typeof k> => k !== null);
+  if (verifiedKeys.length) await recordMappingExecution(db, s.userId, verifiedKeys, now).catch(() => 0);
   if (report.fields?.length) await db.applicationEvent.create({ data: { applicationId: s.applicationId, type: "autofill_fields_filled", source: "manual", message: `ProRez Autofill filled ${fields.filled_verified ?? 0} field(s) on your request (verified by read-back; not submitted).`, metadata: { sessionId: s.id, counts: fields, contamination: report.contamination ?? 0, observed: true }, occurredAt: now } });
   for (const a of report.attachments ?? []) {
     const doc = (s.documents as unknown as SessionDocument[]).find((d) => d.kind === a.document && d.format === "pdf");

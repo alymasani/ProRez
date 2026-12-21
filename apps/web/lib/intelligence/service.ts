@@ -11,6 +11,7 @@
  * previous one is untouched, so undo = restore), only from the latest version,
  * only with recommendations from a review of that exact version.
  */
+import type { QualityGateReport } from "./resume-quality";
 import { assessCandidate, type Regression } from "./impact";
 import { latestAtsContext } from "./ats-context";
 import { versionFormat, type FormatPreferences } from "../studio/format";
@@ -131,13 +132,18 @@ export interface ResumeIntelView {
     gaps: SkillGap[];
     utilization?: EvidenceUtilizationDiagnostic | null;
     readinessPolicy?: AtsReadinessPolicyResult | null;
+    /** Résumé quality gate report stored with this review (PROREZ_RESUME_QUALITY_GATE; absent when off). */
+    qualityGate?: QualityGateView | null;
   };
 }
+
+/** What the Studio and Quick Apply show of a quality-gate report (lib/intelligence/resume-quality.ts). */
+export type QualityGateView = Pick<QualityGateReport, "status" | "stopReason" | "kept" | "modelCalls" | "thresholds" | "passes" | "limiting" | "final" | "initial"> & { optimizedFrom?: { id: string; version: string | null } | null };
 
 const sortNewest = <T extends { createdAt: Date }>(rows: readonly T[]) => [...rows].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
 const latest = <T extends { createdAt: Date }>(rows: readonly T[]) => sortNewest(rows)[0] ?? null;
 
-type StoredResumeIntel = ResumeIntelResult & { cacheKey?: string; atsContextKey?: string | null; contract?: string; formatKey?: string; previousCheckId?: string; engine?: ReviewEngine; critique?: CritiqueMode; qualification?: QualificationMatch; fileCompatibility?: FileCompatibility; gaps?: SkillGap[] };
+type StoredResumeIntel = ResumeIntelResult & { cacheKey?: string; atsContextKey?: string | null; contract?: string; formatKey?: string; previousCheckId?: string; engine?: ReviewEngine; critique?: CritiqueMode; qualification?: QualificationMatch; fileCompatibility?: FileCompatibility; gaps?: SkillGap[]; qualityGate?: QualityGateView };
 type StoredLetterIntel = LetterIntelResult & { cacheKey?: string; contract?: string; formatKey?: string; previousCheckId?: string };
 
 function isValidResumeIntel(value: unknown): value is StoredResumeIntel {
@@ -545,6 +551,7 @@ export function resumeIntelView(input: {
           gaps: current?.gaps ?? [],
           utilization,
           readinessPolicy,
+          qualityGate: current?.qualityGate ?? null,
         },
       };
     })() : {}),

@@ -28,7 +28,12 @@ const ROUTES = [
   { path: "/skills", heading: "Master Skills" },
   { path: "/recommendations", heading: "Job recommendations" },
   { path: "/notifications", heading: "Notifications" },
-];
+  // Workstream A–C pages (milestone 2026-12-18).
+  // Not in the sidebar (reached from Jobs and Settings), so direct loads only.
+  { path: "/jobs/linkedin", heading: "LinkedIn discovery", nav: false },
+  { path: "/settings/voice", heading: "Voice Profile (v2.0)", nav: false },
+  { path: "/settings/mappings", heading: null, nav: false },
+] as { path: string; heading: string | null; nav?: false }[];
 
 function collectValidationErrors(page: Page) {
   const errors: string[] = [];
@@ -64,7 +69,7 @@ test("client navigations between database-backed pages report no uncached-data e
   await page.goto("/", { waitUntil: "networkidle" });
   const errors = collectValidationErrors(page);
   const nav = page.getByRole("navigation").first();
-  for (const { path, heading } of ROUTES.filter((r) => r.heading && r.path !== "/").concat({ path: "/", heading: "Overview" })) {
+  for (const { path, heading } of ROUTES.filter((r) => r.heading && r.path !== "/" && r.nav !== false).concat({ path: "/", heading: "Overview" })) {
     await nav.locator(`a[href="${path}"]`).first().click();
     await page.waitForURL((url) => url.pathname === path);
     await page.waitForLoadState("networkidle");

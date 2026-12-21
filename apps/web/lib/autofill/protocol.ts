@@ -110,7 +110,32 @@ export interface PlanItem {
   suggestion?: string | null;
   /** Answer Bank: this question can be saved for reuse once the owner answers it. */
   learnable?: boolean;
+  /** Resolver v2: which identification stage mapped the field, and how confident it was (0..1). */
+  resolution?: FieldResolution;
+  /** Resolver v2: why a field stays with the owner (a genuine exception for review), when it is not routine. */
+  exception?: ResolutionException;
+  /**
+   * A legal answer (work authorization / sponsorship) filled from an Application Profile entry the owner explicitly
+   * approved for autofill, behind `PROREZ_AUTOFILL_WORK_AUTH=on`. Always displayed in the review; off by default.
+   */
+  legalCategory?: "work_authorization" | "sponsorship";
 }
+
+/** Identification stages, in order of authority. A later stage runs only when every earlier one found nothing. */
+export type ResolutionStage = "deterministic" | "knowledge" | "semantic" | "ai";
+
+export interface FieldResolution {
+  stage: ResolutionStage;
+  /** Canonical field id (an intent) the field was identified as. */
+  canonicalId: string | null;
+  confidence: number;
+  /** Knowledge-base key the mapping is stored under (normalized question + control class + options signature). */
+  mappingKey?: string;
+}
+
+export type ResolutionException =
+  | "unfamiliar" | "low_confidence" | "ambiguous" | "compound" | "negated" | "long_form" | "duplicate"
+  | "owner_rejected" | "no_verified_value" | "other_person";
 
 export interface FillPlan {
   sessionId: string;

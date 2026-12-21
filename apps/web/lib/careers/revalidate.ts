@@ -315,7 +315,8 @@ export async function revalidateObservation(deps: RevalidateDeps, observationId:
     await tx.jobRevalidation.create({
       data: { observationId: o.id, checkedAt: at, outcome: c.outcome, evidence: c.evidence, httpStatus: c.httpStatus, detail: c.detail, freshnessBefore: o.freshness, freshnessAfter: t.freshness, durationMs: Date.now() - started },
     });
-    const job = await tx.jobPosting.findUnique({ where: { id: o.jobId }, select: { origin: true, discoveryStatus: true, observations: { where: { closedAt: null }, select: { id: true } } } });
+    // A LinkedIn sighting is never authoritative: the employer posting's closure expires the job (Workstream C).
+    const job = await tx.jobPosting.findUnique({ where: { id: o.jobId }, select: { origin: true, discoveryStatus: true, observations: { where: { closedAt: null, sourceId: { not: "src-linkedin" } }, select: { id: true } } } });
     if (!job || job.origin !== "automatic") return;
     if (t.close && job.observations.length === 0 && (job.discoveryStatus === "discovered" || job.discoveryStatus === "saved")) {
       await tx.jobPosting.update({ where: { id: o.jobId }, data: { discoveryStatus: "expired" } });

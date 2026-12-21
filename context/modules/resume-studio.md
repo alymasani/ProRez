@@ -16,6 +16,8 @@
 - `[I]` Composition v2 (`dfbc8a6`): template capability contract (`TEMPLATE_CAPABILITIES` in `format.ts`), profiles, value-ranked cuts, reserves saved with each generation. Off by default: `PROREZ_INTEL_COMPOSITION=structure-v2`, `PROREZ_INTEL_STRUCTURE_PROMPT=structure-pref-v1`. Offline `[V]`, live `[PEND]` (≤3 writer calls, owner approval).
 - `[PEND]` Owner visual and quality acceptance of the M18 drafts.
 
+- `[V]` 2026-12-21 **Quality gate** (`lib/intelligence/resume-quality.ts`, hooked in `runReviewV3Task`; off, `PROREZ_RESUME_QUALITY_GATE=report|optimize`): runs on the first automatic review after a fresh generation only; accepted candidates become a new draft (`baseTemplate: intel-quality-gate-v1`, never gated again). Benchmark `scripts/resume/quality-gate-benchmark.ts` (read-only). Report: `apps/web/docs/m22/RESUME_QUALITY_GATE.md`.
+
 **Pipeline:** one writer call (primary bullets plus reserves), then the fact guard, render, Chromium measurement, structure fitting, and at most one corrective call (0 in production). After that come the ATS interpretation (cached) and HM critique, owner-selected edits, reassessment, approval and export.
 
 **Docs:** `apps/web/docs/m17/STUDIO_GENERATE_AND_CRITIQUE_PLAN.md`, `apps/web/docs/m18/M18_IMPLEMENTATION_REPORT.md`, `apps/web/docs/benchmarks/direct-v21-structure-2026-12-12.md`; composition v2: `apps/web/docs/benchmarks/composition-v2-2026-12-12.md`.

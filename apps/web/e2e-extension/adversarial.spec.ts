@@ -185,7 +185,14 @@ test("the extension API refuses forged, stolen-token-from-the-wrong-origin, malf
   // the extension's next request would be refused as a replay (fails closed). Resync and continue.
   await sw.evaluate(async (n) => { const r = await chrome.storage.session.get("state"); (r.state as { seq: number }).seq = n; await chrome.storage.session.set({ state: r.state }); }, st.seq + 100);
   await panel.getByRole("button", { name: "Rescan" }).click();
-  await expect.poll(async () => { const x = await swState(sw); return { status: x.sessionStatus, error: x.error, seq: x.seq }; }).toEqual({ status: "active", error: null, seq: st.seq + 101 });
+  // A scan sends two sequenced requests since M20E: /resolve, then /access (page state). Hence +102, not +101.
+  await expect.poll(async () => { const x = await swState(sw); return { status: x.sessionStatus, error: x.error, seq: x.seq }; }).toEqual({ status: "active", error: null, seq: st.seq + 102 });
+  // After the resync, replaying the extension's own last sequence number (or an older one) is still refused.
+  const api2 = await request.newContext({ baseURL: BACKEND });
+  const replay = (seq: number) => api2.post(`/api/extension/sessions/${sid}/document`, { headers: { origin: EXT, authorization: `Bearer ${token}`, "content-type": "application/json" }, data: JSON.stringify({ url: seed.url, seq, kind: "resume", format: "pdf" }) });
+  expect((await replay(st.seq + 102)).status()).toBe(409);
+  expect((await replay(st.seq + 101)).status()).toBe(409);
+  await api2.dispose();
 });
 
 test("the submit guard exists only while ProRez acts: the owner's own submit works before, after and after stop", async () => {

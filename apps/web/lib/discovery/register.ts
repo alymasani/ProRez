@@ -63,7 +63,7 @@ export async function registerCandidate(prisma: PrismaClient, input: RegisterInp
       if (input.mode === "manual_approval") {
         const url = checkSiteUrl(c.boardUrl);
         const ats = recognizeAtsUrl(c.boardUrl);
-        const valid = url.ok && c.provider !== "manual" && isValidBoardToken(c.boardToken, c.provider) &&
+        const valid = url.ok && c.provider !== "manual" && c.provider !== "linkedin" && isValidBoardToken(c.boardToken, c.provider) &&
           (c.provider === "company_site"
             ? canonicalCareerUrl(c.boardUrl)?.token === c.boardToken && !isThirdPartyDomain(url.url.hostname)
             : c.boardUrl === canonicalBoardUrl(c.provider, c.boardToken, c.region === "eu" ? "eu" : null) ||

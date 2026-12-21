@@ -73,7 +73,7 @@ export async function QuickApplyPanel({
         <div className="rounded-md bg-indigo-50/60 p-3 dark:bg-indigo-950/30">
           <p className="text-xs font-medium text-indigo-900 dark:text-indigo-200">ProRez assessment — internal estimate, not the employer&apos;s ATS ranking or a hiring probability</p>
           {v.scores.current ? (
-            <p className="mt-1">Qualification match (provisional): {v.scores.qualification === null ? "unavailable" : `${Math.round(v.scores.qualification)}%`} · Hiring-manager review: {v.scores.hiring === null ? "n/a" : `${Math.round(v.scores.hiring)}%`}{v.scores.verdict ? ` (${VERDICT[v.scores.verdict] ?? v.scores.verdict})` : ""}{pkg.letterMode === "with_letter" ? ` · Cover letter: ${v.scores.letter === null ? "n/a" : `${Math.round(v.scores.letter)}%`}` : ""}</p>
+            <p className="mt-1">Qualification match (provisional): {v.scores.qualification === null ? "unavailable" : `${Math.round(v.scores.qualification)}%`} · Hiring-manager review: {v.scores.hiring === null ? "n/a" : `${Math.round(v.scores.hiring)}%`}{v.scores.verdict ? ` (${VERDICT[v.scores.verdict] ?? v.scores.verdict})` : ""}{pkg.letterMode === "with_letter" ? ` · Cover letter: ${v.scores.letter === null ? "n/a" : `${Math.round(v.scores.letter)}%`}` : ""}{v.scores.quality ? ` · Quality gate: ${v.scores.quality.status.replace(/_/g, " ")}${v.scores.quality.kept === "optimized" ? " (optimized draft)" : ""}` : ""}</p>
           ) : <p className="mt-1">Not assessed for the current version.</p>}
         </div>
         {v.blocking.length ? <div><p className="font-medium text-destructive">Blocking</p><ul className="list-disc pl-5">{v.blocking.map((b) => <li key={b}>{b}</li>)}</ul></div> : <p>Blocking issues: none.</p>}

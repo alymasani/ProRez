@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { FieldDescriptor } from "./protocol";
 import { extractFacets, matchIntent, normalizeQuestion, sensitiveCategory } from "./intents";
-import { emptyApplicationProfile } from "./application-profile";
+import { applicationProfileSchema, emptyApplicationProfile } from "./application-profile";
 import { buildFacts, formatMonth, splitDegree } from "./facts";
 import { findAnswer, matchOption, resolveField, resolveFields, summarizePlanCoverage, type BankEntry, type ResolveContext } from "./resolve";
 
@@ -288,7 +288,7 @@ describe("live Stage 1 regressions (2026-12-13, read-only scan of approved posti
 });
 
 describe("M21 Application Profile, province/state aliases, and before/after coverage", () => {
-  const confirmedProfile = {
+  const confirmedProfile = applicationProfileSchema.parse({
     ...emptyApplicationProfile(),
     legalFirstName: "Sam",
     middleName: "Jordan",
@@ -311,7 +311,7 @@ describe("M21 Application Profile, province/state aliases, and before/after cove
     workAuthorizationByJurisdiction: [
       { jurisdiction: "CA" as const, legallyAuthorized: true, requiresSponsorship: false, confirmedAt: "2026-12-14T00:00:00Z" },
     ],
-  };
+  });
 
   it("fills legal and preferred name only when explicitly confirmed in Application Profile", () => {
     const f = buildFacts({
@@ -522,7 +522,7 @@ describe("M21 Application Profile, province/state aliases, and before/after cove
   });
 
   it("matches canonical referral-source equivalents without inventing discovery or falling back to Other", () => {
-    const prof = { ...confirmedProfile, commonPreferences: { referralSource: "Company Career Page", openToRelocate: true } };
+    const prof = { ...confirmedProfile, commonPreferences: { ...confirmedProfile.commonPreferences, referralSource: "Company Career Page", openToRelocate: true } };
     const f = buildFacts({ master: null, applicationProfile: prof, resumeHeader: null, education: [], employment: [] });
     const affirmOpts = opts("Affirm blog", "Affirm’s Career Site", "LinkedIn", "Indeed", "Other");
     expect(

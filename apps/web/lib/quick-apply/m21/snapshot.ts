@@ -24,6 +24,8 @@ import { telegramPanelV2 } from "../config";
 import type { Package } from "../service";
 import { M21_DEFAULT_AUTH_TTL_MINUTES } from "./config";
 import type { PortalPreflightResult } from "./preflight";
+import { REVIEW_MAX_INFERRED, isInferredAnswer, reviewAnswerLines } from "./review";
+import { confirmMappingsFromApproval } from "../../autofill/semantic/knowledge";
 
 export interface SnapshotAnswer {
   fieldId: string;
@@ -32,6 +34,10 @@ export interface SnapshotAnswer {
   value: string | boolean;
   source: "profile" | "answer_bank" | "owner";
   sensitive: false;
+  /** Resolver v2: how the field's meaning was identified (absent for deterministic rule matches). */
+  resolution?: { stage: "knowledge" | "semantic" | "ai"; canonicalId: string; mappingKey?: string };
+  /** Legal answer taken from an explicitly approved Application Profile entry (always displayed in review). */
+  category?: "work_authorization" | "sponsorship";
 }
 
 export interface SnapshotConsentDecision {
@@ -284,18 +290,31 @@ export function buildApplicationSnapshot(input: {
     answers.push(...input.answers);
   } else if (input.preflight.plan) {
     for (const item of input.preflight.plan.items) {
-      if (item.kind !== "fill" || item.value === undefined) continue;
+      if (item.kind !== "fill" || !item.value) continue;
+      // A plan value is a FillValue object: show the exact text, option or checked state the owner approves.
+      const v = item.value;
+      const value: string | boolean = v.kind === "text" ? v.text : v.kind === "option" ? v.option : v.kind === "checked" ? v.checked : v.document;
+      const r = item.resolution;
       answers.push({
         fieldId: item.fieldId,
         label: input.preflight.fieldLabels[item.fieldId] ?? item.fieldId,
         intent: item.intent ?? null,
-        value: typeof item.value === "boolean" ? item.value : String(item.value),
+        value,
         source: item.provenance?.source === "answer_bank" ? "answer_bank" : "profile",
         sensitive: false,
+        ...(r && r.stage !== "deterministic" && r.canonicalId ? { resolution: { stage: r.stage, canonicalId: r.canonicalId, ...(r.mappingKey ? { mappingKey: r.mappingKey } : {}) } } : {}),
+        ...(item.legalCategory ? { category: item.legalCategory } : {}),
       });
     }
   }
   answers.sort((a, b) => a.fieldId.localeCompare(b.fieldId));
+  // Inferred answers the review cannot display in full go back to the owner instead of being approved unseen.
+  const overflow: SnapshotUnresolvedQuestion[] = [];
+  const inferred = answers.filter(isInferredAnswer);
+  for (const a of inferred.slice(REVIEW_MAX_INFERRED)) {
+    answers.splice(answers.indexOf(a), 1);
+    overflow.push({ fieldId: a.fieldId, label: a.label, required: input.preflight.fieldRequired?.[a.fieldId] ?? true, reason: "Too many inferred answers to review in one message: answer it yourself" });
+  }
 
   const consentDecisions: SnapshotConsentDecision[] =
     input.consentDecisions
@@ -308,12 +327,12 @@ export function buildApplicationSnapshot(input: {
     }));
   consentDecisions.sort((a, b) => a.fieldId.localeCompare(b.fieldId));
 
-  const unresolvedQuestions: SnapshotUnresolvedQuestion[] = input.preflight.fields.missingMaterialAnswers.map((q) => ({
+  const unresolvedQuestions: SnapshotUnresolvedQuestion[] = [...input.preflight.fields.missingMaterialAnswers.map((q) => ({
     fieldId: q.fieldId,
     label: q.label,
     required: q.required,
     reason: q.reason,
-  }));
+  })), ...overflow];
   unresolvedQuestions.sort((a, b) => a.fieldId.localeCompare(b.fieldId));
 
   const submissionReadiness = deriveSubmissionReadiness({
@@ -700,6 +719,18 @@ export async function authorizeApplicationSnapshot(
       },
     })
     .catch(() => undefined);
+
+  // A3: confirm field mappings ONLY for inferred answers the review displayed in full (question + exact answer).
+  const shown = reviewAnswerLines(snap.answers).displayedInferred.filter((a) => a.resolution?.mappingKey);
+  if (shown.length) {
+    await confirmMappingsFromApproval(
+      db,
+      userId,
+      shown.map((a) => ({ mappingKey: a.resolution!.mappingKey!, canonicalId: a.resolution!.canonicalId, question: a.label, answer: typeof a.value === "boolean" ? (a.value ? "Yes" : "No") : String(a.value) })),
+      { authorizationId: authorization.authorizationId, packageId: pkg.id, snapshotVersion: snap.snapshotVersion, integrityHash: authorization.integrityHash, channel: input.channel, at: now.toISOString() },
+      now,
+    ).catch((e) => console.warn("[m21] confirming field mappings failed", String(e).slice(0, 200)));
+  }
 
   if (telegramPanelV2() && pkg.progressMessageId) notifyWorkerLane(db, "packages");
   return { ok: true, authorization };

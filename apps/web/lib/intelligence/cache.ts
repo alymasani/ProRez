@@ -52,7 +52,7 @@ export function reviewVersions(engine: ReviewEngine, critique: CritiqueMode): st
 
 export function cacheKey(i: CacheInputs): string {
   const versions = i.kind === "letter-review"
-    ? (i.letterReview === "v3" ? [LETTER_VERSIONS.v3.review, LETTER_RUBRIC_V3.id, i.profileHash ?? null] : i.letterReview === "v2" ? [LETTER_VERSIONS.v2.review, LETTER_RUBRIC_V2.id, i.profileHash ?? null] : [PROMPT_VERSIONS.letterReview, LETTER_RUBRIC.id])
+    ? (i.letterReview === "v4" ? [LETTER_VERSIONS.v4.review, LETTER_RUBRIC_V3.id, i.profileHash ?? null] : i.letterReview === "v3" ? [LETTER_VERSIONS.v3.review, LETTER_RUBRIC_V3.id, i.profileHash ?? null] : i.letterReview === "v2" ? [LETTER_VERSIONS.v2.review, LETTER_RUBRIC_V2.id, i.profileHash ?? null] : [PROMPT_VERSIONS.letterReview, LETTER_RUBRIC.id])
     : reviewVersions(i.engine ?? reviewEngineFromEnv(), i.critique ?? critiqueModeFromEnv());
   return createHash("sha256").update(JSON.stringify([
     INTEL_SCHEMA_VERSION, i.userId, i.kind, i.documentHash, i.jobHash, i.evidenceHash, i.template, i.pageTarget,

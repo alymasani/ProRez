@@ -38,6 +38,16 @@ function paragraph(b: Block, l: Layout): string {
     case "skill": return `<w:p><w:pPr><w:pStyle w:val="Compact"/></w:pPr>${run(b.label, "<w:b/>")}${run(`: ${b.text}`)}</w:p>`;
     case "para": return `<w:p><w:pPr><w:pStyle w:val="${l.resume ? "Compact" : "Normal"}"/></w:pPr>${run(b.text)}</w:p>`;
     case "gap": return `<w:p><w:pPr><w:pStyle w:val="Compact"/></w:pPr></w:p>`;
+    // Reference letter layout: 18pt name over a 1.5pt rule, contact left / address right on a right tab.
+    case "letterhead": {
+      const rows = Math.max(b.left.length, b.right.length);
+      const tabs = `<w:tabs><w:tab w:val="right" w:pos="${textWidth}"/></w:tabs>`;
+      const lines = Array.from({ length: rows }, (_, i) => `<w:p><w:pPr><w:spacing w:before="0" w:after="0"/>${tabs}</w:pPr>${run(b.left[i] ?? "")}<w:r><w:tab/></w:r>${run(b.right[i] ?? "")}</w:p>`).join("");
+      return `<w:p><w:pPr><w:pBdr><w:bottom w:val="single" w:sz="12" w:space="1" w:color="000000"/></w:pBdr><w:spacing w:before="0" w:after="0"/></w:pPr>${run(b.name, `<w:sz w:val="36"/>`)}</w:p>${lines}`;
+    }
+    case "dateline": return `<w:p><w:pPr><w:spacing w:before="240" w:after="240"/></w:pPr>${run(b.text)}</w:p>`;
+    case "position": return `<w:p><w:pPr><w:spacing w:before="0" w:after="240"/></w:pPr>${run(b.text, "<w:b/>")}</w:p>`;
+    case "signoff": return `<w:p><w:pPr><w:spacing w:before="240" w:after="240"/></w:pPr>${run(b.closing)}</w:p><w:p><w:pPr><w:spacing w:before="0" w:after="0"/></w:pPr>${run(b.name, `<w:sz w:val="36"/>`)}</w:p><w:p>${run(b.name)}</w:p>`;
   }
 }
 

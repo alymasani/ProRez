@@ -82,6 +82,49 @@ function CoverageLines({ q }: { q: V3["qualification"] }) {
   );
 }
 
+// Mirrors lib/intelligence/resume-quality.ts (server-only): QUALITY_STATUS_LABEL and STOP_REASON_LABEL.
+export const GATE_STATUS_LABEL = {
+  target_achieved: "Target achieved", minimum_achieved: "Minimum achieved", improvement_required: "Improvement required",
+  evidence_limited: "Evidence limited", mandatory_missing: "Mandatory qualification missing",
+} as const;
+const GATE_STATUS_VARIANT = { target_achieved: "success", minimum_achieved: "success", improvement_required: "warning", evidence_limited: "warning", mandatory_missing: "danger" } as const;
+export const GATE_STOP_LABEL: Record<string, string> = {
+  target_reached: "ATS target reached; no optimization needed.",
+  minimum_reached_no_meaningful_gain: "Minimum reached; no meaningful improvement is available without risking quality.",
+  no_supported_improvement: "No further improvement is supported by your verified evidence.",
+  mandatory_missing: "A mandatory qualification is missing; optimization cannot fix it.",
+  candidate_rejected: "The optimized candidate failed the quality gate; the original was kept.",
+  pass_limit: "Stopped after the maximum number of corrective passes.",
+  report_only: "Report mode: assessed only, no corrective pass.",
+  review_unavailable: "The qualification match was unavailable, so the gate could not assess this version.",
+  page_overflow: "The candidate did not fit the page target when rendered; the original was kept.",
+  candidate_review_failed: "The independent review of the candidate failed; the original was kept.",
+};
+
+/** Résumé quality gate (PROREZ_RESUME_QUALITY_GATE): status, scores against thresholds, gaps and why optimization stopped. */
+export function V3QualityGate({ gate }: { gate: NonNullable<V3["qualityGate"]> }) {
+  const f = gate.final, t = gate.thresholds;
+  const row = (label: string, value: string, note?: string) => (
+    <div className="flex items-baseline justify-between gap-2"><span>{label}{note ? <span className="text-muted-foreground"> ({note})</span> : null}</span><span className="font-mono tabular-nums">{value}</span></div>
+  );
+  return (
+    <div className="space-y-1 rounded border border-border/70 p-2 text-xs" data-testid="v3-quality-gate">
+      <p className="flex items-center gap-2 font-medium">Quality gate <Badge variant={GATE_STATUS_VARIANT[f.status]}>{GATE_STATUS_LABEL[f.status]}</Badge></p>
+      {row("ATS score (full posting)", pct(f.ats), `minimum ${t.atsMin}, target ${t.atsTarget}`)}
+      {row("Hiring manager", pct(f.hm), `minimum ${t.hmMin}, target ${t.hmTarget}`)}
+      {row("Estimated achievable ATS", pct(f.estimatedAchievable), "one page, your verified evidence")}
+      {row("Record ceiling", pct(f.recordCeiling), "every eligible record item")}
+      {row("Evidence utilization", f.utilization === null ? "—" : `${Math.round(f.utilization * 100)}%`, `target ${Math.round(t.utilizationTarget * 100)}%`)}
+      {gate.kept === "optimized" && gate.optimizedFrom ? <p className="text-muted-foreground">Optimized from v{gate.optimizedFrom.version ?? "?"}: ATS {pct(gate.initial.ats)} → {pct(f.ats)}, hiring manager {pct(gate.initial.hm)} → {pct(f.hm)}. The original version is unchanged.</p> : null}
+      <p className="text-muted-foreground">{GATE_STOP_LABEL[gate.stopReason] ?? gate.stopReason}{gate.modelCalls ? ` (${gate.modelCalls} extra review call${gate.modelCalls === 1 ? "" : "s"})` : ""}</p>
+      {f.mandatoryMissing.length ? <p className="text-rose-800 dark:text-rose-300">Mandatory: {f.mandatoryMissing.map((m) => `${m.text} (${m.reason === "confirmed_unmet" ? "your record contradicts it" : "no evidence in your record"})`).join("; ")}</p> : null}
+      {f.compositionGaps.length ? <details><summary className="cursor-pointer">Composition gaps: in your record, not on the page ({f.compositionGaps.length})</summary><ul className="list-disc pl-4">{f.compositionGaps.slice(0, 8).map((g, i) => <li key={`${g.requirementId}-${i}`}>{g.unit}</li>)}</ul></details> : null}
+      {f.candidateGaps.length ? <details><summary className="cursor-pointer">Skill gaps: no evidence in your record ({f.candidateGaps.length})</summary><p className="text-muted-foreground">Never added to the résumé. Add real evidence to your master record if you have it.</p><ul className="list-disc pl-4">{f.candidateGaps.slice(0, 8).map((g, i) => <li key={`${g.requirementId}-${i}`}>{g.unit}</li>)}</ul></details> : null}
+      {gate.passes.length ? <details><summary className="cursor-pointer">Corrective passes ({gate.passes.length})</summary><ul className="list-disc pl-4">{gate.passes.map((p) => <li key={p.pass}>Pass {p.pass}: {p.accepted ? "accepted" : "rejected"}{p.measured ? ` (ATS ${pct(p.measured.ats)}, hiring manager ${pct(p.measured.hm)})` : ""}{p.reasons.length ? `: ${p.reasons.join(" ")}` : ""}<ul className="list-[circle] pl-4">{p.changes.map((c, i) => <li key={i}>{c.label}</li>)}</ul></li>)}</ul></details> : null}
+    </div>
+  );
+}
+
 /** Verdict, blocking conditions (always before recommendations) and skill gaps. */
 export function V3Verdict({ v3 }: { v3: V3 }) {
   return (

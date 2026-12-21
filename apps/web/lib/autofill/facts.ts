@@ -71,6 +71,8 @@ export function buildFacts(src: FactSources): ProfileFacts {
     if (ap.linkedinUrl) put("link.linkedin", withScheme(ap.linkedinUrl), appProf("LinkedIn"));
     if (ap.githubUrl) put("link.github", withScheme(ap.githubUrl), appProf("GitHub"));
     if (ap.portfolioUrl) put("link.portfolio", withScheme(ap.portfolioUrl), appProf("portfolio"));
+    // Owner-confirmed expected graduation wins over the master education record's end date.
+    put("education.end", ap.education?.expectedGraduation, appProf("expected graduation"), "month");
     put("employer.current", ap.currentEmployer, appProf("current employer"));
     put("title.current", ap.currentTitle, appProf("current title"));
   }

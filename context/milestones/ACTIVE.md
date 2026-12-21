@@ -19,13 +19,16 @@ Plan and brief: `apps/web/docs/m20/M20_PLAN.md`. Stage 2 proposal: `apps/web/doc
 | L1 | Stage 1 live scan-only on 1–2 postings each for Greenhouse, Ashby and Lever | `[V]` 2026-12-13 `43a35a4`; D7–D10 fixed (`d871223`); D11 Ashby Yes/No → `custom` + Greenhouse react-select read-only reader (2026-12-14, Stage 1 e2e 11/11); D12 known (Lever hCaptcha) |
 | L2 | Stage 2 live fill and attach, no submission | `[V]` offline (`31d4b9c`, extension e2e 10/10); live `[B]` owner authorization — 3 candidate proposals in `M20_STAGE2_PROPOSAL.md` |
 | P | Production migration and `PROREZ_EXTENSION_IDS` | `[V]` Migration `20270120000000_m20_autofill` applied 2026-12-14; `PROREZ_EXTENSION_IDS=bckkegajekbejppafailgbclppmfmbnl` active and extension paired 2026-12-15 |
-| C | M20C: semantic Answer Bank and AI answer drafts | `[P]` not started |
+| C | M20C: semantic Answer Bank and AI answer drafts | Semantic field identification (resolver v2: knowledge base, semantic matcher, batched AI identification, exceptions) `[V]` offline, OFF, committed (`apps/web/docs/m20/RESOLVER_V2.md`); AI answer **drafts** `[P]` not started |
+| M22 | Resolver v2 hardening, Cover Letter v4 + Personal Intelligence + reference template, LinkedIn alert discovery | `[V]` offline, committed, all flags off; gates in `apps/web/docs/m22/MILESTONE_REPORT.md` §6 |
 | D | M20D: remote access, Telegram hand-off, tracking events | Telegram Option B (`PROREZ_TELEGRAM_PANEL=v2`) `[V]` **live 2026-12-14**; remote access `[P]` |
 | E | M20E: resumable applications, employer-auth states | `[V]` offline (`0aa2105` + 2026-12-14 `/applications` Queue tab on `dashboardApplicationQueue`, narrow projections); live sign-in observation `[B]` |
 | M21 | M21 Authorized Quick Apply foundation + Application Profile (`/settings/profile`, province/state alias matching, before/after coverage benchmark) | `[V]` Application Profile live; preflight/snapshot/auth/executor offline behind disabled flags (`PROREZ_M21_AUTHORIZED_APPLY`, `PROREZ_M21_AUTO_SUBMIT` OFF); see `apps/web/docs/m21/M21_FOUNDATION.md` & `M21_AUTOFILL_COVERAGE_ANALYSIS.md` |
 
 ## Next task
+0b. **Résumé quality gate (owner):** review `apps/web/docs/m22/RESUME_QUALITY_GATE.md`; decide threshold calibration; then `report` mode, approve the ≤ 8-call live HM run, then `optimize`.
 0a. **Workday traffic policy (owner):** restart the worker so the committed C16 fixes (`94e231c`) take effect; the adaptive source health is committed (off), apply `20270201000000_source_health` after a backup, set `PROREZ_SOURCE_GOVERNOR=workday`, then follow the 14-day plan (`apps/web/docs/m22/ADAPTIVE_SOURCE_HEALTH.md` §6–7).
+0. **M22 owner gates:** review/commit, backup + 3 migrations, then flags one workstream at a time (`apps/web/docs/m22/MILESTONE_REPORT.md` §6).
 1. **Owner-gated Affirm live Stage 2 pilot (Option A, `resume_only`):** posting verified **genuinely open** (19 questions / 11 required); package `6e01b91c`, Résumé **v6** (`res-525368eb`), and its **auto-prepared SHA-256 PDF** (`c8123bce`, `bce9e2c1...`) are all ready — only explicit owner disclosure approval remains before live Autofill fill/attach (never submit). Then repeat for Feathery (Ashby) and EQ Bank (Lever).
 2. **After Stage 2 validation:** separate security review and owner activation decision for `PROREZ_M21_AUTHORIZED_APPLY` / `PROREZ_M21_AUTO_SUBMIT` (Greenhouse & Ashby adapters already verified on synthetic fixtures; Lever stays human-assisted).
 3. **Ongoing (non-blocking):** 7-day Supabase egress billing observation. Resume Studio is frozen.

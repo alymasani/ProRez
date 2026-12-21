@@ -169,6 +169,7 @@ export function toJobPostingSummary(row: JobSummaryRow): JobPosting {
   return {
     id: row.id,
     sourceId: primary?.sourceId ?? row.primarySourceId ?? "",
+    sourceIds: [...new Set(row.observations.map((o) => o.sourceId))],
     externalId: primary?.externalId ?? null,
     company: row.company,
     title: row.title,
@@ -206,6 +207,7 @@ export function toJobPosting(row: JobRow): JobPosting {
   return {
     id: row.id,
     sourceId: primary?.sourceId ?? row.primarySourceId ?? "",
+    sourceIds: [...new Set(row.observations.map((o) => o.sourceId))],
     externalId: primary?.externalId ?? null,
     company: row.company,
     title: row.title,

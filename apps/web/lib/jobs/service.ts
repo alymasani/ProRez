@@ -49,7 +49,7 @@ export function probeFor(job: ManualJob): DuplicateProbe {
 }
 
 /** Jobs that could be duplicates: same URL, same ATS posting, or same company. */
-async function loadCandidates(tx: Tx | PrismaClient, probe: DuplicateProbe, excludeJobId?: string): Promise<DuplicateCandidate[]> {
+export async function loadCandidates(tx: Tx | PrismaClient, probe: DuplicateProbe, excludeJobId?: string): Promise<DuplicateCandidate[]> {
   const or: Prisma.JobPostingWhereInput[] = [{ dedupeKey: { startsWith: `${slugify(probe.company)}|` } }];
   if (probe.canonicalUrl) or.push({ observations: { some: { canonicalUrl: probe.canonicalUrl } } });
   if (probe.ats) {

@@ -35,12 +35,14 @@ export const LETTER_VERSIONS = {
   v1: { writer: "letter-generate-v1", skill: "cover-letter-writer", review: "letter-review-v1" },
   v2: { writer: "letter-generate-v2", skill: "cover-letter-writer-v2", review: "letter-review-v2" },
   v3: { writer: "letter-generate-v3.1", skill: "cover-letter-writer-v3", review: "letter-review-v3.1" },
+  /** Cover Letter Studio V2: Personal Intelligence, in-call narrative plan, employer sources, five-test critique. */
+  v4: { writer: "letter-generate-v4", skill: "cover-letter-writer-v4", review: "letter-review-v4" },
 } as const;
 export type LetterVersion = keyof typeof LETTER_VERSIONS;
 export const letterWriterFromEnv = (env: Record<string, string | undefined> = process.env): LetterVersion =>
-  env.PROREZ_LETTER_WRITER === "v3" ? "v3" : env.PROREZ_LETTER_WRITER === "v2" ? "v2" : "v1";
+  env.PROREZ_LETTER_WRITER === "v4" ? "v4" : env.PROREZ_LETTER_WRITER === "v3" ? "v3" : env.PROREZ_LETTER_WRITER === "v2" ? "v2" : "v1";
 export const letterReviewFromEnv = (env: Record<string, string | undefined> = process.env): LetterVersion =>
-  env.PROREZ_LETTER_REVIEW === "v3" ? "v3" : env.PROREZ_LETTER_REVIEW === "v2" ? "v2" : "v1";
+  env.PROREZ_LETTER_REVIEW === "v4" ? "v4" : env.PROREZ_LETTER_REVIEW === "v3" ? "v3" : env.PROREZ_LETTER_REVIEW === "v2" ? "v2" : "v1";
 
 // ---------------------------------------------------------------------------
 // ATS Compatibility rubric (deterministic)
@@ -358,7 +360,8 @@ export const LETTER_RUBRIC_V3 = {
     ],
   } satisfies Record<LetterCategory, readonly string[]>,
 } as const;
-export const letterRubric = (v: LetterVersion) => (v === "v3" ? LETTER_RUBRIC_V3 : v === "v2" ? LETTER_RUBRIC_V2 : LETTER_RUBRIC);
+// v4 scores on the CL3.1 rubric; its five qualitative tests are reported beside the score, not folded into it.
+export const letterRubric = (v: LetterVersion) => (v === "v3" || v === "v4" ? LETTER_RUBRIC_V3 : v === "v2" ? LETTER_RUBRIC_V2 : LETTER_RUBRIC);
 
 // ---------------------------------------------------------------------------
 // M17 Studio generate + critique (STUDIO_GENERATE_AND_CRITIQUE_PLAN.md S1–S8). Every new engine is behind a flag whose

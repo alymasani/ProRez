@@ -1,6 +1,6 @@
 # Current state
 
-Last updated: 2026-12-15 · `main` synchronized with `origin/main` (Capital One placeholder validator false positive fixed + `ATS_SCHEMA_VERSION=2`; Telegram error reporting & verified employer display names; Voice Profile v2.0 + `/settings/voice`; experimental Writer v3 & Critique v3 behind opt-in flags; 3-role-family offline authenticity benchmark; Affirm résumé v6 ready for live Stage 2).
+Last updated: 2026-12-21 · committed and pushed to `origin/main`: **M22** (resolver v2 + hardening, Cover Letter v4 + Personal Intelligence + reference template, LinkedIn alert discovery) + résumé quality gate + adaptive source health, all flags off, 4 migrations not applied. Report: `apps/web/docs/m22/MILESTONE_REPORT.md`. Previous push (Capital One placeholder validator false positive fixed + `ATS_SCHEMA_VERSION=2`; Telegram error reporting & verified employer display names; Voice Profile v2.0 + `/settings/voice`; experimental Writer v3 & Critique v3 behind opt-in flags; 3-role-family offline authenticity benchmark; Affirm résumé v6 ready for live Stage 2).
 
 ## Live in production (owner's PC + Supabase)
 | Area | State | Reference |
@@ -29,8 +29,13 @@ Last updated: 2026-12-15 · `main` synchronized with `origin/main` (Capital One 
 |---|---|---|
 | M20E resumable applications & dashboard queue | `[V]` offline + `/applications` Queue tab (`c844a34`); ready for live Stage 2 observation | `apps/web/docs/m20/M20_EMPLOYER_AUTH_AND_RESUME.md` §7 |
 | M21 Authorized Quick Apply foundation, adapters & Chrome dispatcher | `[V]` offline behind disabled flags (`PROREZ_M21_AUTHORIZED_APPLY`, `PROREZ_M21_AUTO_SUBMIT`, `PROREZ_M21_AUTO_SUBMIT_PROVIDERS` OFF); preflight, complete snapshot, approval-bound single-use authorization, web + Telegram v2 binary review (with exact proposed answers & consents), provider-specific enablement (Greenhouse first), Greenhouse/Ashby/Lever(human-assisted) adapters, paired-extension execution queue (`/api/extension/m21/{pending,claim,complete}`, idempotent completion, 0 DB queries when OFF), non-disruptive Chrome MV3 `chrome.alarms` background dispatcher (`active: false` tabs, adaptive 1m→5m backoff, ~`72 KB/day` enabled idle egress), auto PDF prep (`pdf-prep.ts`); verified via connected E2E DB (`9/9`) & Chromium extension E2E (`10/10`) | `apps/web/docs/m21/M21_FOUNDATION.md` |
+| Autofill resolver v2 + M22 hardening | `[V]` offline, **committed**, OFF (`PROREZ_AUTOFILL_RESOLVER=v2`, `PROREZ_AUTOFILL_AI_FALLBACK=on`, `PROREZ_AUTOFILL_WORK_AUTH=on` unset). Mapping confirmation bound to the owner-approved M21 package (read-back = execution evidence only); scoped/qualified/versioned mappings; `/settings/mappings`; Application Profile adds relocation ability, internship, graduation, arrangements, staleness; work auth per-country opt-in. Benchmark 179 synthetic cases: 160 correct, 0 wrong. v1 rule fixes + M21 snapshot fix take effect on commit. Migration `20270130000000_autofill_field_mappings` **not applied** `[PEND]` | `apps/web/docs/m22/WORKSTREAM_A_AUTOFILL.md` |
+| Cover Letter v4 + Personal Intelligence + reference template | `[V]` offline, **committed**, OFF (`PROREZ_LETTER_WRITER=v4`, `PROREZ_LETTER_REVIEW=v4`, `PROREZ_LETTER_TEMPLATE=reference`; prod stays v3). Voice items gain ref/certainty/tags; only confirmed items reach the writer; posting/owner sources with quote verification; one writer call with plan; five-test critique. `ProRez_Personal_Intelligence_Profile.md` **missing** `[B]`. No live comparison `[PEND]` | `apps/web/docs/m22/WORKSTREAM_B_COVER_LETTERS.md` |
+| LinkedIn discovery (owner alerts + paste) | `[V]` offline, **committed**, OFF (`PROREZ_LINKEDIN_DISCOVERY`). No scraping or API; alert emails / pasted links → canonical jobs with `SourceObservation` provenance, cross-source attach/review, application method. Migrations `20270131000000_linkedin_source_enum`, `20270131000001_linkedin_source` **not applied** `[PEND]`; parser not calibrated on a real alert | `apps/web/docs/m22/WORKSTREAM_C_LINKEDIN.md` |
 | ATS discovery fixes (C16) | `[V]` **committed `94e231c`** (2026-12-19), active after the next worker restart (no flag): `bot_challenge` code (daily retry; never bypassed), Workday Canada-facet listing (Capital One listing 161 → 5 requests), title-first detail priority (Workday and hosted). **Finding:** 10/11 Workday boards challenged by Cloudflare since 2026-12-06 | `apps/web/docs/m22/WORKSTREAM_C_LINKEDIN.md` §C16 |
+| Coverage diagnosis (C17–C22) | `[V]` offline, **committed** with the LinkedIn work: reason codes, career-site proposals from LinkedIn → ATS links, recall benchmark script (no reference sample yet) | `apps/web/docs/m22/WORKSTREAM_C_LINKEDIN.md` §C16 |
 | Adaptive source health & traffic policy (Workday) | `[V]` offline, **committed** (2026-12-20), OFF (`PROREZ_SOURCE_GOVERNOR=workday` unset). HEALTHY/DEGRADED/BLOCKED (72 h cooldown, doubling)/RECOVERING/MANUAL_ONLY; 2 staggered syncs/day; 1 sync at a time across processes; ≥1 s between requests; 600 requests/UTC day incl. retries and manual syncs; dashboard "Traffic-managed sources". Migration `20270201000000_source_health` **not applied** `[PEND]`. Projected Workday traffic ≤ ~50/day now (was ~645 counted/day) | `apps/web/docs/m22/ADAPTIVE_SOURCE_HEALTH.md` |
+| Résumé quality gate (ATS QC layer) | `[V]` offline, **committed**, OFF (`PROREZ_RESUME_QUALITY_GATE` unset; `report`/`optimize`). Assess vs ATS 75/80, HM 70/80, utilization 90 %; deterministic tiered corrections (0 calls); independent HM re-review per pass (≤ 2); acceptance gate; new draft version only when accepted. Writer/prompts/template/rubrics unchanged. Benchmark (10 stored résumés, 0 calls): ATS 40.5 %, record ceiling 52 %, **75 % unreachable honestly for all**; planner median 2.5 s. Live HM run (≤ 8 calls) `[PEND]` | `apps/web/docs/m22/RESUME_QUALITY_GATE.md` |
 | M20.1 Single-Writer SQLite & `sync_revisions` | `[V]` deferred / OFF (`PROREZ_LOCAL_CACHE_ENABLED=false`, `PROREZ_PDF_CACHE_ENABLED=false`); `SYNC_REVISIONS_MIGRATION_PROPOSAL.sql` and `board_sync_runs` cleanup deferred unless 7-day billing telemetry justifies | `apps/web/docs/m20-1/SYNC_REVISIONS_MIGRATION_PROPOSAL.sql` |
 | Structure prompt `structure-pref-v2` | `[D]` kept off | `apps/web/docs/benchmarks/composition-v2.1-2026-12-13.md` |
 
@@ -43,18 +48,20 @@ Last updated: 2026-12-15 · `main` synchronized with `origin/main` (Capital One 
   2. **Ashby (Feathery) & Lever (EQ Bank):** prepare/approve packages and authorize one provider at a time after Affirm.
 - M21 live submission adapters & activation (`PROREZ_M21_AUTHORIZED_APPLY`, `PROREZ_M21_AUTO_SUBMIT`): remains strictly OFF until Stage 2 succeeds and separate security review + owner approval are granted.
 - Deferred M20.1 infrastructure (only if 7-day Supabase billing justifies): `SYNC_REVISIONS_MIGRATION_PROPOSAL.sql`, `PROREZ_LOCAL_CACHE_ENABLED`, `PROREZ_PDF_CACHE_ENABLED`, `board_sync_runs` cleanup.
+- **M22 gates** (`apps/web/docs/m22/MILESTONE_REPORT.md` §6): commit → backup + 3 migrations → resolver v2 (AI off) Stage 1 → approved synthetic AI benchmarks (autofill ~2 calls; letters v3 vs v4, 24 calls) → supply Personal Intelligence file → letter template/v4 → LinkedIn alerts + dry run → flag.
 - Optional: CL-B ParaGuardian evidence reconciliation; Workday sign-in read-only observation (M20E §6.5).
 
-## Tests (latest runs: 2026-12-15)
+## Tests (latest runs: 2026-12-21, full tree before commit)
 | Suite | Result |
 |---|---|
-| `tsc --noEmit` | clean (0 errors) |
-| ESLint (all touched/new files) | 0 errors |
-| Unit (`vitest run`: full 115 files) | **1,495 / 1,495 passed** (incl. `resolve.test.ts` 73/73 + `m21.test.ts` 6/6) |
-| Extension e2e (`playwright.extension.config.ts`) | **10 / 10 passed** (41.6s) |
-| Stage 1 e2e (`playwright.stage1.config.ts`) | **11 / 11 passed** (40.9s) |
-| Targeted DB regression (`m19-quick-apply` 29, `m20-autofill` 25, `m21-authorized-apply` 8, `m20-1-egress-mitigations` 4, `telegram-blockers` 2) | **68 / 68 passed** |
-| Production backup restore (`pg_restore` into disposable local DB) | **verified** (80 tables, exact row counts, exit 0) |
+| `tsc --noEmit` | clean |
+| `npm run lint` | 0 errors, 10 warnings (pre-existing scripts) |
+| Unit (`vitest run`) | **131 files, 1,747 / 1,747** |
+| DB (`npm run test:db`) | **45 files, 405 passed, 5 skipped (pre-existing), 0 failed** |
+| Extension e2e | **10 passed, 1 skipped (m21-dispatcher), 0 failed** |
+| Stage 1 e2e | **11 / 11** |
+| Render e2e | **3 / 3** |
+| Isolated build (`PROREZ_NEXT_DIST_DIR=.next-buildcheck`) | exit 0 |
 
 ## Next
 1. **Owner-gated:** M20 live Stage 2 fill-and-attach validation on the 3 proposed Wave 1 applications (`M20_STAGE2_PROPOSAL.md`).

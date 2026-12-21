@@ -5,6 +5,7 @@
  * a score is shown only when the review belongs to the current version; no percentages of progress or time
  * estimates; "nothing is submitted" is stated wherever an action could be mistaken for applying.
  */
+import { reviewAnswerLines } from "./m21/review";
 import { displayEmployerName } from "../jobs/employer-display";
 import type { InlineKeyboard } from "../telegram/api";
 import { packageCallback, startCallback, type PackageAction } from "./callbacks";
@@ -44,13 +45,8 @@ export function m21PanelLines(p: PackageView["package"]): string[] {
       lines.push(
         `Prepared answers: ${snap.answers.length}${parts.length ? ` (${parts.join(", ")})` : ""} · Disclosures: ${snap.disclosures.documentKinds.join(" + ") || "none"}${snap.consentDecisions.length ? ` · Consents: ${snap.consentDecisions.length}` : ""}.`,
       );
-      for (const a of snap.answers.slice(0, 8)) {
-        const val = typeof a.value === "boolean" ? (a.value ? "Yes" : "No") : String(a.value).slice(0, 60);
-        lines.push(`  • ${a.label.slice(0, 50)}: ${val}`);
-      }
-      if (snap.answers.length > 8) {
-        lines.push(`  • …and ${snap.answers.length - 8} more answer(s) in ProRez.`);
-      }
+      // Inferred and legal answers first and in full (A3): only these lines can confirm a field mapping on approval.
+      lines.push(...reviewAnswerLines(snap.answers).lines);
     }
     if (snap.consentDecisions.length > 0) {
       lines.push(`Consents/attestations: ${snap.consentDecisions.slice(0, 4).map((c) => `${c.label.slice(0, 45)} (${c.decision.replace(/_/g, " ")})`).join("; ")}.`);
@@ -153,6 +149,8 @@ export function progressText(v: PackageView): string {
   ].filter((l, i, a) => !(l === "" && a[i - 1] === "")).join("\n");
 }
 
+const QUALITY_LABEL: Record<string, string> = { target_achieved: "target achieved", minimum_achieved: "minimum achieved", improvement_required: "improvement required", evidence_limited: "evidence limited", mandatory_missing: "mandatory qualification missing" };
+
 export function readyText(v: PackageView): string {
   const p = v.package, s = v.scores;
   const docs = [v.resume ? `Résumé v${v.resume.version}${v.resume.approved ? " (approved)" : ""}` : "No résumé", p.letterMode === "resume_only" ? "no cover letter (résumé only)" : v.letter ? `cover letter v${v.letter.version}${v.letter.writtenFor ? ` written for résumé v${v.letter.writtenFor}` : ""}` : "cover letter: not available"].join(" · ");
@@ -162,6 +160,7 @@ export function readyText(v: PackageView): string {
         `• Hiring-manager review: ${s.hiring === null ? "n/a" : `${Math.round(s.hiring)}%`}${s.verdict ? ` — verdict: ${VERDICT[s.verdict] ?? s.verdict}` : ""}`,
       ]
     : ["• Not assessed for this version yet."];
+  if (s.current && s.quality) assess.push(`• Résumé quality gate: ${QUALITY_LABEL[s.quality.status] ?? s.quality.status}${s.quality.kept === "optimized" ? " (optimized draft)" : ""}${s.quality.limiting.length && s.quality.status !== "target_achieved" && s.quality.status !== "minimum_achieved" ? ` — limited by: ${s.quality.limiting.join(", ")}` : ""}`);
   if (p.letterMode === "with_letter") assess.push(`• Cover letter review: ${s.letter === null ? "not available" : `${Math.round(s.letter)}%`}`);
   return [
     p.status === "approved" ? "Application package approved" : "Application package ready for review",

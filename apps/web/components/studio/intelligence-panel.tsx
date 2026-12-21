@@ -23,7 +23,7 @@ import { Hidden } from "./bits";
 import { useStudioLiveSync } from "./studio-live-sync";
 import { ReviewFormatInput, useFormatStatus } from "./template-context";
 import { appliedMessage, VersionComparisonView } from "./version-comparison";
-import { V3RecBadges, V3RecDetail, V3ScoreLines, V3Verdict } from "./intelligence-v3";
+import { V3QualityGate, V3RecBadges, V3RecDetail, V3ScoreLines, V3Verdict } from "./intelligence-v3";
 
 export const tone = (score: number | null) =>
   score === null ? "text-muted-foreground stroke-muted-foreground/40" : score >= 80 ? "text-emerald-700 dark:text-emerald-400 stroke-emerald-500" : score >= 60 ? "text-amber-700 dark:text-amber-400 stroke-amber-500" : "text-rose-700 dark:text-rose-400 stroke-rose-500";
@@ -252,6 +252,7 @@ export function IntelligencePanel({ intel, content, applicationId, versionId, ve
         </Section>
       ) : null}
 
+      {v3?.qualityGate ? <V3QualityGate gate={v3.qualityGate} /> : null}
       {v3 ? <V3Verdict v3={v3} /> : null}
 
       {/* Readiness is separate from the score; approval and export never change the headline. */}

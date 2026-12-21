@@ -18,6 +18,7 @@ import type { PdfRenderer } from "../studio/pdf";
 import { toParagraphs, type JobContext, type LetterOptions } from "../studio/proposals";
 import type { StudioProvider, Usage } from "../studio/providers";
 import { DEFAULT_TEMPLATE, isTemplate, type TemplateId } from "../studio/render";
+import { buildLetterV4Context, recentOpenings } from "../studio/letter-v4-context";
 import { createLetterVersion, createResumeVersion, letterScaffold, ownedLetter, ownedResume, planFollowUpReview, saveLetterPreferences, scheduleFollowUpReview, setPreparation } from "../studio/service";
 import { cacheKey, providerTag } from "./cache";
 import { letterSettings } from "../studio/letter-settings";
@@ -31,7 +32,9 @@ import { filterOscillatingRecommendations, recordDecision, type AcceptedDecision
 import { eligibilityFromEnv } from "./eligibility";
 import { dbRawStore, markRawConsumed, studioProvider, type CeilingLedger, type PersistLog } from "./raw-journal";
 import { composerFromEnv, dbBankStore, runComposedFresh, type ComposedFresh } from "../composition/studio";
-import { defaultMakeProvider, runGeneration, runLetterGeneration, runLetterReview, runResumeReview, runResumeReviewV3, type CorrectionReport, type LayoutSummary, type RetentionSummary, type MakeProvider, type ResumeIntelResult } from "./pipeline";
+import { qualityGateFromEnv, QUALITY_STATUS_LABEL, runQualityGate, type QualityGateMode, type QualityThresholds } from "./resume-quality";
+import type { CritiqueMode } from "./config";
+import { defaultMakeProvider, runGeneration, runLetterGeneration, runLetterReview, runResumeReview, runResumeReviewV3, type CorrectionReport, type LayoutSummary, type RetentionSummary, type MakeProvider, type ResumeIntelResult, type ResumeIntelResultV3 } from "./pipeline";
 
 type Outcome = { ok: true; result: Record<string, unknown>; summary: string } | { ok: false; error: string; cancelled?: boolean };
 
@@ -292,12 +295,13 @@ export async function runIntelTask(task: string, ctx: IntelTaskContext): Promise
     const resume = ctx.payload.resumeVersionId ? await ownedResume(ctx.db, ctx.userId, String(ctx.payload.resumeVersionId)) : null;
     const writer = letterWriterFromEnv();
     const ls = letterSettings(ctx.evidence, ctx.applicationId, ctx.job);
-    const r = await runLetterGeneration({ ...common, resume: resume?.parsed ?? null, options, writer, voice: ls.voice, employerNotes: ls.employerNotes, companyDisplay: ls.display });
+    const v4 = writer === "v4" ? buildLetterV4Context(ls, ctx.job, ctx.evidence, await recentOpenings(ctx.db, ctx.userId, ctx.applicationId).catch(() => [])) : null;
+    const r = await runLetterGeneration({ ...common, resume: resume?.parsed ?? null, options, writer, voice: ls.voice, employerNotes: ls.employerNotes, companyDisplay: ls.display, ...(v4 ? { v4 } : {}) });
     if (!r.ok) return { ok: false, error: r.error, cancelled: r.cancelled };
     const { paragraphs, dropped } = toParagraphs(r.value.paragraphs, r.aliases);
     const content = letterScaffold(ctx.evidence, ctx.job, options, paragraphs, new Date(), { displayName: ls.display, basis: { resumeVersionId: resume?.id ?? null, resumeContentHash: resume ? contentHash(resume.parsed) : null } });
     // CL2: only questions the confirmed profile does not already answer, scoped (reusable / company / role); never blocking.
-    const questions = writer === "v2" ? filterQuestions(r.value.motivationQuestions, ls.profile, ls.target, ls.display ? [ls.display] : []) : r.value.motivationQuestions.map((text) => ({ text, scope: "company" as const, why: "" }));
+    const questions = writer === "v2" || writer === "v4" ? filterQuestions(r.value.motivationQuestions, ls.profile, ls.target, ls.display ? [ls.display] : []) : r.value.motivationQuestions.map((text) => ({ text, scope: "company" as const, why: "" }));
     const plan = await planFollowUpReview(ctx.db, ctx.userId, { kind: "cover_letter", mode, trigger: "letter_generation", resumeVersionId: resume?.id ?? null });
     const { v, review } = await ctx.db.$transaction(async (tx) => {
       await saveLetterPreferences(tx, ctx.userId, options);
@@ -305,7 +309,7 @@ export async function runIntelTask(task: string, ctx: IntelTaskContext): Promise
       return { v, review: v.unchanged ? null : await scheduleFollowUpReview(tx, { userId: ctx.userId, applicationId: ctx.applicationId, artifactId: v.id, plan }) };
     });
     const recordedLabel = r.usage.model ? `${r.usage.model}${r.usage.effort ? ` (${r.usage.effort})` : ""}` : choice.label;
-    return { ok: true, summary: `Cover letter version created by ${recordedLabel}${dropped ? ` (${dropped} paragraph(s) cited unknown evidence; review them)` : ""}${questions.length ? `; ${questions.length} optional question(s) about your motivation` : ""}.${review?.scheduled ? " Its review is queued." : review ? ` Not reviewed automatically: ${review.reason}.` : ""}`, result: { versionId: v.id, usage: r.usage, execution: { provider: r.usage.provider, model: r.usage.model, effort: r.usage.effort, requestedModel: r.usage.requestedModel ?? choice.model, modelVerified: r.usage.modelVerified ?? false, fallback: r.usage.fallback ?? null, cached: false }, motivationQuestions: questions.map((q) => q.text), questions, writer: r.promptVersion, model: choice, mode, review } };
+    return { ok: true, summary: `Cover letter version created by ${recordedLabel}${dropped ? ` (${dropped} paragraph(s) cited unknown evidence; review them)` : ""}${questions.length ? `; ${questions.length} optional question(s) about your motivation` : ""}.${review?.scheduled ? " Its review is queued." : review ? ` Not reviewed automatically: ${review.reason}.` : ""}`, result: { versionId: v.id, usage: r.usage, execution: { provider: r.usage.provider, model: r.usage.model, effort: r.usage.effort, requestedModel: r.usage.requestedModel ?? choice.model, modelVerified: r.usage.modelVerified ?? false, fallback: r.usage.fallback ?? null, cached: false }, motivationQuestions: questions.map((q) => q.text), questions, writer: r.promptVersion, model: choice, mode, review, ...(r.value.plan ? { plan: r.value.plan, personalRefs: v4?.selectedRefs ?? [] } : {}) } };
   }
 
   if (ctx.payload.kind === "intel_review") {
@@ -366,7 +370,8 @@ export async function runIntelTask(task: string, ctx: IntelTaskContext): Promise
     const cached = await ctx.db.documentCheck.findFirst({ where: { ...where, userId: ctx.userId }, select: { id: true } });
     if (cached) return { ok: true, summary: "Letter review unchanged since the last run (cached; no model call).", result: { checkId: cached.id, cached: true, artifactId: letter.id, version: letter.version, formatKey: fmtKey, contract: INTEL_LETTER_CONTRACT } };
     const others = reviewVersion === "v2" ? await otherLetters(ctx.db, ctx.userId, ctx.applicationId, ctx.evidence) : [];
-    const r = await runLetterReview({ ...common, letter: { id: letter.id, version: Number.parseInt(String(letter.version), 10) || 0, content: letter.parsed }, resume: resume ? { id: resume.id, content: resume.parsed } : null, template: fmt, renderer, review: reviewVersion, voice: ls.voice, guard: ls.guard, others });
+    const v4 = reviewVersion === "v4" ? buildLetterV4Context(ls, ctx.job, ctx.evidence, await recentOpenings(ctx.db, ctx.userId, ctx.applicationId).catch(() => [])) : null;
+    const r = await runLetterReview({ ...common, letter: { id: letter.id, version: Number.parseInt(String(letter.version), 10) || 0, content: letter.parsed }, resume: resume ? { id: resume.id, content: resume.parsed } : null, template: fmt, renderer, review: reviewVersion, voice: ls.voice, guard: ls.guard, others, ...(v4 ? { v4: { ...v4, plan: null } } : {}) });
     if (!r.ok) return { ok: false, error: r.error, cancelled: r.cancelled };
     const meta = {
       mode, cacheKey: key,
@@ -467,6 +472,13 @@ async function runReviewV3Task(ctx: IntelTaskContext, o: {
   const producedKey = (r.result as { atsContextProduced?: string | null }).atsContextProduced ?? null;
   const key = keyFor(producedKey ?? atsx.context?.key ?? null);
   const where = whereFor(key);
+  // Résumé quality gate (PROREZ_RESUME_QUALITY_GATE, off by default): only the first automatic review of a freshly
+  // generated draft, never an approved, edited or gate-produced version (so it can never loop).
+  const gateCfg = qualityGateFromEnv();
+  const gateContext = producedKey ? (await findAtsContext(ctx.db, { userId: ctx.userId, jobHash: ctx.job.hash, evidenceHash: ctx.evidence.hash, model: atsChoice, ats: "v2" })).exact : atsx.context;
+  const gate = gateCfg.mode !== "off" && !reused && ctx.payload.trigger === "fresh_generation" && resume.source === "ai_proposal" && !resume.approvedAt && !resume.baseTemplate.startsWith(QUALITY_GATE_TEMPLATE)
+    ? await runResumeGate(ctx, { cfg: gateCfg, content: resume.parsed, review: r.result as ResumeIntelResultV3, context: gateContext ?? null, fmt, resumeId: resume.id, version, critique, atsChoice, common: o.common, makeProvider: o.makeProvider, renderer: o.renderer, scope })
+    : null;
   const meta = {
     mode, cacheKey: key, atsContextKey: producedKey ?? atsx.context?.key ?? null, atsNote: atsx.note, engine: "v3", critique,
     raw: { requestHashes: [...new Set(rawLog.hashes)], sent: rawLog.sent, replayed: rawLog.replayed, ceiling: { ...TASK_CEILINGS.critique, used: { calls: ledger.calls, inputTokens: ledger.inputTokens, outputTokens: ledger.outputTokens }, refusals: ledger.refusals } },
@@ -476,17 +488,70 @@ async function runReviewV3Task(ctx: IntelTaskContext, o: {
     workerProtocol: ctx.workerProtocol ?? STUDIO_TASK_PROTOCOL,
     workerBuild: ctx.workerBuild ?? currentBuildId(),
     workerOwner: ctx.workerOwner ?? null,
+    ...(gate ? { qualityGate: gate.report } : {}),
   };
   // Stale-review guard: a review is bound to its version id and content hash; a newer version never inherits it (S9).
   const row = await ctx.db.documentCheck.upsert({ where: { artifactId_kind_provider_jobDescriptionHash_schemaVersion: where }, create: { ...where, userId: ctx.userId, applicationId: ctx.applicationId, artifactKind: "resume", result: { ...r.result, ...meta } as object }, update: {} });
+  // An accepted candidate becomes a new draft version (the original stays intact) with its independent review stored
+  // under its own cache key, so Studio and Quick Apply show it without another call.
+  let optimized: { id: string; version: string | null } | null = null;
+  if (gate?.accepted) {
+    const acc = gate.accepted;
+    optimized = await ctx.db.$transaction(async (tx) => {
+      const created = await createResumeVersion(tx, { userId: ctx.userId, applicationId: ctx.applicationId, jobId: ctx.job.id, content: acc.content, source: "ai_proposal", baseTemplate: QUALITY_GATE_TEMPLATE, parentId: resume.id, jobDescriptionHash: ctx.job.hash });
+      if ("unchanged" in created && created.unchanged) return null;
+      const v = (created as { version?: string | number }).version;
+      const newKey = cacheKey({ userId: ctx.userId, kind: "review", documentHash: contentHash(resumeContentSchema.parse(acc.content)), jobHash: ctx.job.hash, evidenceHash: ctx.evidence.hash, template: templateCacheTag(o.fmt), pageTarget: acc.content.pageLimit, model: choice, atsContextKey: gateContext?.key ?? null, engine: "v3", critique });
+      const nw = { artifactId: created.id, kind: "alignment", provider: providerTag("review", newKey), jobDescriptionHash: ctx.job.hash, schemaVersion: INTEL_SCHEMA_VERSION };
+      const rebound = rebindResumeResult(acc.review, created.id, Number.parseInt(String(v ?? 0), 10) || 0);
+      await tx.documentCheck.create({ data: { ...nw, userId: ctx.userId, applicationId: ctx.applicationId, artifactKind: "resume", result: { ...rebound, ...meta, cacheKey: newKey, trigger: "quality_gate", previousCheckId: row.id, qualityGate: { ...gate.report, optimizedFrom: { id: resume.id, version: resume.version } } } as object } });
+      return { id: created.id, version: v === undefined ? null : String(v) };
+    });
+  }
   const u = r.result.usage;
   const recordedLabel = u.model ? `${u.model}${u.effort ? ` (${u.effort})` : ""}` : choice.label;
   const q = (r.result as { qualification?: { score: number | null } }).qualification;
   return {
     ok: true,
-    summary: reused ? "Same content as an already reviewed version: its review was reused (no model call)." : `Hiring Manager Review ${r.result.hiring.score}%, qualification match ${q?.score ?? "unavailable"}${q?.score == null ? "" : "%"}, ${r.result.recommendations.length} recommendation(s); verdict ${r.result.hiring.verdict?.status.replace(/_/g, " ") ?? "n/a"}. ${rawLog.sent.length ? `Reviewed by ${recordedLabel} (${critique}, ${rawLog.sent.length} call(s)).` : "Rebuilt from saved responses (no model call)."}`,
-    result: { checkId: row.id, artifactId: resume.id, version: resume.version, formatKey: fmtKey, contract, usage: u, execution: { provider: u.provider, model: u.model, effort: u.effort, requestedModel: u.requestedModel ?? choice.model, modelVerified: u.modelVerified ?? false, fallback: u.fallback ?? null, cached: u.cache === "hit", atsModel: atsx.context?.model ?? null }, calls: { sent: rawLog.sent, replayed: rawLog.replayed }, ...(reused ? { cached: true } : {}) },
+    summary: reused ? "Same content as an already reviewed version: its review was reused (no model call)." : `Hiring Manager Review ${r.result.hiring.score}%, qualification match ${q?.score ?? "unavailable"}${q?.score == null ? "" : "%"}, ${r.result.recommendations.length} recommendation(s); verdict ${r.result.hiring.verdict?.status.replace(/_/g, " ") ?? "n/a"}. ${rawLog.sent.length ? `Reviewed by ${recordedLabel} (${critique}, ${rawLog.sent.length} call(s)).` : "Rebuilt from saved responses (no model call)."}${gate ? ` Quality gate: ${QUALITY_STATUS_LABEL[gate.report.final.status]} (${gate.report.stopReason.replace(/_/g, " ")}${optimized ? `; optimized draft v${optimized.version ?? "?"} saved` : ""}, ${gate.report.modelCalls} extra call(s)).` : ""}`,
+    result: { checkId: row.id, artifactId: resume.id, version: resume.version, formatKey: fmtKey, contract, usage: u, ...(gate ? { qualityGate: { status: gate.report.final.status, stopReason: gate.report.stopReason, kept: gate.report.kept, modelCalls: gate.report.modelCalls, optimizedVersionId: optimized?.id ?? null } } : {}), execution: { provider: u.provider, model: u.model, effort: u.effort, requestedModel: u.requestedModel ?? choice.model, modelVerified: u.modelVerified ?? false, fallback: u.fallback ?? null, cached: u.cache === "hit", atsModel: atsx.context?.model ?? null }, calls: { sent: rawLog.sent, replayed: rawLog.replayed }, ...(reused ? { cached: true } : {}) },
   };
+}
+
+/** Built résumé versions the quality gate produced carry this base template (never gated again). */
+export const QUALITY_GATE_TEMPLATE = "intel-quality-gate-v1";
+
+/**
+ * Runs the résumé quality gate for one reviewed draft (lib/intelligence/resume-quality.ts). Each candidate is reviewed
+ * independently by the same v3 review (render, measure, one hiring-manager call), journaled raw and replayed on retry,
+ * under its own ceiling: at most `maxPasses` calls. Errors never fail the original review.
+ */
+async function runResumeGate(ctx: IntelTaskContext, o: {
+  cfg: { mode: QualityGateMode; thresholds: QualityThresholds }; content: import("../studio/content").ResumeContent; review: ResumeIntelResultV3; context: AtsContext | null;
+  fmt: FormatSettings; resumeId: string; version: number; critique: CritiqueMode; atsChoice: ModelChoice;
+  common: { evidence: Evidence; job: JobContext; mode: QualityMode; choice: ModelChoice; makeProvider: MakeProvider; signal: AbortSignal; pseudonyms: [string, string][]; record: (u: Usage) => Promise<void> };
+  makeProvider: MakeProvider; renderer: () => Promise<PdfRenderer>; scope: { userId: string; applicationId: string; jobHash: string };
+}) {
+  const passes = Math.max(0, Math.min(2, o.cfg.thresholds.maxPasses));
+  const ledger: CeilingLedger = { calls: 0, inputTokens: 0, outputTokens: 0, refusals: [] };
+  const log: PersistLog = { sent: [], replayed: [], hashes: [] };
+  const ceiling = { calls: passes, inputTokens: TASK_CEILINGS.critique.inputTokens * passes, outputTokens: TASK_CEILINGS.critique.outputTokens * passes };
+  const gateProvider: MakeProvider = (c) => studioProvider(o.makeProvider(c), dbRawStore(ctx.db, { ...o.scope, kind: "critique-raw" }), "quality-gate-review", { provider: c.provider, model: c.model, effort: c.effort }, { replay: "always", ceiling, ledger, log });
+  try {
+    return await runQualityGate({
+      mode: o.cfg.mode, thresholds: o.cfg.thresholds, content: o.content, review: o.review, evidence: ctx.evidence, job: ctx.job, context: o.context, layout: o.fmt,
+      finalize: (c) => applyResumePresentationRules(c, ctx.evidence),
+      reviewCandidate: async (c) => {
+        const before = { calls: ledger.calls, input: ledger.inputTokens, output: ledger.outputTokens };
+        const r = await runResumeReviewV3({ ...o.common, makeProvider: gateProvider, resume: { id: o.resumeId, version: o.version, content: c }, template: o.fmt, renderer: o.renderer, atsContext: o.context, critique: o.critique, userId: ctx.userId, atsChoice: o.atsChoice });
+        const spent = { calls: ledger.calls - before.calls, tokens: { input: ledger.inputTokens - before.input, output: ledger.outputTokens - before.output } };
+        return r.ok ? { ok: true as const, result: r.result, ...spent } : { ok: false as const, error: r.error, ...spent };
+      },
+    });
+  } catch (error) {
+    console.warn("resume quality gate failed", error instanceof Error ? error.message : error);
+    return null;
+  }
 }
 
 /**

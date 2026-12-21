@@ -9,6 +9,7 @@
  * ATS extraction), no images, no generation metadata. All text is escaped.
  */
 import { SECTION_TITLES, type LetterContent, type ResumeContent } from "./content";
+import { REFERENCE_LETTER_CSS, REFERENCE_MARGIN, referenceLetterBlocks, referenceBodyPt, withOrdinal } from "./letter-reference";
 import { DEFAULT_TEMPLATE, defaultFormat, isTemplate, marginCss, TEMPLATE_IDS, TEMPLATE_SPECS, textScale, type FormatSettings, type TemplateId } from "./format";
 
 export type Block =
@@ -19,7 +20,12 @@ export type Block =
   | { t: "bullet"; text: string; lead?: string }
   | { t: "skill"; label: string; text: string }
   | { t: "para"; text: string }
-  | { t: "gap" };
+  | { t: "gap" }
+  // Cover letter reference layout ("reference-v1", lib/studio/letter-reference.ts)
+  | { t: "letterhead"; name: string; left: string[]; right: string[] }
+  | { t: "dateline"; text: string }
+  | { t: "position"; text: string }
+  | { t: "signoff"; closing: string; name: string };
 
 /** Section order of the owner's résumé (summary first only when present). */
 export const DEFAULT_SECTION_ORDER = ["summary", "education", "experience", "projects", "skills", "awards"] as const;
@@ -100,6 +106,7 @@ export function resumeBlocks(c: ResumeContent, opts: { technologies?: "full" | "
 }
 
 export function letterBlocks(c: LetterContent): Block[] {
+  if (c.layout === "reference-v1") return referenceLetterBlocks(c);
   const contact = [c.header.phone, c.header.email, c.header.location, ...c.header.links.map((l) => l.url)].filter(Boolean);
   const b: Block[] = [{ t: "name", text: c.header.name }];
   if (contact.length) b.push({ t: "contact", parts: contact });
@@ -277,17 +284,26 @@ export function blocksToHtml(blocks: readonly Block[], opts: { title: string; ki
       case "skill": body.push(`<p class="skill"><b>${esc(b.label)}</b>: ${esc(b.text)}</p>`); break;
       case "para": body.push(`<p class="para">${esc(b.text)}</p>`); break;
       case "gap": body.push(`<div class="gap"></div>`); break;
+      case "letterhead":
+        body.push(`<h1 class="lh-name">${esc(b.name)}</h1><table class="lh"><tr><td class="lh-l">${b.left.map((x) => `<div>${esc(x)}</div>`).join("")}</td><td class="lh-r">${b.right.map((x) => `<div>${esc(x)}</div>`).join("")}</td></tr></table>`);
+        break;
+      case "dateline": body.push(`<p class="ref-date">${withOrdinal(b.text, esc)}</p>`); break;
+      case "position": body.push(`<p class="ref-pos"><b>${esc(b.text)}</b></p>`); break;
+      case "signoff": body.push(`<div class="ref-sign"><p>${esc(b.closing)}</p><p class="sig">${esc(b.name)}</p><p>${esc(b.name)}</p></div>`); break;
     }
   }
   flush();
   const k = textScale(fmt);
   const pt = (n: number) => `${(n * k).toFixed(2)}pt`;
   const spec = TEMPLATE_SPECS[t.id];
-  const margin = fmt.marginScale === 1 ? (letter ? t.margins.letter : t.margins.resume) : marginCss(letter ? spec.letterMarginsIn : spec.resumeMarginsIn, fmt.marginScale);
+  const reference = letter && blocks.some((b) => b.t === "letterhead");
+  const margin = reference ? REFERENCE_MARGIN : fmt.marginScale === 1 ? (letter ? t.margins.letter : t.margins.resume) : marginCss(letter ? spec.letterMarginsIn : spec.resumeMarginsIn, fmt.marginScale);
   const base = `@page{size:Letter;margin:${margin}}body{font-family:${t.stack};${NO_LIGATURES};margin:0}`;
-  const css = letter
-    ? `${base}${t.letterCss}.para{margin:0 0 9pt;text-align:left}.gap{height:4pt}`
-    : `${base}${STRUCTURE}${t.resumeCss(pt)}${formatOverrides(fmt, spec, pt)}`;
+  const css = reference
+    ? `@page{size:Letter;margin:${margin}}body{margin:0}${REFERENCE_LETTER_CSS(referenceBodyPt(blocks))}`
+    : letter
+      ? `${base}${t.letterCss}.para{margin:0 0 9pt;text-align:left}.gap{height:4pt}`
+      : `${base}${STRUCTURE}${t.resumeCss(pt)}${formatOverrides(fmt, spec, pt)}`;
   // Screen preview: the page at Letter width with the print margins on a transparent background; the
   // preview component splits it into sheets (components/studio/page-preview.tsx).
   const preview = opts.preview ? `@media screen{html{background:transparent;overflow:hidden}body{width:8.5in;box-sizing:border-box;padding:${margin};margin:0;background:transparent;position:relative}}` : "";
@@ -319,6 +335,9 @@ export function blocksText(blocks: readonly Block[]): string {
       case "contact": return b.parts.join(" | ");
       case "entry": return [b.left, b.leftTail, b.right, b.subLeft, b.subRight].filter(Boolean).join(" ");
       case "skill": return `${b.label}: ${b.text}`;
+      case "letterhead": return [b.name, ...b.left, ...b.right].join("\n");
+      case "dateline": case "position": return b.text;
+      case "signoff": return `${b.closing}\n${b.name}\n${b.name}`;
       default: return "";
     }
   }).filter(Boolean).join("\n");

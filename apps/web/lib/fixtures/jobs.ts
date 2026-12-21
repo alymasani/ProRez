@@ -122,6 +122,15 @@ export const DEMO_JOB_SOURCES: JobSource[] = [
     integrationStatus: "planned",
     lastCheckedAt: null,
   },
+  {
+    id: "src-linkedin",
+    provider: "linkedin",
+    label: "LinkedIn (job alerts)",
+    description: "Jobs from your own LinkedIn job-alert emails and links you paste. ProRez never signs in to or scrapes LinkedIn.",
+    enabled: false,
+    integrationStatus: "not_configured",
+    lastCheckedAt: null,
+  },
 ];
 
 const RESPONSIBILITIES: Record<Discipline, string> = {

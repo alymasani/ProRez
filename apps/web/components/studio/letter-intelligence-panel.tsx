@@ -22,6 +22,8 @@ import { ReviewFormatInput, useFormatStatus } from "./template-context";
 import { appliedMessage, VersionComparisonView } from "./version-comparison";
 import { Donut, ModeSelect, Section, STATE_LABEL, STATE_VARIANT, STATUS_ICON } from "./intelligence-panel";
 
+const TEST_LABEL: Record<string, string> = { companySubstitution: "Company substitution", candidateSubstitution: "Candidate substitution", narrativeContinuity: "Narrative continuity", evidence: "Evidence", aspiration: "Aspirations" };
+
 export function LetterIntelligencePanel({ intel, content, applicationId, versionId, version, resumeVersionId, codexUnavailable }: {
   intel: LetterIntelView; content: LetterContent; applicationId: string; versionId: string; version: string | number; resumeVersionId: string | null; codexUnavailable: string | null;
 }) {
@@ -171,6 +173,16 @@ export function LetterIntelligencePanel({ intel, content, applicationId, version
             </ul>
             {shown.review.uncertainty ? <p className="text-[10.5px] text-muted-foreground">{shown.review.uncertainty}</p> : null}
           </Section>
+          {shown.tests || shown.v4Findings?.length ? (
+            <Section title="Authenticity tests" sub={shown.tests ? `${Object.values(shown.tests).filter((t) => t.verdict === "pass").length}/${Object.keys(shown.tests).length} pass` : "checks"} open={!!shown.tests && Object.values(shown.tests).some((t) => t.verdict === "fail")}>
+              <ul className="space-y-1">
+                {shown.tests ? Object.entries(shown.tests).map(([k, t]) => (
+                  <li key={k} className="flex gap-1.5"><span className="mt-0.5">{t.verdict === "pass" ? STATUS_ICON.pass : t.verdict === "fail" ? STATUS_ICON.fail : STATUS_ICON.warn}</span><span><span className="font-medium">{TEST_LABEL[k] ?? k}:</span> <span className="text-muted-foreground">{t.note}</span></span></li>
+                )) : null}
+                {(shown.v4Findings ?? []).map((f, i) => <li key={`f${i}`} className="flex gap-1.5"><span className="mt-0.5">{f.severity === "blocking" ? STATUS_ICON.fail : STATUS_ICON.warn}</span><span className="text-muted-foreground">{f.message}</span></li>)}
+              </ul>
+            </Section>
+          ) : null}
         </>
       ) : null}
 

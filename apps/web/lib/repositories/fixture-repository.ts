@@ -5,7 +5,7 @@
 import { DEMO_APPLICATION_RUNS, DEMO_APPLICATIONS, DEMO_APPROVALS } from "../fixtures/applications";
 import { DEMO_COVER_LETTERS, DEMO_PROJECTS, DEMO_RESUMES } from "../fixtures/artifacts";
 import { DEMO_EMPLOYER_BOARDS } from "../fixtures/boards";
-import { DEMO_JOB_MATCHES, DEMO_JOB_SOURCES, DEMO_JOBS } from "../fixtures/jobs";
+import { DEMO_SIGHTINGS, DEMO_JOB_MATCHES, DEMO_JOB_SOURCES, DEMO_JOBS } from "../fixtures/jobs";
 import { DEMO_EVALUATED_AT, DEMO_SEARCH_PROFILES } from "../fixtures/profiles";
 import { buildDedupeKey } from "../jobs/dedupe";
 import { toJobProfileMatch } from "../matching/engine";
@@ -32,12 +32,14 @@ function profileMatches(): Map<string, JobProfileMatch | null> {
 
 export function createFixtureRepository(): DataRepository {
   const matchesByJobId = new Map(DEMO_JOB_MATCHES.map((m) => [m.jobId, m]));
-  const withMatch = (job: (typeof DEMO_JOBS)[number]) => ({ job, match: matchesByJobId.get(job.id) ?? null });
+  // The database repository lists every source a job was seen on (fixture sightings, in first-seen order).
+  const withSources = (job: (typeof DEMO_JOBS)[number]) => ({ ...job, sourceIds: [...new Set(DEMO_SIGHTINGS.filter((x) => x.jobId === job.id).map((x) => x.sourceId))] });
+  const withMatch = (job: (typeof DEMO_JOBS)[number]) => ({ job: withSources(job), match: matchesByJobId.get(job.id) ?? null });
   const activeProfiles = () => DEMO_SEARCH_PROFILES.filter((p) => p.archivedAt === null);
 
   return {
     listJobSources: async () => [...DEMO_JOB_SOURCES],
-    listJobs: async () => byId(DEMO_JOBS),
+    listJobs: async () => byId(DEMO_JOBS).map(withSources),
     listJobsWithMatches: async () => byId(DEMO_JOBS).map(withMatch),
     getJobWithMatch: async (id) => {
       const job = DEMO_JOBS.find((j) => j.id === id);

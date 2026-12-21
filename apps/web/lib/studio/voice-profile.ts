@@ -9,7 +9,8 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import { sentences } from "./letter-claims";
 
-export const VOICE_KINDS = ["identity", "interest", "motivation", "story", "goal"] as const;
+export { VOICE_CERTAINTY, VOICE_KINDS, WRITER_CERTAINTY, type VoiceCertainty } from "./voice-kinds";
+import { VOICE_CERTAINTY, VOICE_KINDS, WRITER_CERTAINTY } from "./voice-kinds";
 export const VOICE_SCOPES = ["reusable", "company", "role", "application"] as const;
 export type VoiceScope = (typeof VOICE_SCOPES)[number];
 
@@ -25,6 +26,14 @@ export const voiceItemSchema = z.strictObject({
   evidenceIds: z.array(z.string().max(80)).max(12).default([]),
   source: z.string().max(200).default("owner"),
   updatedAt: z.string().max(40),
+  /** CL-V2: the Personal Intelligence Profile identifier (P01–P13 facts, A01–A07 anecdotes, OC-* owner context). */
+  ref: z.string().regex(/^(?:P\d{2}|A\d{2}|OC-[A-Z0-9-]{2,40})$/).optional(),
+  /** CL-V2: what kind of truth this is (absent on items written before CL-V2: treated as confirmed when owner_confirmed). */
+  certainty: z.enum(VOICE_CERTAINTY).optional(),
+  /** CL-V2: retrieval tags (industries, technologies, themes), lower-case. */
+  tags: z.array(z.string().min(1).max(40)).max(16).optional(),
+  /** CL-V2: short title shown in the profile editor. */
+  title: z.string().max(120).optional(),
 });
 export type VoiceItem = z.infer<typeof voiceItemSchema>;
 
@@ -67,6 +76,11 @@ export const voiceProfileSchema = z.strictObject({
   style: voiceStyleSchema.default(() => voiceStyleSchema.parse({})),
   samples: z.array(voiceSampleSchema).max(10).default([]),
   styleExemplars: z.array(voiceExemplarSchema).max(8).optional().default([]),
+  /**
+   * CL-V2 attribution guardrails the owner confirmed (e.g. "these three metrics are one redesign", "X's work is not
+   * mine"). `subjects` decide when a rule is sent: any subject word in the selected evidence or job, or always if empty.
+   */
+  attribution: z.array(z.strictObject({ id: z.string().min(1).max(80), subjects: z.array(z.string().min(2).max(60)).max(8).default([]), rule: z.string().min(1).max(600) })).max(40).optional(),
 });
 export type VoiceProfile = z.infer<typeof voiceProfileSchema>;
 
@@ -83,7 +97,7 @@ export interface VoiceTarget { applicationId: string | null; company: string; ro
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 /** Owner-confirmed items that apply to this application. Unconfirmed items never reach the writer or the guard. */
 export function applicableItems(p: VoiceProfile, t: VoiceTarget): VoiceItem[] {
-  return p.items.filter((i) => i.status === "owner_confirmed" && (
+  return p.items.filter((i) => i.status === "owner_confirmed" && (!i.certainty || WRITER_CERTAINTY.has(i.certainty)) && (
     i.scope === "reusable"
     || (i.scope === "company" && !!i.scopeKey && norm(i.scopeKey) === norm(t.company))
     || (i.scope === "application" && !!t.applicationId && i.scopeKey === t.applicationId)
@@ -100,8 +114,9 @@ export function confirmedMotivations(p: VoiceProfile, t: VoiceTarget, applicatio
  * The prompt block (Voice Profile v2.0). Separates personal motivations/context from writing-style guidance,
  * and injects bounded, owner-confirmed writing samples & style exemplars as cadence/register reference only.
  */
-export function voiceBlock(p: VoiceProfile, t: VoiceTarget, applicationNotes = ""): string {
-  const items = applicableItems(p, t);
+export function voiceBlock(p: VoiceProfile, t: VoiceTarget, applicationNotes = "", opts: { items?: boolean } = {}): string {
+  // CL-V2 (v4 writer): items: false returns the writing-style part only; personal items come from selective retrieval.
+  const items = opts.items === false ? [] : applicableItems(p, t);
   const by = (k: VoiceItem["kind"]) => items.filter((i) => i.kind === k).map((i) => `- ${i.text}${i.scope !== "reusable" ? ` [${i.scope === "company" ? "for this employer" : i.scope === "application" ? "for this application" : "for this kind of role"}]` : ""}`);
   const s = p.style;
   // Voice Profile v2.0 precedence: explicit v2 fields (`technicalDepthCap`, `naturalRegister`) supersede

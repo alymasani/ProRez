@@ -83,6 +83,13 @@ export const letterContentSchema = z.strictObject({
   tone: z.enum(letterTones),
   length: z.enum(letterLengths),
   /**
+   * Cover Letter Studio V2: page layout pinned with the version. Absent = the résumé-matched template (every letter
+   * written before V2 keeps exactly its current look and content hash). "reference-v1" = the MANCITY reference layout.
+   */
+  layout: z.enum(["reference-v1"]).optional(),
+  /** The position title shown under the date in the reference layout (e.g. "Software Developer Intern (R-1234)"). */
+  position: text(200).optional(),
+  /**
    * CL4: the résumé this letter was written against (immutable with the version). Absent on letters from before CL4.
    * Freshness compares résumé CONTENT hashes, so restoring or re-selecting an identical résumé does not stale a review.
    */
@@ -121,7 +128,7 @@ export function resumeText(c: ResumeContent): string {
 }
 
 export function letterText(c: LetterContent): string {
-  return [c.header.name, c.date, c.recipient.company, ...c.recipient.lines, c.greeting, ...c.paragraphs.map((p) => p.text), c.closing, c.signature].filter(Boolean).join("\n");
+  return [c.header.name, c.date, c.position ?? "", c.recipient.company, ...c.recipient.lines, c.greeting, ...c.paragraphs.map((p) => p.text), c.closing, c.signature].filter(Boolean).join("\n");
 }
 
 export const SECTION_TITLES: Record<ResumeSection, string> = {

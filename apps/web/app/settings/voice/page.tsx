@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { PageHeader } from "@/components/page-header";
 import { FormSkeleton } from "@/components/page-skeletons";
+import { PersonalIntelligenceEditor } from "@/components/studio/personal-intelligence-editor";
 import { VoiceProfileV2Form } from "@/components/studio/voice-profile-v2-form";
 import { requireOwner } from "@/lib/auth/session";
 import { getPrisma } from "@/lib/db/client";
@@ -40,5 +41,11 @@ async function VoiceContent() {
     where: { userId },
     select: { letterPreferences: true },
   });
-  return <VoiceProfileV2Form initial={readVoiceProfile(master?.letterPreferences)} />;
+  const profile = readVoiceProfile(master?.letterPreferences);
+  return (
+    <div className="space-y-6">
+      <VoiceProfileV2Form initial={profile} />
+      <PersonalIntelligenceEditor initial={profile} />
+    </div>
+  );
 }

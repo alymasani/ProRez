@@ -3,7 +3,7 @@
 import { useId } from "react";
 import { CheckboxGroup, optionsFrom } from "@/components/forms/checkbox-group";
 import { Checkbox } from "@/components/ui/checkbox";
-import type { JobFilters } from "@/lib/jobs/filters";
+import { SOURCE_FILTER_LABELS, SOURCE_FILTERS, type JobFilters } from "@/lib/jobs/filters";
 import {
   ARRANGEMENT_LABELS,
   DISCIPLINE_LABELS,
@@ -56,6 +56,12 @@ export function JobFiltersPanel({
         options={PROVINCE_OPTIONS}
         value={filters.provinces}
         onChange={(provinces) => onChange({ provinces })}
+      />
+      <CheckboxGroup
+        legend="Discovery source"
+        options={optionsFrom(SOURCE_FILTERS, SOURCE_FILTER_LABELS)}
+        value={filters.sources}
+        onChange={(sources) => onChange({ sources })}
       />
       <div className="flex items-start gap-2 border-t pt-4">
         <Checkbox

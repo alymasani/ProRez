@@ -122,6 +122,7 @@ enum SourceProvider {
   successfactors
   avature
   icims
+  linkedin
 
   @@map("source_provider")
 }
@@ -926,6 +927,48 @@ model AnswerBankEntry {
   @@map("answer_bank_entries")
 }
 
+/// Resolver v2 field knowledge base: "this question means canonical field X" (never an answer value). Owner-scoped.
+model AutofillFieldMapping {
+  id                 String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId             String    @map("user_id") @db.Uuid
+  /// global | provider:<ats> | host:<hostname>
+  scope              String    @default("global")
+  /// normalizeQuestion(label, employer): the employer's name is replaced by {employer}
+  questionNormalized String    @map("question_normalized")
+  /// text | choice | boolean | file | other
+  controlClass       String    @map("control_class")
+  /// Hash of the sorted normalized option labels ("" for text fields)
+  optionsSignature   String    @default("") @map("options_signature")
+  /// Canonical id (lib/autofill/semantic/canonical.ts), or null for "not a canonical field"
+  canonicalId        String?   @map("canonical_id")
+  /// proposed | confirmed | verified | rejected | disabled (lib/autofill/semantic/knowledge.ts)
+  status             String
+  /// owner | ai | semantic
+  source             String
+  confidence         Float     @default(0)
+  /// { jurisdiction, temporal, polarity } the mapping was made for
+  qualifiers         Json      @default("{}")
+  canonicalVersion   String    @default("") @map("canonical_version")
+  version            Int       @default(1)
+  /// Approval history: authorization id, snapshot hash/version, question and answer displayed (max 10)
+  approvals          Json      @default("[]")
+  statusReason       String?   @map("status_reason")
+  contradictions     Int       @default(0)
+  /// Browser execution evidence only; never promotes a mapping
+  fillVerifiedCount  Int       @default(0) @map("fill_verified_count")
+  lastFillVerifiedAt DateTime? @map("last_fill_verified_at") @db.Timestamptz(3)
+  expiresAt          DateTime? @map("expires_at") @db.Timestamptz(3)
+  hits               Int       @default(0)
+  lastUsedAt         DateTime? @map("last_used_at") @db.Timestamptz(3)
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user AppUser @relation(fields: [userId], references: [id], onDelete: Cascade, map: "autofill_field_mappings_user_fkey")
+
+  @@unique([userId, scope, questionNormalized, controlClass, optionsSignature], map: "autofill_field_mappings_key")
+  @@map("autofill_field_mappings")
+}
+
 /// Append-only audit history of Answer Bank changes (a snapshot per version).
 model AnswerBankRevision {
   id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -1671,6 +1714,7 @@ model AppUser {
   extensionDevices    ExtensionDevice[]
   autofillSessions    AutofillSession[]
   answerBankEntries   AnswerBankEntry[]
+  fieldMappings       AutofillFieldMapping[]
   repositories        Repository[]
   contributions       Contribution[]
   evidenceSources     EvidenceSource[]

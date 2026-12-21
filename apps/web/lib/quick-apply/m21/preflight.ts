@@ -24,6 +24,9 @@ import { employerKey, sensitiveCategory } from "../../autofill/intents";
 import type { FieldDescriptor, FillPlan, Provider } from "../../autofill/protocol";
 import { resolveFields, type BankEntry } from "../../autofill/resolve";
 import { bankFor } from "../../autofill/service";
+import { resolvePlan, type ResolveDeps } from "../../autofill/semantic/service";
+import { resolverV2Enabled } from "../../autofill/semantic/config";
+import type { ResolutionException } from "../../autofill/protocol";
 import { unsupportedReason } from "../../autofill/structure";
 import { letterRequested } from "../preflight";
 
@@ -34,6 +37,8 @@ export interface PreflightQuestion {
   control: FieldDescriptor["control"];
   reason: string;
   category?: string;
+  /** Resolver v2: why the question is a genuine exception (unfamiliar, compound, negated, long form, ...). */
+  exception?: ResolutionException;
 }
 
 export interface PreflightUnsupportedControl {
@@ -64,6 +69,8 @@ export interface PortalPreflightInput {
   answerBank?: BankEntry[];
   /** Optional known available documents. */
   documents?: { resume: boolean; cover_letter: boolean };
+  /** Optional plan already resolved by the v2 pipeline (async; knowledge base and AI fallback). */
+  resolvedPlan?: FillPlan | null;
   now?: Date;
 }
 
@@ -100,6 +107,8 @@ export interface PortalPreflightResult {
   blockingReasons: string[];
   plan: FillPlan | null;
   fieldLabels: Record<string, string>;
+  /** Whether each scanned field is required (used when an answer must be moved back to the owner). */
+  fieldRequired?: Record<string, boolean>;
 }
 
 const CLOSED_STATUSES = new Set(["expired", "dismissed", "closed"]);
@@ -150,7 +159,7 @@ export function evaluatePortalPreflight(input: PortalPreflightInput): PortalPref
   const unsupportedControls: PreflightUnsupportedControl[] = [];
 
   if (scanned && fields.length > 0) {
-    plan = resolveFields(`preflight:${input.jobId}`, fields, input.facts ?? {}, input.answerBank ?? [], {
+    plan = input.resolvedPlan ?? resolveFields(`preflight:${input.jobId}`, fields, input.facts ?? {}, input.answerBank ?? [], {
       company: input.company,
       employerKey: employerKey(input.company),
       jobId: input.jobId,
@@ -200,6 +209,7 @@ export function evaluatePortalPreflight(input: PortalPreflightInput): PortalPref
             required: f.required,
             control: f.control,
             reason: item.reason,
+            ...(item.exception ? { exception: item.exception } : {}),
           });
         }
       }
@@ -292,6 +302,7 @@ export function evaluatePortalPreflight(input: PortalPreflightInput): PortalPref
     blockingReasons,
     plan,
     fieldLabels: Object.fromEntries(fields.map((f) => [f.id, f.label])),
+    fieldRequired: Object.fromEntries(fields.map((f) => [f.id, f.required])),
   };
 }
 
@@ -310,6 +321,8 @@ export async function runPackagePortalPreflight(
     closedSignals?: string[];
     documents?: { resume: boolean; cover_letter: boolean };
     now?: Date;
+    /** Resolver v2 dependencies (env, AI identifier test seam). */
+    resolve?: ResolveDeps;
   } = {},
 ): Promise<PortalPreflightResult | null> {
   const job = await db.jobPosting.findUnique({
@@ -366,6 +379,19 @@ export async function runPackagePortalPreflight(
     answerBank = bankRows;
   }
 
+  // Resolver v2 (flagged): knowledge base, semantic matching and the optional batched AI fallback all run here,
+  // before the snapshot and the owner's binary Telegram review. v1 resolves synchronously inside the evaluation.
+  let resolvedPlan: FillPlan | null = null;
+  if (hasFields && resolverV2Enabled(opts.resolve?.env ?? process.env)) {
+    const now = opts.now ?? new Date();
+    const r = await resolvePlan(db, userId, `preflight:${job.id}`, opts.scannedFields!, facts, answerBank, {
+      company: job.company, employerKey: employerKey(job.company), jobId: job.id, now, applicationProfile,
+      scope: { host: (() => { try { return new URL(job.postingUrl ?? "").hostname; } catch { return null; } })() },
+      documents: opts.documents ?? { resume: true, cover_letter: false },
+    }, opts.resolve);
+    if (r.version === "v2") resolvedPlan = r.plan;
+  }
+
   return evaluatePortalPreflight({
     jobId: job.id,
     company: job.company,
@@ -379,6 +405,7 @@ export async function runPackagePortalPreflight(
     applicationProfile,
     answerBank,
     documents: opts.documents,
+    resolvedPlan,
     now: opts.now,
   });
 }

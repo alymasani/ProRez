@@ -8,9 +8,10 @@
 - UI: `components/studio/letter-settings-section.tsx`.
 
 **Status**
-- `[V]` CL-B is active in production (`PROREZ_LETTER_WRITER=v2`, `PROREZ_LETTER_REVIEW=v2`; rubric `letter-review-v2`).
+- `[V]` Production: writer/critique v3.1 (`PROREZ_LETTER_WRITER=v3`, `PROREZ_LETTER_REVIEW=v3`, since 2026-12-15).
+- `[I]` M22, off: v4 (`lib/intelligence/letter-v4.ts`, skill `cover-letter-writer-v4`, `lib/studio/personal-intelligence.ts`, `letter-v4-context.ts`, `lib/intelligence/employer-sources.ts`) and the reference template (`lib/studio/letter-reference.ts`, `layout: reference-v1`). Editor: Settings → Voice → Personal Intelligence. Report: `apps/web/docs/m22/WORKSTREAM_B_COVER_LETTERS.md`.
 - Letters carry `basis` (résumé id and content hash), so they go stale when the résumé changes.
 
 **Docs:** `apps/web/docs/cl/CL1_AUDIT.md` (decisions D1–D13), `CL2_IMPLEMENTATION.md`, `LETTER_BASELINE_RESULTS.md`.
 
-**Tests:** `lib/studio/letter-*.test.ts`.
+**Tests:** `lib/studio/letter-*.test.ts`, `lib/studio/cover-letter-v2.test.ts`.

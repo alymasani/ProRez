@@ -118,6 +118,7 @@ export const SOURCE_PROVIDER_LABELS: Record<SourceProvider, string> = {
   successfactors: "SAP SuccessFactors",
   avature: "Avature",
   icims: "iCIMS",
+  linkedin: "LinkedIn (job alert)",
 };
 
 export const DISCOVERY_STATUS: Record<DiscoveryStatus, StatusMeta> = {

@@ -123,6 +123,7 @@ export const SOURCE_PROVIDERS = [
   "successfactors",
   "avature",
   "icims",
+  "linkedin",
 ] as const;
 export type SourceProvider = (typeof SOURCE_PROVIDERS)[number];
 
@@ -213,6 +214,8 @@ export interface JobPosting {
   updatedAt: IsoDateTime;
   /** True for development fixtures. Every fixture must set this. */
   isDemo: boolean;
+  /** Every source the job was seen on (Workstream C source filter); absent on fixtures and older callers. */
+  sourceIds?: string[];
 }
 
 /** One place a job was seen (a source observation). */

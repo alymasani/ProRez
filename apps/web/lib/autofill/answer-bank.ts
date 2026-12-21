@@ -3,6 +3,7 @@
  * Deterministic: intent and facets come from `intents.ts`; sensitivity is detected from the question and can only be
  * raised, never lowered, by the caller. No embeddings, no model (C1 evaluates semantic matching separately).
  */
+import { contradictMappings } from "./semantic/knowledge";
 import type { AnswerBankEntry, Prisma, PrismaClient } from "../generated/prisma/client";
 import { employerKey, extractFacets, matchIntent, normalizeQuestion, sensitiveCategory, type Intent } from "./intents";
 import { PROFILE_INTENTS } from "./intents";
@@ -62,7 +63,7 @@ export async function saveAnswer(db: PrismaClient, userId: string, input: SaveAn
     confirmedAt: input.confirm ? now : null, expiresAt: input.expiresAt ?? null,
     provenance: { ...(input.provenance ?? {}), options: input.options?.slice(0, 50) ?? [] },
   };
-  return db.$transaction(async (tx) => {
+  const saved = await db.$transaction(async (tx) => {
     const existing = await tx.answerBankEntry.findFirst({ where: { userId, questionNormalized: c.normalized, scope, employerKey: key, jobId: data.jobId, jurisdiction: c.facets.jurisdiction, temporal: c.facets.temporal, polarity: c.facets.polarity, status: { not: "retired" } } });
     if (existing) {
       const e = await tx.answerBankEntry.update({ where: { id: existing.id }, data: { ...data, version: existing.version + 1 } });
@@ -73,6 +74,9 @@ export async function saveAnswer(db: PrismaClient, userId: string, input: SaveAn
     await revise(tx, e, "created", input.actor);
     return e;
   });
+  // A3: the owner's own confirmed answer for this question contradicts a non-owner mapping to a different field.
+  if (input.confirm && (input.source ?? "owner") === "owner") await contradictMappings(db, userId, c.normalized, "owner saved their own answer for this question", now, c.intent !== "custom" ? c.intent : null).catch(() => 0);
+  return saved;
 }
 
 /** Owner confirms (or reconfirms) a draft or an expiring answer, optionally with a new expiry. */

@@ -20,6 +20,17 @@ import {
 import { canadianLocationPriority } from "./location-priority";
 
 export const SORT_OPTIONS = ["newest", "fit", "alberta"] as const;
+/** Discovery-source filter (Workstream C): seen on LinkedIn, only on LinkedIn, or on an employer board / manual entry. */
+export const SOURCE_FILTERS = ["linkedin", "linkedin_only", "employer"] as const;
+export type SourceFilter = (typeof SOURCE_FILTERS)[number];
+export const SOURCE_FILTER_LABELS: Record<SourceFilter, string> = { linkedin: "Seen on LinkedIn", linkedin_only: "Only on LinkedIn (missed by boards)", employer: "Employer boards & manual" };
+const LINKEDIN_SOURCE = "src-linkedin";
+function sourceMatches(job: JobWithMatch["job"], wanted: readonly SourceFilter[]): boolean {
+  if (!wanted.length) return true;
+  const ids = job.sourceIds?.length ? job.sourceIds : [job.sourceId];
+  const li = ids.includes(LINKEDIN_SOURCE), other = ids.some((s) => s !== LINKEDIN_SOURCE);
+  return wanted.some((w) => (w === "linkedin" ? li : w === "linkedin_only" ? li && !other : other));
+}
 export type SortOption = (typeof SORT_OPTIONS)[number];
 
 export interface JobFilters {
@@ -29,6 +40,7 @@ export interface JobFilters {
   jobTypes: JobType[];
   durations: DurationBucket[];
   disciplines: Discipline[];
+  sources: SourceFilter[];
   /** Hide dismissed and expired postings unless explicitly included. */
   includeInactive: boolean;
   sort: SortOption;
@@ -41,6 +53,7 @@ export const EMPTY_FILTERS: JobFilters = {
   jobTypes: [],
   durations: [],
   disciplines: [],
+  sources: [],
   includeInactive: false,
   sort: "newest",
 };
@@ -99,6 +112,7 @@ export function filterJobs(items: readonly JobWithMatch[], filters: JobFilters):
     if (!anyOf(filters.jobTypes, [job.jobType])) return false;
     if (!anyOf(filters.durations, [durationBucket(job.durationMonths)])) return false;
     if (!anyOf(filters.disciplines, job.disciplines)) return false;
+    if (!sourceMatches(job, filters.sources ?? [])) return false;
     return true;
   });
 
@@ -126,6 +140,7 @@ export function countActiveFilters(filters: JobFilters): number {
     filters.jobTypes.length +
     filters.durations.length +
     filters.disciplines.length +
+    (filters.sources?.length ?? 0) +
     (filters.includeInactive ? 1 : 0)
   );
 }
@@ -146,6 +161,7 @@ const PARAM = {
   jobTypes: "type",
   durations: "duration",
   disciplines: "discipline",
+  sources: "source",
   includeInactive: "inactive",
   sort: "sort",
 } as const;
@@ -165,6 +181,7 @@ export function parseFilters(params: SearchParamsReader): JobFilters {
     jobTypes: parseList(params.get(PARAM.jobTypes), JOB_TYPES),
     durations: parseList(params.get(PARAM.durations), DURATION_BUCKETS),
     disciplines: parseList(params.get(PARAM.disciplines), DISCIPLINES),
+    sources: parseList(params.get(PARAM.sources), SOURCE_FILTERS),
     includeInactive: params.get(PARAM.includeInactive) === "1",
     sort: (SORT_OPTIONS as readonly string[]).includes(sort ?? "") ? (sort as SortOption) : "newest",
   };
@@ -180,6 +197,7 @@ export function serializeFilters(filters: JobFilters): URLSearchParams {
     [PARAM.jobTypes, filters.jobTypes],
     [PARAM.durations, filters.durations],
     [PARAM.disciplines, filters.disciplines],
+    [PARAM.sources, filters.sources ?? []],
   ] as const;
   for (const [key, values] of lists) {
     if (values.length > 0) params.set(key, values.join(","));

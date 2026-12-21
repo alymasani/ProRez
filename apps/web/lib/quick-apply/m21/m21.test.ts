@@ -198,6 +198,27 @@ describe("M21.2 & M21.3 complete application snapshot and approval-bound authori
     now: new Date("2026-12-14T12:00:00Z"),
   });
 
+  it("A3: inferred answers carry their resolution into the hash-bound snapshot; overflow goes back to the owner", () => {
+    const items = Array.from({ length: 14 }, (_, i) => ({ fieldId: `g${String(i).padStart(2, "0")}`, kind: "fill" as const, intent: "name.preferred", value: { kind: "text" as const, text: `v${i}` }, display: `v${i}`, provenance: { source: "profile" as const, ref: null, label: "x" }, reason: "x", resolution: { stage: "ai" as const, canonicalId: "name.preferred", confidence: 0.9, mappingKey: `q${i}|text|` } }));
+    const pre = { ...readyPreflight, plan: { sessionId: "s", items, counts: { fill: 14, sensitive: 0, abstain: 0, existing: 0, document: 0, manual: 0 } }, fieldLabels: Object.fromEntries(items.map((i) => [i.fieldId, `Inferred ${i.fieldId}`])), fieldRequired: Object.fromEntries(items.map((i) => [i.fieldId, false])) };
+    const s2 = buildApplicationSnapshot({ userId: "user-1", packageId: "pkg-1", packageRevision: 1, applicationId: "app-1", jobId: "job-1", company: "Acme", documents: baseDocs, preflight: pre, now: new Date("2026-12-14T12:00:00Z") });
+    expect(s2.answers).toHaveLength(12);
+    expect(s2.answers[0].resolution).toEqual({ stage: "ai", canonicalId: "name.preferred", mappingKey: "q0|text|" });
+    expect(s2.unresolvedQuestions.map((q) => q.fieldId)).toEqual(["g12", "g13"]);
+    expect(s2.unresolvedQuestions[0]).toMatchObject({ required: false, reason: expect.stringMatching(/Too many inferred answers/) });
+    // The resolution is part of the integrity hash: changing what the owner was told changes the hash.
+    const tampered = { ...s2, answers: s2.answers.map((a, i) => (i === 0 ? { ...a, resolution: { ...a.resolution!, canonicalId: "name.full" } } : a)) };
+    expect(computeSnapshotIntegrityHash(tampered)).not.toBe(s2.integrityHash);
+    // Deterministic answers keep the old snapshot shape (no resolution key), so older hashes recompute identically.
+    expect(snap.answers.every((a) => !("resolution" in a))).toBe(true);
+  });
+
+  it("snapshot answers carry the exact proposed text, never a serialized object", () => {
+    expect(snap.answers.length).toBe(2);
+    for (const a of snap.answers) expect(String(a.value)).not.toMatch(/\[object Object\]/);
+    expect(snap.answers.map((a) => a.value)).toEqual(expect.arrayContaining([syntheticFacts["email"]!.value]));
+  });
+
   const validAuth: SubmissionAuthorization = {
     authorizationId: "auth-1",
     nonce: "nonce-1",

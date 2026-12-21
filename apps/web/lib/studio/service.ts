@@ -28,6 +28,7 @@ import { letterSettings, withApplicationLetter, withDisplayName, withEmployerNot
 import { addAnswer, readVoiceProfile, type VoiceScope } from "./voice-profile";
 import { baseResume, CLAIMED_SKILL_STATES, loadEvidence, type Evidence, type ResumePreferences } from "./master";
 import { applyResumePresentationRules } from "./presentation";
+import { REFERENCE_LAYOUT, referenceDate, referenceTemplateEnabled } from "./letter-reference";
 import { applyDecisions, type Decision, type JobContext, type LetterOptions, type Proposal } from "./proposals";
 import { providerUnavailable, studioAiConfigFromEnv, type ProviderName } from "./providers";
 import { GEMINI_CONSENT_VERSION } from "./provider-meta";
@@ -568,7 +569,17 @@ export async function cancelTask(db: PrismaClient, userId: string, runId: string
 // Cover letter scaffolding and preferences
 // ---------------------------------------------------------------------------
 
-export function letterScaffold(evidence: Evidence, job: JobContext, options: LetterOptions, paragraphs: LetterContent["paragraphs"], today = new Date(), extra: { displayName?: string | null; basis?: LetterContent["basis"] } = {}): LetterContent {
+export function letterScaffold(evidence: Evidence, job: JobContext, options: LetterOptions, paragraphs: LetterContent["paragraphs"], today = new Date(), extra: { displayName?: string | null; basis?: LetterContent["basis"]; reference?: boolean } = {}): LetterContent {
+  // Cover Letter Studio V2 (PROREZ_LETTER_TEMPLATE=reference): the reference layout, its date style and salutation.
+  if (extra.reference ?? referenceTemplateEnabled()) {
+    return {
+      kind: "cover_letter", header: evidence.header, date: referenceDate(new Date(today.toLocaleDateString("en-CA", { timeZone: "America/Edmonton" }) + "T12:00:00Z")),
+      recipient: { company: (extra.displayName?.trim() || job.company).slice(0, 200), lines: [] },
+      greeting: "Dear Hiring Manager,", paragraphs, closing: "Sincerely,", signature: evidence.header.name || "",
+      tone: options.tone, length: options.length, layout: REFERENCE_LAYOUT, position: job.title.slice(0, 200),
+      ...(extra.basis ? { basis: extra.basis } : {}),
+    };
+  }
   return {
     kind: "cover_letter", header: evidence.header,
     date: today.toLocaleDateString("en-CA", { year: "numeric", month: "long", day: "numeric", timeZone: "America/Edmonton" }),
