@@ -453,6 +453,12 @@ export interface QualRubric {
   degreeCompletedCredit: number;
   /** Named-on-the-page credit only when the owner's record names the term too (a keyword the record does not support earns 0). */
   termNeedsRecord: boolean;
+  /**
+   * qualification-v3.1: deterministic fallback when the interpretation left a unit unmatched. A described page bullet
+   * (verified master text) naming the unit's concept, or a concept that curated-SATISFIES it at ≥ 0.85, earns contextual
+   * credit; a TRANSFERS relation earns transferable credit. Skills-list mentions never count (they stay "named only").
+   */
+  semanticBackstop?: boolean;
   /** A context ("at scale") counts only when the cited RECORD unit itself states it, not just the page wording. */
   constraintNeedsRecord: boolean;
   /**
@@ -491,10 +497,17 @@ export const QUALIFICATION_RUBRIC_V3: QualRubric = {
   constraintCredit: 1, degreeInProgressCredit: 0.75, degreeCompletedCredit: 1, termNeedsRecord: true, constraintNeedsRecord: true, routing: 3,
 };
 
-export const QUALIFICATION_RUBRICS: Record<string, QualRubric> = { [QUALIFICATION_RUBRIC_V2_1.id]: QUALIFICATION_RUBRIC_V2_1, [QUALIFICATION_RUBRIC_V3.id]: QUALIFICATION_RUBRIC_V3 };
+/**
+ * qualification-v3.1 (2026-12-21 ATS scoring audit, docs/m22/ATS_SCORING_AUDIT.md §3): v3 plus the deterministic semantic
+ * backstop. Weights and credits are unchanged; it only stops crediting 0 for a unit the page's described work plainly
+ * shows (Python for "a programming language", Git for "version control", STM32H7 for "ARM Cortex-M").
+ */
+export const QUALIFICATION_RUBRIC_V3_1: QualRubric = { ...QUALIFICATION_RUBRIC_V3, id: "qualification-v3.1", semanticBackstop: true };
+
+export const QUALIFICATION_RUBRICS: Record<string, QualRubric> = { [QUALIFICATION_RUBRIC_V2_1.id]: QUALIFICATION_RUBRIC_V2_1, [QUALIFICATION_RUBRIC_V3.id]: QUALIFICATION_RUBRIC_V3, [QUALIFICATION_RUBRIC_V3_1.id]: QUALIFICATION_RUBRIC_V3_1 };
 
 /** The rubric new assessments use. Deterministic: changing it never invalidates a hiring-manager review (see cache.ts). */
-export const QUALIFICATION_RUBRIC: QualRubric = QUALIFICATION_RUBRIC_V3;
+export const QUALIFICATION_RUBRIC: QualRubric = QUALIFICATION_RUBRIC_V3_1;
 /** Calibration status shown with every qualification and overall percentage. */
 export const QUALIFICATION_CALIBRATION = "provisional" as const;
 

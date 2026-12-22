@@ -121,3 +121,35 @@ Rollback: unset the flag and restart web and the worker. Existing v4 letters kee
   - no latency or token measurements.
 - Expected cost: the v4 prompt replaces the 1,124-word v3 skill with a ~700-word skill. It adds roughly 300–700 tokens of Personal Intelligence and sources, and about 80 output tokens for the plan. That is roughly equal to v3 per letter, still 1 writer call + 1 review call per letter. This must be measured in the approved comparison.
 - **Proposed comparison:** 6 synthetic postings (general SWE, full-stack, embedded, robotics, ML, DevOps) × v3 versus v4 = 12 writer calls + 12 review calls on Astra medium.
+
+## 9. Stage 3 check against the re-sent spec (2026-12-21)
+
+The re-sent Cover Letter Studio spec (§1–12) was checked against the code. All of it was already built in M22 (commit `6588737`) and is behind off flags. Two gaps were closed on 2026-12-21 (uncommitted):
+
+| Spec | Where | State |
+|---|---|---|
+| §1 Default template from `Cover_Letter_MANCITY.pdf` | `letter-reference.ts`, `render.ts`, `docx.ts` | `[V]` Re-measured with pdf.js against both reference PDFs: name 18 pt at baseline 744, 36 pt margins, 12 pt contact rows (address right-aligned), one blank line (~27.5 pt) before the date, the bold position, the salutation and the body, 1.15 leading (14 / 13.5 pt after pixel rounding, the same pattern in both), justified body, "Sincerely," with the 18 pt name 33 pt below it and the 12 pt name 15 pt below that. **Fixed:** the date ordinal is printed inline at body size ("June 4th, 2026"), as in both references. The earlier superscript was wrong. Salutation stays "Dear Hiring Manager," (the reference's "Dear Sir/Madam," is its content, not its layout). |
+| §2 and §9 Personal Intelligence, editable, reviewable | `voice-profile.ts`, `personal-intelligence.ts`, Settings → Voice | `[V]` offline. The profile (P01–P13, A01–A07) was supplied on 2026-12-21 and is kept privately under `docs/cl/private/`. All 20 entries parse (P04 and P06 as confirmed aspirations, A-items as documented evidence) with a de-duplicated seed (voice reference + 5 attribution rules). Not yet saved to production `[PEND]`. |
+| §3 Employer intelligence | `employer-sources.ts` | `[I]` Built from the posting's exact sentences and your saved notes with dates. There is no web research (Gemini grounding stays off by your earlier decision). Quotations are verified verbatim. |
+| §4 Adaptive openings A–E | `cover-letter-writer-v4` skill, `letterV4Checks` | `[I]` Five strategies plus "other". Recent openings are passed, and stock and repeated openings are flagged. |
+| §5 Skill gaps as learning | **new** `lib/studio/letter-fit.ts` and a `<role_fit>` prompt block | `[V]` offline. Built from the **cached** job analysis (`ensureAtsContext(cachedOnly)`, 0 new model calls). Each requirement is placed in one of six classes: demonstrated on the résumé · in the record, not on the résumé · partial · transferable foundation · missing mandatory (never disguised) · not evidenced (a learning connection only when Personal Intelligence confirms the interest). The block is at most about 900 characters and is omitted when no analysis is cached. |
+| §6 Narrative plan in the same call | `letter-generate-v4` `plan` | `[I]` |
+| §7 Voice | v4 skill; deterministic dash, stock-opening and exclamation checks | `[I]` |
+| §8 Critique with five tests and targeted edits | `letter-review-v4` | `[I]` |
+| §10 Efficiency, Resume Studio untouched | one writer call and one review call | `[V]` No Resume Studio file changed. The role fit adds no call. |
+| §11 Testing | offline suites | `[V]` offline. The live v3-versus-v4 comparison (12 writer + 12 review calls) is still waiting for your approval. |
+
+Tests added: `lib/studio/letter-fit.test.ts` (4) and an updated `letter-reference.test.ts` (9/9, including real Chromium PDFs).
+
+### 9.1 Personal Intelligence import fixes (2026-12-21)
+
+Testing the supplied profile before import found three problems, now fixed (uncommitted):
+
+1. **Parser:** a P table row's "Appropriate use" column was stored as the fact, and the next table's header was appended to the last entry. Now the statement is the fact (`… Use: <guidance>`), A rows keep `Guardrails:` labelled, and any non-entry table row ends an entry.
+2. **Live v3 isolation:** the production v3 writer injects every confirmed `identity`/`interest` item. Saving the profile would have put about 11 unselected items into every current letter. Items with a P/A ref are now read only by v4's selective retrieval; `voiceBlock` and `confirmedMotivations` stay byte-identical for v1–v3 (tested). The v4 reviewer's guard receives the selected items explicitly.
+3. **Selection:** retrieval matched literal words only (an ML posting missed the CNN coursework A06). Weighted themes (ML, robotics, embedded, infrastructure, hardware, reliability, product, outdoor, coffee, automation, learning) now link a posting's wording to the owner's. The leading pick on six synthetic postings: robotics → A03, backend → A05, ML → A06, infrastructure → P11, maps/outdoor → P10, embedded → A04.
+
+Because the running worker uses committed code, isolation (2) takes effect only after commit and worker restart. Save the profile to production only after that:
+`npx tsx --env-file=.env.supabase.local scripts/cl/personal-intelligence.ts --seed docs/cl/private/personal-intelligence.seed.v2.json --profile docs/cl/private/ProRez_Personal_Intelligence_Profile.md --owner-confirmed --apply` (writes only `master_resumes.letter_preferences.voiceProfile`; a dry run without `--apply` changes nothing).
+
+Tests: `letter-fit.test.ts` now 7 (theme matching, import isolation, table parsing).

@@ -1,6 +1,6 @@
 /** M20: exchange a one-time pairing code (shown to the signed-in owner in ProRez) for a device token. */
 import { getPrisma } from "@/lib/db/client";
-import { extensionApiUnavailable, failure, json, readJson } from "@/lib/autofill/http";
+import { failure, json, pairingUnavailable, readJson } from "@/lib/autofill/http";
 import { pairSchema } from "@/lib/autofill/schemas";
 import { createFailureBrake } from "@/lib/autofill/rate-limit";
 import { pairDevice } from "@/lib/autofill/service";
@@ -9,7 +9,7 @@ import { pairDevice } from "@/lib/autofill/service";
 const brake = createFailureBrake({ limit: 10, windowMs: 60_000 });
 
 export async function POST(req: Request) {
-  const off = extensionApiUnavailable();
+  const off = pairingUnavailable();
   if (off) return off;
   if (brake.blocked()) return json({ ok: false, code: "rate_limited", message: "Too many attempts. Wait a minute and create a new code." }, 429);
   const body = await readJson(req, pairSchema);

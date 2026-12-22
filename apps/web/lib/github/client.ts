@@ -12,7 +12,7 @@ export class GithubError extends Error {
 export type FetchLike = (url: string, init: { method: "GET"; headers: Record<string, string> }) => Promise<{ status: number; headers: { get(n: string): string | null }; json(): Promise<unknown>; text(): Promise<string> }>;
 const API = "https://api.github.com";
 
-export interface RepoInfo { id: number; owner: string; name: string; visibility: "public" | "private" | "internal"; isFork: boolean; isArchived: boolean; defaultBranch: string | null }
+export interface RepoInfo { id: number; owner: string; name: string; visibility: "public" | "private" | "internal"; isFork: boolean; isArchived: boolean; defaultBranch: string | null; pushedAt?: string | null; size?: number }
 export interface CommitInfo { sha: string; authorLogin: string | null; authorName: string | null; authorEmail: string | null; date: string | null; message: string }
 
 export function classify(status: number, headers: { get(n: string): string | null }, body: string): GithubError {
@@ -33,7 +33,7 @@ export function createGithubClient(conn: GithubConnection, fetchImpl: FetchLike)
     throw classify(res.status, res.headers, await res.text().catch(() => ""));
   }
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const repo = (r: any): RepoInfo => ({ id: r.id, owner: r.owner?.login, name: r.name, visibility: r.visibility ?? (r.private ? "private" : "public"), isFork: !!r.fork, isArchived: !!r.archived, defaultBranch: r.default_branch ?? null });
+  const repo = (r: any): RepoInfo => ({ id: r.id, owner: r.owner?.login, name: r.name, visibility: r.visibility ?? (r.private ? "private" : "public"), isFork: !!r.fork, isArchived: !!r.archived, defaultBranch: r.default_branch ?? null, pushedAt: r.pushed_at ?? null, size: typeof r.size === "number" ? r.size : undefined });
   const seg = encodeURIComponent;
   const repoPath = (o: string, n: string) => `/repos/${seg(o)}/${seg(n)}`;
   return {
@@ -56,8 +56,16 @@ export function createGithubClient(conn: GithubConnection, fetchImpl: FetchLike)
     login: async () => (await get<{ login: string }>("/user")).login,
     listRepos: async (page = 1) => (await get<unknown[]>(`/user/repos?per_page=100&page=${page}&affiliation=owner,collaborator,organization_member&sort=pushed`)).map(repo),
     getRepo: async (owner: string, name: string) => repo(await get(`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(name)}`)),
-    listCommits: async (owner: string, name: string, opts: { branch?: string; author?: string; page?: number; path?: string; perPage?: number } = {}): Promise<CommitInfo[]> => {
+    /** Repositories where `login` authored pull requests (finds contributions to repositories the owner is not a collaborator on). */
+    searchPullRequestRepos: async (login: string, page = 1) => {
+      if (!/^[A-Za-z0-9-]{1,39}$/.test(login)) throw new Error("invalid login");
+      const r = await get<{ total_count?: number; items?: { repository_url?: string }[] }>(`/search/issues?q=${encodeURIComponent(`author:${login} type:pr`)}&per_page=100&page=${page}`);
+      const names = (r.items ?? []).map((i) => /\/repos\/([^/]+)\/([^/]+)$/.exec(i.repository_url ?? "")).filter((m): m is RegExpExecArray => !!m).map((m) => ({ owner: decodeURIComponent(m[1]), name: decodeURIComponent(m[2]) }));
+      return { total: r.total_count ?? names.length, repos: names };
+    },
+    listCommits: async (owner: string, name: string, opts: { branch?: string; author?: string; page?: number; path?: string; perPage?: number; since?: string } = {}): Promise<CommitInfo[]> => {
       const q = new URLSearchParams({ per_page: String(Math.min(100, opts.perPage ?? 100)), page: String(opts.page ?? 1) });
+      if (opts.since) q.set("since", opts.since);
       if (opts.path) q.set("path", opts.path);
       if (opts.branch) q.set("sha", opts.branch);
       if (opts.author) q.set("author", opts.author);

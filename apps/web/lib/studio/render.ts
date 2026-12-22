@@ -9,7 +9,7 @@
  * ATS extraction), no images, no generation metadata. All text is escaped.
  */
 import { SECTION_TITLES, type LetterContent, type ResumeContent } from "./content";
-import { REFERENCE_LETTER_CSS, REFERENCE_MARGIN, referenceLetterBlocks, referenceBodyPt, withOrdinal } from "./letter-reference";
+import { REFERENCE_LETTER_CSS, REFERENCE_MARGIN, referenceLetterBlocks, referenceBodyPt } from "./letter-reference";
 import { DEFAULT_TEMPLATE, defaultFormat, isTemplate, marginCss, TEMPLATE_IDS, TEMPLATE_SPECS, textScale, type FormatSettings, type TemplateId } from "./format";
 
 export type Block =
@@ -287,7 +287,8 @@ export function blocksToHtml(blocks: readonly Block[], opts: { title: string; ki
       case "letterhead":
         body.push(`<h1 class="lh-name">${esc(b.name)}</h1><table class="lh"><tr><td class="lh-l">${b.left.map((x) => `<div>${esc(x)}</div>`).join("")}</td><td class="lh-r">${b.right.map((x) => `<div>${esc(x)}</div>`).join("")}</td></tr></table>`);
         break;
-      case "dateline": body.push(`<p class="ref-date">${withOrdinal(b.text, esc)}</p>`); break;
+      // The reference letters print the ordinal inline at body size and baseline ("June 4th, 2026", measured with pdf.js).
+      case "dateline": body.push(`<p class="ref-date">${esc(b.text)}</p>`); break;
       case "position": body.push(`<p class="ref-pos"><b>${esc(b.text)}</b></p>`); break;
       case "signoff": body.push(`<div class="ref-sign"><p>${esc(b.closing)}</p><p class="sig">${esc(b.name)}</p><p>${esc(b.name)}</p></div>`); break;
     }

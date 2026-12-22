@@ -7,7 +7,7 @@ import { FormSkeleton } from "@/components/page-skeletons";
 import { ExtensionDevices } from "@/components/autofill/extension-devices";
 import { requireOwner } from "@/lib/auth/session";
 import { getPrisma } from "@/lib/db/client";
-import { autofillEnabled, listDevices } from "@/lib/autofill/service";
+import { autofillEnabled, bridgeApiEnabled, listDevices } from "@/lib/autofill/service";
 import { resolveDataSource } from "@/lib/repositories/source";
 
 export const metadata: Metadata = { title: "Browser extension" };
@@ -26,7 +26,7 @@ export default function ExtensionSettingsPage() {
 
 async function Devices() {
   await connection();
-  if (!autofillEnabled()) return <p className="text-sm">ProRez Autofill is turned off on this server. To turn it on, set <code>PROREZ_EXTENSION_IDS</code> to the extension&apos;s ID (see docs/m20/M20_OWNER_ACTIONS.md).</p>;
+  if (!autofillEnabled() && !bridgeApiEnabled()) return <p className="text-sm">ProRez Autofill is turned off on this server. To turn it on, set <code>PROREZ_EXTENSION_IDS</code> to the extension&apos;s ID (see docs/m20/M20_OWNER_ACTIONS.md).</p>;
   if (resolveDataSource(process.env) !== "database") return <p className="text-sm">The extension needs ProRez running against its database.</p>;
   const { userId } = await requireOwner();
   const devices = await listDevices(getPrisma(), userId);

@@ -1716,6 +1716,8 @@ model AppUser {
   answerBankEntries   AnswerBankEntry[]
   fieldMappings       AutofillFieldMapping[]
   repositories        Repository[]
+  repositorySkillScans RepositorySkillScan[]
+  skillInventory      SkillInventory?
   contributions       Contribution[]
   evidenceSources     EvidenceSource[]
   evidenceEvents      EvidenceEvent[]
@@ -2532,6 +2534,44 @@ model Repository {
   @@unique([userId, githubRepoId], map: "repositories_owner_github_key")
   @@index([userId, status])
   @@map("repositories")
+}
+
+/// Stage 2 GitHub skill discovery: one light, deterministic scan per accessible repository (owned, collaborator, organization
+/// or pull-request contributions), whether or not it is linked. Independent of `repositories` (deep M16E index). Read-only GitHub
+/// data; no AI. `scan` is lib/skill-discovery/scan.ts RepoScan. Re-scanned only when pushed_at, head or scan_version changes.
+model RepositorySkillScan {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId       String   @map("user_id") @db.Uuid
+  githubRepoId BigInt   @map("github_repo_id")
+  fullName     String   @map("full_name")
+  scanVersion  Int      @map("scan_version")
+  pushedAt     String?  @map("pushed_at")
+  headSha      String?  @map("head_sha")
+  /// complete · partial · empty · failed
+  status       String
+  scan         Json
+  calls        Int      @default(0)
+  scannedAt    DateTime @map("scanned_at") @db.Timestamptz(3)
+  updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user AppUser @relation(fields: [userId], references: [id], onDelete: Cascade, map: "repository_skill_scans_user_fkey")
+
+  @@unique([userId, githubRepoId], map: "repository_skill_scans_owner_repo_key")
+  @@map("repository_skill_scans")
+}
+
+/// The consolidated Master Skills inventory (lib/skill-discovery/inventory.ts), rebuilt only when a scan or the record changes.
+model SkillInventory {
+  userId      String   @id @map("user_id") @db.Uuid
+  version     Int
+  inventory   Json
+  /// sha256 of the scan heads + evidence hash the inventory was built from (skip rebuilds when unchanged).
+  inputHash   String   @map("input_hash")
+  generatedAt DateTime @map("generated_at") @db.Timestamptz(3)
+
+  user AppUser @relation(fields: [userId], references: [id], onDelete: Cascade, map: "skill_inventories_user_fkey")
+
+  @@map("skill_inventories")
 }
 
 /// Deterministic inventory of one analyzed commit (no AI). Latest few per repository are kept.

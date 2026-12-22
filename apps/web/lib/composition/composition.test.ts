@@ -365,7 +365,9 @@ describe("M15 pipeline", () => {
     const fw = a.content.entries.find((e) => e.title === "Firmware Engineering Intern")!;
     expect(fw.bullets.length).toBeGreaterThanOrEqual(3);
     expect(a.content.entries.some((e) => e.bullets.some((x) => x.sourceIds.includes("m12-pb-1")))).toBe(false);
-  });
+    // Two full compositions (~3.3 s alone) exceed Vitest's 5 s default when the whole suite shares the CPU (measured
+    // 5.2–5.3 s, 2026-12-21). The engine is unchanged; only this test's time budget is raised.
+  }, 20_000);
 
   it("AI bank path: one writer call, invalid candidates rejected, bounded repair, master floor kept", async () => {
     const calls: string[] = [];

@@ -156,11 +156,13 @@ export function readyText(v: PackageView): string {
   const docs = [v.resume ? `Résumé v${v.resume.version}${v.resume.approved ? " (approved)" : ""}` : "No résumé", p.letterMode === "resume_only" ? "no cover letter (résumé only)" : v.letter ? `cover letter v${v.letter.version}${v.letter.writtenFor ? ` written for résumé v${v.letter.writtenFor}` : ""}` : "cover letter: not available"].join(" · ");
   const assess = s.current
     ? [
-        `• Qualification match (provisional): ${s.qualification === null ? "unavailable" : `${Math.round(s.qualification)}%`}`,
+        ...(typeof s.ats === "number" ? [`• ATS (deterministic): ${Math.round(s.ats)}%`] : []),
+        `• Qualification match (provisional, full posting): ${s.qualification === null ? "unavailable" : `${Math.round(s.qualification)}%`}`,
+        ...(typeof s.utilization === "number" ? [`• Evidence utilization: ${Math.round(s.utilization * 100)}% of what your record supports`] : []),
         `• Hiring-manager review: ${s.hiring === null ? "n/a" : `${Math.round(s.hiring)}%`}${s.verdict ? ` — verdict: ${VERDICT[s.verdict] ?? s.verdict}` : ""}`,
       ]
     : ["• Not assessed for this version yet."];
-  if (s.current && s.quality) assess.push(`• Résumé quality gate: ${QUALITY_LABEL[s.quality.status] ?? s.quality.status}${s.quality.kept === "optimized" ? " (optimized draft)" : ""}${s.quality.limiting.length && s.quality.status !== "target_achieved" && s.quality.status !== "minimum_achieved" ? ` — limited by: ${s.quality.limiting.join(", ")}` : ""}`);
+  if (s.current && s.quality) assess.push(`• Résumé quality gate: ${QUALITY_LABEL[s.quality.status] ?? s.quality.status}${s.quality.kept === "optimized" ? " (optimized draft)" : ""}${s.quality.limiting.length && s.quality.status !== "target_achieved" && s.quality.status !== "minimum_achieved" ? ` — limited by: ${s.quality.limiting.join(", ")}` : ""}${s.quality.omissions?.length && s.quality.status !== "target_achieved" ? ` — left off the page: ${s.quality.omissions.join(", ")}` : ""}`);
   if (p.letterMode === "with_letter") assess.push(`• Cover letter review: ${s.letter === null ? "not available" : `${Math.round(s.letter)}%`}`);
   return [
     p.status === "approved" ? "Application package approved" : "Application package ready for review",

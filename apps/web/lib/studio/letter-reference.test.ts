@@ -5,7 +5,7 @@ import { letterContentSchema } from "./content";
 import { buildDocx, docxText } from "./docx";
 import { createChromiumRenderer, extractPdf, type PdfRenderer } from "./pdf";
 import { blocksText, blocksToHtml, letterBlocks } from "./render";
-import { REFERENCE_LONG_LETTER_WORDS, referenceBodyPt, referenceDate, referenceTemplateEnabled, withOrdinal } from "./letter-reference";
+import { REFERENCE_LONG_LETTER_WORDS, referenceBodyPt, referenceDate, referenceTemplateEnabled } from "./letter-reference";
 
 // Realistic prose (average English word length), so page-fill checks match real letters.
 const PROSE = "At my internship I rebuilt a slow automation into smaller child flows so each part could be tested on its own and the whole run took seconds instead of minutes. I learned to read the logs before guessing and to write down what I expected to happen first.".split(" ");
@@ -36,13 +36,12 @@ describe("reference letter template", () => {
     expect(blocksText(b)).toContain("Software Developer Intern");
   });
 
-  it("formats ordinal dates and superscripts only the day ordinal", () => {
+  it("formats ordinal dates inline, as both reference PDFs print them", () => {
     expect(referenceDate(new Date("2026-06-04T12:00:00Z"))).toBe("June 4th, 2026");
     expect(referenceDate(new Date("2026-12-01T12:00:00Z"))).toBe("December 1st, 2026");
     expect(referenceDate(new Date("2026-12-22T12:00:00Z"))).toBe("December 22nd, 2026");
     expect(referenceDate(new Date("2026-12-13T12:00:00Z"))).toBe("December 13th, 2026");
-    expect(withOrdinal("June 4th, 2026", (s) => s)).toBe("June 4<sup>th</sup>, 2026");
-    expect(withOrdinal("Fourth of June", (s) => s)).toBe("Fourth of June");
+    expect(blocksToHtml(letterBlocks(letter([para("p1", 20)])), { title: "t", kind: "cover_letter" })).toContain('<p class="ref-date">December 18th, 2026</p>');
   });
 
   it("steps the body from 12 pt to 11 pt for long letters", () => {

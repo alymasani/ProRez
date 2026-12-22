@@ -6,6 +6,8 @@
  *               (PostgreSQL → SQL, STM32 → embedded systems, Kalman → state estimation).
  *   RELATED     A is related to B but does NOT satisfy it
  *               (C ≠ C++, JavaScript ≠ Java, Docker ≠ Kubernetes).
+ *   TRANSFERS   A is transferable evidence for B, never a demonstration (flight-data replay → software validation):
+ *               used only where a scorer awards transferable (half) credit, never as a SATISFIES match.
  *
  * Anything else is unrelated. Transfer strengths used by recommendations are
  * deliberately not reused here: "transferable" is not "meets the requirement".
@@ -29,6 +31,7 @@ const EXTRA: Concept[] = [
   { id: "ros", name: "ROS", category: "Robotics", aliases: ["ROS", "ROS2", "Robot Operating System"] },
   { id: "kotlin", name: "Kotlin", category: "Languages", aliases: ["Kotlin"] },
   { id: "swift", name: "Swift", category: "Languages", aliases: ["Swift"] },
+  { id: "android", name: "Android development", category: "Mobile", aliases: ["Android", "Android development", "Android SDK", "Android apps"] },
   { id: "ruby", name: "Ruby", category: "Languages", aliases: ["Ruby", "Ruby on Rails"] },
   { id: "php", name: "PHP", category: "Languages", aliases: ["PHP"] },
   { id: "graphql", name: "GraphQL", category: "Backend", aliases: ["GraphQL"] },
@@ -50,6 +53,22 @@ const EXTRA: Concept[] = [
   { id: "databricks", name: "Databricks", category: "Data", aliases: ["Databricks"] },
   { id: "safety-standards", name: "Functional safety standards", category: "Engineering methods", aliases: ["DO-178C", "DO-178", "ISO 26262", "IEC 61508", "functional safety"] },
   { id: "cloudformation", name: "AWS CloudFormation", category: "DevOps", aliases: ["CloudFormation", "AWS CloudFormation"] },
+  // 2026-12-21 ATS scoring audit (docs/m22/ATS_SCORING_AUDIT.md §3): competencies postings ask for by their broader name.
+  { id: "realtime-systems", name: "Real-time systems", category: "RTOS", aliases: ["real-time systems", "real-time system", "real-time software", "real-time embedded systems", "real time systems"] },
+  { id: "microcontrollers", name: "Microcontrollers", category: "Microcontrollers", aliases: ["microcontroller", "microcontrollers", "MCU", "MCUs"] },
+  { id: "ble", name: "Bluetooth Low Energy", category: "Embedded", aliases: ["BLE", "Bluetooth Low Energy", "Bluetooth LE"] },
+  { id: "comm-protocols", name: "Communication protocols", category: "Embedded", aliases: ["communication protocols", "communication protocol", "communication interfaces", "serial protocols", "serial communication protocols"] },
+  { id: "pubsub", name: "Publish-subscribe messaging", category: "Backend", aliases: ["publish-subscribe", "publish/subscribe", "pub/sub", "pub-sub"] },
+  { id: "event-driven", name: "Event-driven architecture", category: "Backend", aliases: ["event-driven architecture", "event-driven architectures", "event-driven systems", "event-driven design", "event driven architecture"] },
+  { id: "iac", name: "Infrastructure as code", category: "DevOps", aliases: ["infrastructure as code", "infrastructure-as-code", "IaC"] },
+  { id: "ansible", name: "Ansible", category: "DevOps", aliases: ["Ansible"] },
+  { id: "k3s", name: "k3s", category: "DevOps", aliases: ["k3s", "K3s"] },
+  { id: "version-control", name: "Version control", category: "Engineering methods", aliases: ["version control", "version-control", "source control", "version control systems", "source code management"] },
+  { id: "programming-language", name: "Programming languages", category: "Languages", aliases: ["programming language", "programming languages", "general-purpose programming language", "general-purpose language", "object-oriented language", "object-oriented languages"] },
+  { id: "code-review", name: "Code review", category: "Engineering methods", aliases: ["code review", "code reviews", "pull request reviews", "pull-request reviews", "reviewing pull requests", "peer code review"] },
+  { id: "software-validation", name: "Software validation", category: "Testing", aliases: ["software validation", "verification and validation", "software verification", "V&V"] },
+  { id: "data-replay", name: "Data replay testing", category: "Testing", aliases: ["flight-data replay", "flight data replay", "data replay", "log replay", "replay testing"] },
+  { id: "ai-assisted-dev", name: "AI-assisted development", category: "AI and ML", aliases: ["AI-assisted development", "AI-assisted tools", "AI coding assistants", "AI coding tools", "coding agents", "GitHub Copilot", "agentic development"] },
 ];
 
 /** Extra aliases for catalogue concepts (case-sensitive when the alias starts with an upper-case acronym). */
@@ -58,7 +77,17 @@ const ALIAS_EXTRA: Record<string, string[]> = {
   "device-drivers": ["device driver", "device drivers", "SPI drivers", "I2C drivers", "UART drivers", "sensor drivers", "firmware drivers"],
   // "CAN" alone is prose; CAN followed by a protocol noun is the bus.
   can: ["CAN message", "CAN messages", "CAN traffic", "CAN frame", "CAN frames", "CAN controller", "CAN driver", "CAN drivers", "CAN peripheral", "CAN peripherals", "CAN interface"],
+  arm: ["ARM Cortex", "Cortex-M4", "Cortex-M7", "Cortex-M33", "Cortex-M0", "Cortex-M3"],
 };
+
+/**
+ * Part numbers (STM32H743, Cortex-M7): a family name followed by a model suffix. The general boundary rule forbids a
+ * letter or digit after an alias (so "C" never matches "C++" or "CAN"), which also hid every STM32 part number.
+ */
+const PART_PATTERNS: readonly { id: string; re: RegExp }[] = [
+  { id: "stm32", re: /(?<![\p{L}\p{N}_])STM32[A-Z]{1,2}\d{1,3}[A-Z0-9]{0,6}(?![\p{L}\p{N}_])/gu },
+  { id: "arm", re: /(?<![\p{L}\p{N}_])(?:ARM\s+)?Cortex-[AMR]\d{1,2}\+?(?![\p{L}\p{N}_])/gu },
+];
 
 export const CONCEPTS: Concept[] = [
   ...skillCatalog.map((s) => ({ id: s.id, name: s.name, category: s.category, aliases: [...s.aliases] })),
@@ -89,7 +118,28 @@ export const SATISFIES: readonly (readonly [string, string, number])[] = [
   ["assembly", "systems", 0.7], ["c", "systems", 0.7], ["cpp", "systems", 0.7], ["concurrency", "systems", 0.6],
   ["typescript", "javascript", 0.8],
   ["pytest", "testing", 0.9], ["pytest", "unit-testing", 0.8], ["pytest", "python", 0.85],
+  // 2026-12-21 audit: valid hierarchical relations (a specific technology demonstrates the broader competency).
+  ["stm32", "arm", 0.85], ["stm32", "microcontrollers", 0.9], ["arm", "microcontrollers", 0.9], ["arduino", "microcontrollers", 0.75],
+  ["freertos", "realtime-systems", 0.85], ["zephyr", "realtime-systems", 0.85], ["rtos", "realtime-systems", 0.85], ["realtime", "realtime-systems", 0.85],
+  ["spi", "comm-protocols", 0.9], ["i2c", "comm-protocols", 0.9], ["uart", "comm-protocols", 0.9], ["can", "comm-protocols", 0.9], ["ble", "comm-protocols", 0.85], ["tcp", "comm-protocols", 0.85],
+  ["ble", "embedded", 0.7],
+  ["pubsub", "event-driven", 0.85], ["kafka", "event-driven", 0.85], ["rabbitmq", "event-driven", 0.85], ["kafka", "pubsub", 0.85], ["rabbitmq", "pubsub", 0.85],
+  ["terraform", "iac", 0.95], ["cloudformation", "iac", 0.95], ["ansible", "iac", 0.85],
+  ["k3s", "kubernetes", 0.9],
+  ["git", "version-control", 0.95],
+  ["python", "programming-language", 0.9], ["java", "programming-language", 0.9], ["c", "programming-language", 0.9], ["cpp", "programming-language", 0.9], ["csharp", "programming-language", 0.9],
+  ["kotlin", "programming-language", 0.9], ["swift", "programming-language", 0.9], ["go", "programming-language", 0.9], ["rust", "programming-language", 0.9], ["typescript", "programming-language", 0.9], ["javascript", "programming-language", 0.9], ["kotlin", "programming-language", 0.9], ["swift", "programming-language", 0.9],
+  ["claude-code-cli", "ai-assisted-dev", 0.85],
 ];
+
+/** [evidence concept, requirement concept, confidence ≤ 0.5]: transferable only, never counted as demonstrating it. */
+export const TRANSFERS: readonly (readonly [string, string, number])[] = [
+  ["data-replay", "software-validation", 0.5], ["hil", "software-validation", 0.5], ["testing", "software-validation", 0.5],
+  ["docker", "kubernetes", 0.5], ["embedded", "realtime-systems", 0.5], ["llm", "ai-assisted-dev", 0.5],
+];
+export function transfers(requirementId: string): { id: string; confidence: number }[] {
+  return TRANSFERS.filter(([, to]) => to === requirementId).map(([from, , confidence]) => ({ id: from, confidence }));
+}
 
 /** Related but insufficient: listed so the explanation can say why it does not count. */
 export const RELATED: readonly (readonly [string, string])[] = [
@@ -118,6 +168,10 @@ export interface Mention { id: string; alias: string; index: number }
 /** Every concept mention in the text, with its position (whole tokens only). */
 export function mentions(text: string): Mention[] {
   const out: Mention[] = [];
+  for (const p of PART_PATTERNS) {
+    p.re.lastIndex = 0;
+    for (let m = p.re.exec(text); m; m = p.re.exec(text)) out.push({ id: p.id, alias: m[0], index: m.index });
+  }
   for (const p of patterns) {
     p.re.lastIndex = 0;
     for (let m = p.re.exec(text); m; m = p.re.exec(text)) {

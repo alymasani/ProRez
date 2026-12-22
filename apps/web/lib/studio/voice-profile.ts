@@ -106,7 +106,8 @@ export function applicableItems(p: VoiceProfile, t: VoiceTarget): VoiceItem[] {
 
 /** Text the guard accepts as confirmed motivation for this application (plus the application's own notes). */
 export function confirmedMotivations(p: VoiceProfile, t: VoiceTarget, applicationNotes = ""): string[] {
-  const items = applicableItems(p, t).filter((i) => i.kind !== "identity").map((i) => i.text);
+  // Personal Intelligence items (P/A refs) belong to the v4 writer's selective retrieval; v1–v3 keep their old inputs.
+  const items = applicableItems(p, t).filter((i) => i.kind !== "identity" && !i.ref).map((i) => i.text);
   return applicationNotes.trim() ? [...items, applicationNotes.trim()] : items;
 }
 
@@ -116,7 +117,9 @@ export function confirmedMotivations(p: VoiceProfile, t: VoiceTarget, applicatio
  */
 export function voiceBlock(p: VoiceProfile, t: VoiceTarget, applicationNotes = "", opts: { items?: boolean } = {}): string {
   // CL-V2 (v4 writer): items: false returns the writing-style part only; personal items come from selective retrieval.
-  const items = opts.items === false ? [] : applicableItems(p, t);
+  // Items with a Personal Intelligence ref (P01…, A01…) are retrieved selectively by v4 only, so importing the
+  // profile never changes a v1–v3 prompt.
+  const items = opts.items === false ? [] : applicableItems(p, t).filter((i) => !i.ref);
   const by = (k: VoiceItem["kind"]) => items.filter((i) => i.kind === k).map((i) => `- ${i.text}${i.scope !== "reusable" ? ` [${i.scope === "company" ? "for this employer" : i.scope === "application" ? "for this application" : "for this kind of role"}]` : ""}`);
   const s = p.style;
   // Voice Profile v2.0 precedence: explicit v2 fields (`technicalDepthCap`, `naturalRegister`) supersede

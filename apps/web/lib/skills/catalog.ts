@@ -117,6 +117,26 @@ const entries = [
 
 export const skillCatalog = entries.map(([id, name, category, aliases]) => ({ id, name, category, aliases: [name, ...aliases] }));
 
+/**
+ * Catalogue rows that exist only so the owner can hold them as `user_skills` (2026-12-21 owner-confirmed skills).
+ * Ids and names match the ATS taxonomy concepts (lib/ats/taxonomy.ts EXTRA), so a claimed skill is recognised by the
+ * qualification scanner. Deliberately NOT part of `skillCatalog`: composition scoring (lib/composition/scoring.ts) reads
+ * `skillCatalog` aliases and Resume Studio is frozen, so these rows reach the database without changing any score.
+ */
+export const catalogSupplement = [
+  { id: "bash", name: "Shell scripting", category: "Languages" },
+  { id: "kotlin", name: "Kotlin", category: "Languages" },
+  { id: "swift", name: "Swift", category: "Languages" },
+  { id: "android", name: "Android development", category: "Mobile" },
+  { id: "uart", name: "UART", category: "Embedded" },
+  { id: "iac", name: "Infrastructure as code", category: "DevOps" },
+  { id: "ansible", name: "Ansible", category: "DevOps" },
+  { id: "k3s", name: "k3s", category: "DevOps" },
+  { id: "jenkins", name: "Jenkins", category: "DevOps" },
+  { id: "github-actions", name: "GitHub Actions", category: "DevOps" },
+  { id: "pytest", name: "pytest", category: "Testing" },
+] as const;
+
 export const skillRelationships = [
   ["cpp", "systems", "transferable_foundation", .86], ["c", "systems", "transferable_foundation", .86],
   ["freertos", "realtime", "transferable_foundation", .95], ["freertos", "concurrency", "transferable_foundation", .82],
@@ -140,14 +160,14 @@ export const skillRelationships = [
 
 export async function ensureSkillCatalog(db: PrismaClient) {
   // Additive: new catalogue entries reach existing databases (all inserts skip duplicates).
-  const ids = skillCatalog.map(({ id }) => id);
+  const ids = [...skillCatalog.map(({ id }) => id), ...catalogSupplement.map(({ id }) => id)];
   const [skills, relationships] = await Promise.all([
     db.skill.count({ where: { id: { in: ids } } }),
     db.skillRelationship.count(),
   ]);
   if (skills === ids.length && relationships >= skillRelationships.length) return;
   await db.$transaction(async (tx) => {
-    await tx.skill.createMany({ data: skillCatalog.map(({ id, name, category }) => ({ id, name, category })), skipDuplicates: true });
+    await tx.skill.createMany({ data: [...skillCatalog, ...catalogSupplement].map(({ id, name, category }) => ({ id, name, category })), skipDuplicates: true });
     const aliases = new Map(skillCatalog.flatMap((skill) => skill.aliases.map((alias) => [normalizeSkill(alias), skill.id] as const)));
     await tx.skillAlias.createMany({ data: [...aliases].map(([alias, skillId]) => ({ alias, skillId })), skipDuplicates: true });
     await tx.skillRelationship.createMany({

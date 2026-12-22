@@ -18,7 +18,7 @@ const A1 = "a1000000-0000-0000-0000-000000000001", A2 = "a1000000-0000-0000-0000
 const toId = new Map([["A1", A1], ["A2", A2], ["A4", A4], ["A5", A5]]);
 const POSTING = `Platform Developer
 Required: Python ETL pipelines. PostgreSQL dashboards. Python ETL at scale. Kubernetes operations. C++ services. Go tooling.
-Nice to have: embedded firmware. Mentoring.
+Nice to have: embedded firmware. Mentoring. Proficiency in a programming language. PostgreSQL experience.
 Also required: ${Array.from({ length: 9 }, (_, i) => `Quuxtech${i} administration`).join(". ")}.`;
 type R = AtsContextOutputV2["requirements"][number];
 const req = (o: Partial<R> & { id: string; text: string }): R => ({
@@ -47,10 +47,11 @@ const REQS: R[] = [
 
 describe("qualification-v3 rubric", () => {
   it("is the current rubric, provisional, and v2.1 stays available for historical reports", () => {
-    expect(QUALIFICATION_RUBRIC.id).toBe("qualification-v3");
+    expect(QUALIFICATION_RUBRIC.id).toBe("qualification-v3.1"); // v3 + the deterministic semantic backstop (same weights and credits)
+    expect(QUALIFICATION_RUBRICS["qualification-v3"]).toBe(QUALIFICATION_RUBRIC_V3);
     expect(QUALIFICATION_RUBRICS["qualification-v2.1"]).toBe(QUALIFICATION_RUBRIC_V2_1);
     const r = run(page(), REQS);
-    expect(r.qualification).toMatchObject({ rubric: "qualification-v3", calibration: "provisional" });
+    expect(r.qualification).toMatchObject({ rubric: "qualification-v3.1", calibration: "provisional" });
     expect(r.note).toContain("provisional");
     expect(run(page(), REQS, QUALIFICATION_RUBRIC_V2_1).qualification.calibration).toBeUndefined();
   });
@@ -93,7 +94,7 @@ describe("qualification-v3 rubric", () => {
 describe("document vs record coverage", () => {
   it("uses one scoring function: the record is never below the page, and the page is a subset", () => {
     const c = run(page(), REQS).qualification.coverage!;
-    expect(c.rubric).toBe("qualification-v3");
+    expect(c.rubric).toBe("qualification-v3.1");
     for (const u of c.units) expect(u.recordCredit).toBeGreaterThanOrEqual(u.documentCredit);
     expect(c.record!).toBeGreaterThanOrEqual(c.document!);
     expect(c.document).toBe(run(page(), REQS).qualification.score);
@@ -150,6 +151,43 @@ describe("document vs record coverage", () => {
   });
 });
 
+describe("qualification-v3.1 deterministic backstop (2026-12-21 audit)", () => {
+  // The interpretation left these units unmatched (matches: []); only described page bullets backed by the record count.
+  const unit = (r: ContextualReportV2) => r.qualification.decomposition![0];
+  it("credits a broader competency the page's described work demonstrates (Python → a programming language)", () => {
+    const u = unit(run(page(), [req({ id: "R1", text: "Proficiency in a programming language", terms: ["programming language"] })]));
+    expect(u).toMatchObject({ level: "contextual", credit: 1 });
+    // v3 (no backstop) left it at 0: the audited interpretation miss.
+    expect(unit(run(page(), [req({ id: "R1", text: "Proficiency in a programming language", terms: ["programming language"] })], QUALIFICATION_RUBRIC_V3)).credit).toBe(0);
+  });
+  it("credits an exact concept the interpretation missed, as contextual (never more)", () => {
+    expect(unit(run(page(), [req({ id: "R1", text: "PostgreSQL experience", terms: ["PostgreSQL"] })]))).toMatchObject({ level: "contextual", credit: 1 });
+  });
+  it("never awards document credit for evidence absent from the page", () => {
+    const u = unit(run(withoutSource(page(), A1), [req({ id: "R1", text: "Proficiency in a programming language", terms: ["programming language"] })]));
+    // A4 (C++ service) is still on the page; without it too, nothing on the page shows a language.
+    expect(u.level).toBe("contextual");
+    const none = unit(run(withoutSource(withoutSource(page(), A1), A4), [req({ id: "R1", text: "Proficiency in a programming language", terms: ["programming language"] })]));
+    expect(none.credit).toBe(0);
+  });
+  it("never credits a keyword the page adds to a bullet when the cited record text does not state it", () => {
+    const stuffed = rewrite(page(), A1, "Cut report generation time by rewriting Python ETL jobs on Kubernetes");
+    expect(unit(run(stuffed, [req({ id: "R1", text: "Kubernetes operations", terms: ["Kubernetes"] })])).credit).toBe(0);
+  });
+  it("never counts the skills list as described work (named only stays named only)", () => {
+    const u = unit(run(addSkill(withoutSource(page(), A4), "C++"), [req({ id: "R1", text: "C++ services", terms: ["C++"] })]));
+    expect(u.level).toBe("term");
+    expect(u.credit).toBeLessThan(1);
+  });
+  it("keeps C and C++ distinct", () => {
+    const onlyC = { ...ev, experiences: ev.experiences.map((x) => ({ ...x, accomplishments: x.accomplishments.map((a) => (a.id === A4 ? { ...a, text: "Streamed sensor data from a C service to a React dashboard" } : a)) })) } as typeof ev;
+    const pg = rewrite(page(), A4, "Streamed sensor data from a C service to a React dashboard");
+    const u = unit(run(pg, [req({ id: "R1", text: "C++ services", terms: ["C++"] })], QUALIFICATION_RUBRIC, onlyC));
+    expect(u.level).not.toBe("contextual"); // a C bullet never demonstrates C++ (only the claimed skill name remains: "named only")
+    expect(u.credit).toBeLessThanOrEqual(QUALIFICATION_RUBRIC.credit.term);
+  });
+});
+
 describe("versioning and caching", () => {
   it("the qualification rubric is not part of the hiring-manager review key (a rubric change never forces a provider call)", () => {
     expect(reviewVersions("v3", "separate")).not.toContain(QUALIFICATION_RUBRIC.id);
@@ -164,7 +202,7 @@ describe("versioning and caching", () => {
     const old = atsReportV3(atsInput, context, QUALIFICATION_RUBRIC_V2_1);
     const stored = { ats: old, atsContextKey: context.key } as unknown as Parameters<typeof rescoredUnderCurrentRubric>[0];
     const out = rescoredUnderCurrentRubric(stored, atsInput, context) as ContextualReportV2;
-    expect(out.qualification.rubric).toBe("qualification-v3");
+    expect(out.qualification.rubric).toBe("qualification-v3.1");
     expect(out.qualification.rescoredFrom).toEqual({ rubric: "qualification-v2.1", score: old.qualification.score });
     expect((stored.ats as ContextualReportV2).qualification.rubric).toBe("qualification-v2.1"); // stored object untouched
     // Another interpretation, or the current rubric already: unchanged.

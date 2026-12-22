@@ -34,6 +34,7 @@ import { currentBuildId, INTEL_REVIEW_CONTRACT, STUDIO_TASK_PROTOCOL } from "../
 import { createSafeSiteFetcher } from "../lib/discovery/net";
 import { startRepositorySyncWorker } from "../lib/repo-index/worker";
 import { startRepositoryAnalysisWorker } from "../lib/repo-ai/worker";
+import { startSkillDiscoveryWorker } from "../lib/skill-discovery/worker";
 import { createLaneWakeup, type WorkerLane } from "../lib/worker/backoff";
 import { PROREZ_WAKE_CHANNEL, startPgWakeupListener } from "../lib/worker/pg-wakeup";
 
@@ -110,6 +111,8 @@ async function main() {
   // M16E repository sync lane: opt-in (PROREZ_REPO_SYNC_ENABLED=true); scheduled polling needs PROREZ_REPO_SYNC_SCHEDULE=on.
   const repoSync = startRepositorySyncWorker(prisma, owner, consoleLogger, process.env, { wakeup });
   const repoAi = startRepositoryAnalysisWorker(prisma, owner, consoleLogger, process.env, { wakeup });
+  // Stage 2 GitHub skill discovery: opt-in (PROREZ_SKILL_DISCOVERY=github; needs migration 20270202000000_skill_discovery). One timer per interval, no polling.
+  const skillDiscovery = startSkillDiscoveryWorker(prisma, consoleLogger, process.env);
   const startedAt = new Date().toISOString();
   // Start-up schema report (logged; AI tasks are also gated per run, cached). Never blocks the other lanes.
   void checkSchemaCompat(prisma).then((r) => consoleLogger("schema_compat", { ok: r.ok, essential: describeGaps(r.essential) || "ok", optional: describeGaps(r.optional) || "ok", note: r.unavailable ?? null }))
@@ -148,7 +151,7 @@ async function main() {
     if (signals > 1) process.exit(1); // second Ctrl+C: leave now; leases expire on their own
     clearInterval(heartbeat);
     consoleLogger("signal", { signal, owner, pid: process.pid });
-    void Promise.all([pgWakeup?.stop(), worker.stop(), career.stop(), projects?.stop(), studio?.stop(), repoSync?.stop(), repoAi?.stop()]).finally(() => prisma.$disconnect().finally(() => process.exit(0)));
+    void Promise.all([pgWakeup?.stop(), worker.stop(), career.stop(), projects?.stop(), studio?.stop(), repoSync?.stop(), repoAi?.stop(), skillDiscovery?.stop()]).finally(() => prisma.$disconnect().finally(() => process.exit(0)));
   };
   process.on("SIGINT", () => shutdown("SIGINT"));
   process.on("SIGTERM", () => shutdown("SIGTERM"));

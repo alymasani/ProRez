@@ -134,11 +134,13 @@ export interface ResumeIntelView {
     readinessPolicy?: AtsReadinessPolicyResult | null;
     /** Résumé quality gate report stored with this review (PROREZ_RESUME_QUALITY_GATE; absent when off). */
     qualityGate?: QualityGateView | null;
+    /** Deterministic ATS (ats-compat-v1): stored with the review when current, else computed for this version (0 calls). */
+    deterministicAts?: { score: number | null; basis: string } | null;
   };
 }
 
 /** What the Studio and Quick Apply show of a quality-gate report (lib/intelligence/resume-quality.ts). */
-export type QualityGateView = Pick<QualityGateReport, "status" | "stopReason" | "kept" | "modelCalls" | "thresholds" | "passes" | "limiting" | "final" | "initial"> & { optimizedFrom?: { id: string; version: string | null } | null };
+export type QualityGateView = Pick<QualityGateReport, "status" | "stopReason" | "kept" | "modelCalls" | "thresholds" | "passes" | "limiting" | "final" | "initial"> & { version?: string; unavoidableOmissions?: QualityGateReport["unavoidableOmissions"]; optimizedFrom?: { id: string; version: string | null } | null };
 
 const sortNewest = <T extends { createdAt: Date }>(rows: readonly T[]) => [...rows].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
 const latest = <T extends { createdAt: Date }>(rows: readonly T[]) => sortNewest(rows)[0] ?? null;
@@ -552,6 +554,12 @@ export function resumeIntelView(input: {
           utilization,
           readinessPolicy,
           qualityGate: current?.qualityGate ?? null,
+          deterministicAts: (() => {
+            const stored = (current as { deterministicAts?: { score: number | null; basis: string } } | null)?.deterministicAts;
+            if (stored) return { score: stored.score, basis: stored.basis };
+            const d = atsCompatibility(atsInput);
+            return { score: d.score, basis: d.basis };
+          })(),
         },
       };
     })() : {}),

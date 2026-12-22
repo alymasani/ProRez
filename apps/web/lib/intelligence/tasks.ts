@@ -12,6 +12,9 @@ import { approvedFormat, formatKey, formatSchema, templateCacheTag, versionForma
 import { currentBuildId, INTEL_LETTER_CONTRACT, INTEL_REVIEW_CONTRACT, INTEL_REVIEW_CONTRACT_V3, STUDIO_TASK_PROTOCOL } from "../studio/protocol";
 import type { PrismaClient } from "../generated/prisma/client";
 import { contentHash } from "../studio/content";
+import type { ResumeContent } from "../studio/content";
+import { letterFit, letterFitBlock } from "../studio/letter-fit";
+import { qualificationCoverage, recordDocument } from "./coverage";
 import { applyResumePresentationRules } from "../studio/presentation";
 import type { Evidence } from "../studio/master";
 import type { PdfRenderer } from "../studio/pdf";
@@ -91,6 +94,15 @@ function taskFormat(
  * when present; when only the evidence changed, the stored requirements are reused and the model
  * is asked for relationships only. Failure is not fatal: callers fall back to ats-compat-v1 and say so.
  */
+/** The v4 letter's role-fit block from the cached job analysis (0 model calls; "" when no analysis is cached). */
+async function letterFitFor(ctx: IntelTaskContext, mode: QualityMode, makeProvider: MakeProvider, resume: ResumeContent | null): Promise<string> {
+  const atsx = await ensureAtsContext(ctx, mode, makeProvider, { cachedOnly: true });
+  if (!atsx.context) return "";
+  const content = resume ?? recordDocument(ctx.evidence, { header: { name: "", email: "", phone: "", location: "", links: [] }, pageLimit: 1 } as unknown as Pick<ResumeContent, "header" | "pageLimit">);
+  const cov = qualificationCoverage({ content, documentHash: contentHash(content), job: ctx.job, evidence: ctx.evidence, file: null }, atsx.context).coverage;
+  return cov ? letterFitBlock(letterFit(cov)) : "";
+}
+
 export async function ensureAtsContext(ctx: IntelTaskContext, mode: QualityMode, makeProvider: MakeProvider, opts: { ats?: AtsContextVersion; cachedOnly?: boolean } = {}): Promise<{ context: AtsContext | null; note: string | null; called: boolean }> {
   if (process.env.PROREZ_INTEL_CONTEXTUAL_ATS === "0") return { context: null, note: "Contextual ATS is disabled (PROREZ_INTEL_CONTEXTUAL_ATS=0); deterministic ats-compat-v1 used.", called: false };
   const choice = modelFor(mode, intelConfigFromEnv(), "atsContext");
@@ -295,7 +307,9 @@ export async function runIntelTask(task: string, ctx: IntelTaskContext): Promise
     const resume = ctx.payload.resumeVersionId ? await ownedResume(ctx.db, ctx.userId, String(ctx.payload.resumeVersionId)) : null;
     const writer = letterWriterFromEnv();
     const ls = letterSettings(ctx.evidence, ctx.applicationId, ctx.job);
-    const v4 = writer === "v4" ? buildLetterV4Context(ls, ctx.job, ctx.evidence, await recentOpenings(ctx.db, ctx.userId, ctx.applicationId).catch(() => [])) : null;
+    const v4base = writer === "v4" ? buildLetterV4Context(ls, ctx.job, ctx.evidence, await recentOpenings(ctx.db, ctx.userId, ctx.applicationId).catch(() => [])) : null;
+    // v4 role fit: reuse the cached job analysis only (cachedOnly → never a new model call); omitted when none is stored.
+    const v4 = v4base ? { ...v4base, fit: await letterFitFor(ctx, mode, makeProvider, resume?.parsed ?? null).catch(() => "") } : null;
     const r = await runLetterGeneration({ ...common, resume: resume?.parsed ?? null, options, writer, voice: ls.voice, employerNotes: ls.employerNotes, companyDisplay: ls.display, ...(v4 ? { v4 } : {}) });
     if (!r.ok) return { ok: false, error: r.error, cancelled: r.cancelled };
     const { paragraphs, dropped } = toParagraphs(r.value.paragraphs, r.aliases);
@@ -371,7 +385,7 @@ export async function runIntelTask(task: string, ctx: IntelTaskContext): Promise
     if (cached) return { ok: true, summary: "Letter review unchanged since the last run (cached; no model call).", result: { checkId: cached.id, cached: true, artifactId: letter.id, version: letter.version, formatKey: fmtKey, contract: INTEL_LETTER_CONTRACT } };
     const others = reviewVersion === "v2" ? await otherLetters(ctx.db, ctx.userId, ctx.applicationId, ctx.evidence) : [];
     const v4 = reviewVersion === "v4" ? buildLetterV4Context(ls, ctx.job, ctx.evidence, await recentOpenings(ctx.db, ctx.userId, ctx.applicationId).catch(() => [])) : null;
-    const r = await runLetterReview({ ...common, letter: { id: letter.id, version: Number.parseInt(String(letter.version), 10) || 0, content: letter.parsed }, resume: resume ? { id: resume.id, content: resume.parsed } : null, template: fmt, renderer, review: reviewVersion, voice: ls.voice, guard: ls.guard, others, ...(v4 ? { v4: { ...v4, plan: null } } : {}) });
+    const r = await runLetterReview({ ...common, letter: { id: letter.id, version: Number.parseInt(String(letter.version), 10) || 0, content: letter.parsed }, resume: resume ? { id: resume.id, content: resume.parsed } : null, template: fmt, renderer, review: reviewVersion, voice: ls.voice, guard: v4 ? { ...ls.guard, motivations: [...(ls.guard.motivations ?? []), ...v4.motivations] } : ls.guard, others, ...(v4 ? { v4: { ...v4, plan: null } } : {}) });
     if (!r.ok) return { ok: false, error: r.error, cancelled: r.cancelled };
     const meta = {
       mode, cacheKey: key,

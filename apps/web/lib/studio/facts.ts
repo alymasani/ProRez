@@ -102,7 +102,7 @@ export function conceptSupport(ctx: Pick<Ctx, "corpusConcepts" | "corpusSkills" 
 }
 
 /** Taxonomy-only concepts too generic to treat as a factual claim in prose ("algorithms", "cloud services"). */
-const GENERIC_CONCEPTS = new Set(["data-structures", "oop", "cloud", "oscilloscope"]);
+const GENERIC_CONCEPTS = new Set(["data-structures", "oop", "cloud", "oscilloscope", "programming-language", "version-control", "comm-protocols", "microcontrollers"]);
 
 /** Skill/technique concepts in a text: the skill catalogue plus the ATS taxonomy's specific extra concepts (e.g. hardware-in-the-loop). */
 function conceptsIn(text: string): { id: string; name: string }[] {

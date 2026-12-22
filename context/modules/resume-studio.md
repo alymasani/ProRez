@@ -17,6 +17,7 @@
 - `[PEND]` Owner visual and quality acceptance of the M18 drafts.
 
 - `[V]` 2026-12-21 **Quality gate** (`lib/intelligence/resume-quality.ts`, hooked in `runReviewV3Task`; off, `PROREZ_RESUME_QUALITY_GATE=report|optimize`): runs on the first automatic review after a fresh generation only; accepted candidates become a new draft (`baseTemplate: intel-quality-gate-v1`, never gated again). Benchmark `scripts/resume/quality-gate-benchmark.ts` (read-only). Report: `apps/web/docs/m22/RESUME_QUALITY_GATE.md`.
+- `[V]` 2026-12-21 Stage 1 fixes (`apps/web/docs/m22/ATS_FIXES_REPORT.md`, uncommitted): `runResumeReviewV3` stores `deterministicAts`; gate `resume-quality-v2` reads it for ATS 75/80 (`structuredAts` fallback for old reviews), plans mandatory-first (−25 per omitted supported mandatory), keeps det. ATS within 2 points, lists unavoidable omissions. Default rubric `qualification-v3.1` (`config.ts`; revert to `QUALIFICATION_RUBRIC_V3` to roll back). Labels: "ATS (deterministic)", "Qualification match", "Evidence utilization" in `intelligence-v3.tsx`, `quick-apply-panel.tsx`, `quick-apply/messages.ts`.
 
 **Pipeline:** one writer call (primary bullets plus reserves), then the fact guard, render, Chromium measurement, structure fitting, and at most one corrective call (0 in production). After that come the ATS interpretation (cached) and HM critique, owner-selected edits, reassessment, approval and export.
 

@@ -19,6 +19,7 @@
  * A confirmed candidate gap exists only where the record explicitly contradicts a requirement (eligibility
  * confirmedUnmet); it is reported on the requirement, never inferred from missing evidence.
  */
+import { createHash } from "node:crypto";
 import type { ResumeContent } from "../studio/content";
 import { entryFromExperience, groupSkills, type Evidence } from "../studio/master";
 import type { AtsContext, ContextualReportV2 } from "./ats-context";
@@ -128,7 +129,10 @@ export function coverageOf(doc: DecompositionRow[], rec: DecompositionRow[], rub
 const recordMemo = new Map<string, DecompositionRow[]>();
 const RECORD_MEMO_MAX = 32;
 function recordDecomposition(input: AtsInput & { evidence: Evidence }, context: AtsContext, rubric: QualRubric): DecompositionRow[] {
-  const k = JSON.stringify([context.key, context.createdAt, input.evidence.hash, rubric.id, input.job.hash, input.content.header, input.content.pageLimit]);
+  // The interpretation's requirements are part of the key: two contexts sharing a key but not requirements (synthetic
+  // fixtures, an interpretation re-validated in place) must never share a record decomposition.
+  const reqs = createHash("sha256").update(JSON.stringify(context.requirements)).digest("hex").slice(0, 16);
+  const k = JSON.stringify([context.key, context.createdAt, reqs, input.evidence.hash, rubric.id, input.job.hash, input.content.header, input.content.pageLimit]);
   const hit = recordMemo.get(k);
   if (hit) return hit;
   const r = contextualAtsV2({ ...input, content: recordDocument(input.evidence, input.content), file: null }, context, rubric);

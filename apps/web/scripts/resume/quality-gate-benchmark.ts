@@ -2,21 +2,29 @@
  * Résumé quality gate: offline benchmark over previously generated, already reviewed résumés. Read-only, 0 model calls.
  *
  * For each résumé's newest v3 review it re-scores the page with the stored job interpretation (deterministic), assesses it
- * against the thresholds and runs the deterministic correction planner. It measures what the planner can reach with
+ * against the thresholds (resume-quality-v2: ATS = deterministic ats-compat-v1; qualification match and utilization
+ * reported separately) and runs the deterministic correction planner. It measures what the planner can reach with
  * verified evidence; the hiring-manager side of the acceptance gate needs a live review and is NOT measured here.
  *
- *   npx tsx --env-file=<env> scripts/resume/quality-gate-benchmark.ts [--limit 40] [--out ../../benchmarks/resume-quality/results/<date>.json]
+ * With --proposals <manifest>, it also simulates the owner approving the non-teammate evidence proposals (in memory only,
+ * never written) and reports the record ceiling that the deterministic backstop alone would reach. The stored
+ * interpretation does not know the new evidence, so this is a lower bound until the job is re-interpreted.
+ *
+ *   npx tsx --env-file=<env> scripts/resume/quality-gate-benchmark.ts [--limit 40] [--proposals docs/m22/private/evidence-proposals.json] [--out ../../benchmarks/resume-quality/results/<date>.json]
  *
  * The console shows aggregates only. The optional --out file holds per-résumé rows (titles, gaps): keep it under
  * benchmarks/*\/results (git-ignored).
  */
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { getPrisma } from "../../lib/db/client";
 import { atsReportV3, type AtsContext, type ContextualReportV2 } from "../../lib/intelligence/ats-context";
 import { providerTag } from "../../lib/intelligence/cache";
-import { INTEL_SCHEMA_VERSION } from "../../lib/intelligence/config";
-import { assessQuality, DEFAULT_THRESHOLDS, planCorrections, reviewView, type ChangeKind } from "../../lib/intelligence/resume-quality";
+import { INTEL_SCHEMA_VERSION, QUALIFICATION_RUBRIC_V3 } from "../../lib/intelligence/config";
+import { qualificationCoverage } from "../../lib/intelligence/coverage";
+import { assessQuality, DEFAULT_THRESHOLDS, planCorrections, planHelps, reviewView, structuredAts, type ChangeKind } from "../../lib/intelligence/resume-quality";
+import { manifestSchema } from "../../lib/profile/evidence-proposals";
+import type { Evidence } from "../../lib/studio/master";
 import { contentHash, resumeContentSchema } from "../../lib/studio/content";
 import { applicationFormat, type FormatPreferences } from "../../lib/studio/format";
 import { loadEvidence } from "../../lib/studio/master";
@@ -35,6 +43,14 @@ async function main() {
   const args = process.argv.slice(2);
   const limit = Math.min(200, Number(args[args.indexOf("--limit") + 1]) || 40);
   const outIdx = args.indexOf("--out");
+  const propIdx = args.indexOf("--proposals");
+  const manifest = propIdx >= 0 ? manifestSchema.parse(JSON.parse(readFileSync(args[propIdx + 1], "utf8"))) : null;
+  /** The record as if the owner approved every non-teammate proposal with an entry (in memory; never written). */
+  const withProposals = (e: Evidence): Evidence => {
+    if (!manifest) return e;
+    const add = manifest.proposals.filter((p) => p.attribution !== "teammate_authored" && p.experienceId);
+    return { ...e, hash: `${e.hash}+proposals`, experiences: e.experiences.map((x) => ({ ...x, accomplishments: [...x.accomplishments, ...add.filter((p) => p.experienceId === x.id).map((p, i) => ({ id: `00000000-0000-4000-8000-${String(i).padStart(4, "0")}${Buffer.from(p.key).toString("hex").slice(0, 8)}`, text: p.title, verification: "verified" as const, note: "", archived: false, position: 100 + i }))] })) };
+  };
   const db = getPrisma();
   const checks = await db.documentCheck.findMany({
     where: { kind: "alignment", artifactKind: "resume", provider: { startsWith: "intel:review:" }, schemaVersion: INTEL_SCHEMA_VERSION },
@@ -59,22 +75,30 @@ async function main() {
     if (!evidence) { evidence = await loadEvidence(db, c.userId); evidenceCache.set(c.userId, evidence); }
     const content = parsed.data;
     const layout = applicationFormat(evidence.letterPreferences as FormatPreferences, c.applicationId);
-    const report = atsReportV3({ content, documentHash: contentHash(content), job, evidence, file: null }, context) as ContextualReportV2;
-    const view = reviewView({ ats: report, qualification: report.qualification, hiring: { score: r.hiring?.score ?? null } });
+    const atsInput = { content, documentHash: contentHash(content), job, evidence, file: null };
+    const report = atsReportV3(atsInput, context) as ContextualReportV2;
+    const v3 = atsReportV3(atsInput, context, QUALIFICATION_RUBRIC_V3) as ContextualReportV2;
+    const stored = (c.result as { deterministicAts?: { score: number | null } }).deterministicAts?.score;
+    const detAts = typeof stored === "number" ? stored : structuredAts(content, evidence, job);
+    const view = reviewView({ ats: report, qualification: report.qualification, hiring: { score: r.hiring?.score ?? null }, deterministicAts: { score: detAts } });
     if (!view) continue;
     const t0 = performance.now();
     const plan = await planCorrections({ content, evidence, job, context, layout, recommendations: [], thresholds: DEFAULT_THRESHOLDS });
     const ms = performance.now() - t0;
-    const ats = view.qualification.score ?? 0;
+    const q = view.qualification.score ?? 0;
     const gain = plan ? plan.predicted.after - plan.predicted.before : 0;
-    const a = assessQuality(view, DEFAULT_THRESHOLDS, { estimatedAchievable: ats + Math.max(0, Math.round(gain)), improvable: gain >= DEFAULT_THRESHOLDS.minGain });
-    // What the gate would attempt: below target and a meaningful predicted gain (≤ 2 HM calls each).
-    const wouldOptimize = ats < DEFAULT_THRESHOLDS.atsTarget && gain >= DEFAULT_THRESHOLDS.minGain && !a.mandatoryMissing.some((m) => m.reason === "confirmed_unmet");
+    const a = assessQuality(view, DEFAULT_THRESHOLDS, { estimatedAchievable: q + Math.max(0, Math.round(gain)), improvable: planHelps(plan, DEFAULT_THRESHOLDS) });
+    // What the gate would attempt: a gated threshold unmet and a plan that helps (≤ 2 HM calls each).
+    const wouldOptimize = a.status !== "target_achieved" && planHelps(plan, DEFAULT_THRESHOLDS) && !a.mandatoryMissing.some((m) => m.reason === "confirmed_unmet");
+    const ceilingAfterProposals = manifest ? qualificationCoverage({ ...atsInput, evidence: withProposals(evidence) }, context).coverage?.record ?? null : null;
     rows.push({
       artifactId: c.artifactId, family: family(job.title), title: job.title, company: job.company, source: art.source, reviewedAt: c.createdAt,
-      storedAts: r.qualification?.score ?? null, hm: r.hiring?.score ?? null, ats, recordCeiling: a.recordCeiling, utilization: a.utilization,
-      predictedAfter: plan ? Math.round(ats + gain) : ats, gain: Math.round(gain * 10) / 10, wouldOptimize,
-      status: a.status, framework: a.framework.score, changes: plan?.changes.map((x) => x.kind) ?? [], plannerMs: Math.round(ms),
+      storedQualification: r.qualification?.score ?? null, hm: r.hiring?.score ?? null, ats: detAts, atsBasis: typeof stored === "number" ? "review" : "structured",
+      qualificationV3: v3.qualification.score ?? null, qualification: q, recordCeiling: a.recordCeiling, recordCeilingV3: v3.qualification.coverage?.record ?? null,
+      ceilingAfterProposals, utilization: a.utilization, omittedMandatory: a.omittedMandatory.length, omissions: a.omissions.length,
+      predictedAfter: plan ? Math.round(q + gain) : q, gain: Math.round(gain * 10) / 10,
+      omittedMandatoryAfter: plan ? plan.omittedMandatory.after : a.omittedMandatory.length, wouldOptimize,
+      status: a.status, evidenceLimited: a.evidenceLimited, framework: a.framework.score, changes: plan?.changes.map((x) => x.kind) ?? [], plannerMs: Math.round(ms),
       compositionGaps: a.compositionGaps.length, candidateGaps: a.candidateGaps.length, mandatoryMissing: a.mandatoryMissing.length,
       pagesEstimate: plan?.pagesEstimate ?? null, pageLimit: content.pageLimit,
     });
@@ -82,9 +106,15 @@ async function main() {
   const by = (f?: string) => rows.filter((x) => !f || x.family === f);
   const agg = (xs: Record<string, unknown>[]) => ({
     n: xs.length,
-    atsMean: mean(xs.map((x) => x.ats as number)), atsAtLeast75: share(xs.map((x) => (x.ats as number) >= 75)), atsAtLeast80: share(xs.map((x) => (x.ats as number) >= 80)),
-    predictedMean: mean(xs.map((x) => x.predictedAfter as number)), predictedAtLeast75: share(xs.map((x) => (x.predictedAfter as number) >= 75)), predictedAtLeast80: share(xs.map((x) => (x.predictedAfter as number) >= 80)),
+    atsMean: mean(xs.map((x) => x.ats as number).filter((v) => typeof v === "number")), atsAtLeast75: share(xs.map((x) => (x.ats as number) >= 75)), atsAtLeast80: share(xs.map((x) => (x.ats as number) >= 80)),
+    qualificationV3Mean: mean(xs.map((x) => x.qualificationV3 as number).filter((v) => typeof v === "number")),
+    qualificationMean: mean(xs.map((x) => x.qualification as number)),
+    predictedMean: mean(xs.map((x) => x.predictedAfter as number)),
+    recordCeilingV3Mean: mean(xs.map((x) => x.recordCeilingV3 as number).filter((v) => typeof v === "number")),
     recordCeilingMean: mean(xs.map((x) => x.recordCeiling as number).filter((v) => typeof v === "number")),
+    ceilingAfterProposalsMean: mean(xs.map((x) => x.ceilingAfterProposals as number).filter((v) => typeof v === "number")),
+    utilizationAtLeast90: share(xs.map((x) => typeof x.utilization === "number" && (x.utilization as number) >= 0.9)),
+    omittedMandatoryMean: mean(xs.map((x) => x.omittedMandatory as number)), omittedMandatoryAfterMean: mean(xs.map((x) => x.omittedMandatoryAfter as number)),
     utilizationMean: mean(xs.map((x) => x.utilization as number).filter((v) => typeof v === "number").map((v) => v * 100)),
     hmMean: mean(xs.map((x) => x.hm as number).filter((v) => typeof v === "number")),
     frameworkMean: mean(xs.map((x) => x.framework as number).filter((v) => typeof v === "number")),

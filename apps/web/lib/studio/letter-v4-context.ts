@@ -12,7 +12,7 @@ import { applicableAttribution, personalBlock, selectPersonalContext } from "./p
 import type { JobContext } from "./proposals";
 import { voiceBlock } from "./voice-profile";
 
-export interface LetterV4Context { personal: string; style: string; employerSources: string; sources: EmployerSource[]; allowedRefs: string[]; recentOpenings: RecentOpening[]; selectedRefs: string[] }
+export interface LetterV4Context { personal: string; style: string; employerSources: string; sources: EmployerSource[]; allowedRefs: string[]; recentOpenings: RecentOpening[]; selectedRefs: string[]; /** Selected Personal Intelligence texts: the letter guard accepts them as confirmed motivation (v4 only). */ motivations: string[] }
 
 export function buildLetterV4Context(ls: LetterSettings, job: JobContext, evidence: Pick<Evidence, "experiences">, recentOpenings: RecentOpening[], now = new Date()): LetterV4Context {
   const selected = selectPersonalContext(ls.profile, ls.target, job);
@@ -24,6 +24,7 @@ export function buildLetterV4Context(ls: LetterSettings, job: JobContext, eviden
     personal: personalBlock(selected, attribution),
     style: voiceBlock(ls.profile, ls.target, ls.notes, { items: false }),
     employerSources: employerSourcesBlock(sources), sources, allowedRefs, recentOpenings, selectedRefs: allowedRefs,
+    motivations: selected.filter((s) => s.item.kind !== "identity").map((s) => s.item.text),
   };
 }
 

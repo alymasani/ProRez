@@ -57,15 +57,28 @@ export function extensionIds(env: Record<string, string | undefined> = process.e
 }
 export const autofillEnabled = (env: Record<string, string | undefined> = process.env) => extensionIds(env).length > 0;
 
+/**
+ * Bridge (`PROREZ_BRIDGE_API=on` + `PROREZ_BRIDGE_EXTENSION_IDS`): a separate extension that may call only the
+ * `/api/extension/bridge/*` routes. Both unset (default) = Bridge OFF and autofill behaves exactly as before.
+ */
+export function bridgeExtensionIds(env: Record<string, string | undefined> = process.env): string[] {
+  return (env.PROREZ_BRIDGE_EXTENSION_IDS ?? "").split(",").map((x) => x.trim()).filter((x) => /^[a-p]{32}$/.test(x));
+}
+export const bridgeApiEnabled = (env: Record<string, string | undefined> = process.env) => env.PROREZ_BRIDGE_API === "on" && bridgeExtensionIds(env).length > 0;
+
+/** Which routes a device may call: autofill/M21 routes, or the Bridge routes. A Bridge ID is never an autofill ID. */
+export type DeviceScope = "autofill" | "bridge";
+
 // Fails closed: with no allow-list nothing can pair or authenticate.
-function allowedExtension(id: string): boolean {
-  return extensionIds().includes(id);
+function allowedExtension(id: string, scope: DeviceScope = "autofill"): boolean {
+  if (scope === "bridge") return bridgeApiEnabled() && bridgeExtensionIds().includes(id);
+  return extensionIds().includes(id) && !bridgeExtensionIds().includes(id);
 }
 
 /** Exchanges a pairing code for a device token. The token is returned once and stored only as a hash. */
 export async function pairDevice(db: PrismaClient, input: { code: string; origin: string | null; label?: string }, now = new Date()): Promise<Ok<{ deviceId: string; token: string; expiresAt: Date }> | Fail> {
   const extensionId = parseExtensionOrigin(input.origin);
-  if (!extensionId || !allowedExtension(extensionId)) return fail(403, "forbidden_origin", "Pairing is only accepted from the ProRez extension.");
+  if (!extensionId || !(allowedExtension(extensionId, "autofill") || allowedExtension(extensionId, "bridge"))) return fail(403, "forbidden_origin", "Pairing is only accepted from the ProRez extension.");
   const code = input.code.toUpperCase().replace(/[^A-Z0-9]/g, "");
   if (code.length !== 10) return fail(400, "invalid_code", "Enter the 10-character code shown in ProRez.");
   const token = randomBytes(32).toString("base64url");
@@ -81,7 +94,7 @@ export async function pairDevice(db: PrismaClient, input: { code: string; origin
 }
 
 /** Bearer token + the extension's own origin. Fails closed on anything missing. */
-export async function authenticateDevice(db: PrismaClient, headers: { authorization: string | null; origin: string | null }, now = new Date()): Promise<Ok<ExtensionDevice> | Fail> {
+export async function authenticateDevice(db: PrismaClient, headers: { authorization: string | null; origin: string | null }, now = new Date(), scope: DeviceScope = "autofill"): Promise<Ok<ExtensionDevice> | Fail> {
   const extensionId = parseExtensionOrigin(headers.origin);
   if (!extensionId) return fail(403, "forbidden_origin", "Requests must come from the ProRez extension.");
   const m = /^Bearer ([A-Za-z0-9_-]{43})$/.exec(headers.authorization ?? "");
@@ -90,7 +103,7 @@ export async function authenticateDevice(db: PrismaClient, headers: { authorizat
   if (!device || device.status !== "active") return fail(401, "unauthenticated", "This extension is not paired (or was revoked). Pair it again from ProRez.");
   if (device.expiresAt && device.expiresAt <= now) return fail(401, "device_expired", "The pairing expired. Pair the extension again from ProRez.");
   const a = Buffer.from(device.extensionId ?? ""), b = Buffer.from(extensionId);
-  if (a.length !== b.length || !timingSafeEqual(a, b) || !allowedExtension(extensionId)) return fail(403, "forbidden_origin", "This token belongs to a different extension.");
+  if (a.length !== b.length || !timingSafeEqual(a, b) || !allowedExtension(extensionId, scope)) return fail(403, "forbidden_origin", "This token belongs to a different extension.");
   if (!device.lastUsedAt || now.getTime() - device.lastUsedAt.getTime() > 60_000) await db.extensionDevice.update({ where: { id: device.id }, data: { lastUsedAt: now } });
   return { ok: true, value: device };
 }

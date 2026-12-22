@@ -33,6 +33,12 @@ export function V3ScoreLines({ v3 }: { v3: V3 }) {
   const q = v3.qualification;
   return (
     <>
+      {v3.deterministicAts ? (
+        <div className="flex items-baseline justify-between gap-2" data-testid="v3-ats">
+          <span className="font-medium">ATS (deterministic) <span className="text-muted-foreground">(parsing, structure, terminology)</span></span>
+          <span className="font-mono font-semibold tabular-nums">{pct(v3.deterministicAts.score)}</span>
+        </div>
+      ) : null}
       <div className="flex items-baseline justify-between gap-2" data-testid="v3-qualification">
         <span className="font-medium">Qualification match <span className="text-muted-foreground">(provisional)</span></span>
         <span className="font-mono font-semibold tabular-nums">{q.status === "assessed" ? pct(q.score) : "not assessed"}</span>
@@ -89,7 +95,7 @@ export const GATE_STATUS_LABEL = {
 } as const;
 const GATE_STATUS_VARIANT = { target_achieved: "success", minimum_achieved: "success", improvement_required: "warning", evidence_limited: "warning", mandatory_missing: "danger" } as const;
 export const GATE_STOP_LABEL: Record<string, string> = {
-  target_reached: "ATS target reached; no optimization needed.",
+  target_reached: "ATS, hiring-manager and evidence-utilization targets reached; no optimization needed.",
   minimum_reached_no_meaningful_gain: "Minimum reached; no meaningful improvement is available without risking quality.",
   no_supported_improvement: "No further improvement is supported by your verified evidence.",
   mandatory_missing: "A mandatory qualification is missing; optimization cannot fix it.",
@@ -104,23 +110,29 @@ export const GATE_STOP_LABEL: Record<string, string> = {
 /** Résumé quality gate (PROREZ_RESUME_QUALITY_GATE): status, scores against thresholds, gaps and why optimization stopped. */
 export function V3QualityGate({ gate }: { gate: NonNullable<V3["qualityGate"]> }) {
   const f = gate.final, t = gate.thresholds;
+  // resume-quality-v1 reports stored the qualification match under "ats"; v2 keeps ATS (deterministic) and the qualification match apart.
+  const v2 = gate.version === "resume-quality-v2";
   const row = (label: string, value: string, note?: string) => (
     <div className="flex items-baseline justify-between gap-2"><span>{label}{note ? <span className="text-muted-foreground"> ({note})</span> : null}</span><span className="font-mono tabular-nums">{value}</span></div>
   );
   return (
     <div className="space-y-1 rounded border border-border/70 p-2 text-xs" data-testid="v3-quality-gate">
       <p className="flex items-center gap-2 font-medium">Quality gate <Badge variant={GATE_STATUS_VARIANT[f.status]}>{GATE_STATUS_LABEL[f.status]}</Badge></p>
-      {row("ATS score (full posting)", pct(f.ats), `minimum ${t.atsMin}, target ${t.atsTarget}`)}
+      {v2 ? row("ATS (deterministic)", pct(f.ats), `minimum ${t.atsMin}, target ${t.atsTarget}`) : null}
       {row("Hiring manager", pct(f.hm), `minimum ${t.hmMin}, target ${t.hmTarget}`)}
-      {row("Estimated achievable ATS", pct(f.estimatedAchievable), "one page, your verified evidence")}
+      {row("Qualification match (full posting)", pct(v2 ? f.qualification ?? null : f.ats), "reported, not gated")}
+      {row("Estimated achievable qualification match", pct(f.estimatedAchievable), "one page, your verified evidence")}
       {row("Record ceiling", pct(f.recordCeiling), "every eligible record item")}
       {row("Evidence utilization", f.utilization === null ? "—" : `${Math.round(f.utilization * 100)}%`, `target ${Math.round(t.utilizationTarget * 100)}%`)}
-      {gate.kept === "optimized" && gate.optimizedFrom ? <p className="text-muted-foreground">Optimized from v{gate.optimizedFrom.version ?? "?"}: ATS {pct(gate.initial.ats)} → {pct(f.ats)}, hiring manager {pct(gate.initial.hm)} → {pct(f.hm)}. The original version is unchanged.</p> : null}
+      {v2 && f.evidenceLimited ? <p className="text-muted-foreground">Your record supports at most {pct(f.recordCeiling)} of this posting: adding real evidence is the only honest way up.</p> : null}
+      {gate.kept === "optimized" && gate.optimizedFrom ? <p className="text-muted-foreground">Optimized from v{gate.optimizedFrom.version ?? "?"}: {v2 ? `qualification match ${pct(gate.initial.qualification ?? null)} → ${pct(f.qualification ?? null)}, ATS ${pct(gate.initial.ats)} → ${pct(f.ats)}` : `qualification match ${pct(gate.initial.ats)} → ${pct(f.ats)}`}, hiring manager {pct(gate.initial.hm)} → {pct(f.hm)}. The original version is unchanged.</p> : null}
+      {v2 && f.omittedMandatory?.length ? <p className="text-amber-800 dark:text-amber-300">Mandatory requirements your record supports but the page under-shows: {f.omittedMandatory.map((g) => g.unit).join("; ")}</p> : null}
+      {v2 && gate.unavoidableOmissions?.length ? <details><summary className="cursor-pointer">Left off the page ({gate.unavoidableOmissions.length})</summary><p className="text-muted-foreground">Supported by your record but not shown: the page limit or no stronger honest wording.</p><ul className="list-disc pl-4">{gate.unavoidableOmissions.map((g, i) => <li key={`${g.requirementId}-${i}`}>{g.unit}</li>)}</ul></details> : null}
       <p className="text-muted-foreground">{GATE_STOP_LABEL[gate.stopReason] ?? gate.stopReason}{gate.modelCalls ? ` (${gate.modelCalls} extra review call${gate.modelCalls === 1 ? "" : "s"})` : ""}</p>
       {f.mandatoryMissing.length ? <p className="text-rose-800 dark:text-rose-300">Mandatory: {f.mandatoryMissing.map((m) => `${m.text} (${m.reason === "confirmed_unmet" ? "your record contradicts it" : "no evidence in your record"})`).join("; ")}</p> : null}
       {f.compositionGaps.length ? <details><summary className="cursor-pointer">Composition gaps: in your record, not on the page ({f.compositionGaps.length})</summary><ul className="list-disc pl-4">{f.compositionGaps.slice(0, 8).map((g, i) => <li key={`${g.requirementId}-${i}`}>{g.unit}</li>)}</ul></details> : null}
       {f.candidateGaps.length ? <details><summary className="cursor-pointer">Skill gaps: no evidence in your record ({f.candidateGaps.length})</summary><p className="text-muted-foreground">Never added to the résumé. Add real evidence to your master record if you have it.</p><ul className="list-disc pl-4">{f.candidateGaps.slice(0, 8).map((g, i) => <li key={`${g.requirementId}-${i}`}>{g.unit}</li>)}</ul></details> : null}
-      {gate.passes.length ? <details><summary className="cursor-pointer">Corrective passes ({gate.passes.length})</summary><ul className="list-disc pl-4">{gate.passes.map((p) => <li key={p.pass}>Pass {p.pass}: {p.accepted ? "accepted" : "rejected"}{p.measured ? ` (ATS ${pct(p.measured.ats)}, hiring manager ${pct(p.measured.hm)})` : ""}{p.reasons.length ? `: ${p.reasons.join(" ")}` : ""}<ul className="list-[circle] pl-4">{p.changes.map((c, i) => <li key={i}>{c.label}</li>)}</ul></li>)}</ul></details> : null}
+      {gate.passes.length ? <details><summary className="cursor-pointer">Corrective passes ({gate.passes.length})</summary><ul className="list-disc pl-4">{gate.passes.map((p) => <li key={p.pass}>Pass {p.pass}: {p.accepted ? "accepted" : "rejected"}{p.measured ? ` (${v2 ? `ATS ${pct(p.measured.ats)}, qualification ${pct(p.measured.qualification ?? null)}` : `qualification ${pct(p.measured.ats)}`}, hiring manager ${pct(p.measured.hm)})` : ""}{p.reasons.length ? `: ${p.reasons.join(" ")}` : ""}<ul className="list-[circle] pl-4">{p.changes.map((c, i) => <li key={i}>{c.label}</li>)}</ul></li>)}</ul></details> : null}
     </div>
   );
 }

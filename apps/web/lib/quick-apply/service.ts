@@ -58,6 +58,8 @@ export type RequestOutcome =
 
 export interface RequestInput {
   jobId: string; letterMode: LetterMode; reuseDraft: boolean; source: "telegram" | "web"; chatId?: bigint | null;
+  /** Requesting client recorded with the package (no schema change): "bridge" for the ProRez Bridge extension. */
+  client?: "bridge";
   /** Explicit regeneration: supersedes exactly this package (at this revision) and starts the next generation. */
   regenerate?: { packageId: string; revision: number };
 }
@@ -92,12 +94,12 @@ export async function requestPackage(db: PrismaClient, userId: string, input: Re
       const pkg = await tx.applicationPackage.create({ data: {
         userId, applicationId, jobId: input.jobId, generation: (last._max.generation ?? 0) + 1, status: "preparing",
         letterMode: input.letterMode, source: input.source, telegramChatId: input.chatId ?? null, resumeId: draft?.id ?? null, coverLetterId: reusedLetter,
-        handoff: { reusedDraft: !!draft, reusedLetter: !!reusedLetter }, createdAt: now, updatedAt: now,
+        handoff: { reusedDraft: !!draft, reusedLetter: !!reusedLetter, ...(input.client ? { client: input.client } : {}) }, createdAt: now, updatedAt: now,
       } });
       await tx.applicationEvent.create({ data: {
         applicationId, type: "package_requested", toValue: input.letterMode, source: "manual",
         message: `${input.regenerate ? "Regeneration" : "Quick Apply"} requested (${input.letterMode === "with_letter" ? "résumé and cover letter" : "résumé only"}${draft ? ", reusing the existing résumé draft" : ""}).`,
-        metadata: { packageId: pkg.id, generation: pkg.generation, channel: input.source, observed: true, concerns: pre.concerns.map((c) => c.id) },
+        metadata: { packageId: pkg.id, generation: pkg.generation, channel: input.client ?? input.source, observed: true, concerns: pre.concerns.map((c) => c.id) },
         occurredAt: now,
       } });
       return { pkg, isNew: true };
@@ -329,8 +331,12 @@ export interface PackageView {
   resume: { id: string; version: string; approved: boolean; hash: string | null } | null;
   letter: { id: string; version: string; approved: boolean; hash: string | null; writtenFor: string | null; boundToCurrent: boolean; blocking: number; semantic: number } | null;
   scores: { qualification: number | null; qualificationStatus: string | null; hiring: number | null; verdict: string | null; letter: number | null; current: boolean;
+    /** Deterministic ATS (ats-compat-v1) of the reviewed file: the score the 75/80 ATS thresholds apply to; null on older reviews. */
+    ats?: number | null;
+    /** Evidence utilization (page ÷ record qualification coverage, 0–1); null when the record has no coverage measured. */
+    utilization?: number | null;
     /** Résumé quality gate (PROREZ_RESUME_QUALITY_GATE): status and why optimization stopped; null when off or not run. */
-    quality?: { status: string; stopReason: string; kept: string; limiting: string[] } | null };
+    quality?: { status: string; stopReason: string; kept: string; limiting: string[]; omissions?: string[] } | null };
   blocking: string[]; warnings: string[]; risks: string[];
   submitted: boolean;
 }
@@ -351,8 +357,12 @@ export async function packageView(
   const letterCheck = await checkFor(db, runs.letterReview, pkg.coverLetterId);
   const blocking: string[] = [], warnings: string[] = [], risks: string[] = [];
   const hiring = reviewCheck?.hiring as { score?: number; verdict?: { status?: string } } | undefined;
-  const qualification = reviewCheck?.qualification as { score?: number | null; status?: string } | undefined;
-  const gate = reviewCheck?.qualityGate as { final?: { status?: string }; stopReason?: string; kept?: string; limiting?: { unit: string }[] } | undefined;
+  const qualification = reviewCheck?.qualification as { score?: number | null; status?: string; coverage?: { document?: number | null; record?: number | null } } | undefined;
+  const gate = reviewCheck?.qualityGate as { version?: string; final?: { status?: string; ats?: number | null }; stopReason?: string; kept?: string; limiting?: { unit: string }[]; unavoidableOmissions?: { unit: string }[] } | undefined;
+  // Deterministic ATS: stored with the review (new reviews) or by a v2 gate report; a v1 gate's "ats" was the qualification match.
+  const detAts = (reviewCheck?.deterministicAts as { score?: number | null } | undefined)?.score ?? (gate?.version === "resume-quality-v2" ? gate.final?.ats ?? null : null);
+  const cov = qualification?.coverage;
+  const utilization = cov && typeof cov.document === "number" && typeof cov.record === "number" && cov.record > 0 ? Math.min(1, Math.round((cov.document / cov.record) * 1000) / 1000) : null;
   for (const b of (reviewCheck?.blocking as { label?: string }[] | undefined) ?? []) if (b?.label) blocking.push(b.label);
   // A risk's label is "<requirement>: <why>" (it already contains the text).
   for (const r of (reviewCheck?.risks as { label?: string; text?: string }[] | undefined) ?? []) risks.push((r.label ?? r.text ?? "").trim());
@@ -397,10 +407,12 @@ export async function packageView(
       qualification: reviewCurrent && qualification?.status !== "unavailable" ? qualification?.score ?? null : null,
       qualificationStatus: reviewCurrent ? qualification?.status ?? null : null,
       hiring: reviewCurrent ? hiring?.score ?? null : null,
+      ats: reviewCurrent ? detAts : null,
+      utilization: reviewCurrent && qualification?.status !== "unavailable" ? utilization : null,
       verdict: reviewCurrent ? hiring?.verdict?.status ?? null : null,
       letter: letterCheck && runStatus(runs.letterReview) === "succeeded" ? (letterCheck.review as { score?: number } | undefined)?.score ?? null : null,
       current: reviewCurrent,
-      quality: reviewCurrent && gate?.final?.status ? { status: gate.final.status, stopReason: gate.stopReason ?? "", kept: gate.kept ?? "original", limiting: (gate.limiting ?? []).map((g) => g.unit).slice(0, 3) } : null,
+      quality: reviewCurrent && gate?.final?.status ? { status: gate.final.status, stopReason: gate.stopReason ?? "", kept: gate.kept ?? "original", limiting: (gate.limiting ?? []).map((g) => g.unit).slice(0, 3), omissions: (gate.unavoidableOmissions ?? []).map((g) => g.unit).slice(0, 3) } : null,
     },
     blocking, warnings, risks: risks.filter(Boolean).slice(0, 5),
     submitted: !!app?.submittedResumeId,

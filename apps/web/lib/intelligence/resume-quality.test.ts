@@ -1,7 +1,8 @@
 /**
- * resume-quality-v1: assessment, deterministic correction planning, the acceptance gate and pass termination.
- * Synthetic fixtures only (no model call): the "hiring manager" of a candidate is a scripted number, and every ATS score
- * is the real qualification-v3 scorer over a fixed interpretation.
+ * resume-quality-v2: assessment, deterministic correction planning, the acceptance gate and pass termination.
+ * Synthetic fixtures only (no model call): the "hiring manager" of a candidate is a scripted number, the deterministic ATS
+ * of a review is scripted (as a stored review carries it), and every qualification score is the real qualification-v3
+ * scorer over a fixed interpretation.
  */
 import { beforeAll, describe, expect, it } from "vitest";
 import { contentHash, type ResumeContent } from "../studio/content";
@@ -13,7 +14,7 @@ import { structureViolations } from "./bullet-structure";
 import { PROMPT_VERSIONS_V3 } from "./config";
 import type { Recommendation } from "./review";
 import {
-  acceptanceGate, assessQuality, DEFAULT_THRESHOLDS, planCorrections, qualityGateFromEnv, reviewView, runQualityGate,
+  acceptanceGate, assessQuality, DEFAULT_THRESHOLDS, planCorrections, planHelps, qualityGateFromEnv, reviewView, runQualityGate, structuredAts,
   type CandidateReview, type CorrectionPlan, type EvaluatedVersion, type QualityThresholds,
 } from "./resume-quality";
 
@@ -78,8 +79,8 @@ function page(): ResumeContent {
   };
 }
 const report = (c: ResumeContent, x: AtsContext = context) => atsReportV3({ content: c, documentHash: contentHash(c), job, evidence: ev, file: null }, x) as ContextualReportV2;
-type Rev = { ats: unknown; qualification: ContextualReportV2["qualification"]; hiring: { score: number | null }; recommendations: Recommendation[]; layout: { pages: number }; factual: { blocking: number }; fileCompatibility: { parsingFailure: boolean } };
-const review = (c: ResumeContent, hm: number | null, recs: Recommendation[] = [], pages = 1): Rev => { const r = report(c); return { ats: r, qualification: r.qualification, hiring: { score: hm }, recommendations: recs, layout: { pages }, factual: { blocking: 0 }, fileCompatibility: { parsingFailure: false } }; };
+type Rev = { ats: unknown; qualification: ContextualReportV2["qualification"]; hiring: { score: number | null }; deterministicAts: { score: number | null }; recommendations: Recommendation[]; layout: { pages: number }; factual: { blocking: number }; fileCompatibility: { parsingFailure: boolean } };
+const review = (c: ResumeContent, hm: number | null, recs: Recommendation[] = [], pages = 1, ats = 85): Rev => { const r = report(c); return { ats: r, qualification: r.qualification, hiring: { score: hm }, deterministicAts: { score: ats }, recommendations: recs, layout: { pages }, factual: { blocking: 0 }, fileCompatibility: { parsingFailure: false } }; };
 const T: QualityThresholds = { ...DEFAULT_THRESHOLDS };
 const bullets = (c: ResumeContent) => c.entries.flatMap((e) => e.bullets.map((b) => b.text));
 const masterTexts = new Set(ev.experiences.flatMap((x) => x.accomplishments.map((a) => a.text)));
@@ -97,9 +98,23 @@ describe("configuration", () => {
 
 describe("assessment", () => {
   const a = assessQuality(reviewView(review(page(), 82))!, T);
-  it("reports the actual score against the full posting and the record ceiling separately", () => {
-    expect(a.ats).toBeLessThan(a.recordCeiling!);
+  it("reports the qualification match against the full posting and the record ceiling separately", () => {
+    expect(a.qualification!).toBeLessThan(a.recordCeiling!);
     expect(a.recordCeiling!).toBeLessThan(100); // Fortran and Rust are absent from the record: the ceiling is honest
+  });
+  it("applies the ATS thresholds to the deterministic ATS score, never to the qualification match", () => {
+    expect(a.ats).toBe(85); // the stored deterministic ATS of the review
+    expect(a.ats).not.toBe(a.qualification);
+    // An older review without deterministicAts: the gate computes it from the structured version, never the qualification match.
+    const { deterministicAts: _d, ...old } = review(page(), 82); void _d;
+    const fallback = structuredAts(page(), ev, job);
+    expect(reviewView(old, () => fallback)!.ats).toBe(fallback);
+    expect(reviewView(old)!.ats).toBeNull();
+  });
+  it("lists the record-supported mandatory units the page under-shows, and the units it leaves off", () => {
+    expect(a.omittedMandatory.map((g) => g.requirementId).sort()).toEqual(["R3", "R4"]);
+    expect(a.omissions.map((g) => g.requirementId)).toContain("R4"); // Go: absent from the page (Kubernetes is only named)
+    expect(a.omissions[0].category).toBe("mandatory_qualification"); // mandatory first
   });
   it("separates composition gaps from candidate gaps", () => {
     expect(a.compositionGaps.map((g) => g.requirementId).sort()).toEqual(["R3", "R4"]);
@@ -124,14 +139,26 @@ describe("assessment", () => {
   });
   it("assigns the statuses by threshold", () => {
     const noFortran = ctx(REQS.filter((r) => r.id !== "R5"));
-    const view = (c: ResumeContent, hm: number) => { const r = report(c, noFortran); return reviewView({ ats: r, qualification: r.qualification, hiring: { score: hm } })!; };
+    const view = (c: ResumeContent, hm: number, ats = 85) => { const r = report(c, noFortran); return reviewView({ ats: r, qualification: r.qualification, hiring: { score: hm }, deterministicAts: { score: ats } })!; };
     const full = page();
     full.entries[1] = entryFromExperience(ev.experiences[0], ev.experiences[0].accomplishments)!;
     full.entries.push(entryFromExperience(ev.experiences[2], ev.experiences[2].accomplishments.slice(0, 1))!);
     expect(assessQuality(view(full, 85), T).status).toBe("target_achieved");
+    expect(assessQuality(view(full, 85, 77), T).status).toBe("minimum_achieved"); // ATS between minimum and target
     expect(assessQuality(view(full, 72), T).status).toBe("minimum_achieved");
+    expect(assessQuality(view(full, 85, 70), T).status).toBe("improvement_required"); // ATS below the minimum
     expect(assessQuality(view(full, 60), T).status).toBe("improvement_required");
-    expect(assessQuality(view(page(), 85), { ...T, atsMin: 99, atsTarget: 99 }).status).toBe("evidence_limited");
+    // A high ATS score does not pass when the page under-uses the record (utilization < 90 %, mandatory units omitted).
+    expect(assessQuality(view(page(), 95), T).status).toBe("improvement_required");
+    expect(assessQuality(view(page(), 95), T, { improvable: false }).status).toBe("evidence_limited");
+    // The low qualification match itself never fails the gate: utilization is measured against the record.
+    const gaps = ctx([...REQS.filter((r) => r.id !== "R5"), ...["Haskell", "Erlang", "COBOL", "Elixir", "OCaml"].map((t, i) => req({ id: `R${10 + i}`, text: `${t} services`, terms: [t] }))]);
+    const r = report(full, gaps);
+    const lowView = reviewView({ ats: r, qualification: r.qualification, hiring: { score: 85 }, deterministicAts: { score: 85 } })!;
+    expect(lowView.qualification.score!).toBeLessThan(T.atsMin);
+    const low = assessQuality(lowView, T);
+    expect(low.evidenceLimited).toBe(true); // reported: the record cannot match this posting
+    expect(low.utilizationMet).toBe(true);
   });
 });
 
@@ -164,6 +191,19 @@ describe("correction planning (0 model calls)", () => {
     expect(p.changes.some((c) => c.label === "Mention Rust")).toBe(false);
     expect(JSON.stringify(p.content)).not.toContain("Rust");
   });
+  it("shows supported mandatory requirements before anything else", async () => {
+    const p = (await planCorrections({ content: page(), evidence: ev, job, context, layout: DEFAULT_TEMPLATE, recommendations: [], thresholds: T }))!;
+    expect(p.omittedMandatory.before).toBe(2);
+    expect(p.omittedMandatory.after).toBe(0);
+    expect(planHelps(p, T)).toBe(true);
+    // The first changes cover the mandatory Kubernetes and Go units.
+    const firstTwo = p.changes.filter((c) => c.priority !== 4).slice(0, 2).map((c) => c.label).join(" ");
+    expect(firstTwo).toMatch(/Kubernetes|Release Tooling/);
+  });
+  it("never trades away deterministic ATS for qualification coverage", async () => {
+    const p = (await planCorrections({ content: page(), evidence: ev, job, context, layout: DEFAULT_TEMPLATE, recommendations: [], thresholds: T, stopAt: 100 }))!;
+    expect(structuredAts(p.content, ev, job)!).toBeGreaterThanOrEqual(structuredAts(page(), ev, job)! - T.atsTolerance);
+  });
   it("returns null when the record holds nothing more for the posting", async () => {
     const full = plan.content;
     expect(await planCorrections({ content: full, evidence: ev, job, context, layout: DEFAULT_TEMPLATE, recommendations: [], thresholds: T, stopAt: 100 })).toBeNull();
@@ -179,22 +219,27 @@ describe("planner budget", () => {
 });
 
 describe("acceptance gate", () => {
-  const v = (o: Partial<EvaluatedVersion> = {}): EvaluatedVersion => ({ ats: 70, hm: 80, pages: 1, pageTarget: 1, factBlocking: 0, parsingFailure: false, structureViolations: 0, strongSources: ["s1"], ...o });
-  it("accepts a meaningful gain with no regression", () => expect(acceptanceGate(v(), v({ ats: 78, hm: 78 }), T).accepted).toBe(true));
-  it("rejects a gain below the meaningful minimum", () => expect(acceptanceGate(v(), v({ ats: 72 }), T).accepted).toBe(false));
-  it("rejects a hiring-manager regression beyond noise", () => expect(acceptanceGate(v(), v({ ats: 80, hm: 70 }), T).reasons.join()).toMatch(/regressed/));
-  it("rejects new unsupported claims", () => expect(acceptanceGate(v(), v({ ats: 80, factBlocking: 1 }), T).accepted).toBe(false));
-  it("rejects a page overflow and a format regression", () => {
-    expect(acceptanceGate(v(), v({ ats: 80, pages: 2 }), T).accepted).toBe(false);
-    expect(acceptanceGate(v(), v({ ats: 80, structureViolations: 1 }), T).accepted).toBe(false);
+  const v = (o: Partial<EvaluatedVersion> = {}): EvaluatedVersion => ({ ats: 85, qualification: 40, omittedMandatory: 2, hm: 80, pages: 1, pageTarget: 1, factBlocking: 0, parsingFailure: false, structureViolations: 0, strongSources: ["s1"], ...o });
+  it("accepts a meaningful qualification gain with no regression", () => expect(acceptanceGate(v(), v({ qualification: 48, hm: 78 }), T).accepted).toBe(true));
+  it("accepts a newly shown supported mandatory requirement even with a small score gain", () => expect(acceptanceGate(v(), v({ qualification: 41, omittedMandatory: 1 }), T).accepted).toBe(true));
+  it("rejects a gain below the meaningful minimum", () => expect(acceptanceGate(v(), v({ qualification: 42 }), T).accepted).toBe(false));
+  it("rejects a deterministic ATS regression or a drop below the minimum", () => {
+    expect(acceptanceGate(v(), v({ qualification: 50, ats: 80 }), T).reasons.join()).toMatch(/Deterministic ATS regressed/);
+    expect(acceptanceGate(v({ ats: 76 }), v({ qualification: 50, ats: 74 }), T).reasons.join()).toMatch(/below the minimum/);
   });
-  it("rejects removing a strong accomplishment", () => expect(acceptanceGate(v(), v({ ats: 80, strongSources: [] }), T).accepted).toBe(false));
+  it("rejects a hiring-manager regression beyond noise", () => expect(acceptanceGate(v(), v({ qualification: 50, hm: 70 }), T).reasons.join()).toMatch(/regressed/));
+  it("rejects new unsupported claims", () => expect(acceptanceGate(v(), v({ qualification: 50, factBlocking: 1 }), T).accepted).toBe(false));
+  it("rejects a page overflow and a format regression", () => {
+    expect(acceptanceGate(v(), v({ qualification: 50, pages: 2 }), T).accepted).toBe(false);
+    expect(acceptanceGate(v(), v({ qualification: 50, structureViolations: 1 }), T).accepted).toBe(false);
+  });
+  it("rejects removing a strong accomplishment", () => expect(acceptanceGate(v(), v({ qualification: 50, strongSources: [] }), T).accepted).toBe(false));
 });
 
 describe("orchestration and termination", () => {
   const noFortran = REQS.filter((r) => r.id !== "R5");
   const cx = ctx(noFortran);
-  const rev = (c: ResumeContent, hm: number) => { const r = report(c, cx); return { ats: r, qualification: r.qualification, hiring: { score: hm }, recommendations: [] as Recommendation[], layout: { pages: 1 }, factual: { blocking: 0 }, fileCompatibility: { parsingFailure: false } }; };
+  const rev = (c: ResumeContent, hm: number) => { const r = report(c, cx); return { ats: r, qualification: r.qualification, hiring: { score: hm }, deterministicAts: { score: 85 }, recommendations: [] as Recommendation[], layout: { pages: 1 }, factual: { blocking: 0 }, fileCompatibility: { parsingFailure: false } }; };
   const run = (o: { mode?: "report" | "optimize"; content?: ResumeContent; hm?: number; candidateHm?: number; fail?: boolean; thresholds?: QualityThresholds } = {}) => {
     let calls = 0;
     const content = o.content ?? page();
@@ -210,7 +255,9 @@ describe("orchestration and termination", () => {
   it("optimizes a below-target résumé, keeps the optimized version and stops within two passes", async () => {
     const r = await run();
     expect(r.report.kept).toBe("optimized");
-    expect(r.report.final.ats!).toBeGreaterThan(r.report.initial.ats!);
+    expect(r.report.final.qualification!).toBeGreaterThan(r.report.initial.qualification!);
+    expect(r.report.final.utilization!).toBeGreaterThan(r.report.initial.utilization!);
+    expect(r.report.final.omittedMandatory.length).toBeLessThan(r.report.initial.omittedMandatory.length);
     expect(r.calls).toBeLessThanOrEqual(2);
     expect(r.report.modelCalls).toBe(r.calls);
     expect(["target_reached", "pass_limit", "minimum_reached_no_meaningful_gain", "no_supported_improvement"]).toContain(r.report.stopReason);
@@ -233,7 +280,8 @@ describe("orchestration and termination", () => {
     expect((await run({ content: full })).report).toMatchObject({ stopReason: "target_reached", modelCalls: 0 });
     const rep = await run({ mode: "report" });
     expect(rep.report).toMatchObject({ stopReason: "report_only", modelCalls: 0 });
-    expect(rep.report.initial.estimatedAchievable!).toBeGreaterThan(rep.report.initial.ats!);
+    expect(rep.report.initial.estimatedAchievable!).toBeGreaterThan(rep.report.initial.qualification!);
+    expect(rep.report.unavoidableOmissions.length).toBeGreaterThan(0); // reported, never hidden
     // Unattainable threshold: the record cannot reach it; the strongest valid version is kept and the limits reported.
     const hard = await run({ content: full, thresholds: { ...T, atsMin: 99, atsTarget: 100 } });
     expect(hard.report.modelCalls).toBe(0);

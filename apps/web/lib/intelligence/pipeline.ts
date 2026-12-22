@@ -547,7 +547,7 @@ export async function runLetterGeneration(input: {
   /** CL2: "v2" = full eligible evidence, Voice Profile and employer notes (letter-generate-v2). Default v1 (CL-A, unchanged). */
   writer?: LetterVersion; voice?: string; employerNotes?: string; employerIntelligence?: string; companyDisplay?: string | null; now?: Date;
   /** CL-V2 (v4): selected Personal Intelligence block, writing-style block, employer sources and recent openings. */
-  v4?: { personal: string; style: string; employerSources: string; recentOpenings: readonly RecentOpening[] };
+  v4?: { personal: string; style: string; employerSources: string; recentOpenings: readonly RecentOpening[]; fit?: string };
 }) {
   const t0 = Date.now();
   const writer = input.writer ?? "v1";
@@ -559,7 +559,7 @@ export async function runLetterGeneration(input: {
     pack = evidencePack(input.evidence, interp, jobText(input.job), { current: input.resume, pageLimit: 1, maxProjects: 1_000, maxAccomplishments: 10_000, relevanceLabels: false, now: input.now });
     system = withSkill(LETTER_GENERATE_SYSTEM_V4, "cover-letter-writer-v4", await loadSkill("cover-letter-writer-v4"));
     const wordsTarget: [number, number] = input.options.length === "standard" ? [230, 330] : LETTER_WORD_TARGETS[input.options.length];
-    prompt = letterGeneratePromptV4({ evidenceText: pack.text, job: input.job, companyDisplay: input.companyDisplay ?? null, resumeText: resumeTextForLetter, personal: input.v4?.personal ?? "", style: input.v4?.style ?? "", employerSources: input.v4?.employerSources ?? "", employerIntelligence: input.employerIntelligence, recentOpenings: input.v4?.recentOpenings ?? [], tone, words: wordsTarget, instructions: input.options.instructions });
+    prompt = letterGeneratePromptV4({ evidenceText: pack.text, job: input.job, companyDisplay: input.companyDisplay ?? null, resumeText: resumeTextForLetter, personal: input.v4?.personal ?? "", style: input.v4?.style ?? "", employerSources: input.v4?.employerSources ?? "", employerIntelligence: input.employerIntelligence, recentOpenings: input.v4?.recentOpenings ?? [], fit: input.v4?.fit ?? "", tone, words: wordsTarget, instructions: input.options.instructions });
     const r4 = await input.makeProvider(input.choice).generate({ system, prompt, schema: letterGenerateOutputSchemaV4, signal: input.signal, pseudonyms: input.choice.provider === "auto" ? input.pseudonyms : undefined });
     await input.record?.(r4.usage).catch(() => undefined);
     if (!r4.ok) return { ok: false as const, error: `${input.choice.label} could not write the letter: ${r4.error}`, cancelled: r4.cancelled };
@@ -686,6 +686,16 @@ export interface ResumeIntelResultV3 extends ResumeIntelResult {
   gaps: SkillGap[];
   /** Combined path: the ATS context this call produced (null when a cached one was used, or on the separate path). */
   atsContextProduced: string | null;
+  /**
+   * Deterministic ATS (ats-compat-v1) of the measured file: parsing, structure and posting terminology. This is the
+   * score the 75/80 ATS thresholds apply to; the qualification match above is a separate measure. Absent on older reviews.
+   */
+  deterministicAts?: DeterministicAts;
+}
+
+export interface DeterministicAts { rubric: string; score: number | null; basis: AtsCompatibilityReport["basis"]; categories: Record<string, number | null> }
+export function deterministicAtsOf(report: AtsCompatibilityReport): DeterministicAts {
+  return { rubric: report.rubric.id, score: report.score, basis: report.basis, categories: Object.fromEntries(Object.entries(report.categories).map(([k, v]) => [k, v.score])) };
 }
 
 /**
@@ -729,7 +739,8 @@ export async function runResumeReviewV3(input: {
   const pack = combined ? evidencePack(input.evidence, interp, postingText(input.job), { maxProjects: 40, current: content, pageLimit: content.pageLimit }) : evidencePack(input.evidence, interp, jobText(input.job), { current: content, pageLimit: content.pageLimit });
   let ats = atsReportV3(atsInput, input.atsContext);
   // Built from the deterministic report (no interpretation): identical whether or not an ATS context exists (HM independence).
-  const checks = critiqueChecks(atsCompatibility(atsInput), factBlocking);
+  const compat = atsCompatibility(atsInput);
+  const checks = critiqueChecks(compat, factBlocking);
   const provider = input.makeProvider(input.choice);
   const promptInput = { resumeText: text, pageTarget: content.pageLimit, job: input.job, interp, evidenceText: pack.text, checks, layout: layoutLines(layout) };
   const usages: Usage[] = [];
@@ -781,6 +792,7 @@ export async function runResumeReviewV3(input: {
       interpretation: { roleFamily: interp.roleFamily, seniority: interp.seniority, hash: interp.hash },
       usage: toIntelUsage(usages, input.choice, input.mode, t0), model: input.choice, createdAt: new Date().toISOString(),
       engine: "v3", critique: input.critique, qualification: ats.qualification, fileCompatibility: ats.fileCompatibility, blocking, risks, gaps: unified.gaps ?? [], atsContextProduced: produced,
+      deterministicAts: deterministicAtsOf(compat),
     },
   };
 }

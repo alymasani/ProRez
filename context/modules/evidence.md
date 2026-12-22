@@ -21,6 +21,11 @@
 
 **Tests:** `lib/profile/*.test.ts`, `tests/db/m16*.db.test.ts`.
 
+- `[V]` 2026-12-21 GitHub audit (`apps/web/docs/m22/ATS_SCORING_AUDIT.md` §2, §6): only 3 of 140 readable repos linked; own commits in 39. Boardly's Terraform/Ansible/k8s/Jenkins are teammate-authored in git: never promote without the owner's account. **Proposals `[V]` offline:** `lib/profile/evidence-proposals.ts` + `scripts/evidence/github-proposals.ts` (dry run default; `--apply`) create `needs_review` contributions (attribution: owner_authored / ai_assisted / owner_decision / teammate_authored → ownership `team`); manifest is private (`docs/m22/private/evidence-proposals.json`, 16 entries; ENSF 519 waits for a project entry). Not applied `[PEND]`.
+
+- `[V]` 2026-12-21 Stage 2 discovery (`apps/web/docs/m22/GITHUB_SKILL_DISCOVERY.md`) covers every reachable repo without linking it; it proposes, never writes. Confirmed skills reach the writers via experience technologies or approved accomplishments.
+
 **Gotchas**
+- Commit counts by login miss commits made under other e-mails (SOAR under-measured); use `lib/github/identity.ts`.
 - Known: `lib/profile/m16i.test.ts` times out (5 s) under full-suite load and passes alone.
 - `migration.test.ts` fails on CRLF checkouts.

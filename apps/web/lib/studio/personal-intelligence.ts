@@ -15,7 +15,27 @@ export const PERSONAL_MAX_ITEMS = 6;
 export const PERSONAL_MAX_CHARS = 2400;
 
 const STOP = new Set("the and for with that this from your you are our will have has who what when where into about their they them than then also more most such able work team role".split(" "));
-const tokens = (s: string) => new Set((s.toLowerCase().match(/[a-z][a-z0-9+#.-]{2,}/g) ?? []).filter((w) => !STOP.has(w)));
+const stem = (w: string) => (w.length > 4 && w.endsWith("s") && !w.endsWith("ss") ? w.slice(0, -1) : w);
+const tokens = (s: string) => new Set((s.toLowerCase().match(/[a-z][a-z0-9+#.-]{2,}/g) ?? []).filter((w) => !STOP.has(w)).map(stem));
+
+/**
+ * Personal themes: the same idea named differently by a posting and by the owner's own words ("computer vision models"
+ * vs "custom CNN"; "home lab" vs "servers"). Weight = how specific the theme is (automation and learning are broad).
+ */
+const THEMES: readonly { id: string; weight: number; re: RegExp }[] = [
+  { id: "ml", weight: 3, re: /\b(machine learning|deep learning|neural net\w*|cnns?|resnet[\w-]*|pytorch|tensorflow|computer vision|ml)\b/i },
+  { id: "robotics", weight: 3, re: /\b(robot\w*|autonomous|motion control|actuators?|mechatronic\w*|machinery)\b/i },
+  { id: "embedded", weight: 3, re: /\b(embedded|firmware|microcontrollers?|stm32\w*|rtos|freertos|sensor fusion|avionics|rocket\w*)\b/i },
+  { id: "infrastructure", weight: 3, re: /\b(servers?|infrastructure|kubernetes|devops|home ?lab|data ?cent(er|re)s?|deployments?|cloud)\b/i },
+  { id: "hardware", weight: 2, re: /\b(pcs?|computer hardware|hardware|smart devices?|iot)\b/i },
+  { id: "reliability", weight: 2, re: /\b(reliab\w*|dependab\w*|debug\w*|root causes?|diagnos\w*|production issues?|incidents?|troubleshoot\w*)\b/i },
+  { id: "product", weight: 1.5, re: /\b(full[- ]stack|web app\w*|product|backend|frontend|apis?)\b/i },
+  { id: "outdoor", weight: 3, re: /\b(outdoors?|hiking|snowboard\w*|ski\w*|navigation|mapping|maps|mobility|automotive|vehicles?|driving|paraglid\w*|recreation)\b/i },
+  { id: "coffee", weight: 3, re: /\b(coffee|caf[eé]s?|espresso|lattes?|barista)\b/i },
+  { id: "automation", weight: 1, re: /\b(automat\w*|workflows?)\b/i },
+  { id: "learning", weight: 0.5, re: /\b(learn\w*|mentor\w*|grow\w*|new technolog\w*)\b/i },
+];
+const themesOf = (s: string) => new Set(THEMES.filter((t) => t.re.test(s)).map((t) => t.id));
 
 export interface PersonalJob { title: string; company: string; description: string; qualifications?: readonly string[]; responsibilities?: readonly string[] }
 export interface SelectedItem { item: VoiceItem; score: number; reasons: string[] }
@@ -28,13 +48,17 @@ const ANCHOR_KINDS: ReadonlySet<VoiceItem["kind"]> = new Set(["philosophy", "ide
  * first, at most one item per ref, at least one anchor (origin, philosophy or anecdote) when the profile has one.
  */
 export function selectPersonalContext(p: VoiceProfile, t: VoiceTarget, job: PersonalJob, max = PERSONAL_MAX_ITEMS): SelectedItem[] {
-  const jobWords = tokens([job.title, job.company, job.description, ...(job.qualifications ?? []), ...(job.responsibilities ?? [])].join(" "));
+  const jobText = [job.title, job.company, job.description, ...(job.qualifications ?? []), ...(job.responsibilities ?? [])].join(" ");
+  const jobWords = tokens(jobText);
   const scored = applicableItems(p, t).map((item): SelectedItem => {
     const reasons: string[] = [];
     let score = 0;
     if (item.scope !== "reusable") { score += 5; reasons.push(`scoped to this ${item.scope}`); }
-    const tagHits = (item.tags ?? []).filter((g) => g.split(/\s+/).every((w) => jobWords.has(w.toLowerCase())));
+    const tagHits = (item.tags ?? []).filter((g) => g.split(/\s+/).every((w) => jobWords.has(stem(w.toLowerCase()))));
     if (tagHits.length) { score += 3 * tagHits.length; reasons.push(`tags: ${tagHits.join(", ")}`); }
+    const jobThemes = themesOf(jobText);
+    const shared = THEMES.filter((th) => jobThemes.has(th.id) && themesOf(`${item.title ?? ""} ${item.text} ${(item.tags ?? []).join(" ")}`).has(th.id));
+    if (shared.length) { score += Math.min(6, shared.reduce((a, th) => a + th.weight, 0)); reasons.push(`themes: ${shared.map((th) => th.id).join(", ")}`); }
     const textHits = [...tokens(item.text)].filter((w) => jobWords.has(w));
     if (textHits.length) { score += Math.min(4, textHits.length * 0.5); reasons.push(`shares: ${textHits.slice(0, 5).join(", ")}`); }
     return { item, score, reasons };
@@ -113,7 +137,12 @@ export function parsePersonalProfileMarkdown(md: string): ImportedItem[] {
     const cells = cur.head.split("|").map((c) => c.trim().replace(/\*\*/g, "")).filter(Boolean);
     const [titleRaw, ...rest] = cells.length > 1 ? cells : cur.head.replace(/\*\*/g, "").split(/:\s+/);
     const title = (titleRaw ?? "").trim().slice(0, 120);
-    const text = [rest.join(" "), ...cur.body].join(" ").replace(/\s+/g, " ").trim() || title;
+    // Table rows: a P row is "statement | appropriate use" (the statement IS the fact; the use column is guidance);
+    // an A row is "experience | evidence | guardrails". Other shapes: "title: text".
+    const table = cells.length > 1;
+    const lead = table && cur.ref.startsWith("P") ? `${titleRaw ?? ""}${rest.length ? ` Use: ${rest.join(" ")}` : ""}`
+      : table && rest.length > 1 ? `${rest[0]} Guardrails: ${rest.slice(1).join(" ")}` : rest.join(" ");
+    const text = [lead, ...cur.body].join(" ").replace(/\s+/g, " ").trim().slice(0, 1500) || title;
     const all = `${title} ${text}`;
     const anecdote = cur.ref.startsWith("A");
     const kind: VoiceItem["kind"] = anecdote ? "anecdote" : KIND_WORDS.find(([re]) => re.test(all))?.[1] ?? "identity";
@@ -128,6 +157,8 @@ export function parsePersonalProfileMarkdown(md: string): ImportedItem[] {
     const m = line.match(entry);
     if (m && !/^\|\s*-/.test(line)) { flush(); cur = { ref: m[1], head: m[2].replace(/\|\s*$/, ""), body: [] }; continue; }
     if (/^#{1,6}\s/.test(line)) { flush(); continue; }
+    // A table row that is not an entry (a new table's header, a separator) ends the current entry.
+    if (/^\|/.test(line)) { flush(); continue; }
     if (cur && line && !/^\|?\s*-{3,}/.test(line)) cur.body.push(line.replace(/^[-*]\s+/, ""));
   }
   flush();

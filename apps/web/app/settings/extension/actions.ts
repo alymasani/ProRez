@@ -2,7 +2,7 @@
 import { refresh } from "next/cache";
 import { requireMutationAccess } from "@/lib/auth/server-actor";
 import { getPrisma } from "@/lib/db/client";
-import { autofillEnabled, createPairingCode, revokeDevice } from "@/lib/autofill/service";
+import { autofillEnabled, bridgeApiEnabled, createPairingCode, revokeDevice } from "@/lib/autofill/service";
 import { confirmAnswer, retireAnswer, saveAnswer, type Scope } from "@/lib/autofill/answer-bank";
 
 type Result<T> = { ok: true; value: T } | { ok: false; message: string };
@@ -16,7 +16,7 @@ async function owner(): Promise<Result<string>> {
 export async function createPairingCodeAction(): Promise<Result<{ code: string; expiresAt: string }>> {
   const o = await owner();
   if (!o.ok) return o;
-  if (!autofillEnabled()) return { ok: false, message: "ProRez Autofill is turned off on this server (PROREZ_EXTENSION_IDS is not set)." };
+  if (!autofillEnabled() && !bridgeApiEnabled()) return { ok: false, message: "ProRez Autofill is turned off on this server (PROREZ_EXTENSION_IDS is not set)." };
   const r = await createPairingCode(getPrisma(), o.value);
   return { ok: true, value: { code: r.code, expiresAt: r.expiresAt.toISOString() } };
 }

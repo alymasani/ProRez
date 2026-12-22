@@ -35,7 +35,7 @@ import { ATS_CATEGORIES, ATS_CONTEXT_RUBRIC, ATS_CONTEXT_RUBRIC_V2, INTEL_SCHEMA
 import { evidencePack } from "./evidence";
 import { interpretJob } from "./job";
 import { classifyTerm, mentionsTerm, requirementConstraints, showsConstraint, substantiveTerms } from "./requirement-terms";
-import { conceptIds } from "../ats/taxonomy";
+import { conceptIds, conceptName, satisfiers, transfers } from "../ats/taxonomy";
 import { aggregateQualification, discoverability, shareEvidence, type DecompositionRow, type Discoverability, type QualGroup, type QualUnit, type UnitLevel } from "./qualification";
 import { qualificationCoverage, type QualificationCoverage } from "./coverage";
 import { TRUTH_RULES } from "./prompts";
@@ -745,6 +745,26 @@ export function contextualAtsV2(input: AtsInput, context: AtsContext, rubric: Qu
     return all.filter((i) => strict.includes(i) || unitTerms[i].some((g) => g.some((t) => looseShows(refText, t))));
   };
   const recordText = [...(input.evidence?.experiences ?? []).flatMap((x) => [x.title, x.role ?? "", x.description, x.technologies.join(", "), ...x.accomplishments.filter((a) => !a.archived).map((a) => a.text)]), ...(input.evidence?.skills ?? []).map((k) => k.name)].join("\n");
+  // Backstop evidence: described bullets on this page that cite a verified, non-archived master accomplishment and are
+  // readable in the file. Concepts are computed once per bullet.
+  // A concept counts only when BOTH the page bullet and the cited record text name it: page wording alone (a keyword added
+  // to a bullet) never earns credit, and record text the page does not show never earns document credit.
+  const verifiedAcc = new Map((input.evidence?.experiences ?? []).flatMap((x) => x.accomplishments.filter((a) => !a.archived && a.verification !== "unverified").map((a) => [a.id, a.text] as const)));
+  const described = rubric.semanticBackstop
+    ? content.entries.filter((e) => e.section !== "education").flatMap((e) => e.bullets.filter((b) => readable([b.text])).flatMap((b) => {
+      const sources = b.sourceIds.filter((s) => verifiedAcc.has(s));
+      if (!sources.length) return [];
+      const onPage = new Set(conceptIds(b.text));
+      const inRecord = new Set(sources.flatMap((s) => conceptIds(verifiedAcc.get(s)!)));
+      return [{ entry: e, sources, concepts: new Set([...onPage].filter((c) => inRecord.has(c))) }];
+    }))
+    : [];
+  const backstopHit = (want: string[]): { level: "contextual" | "transferable"; how: string; entry: ResumeContent["entries"][number]; sources: string[] } | null => {
+    for (const w of want) { const d = described.find((x) => x.concepts.has(w)); if (d) return { level: "contextual", how: `names ${conceptName(w)}`, entry: d.entry, sources: d.sources }; }
+    for (const w of want) for (const s of satisfiers(w).filter((x) => x.confidence >= 0.85)) { const d = described.find((x) => x.concepts.has(s.id)); if (d) return { level: "contextual", how: `${conceptName(s.id)} → ${conceptName(w)}`, entry: d.entry, sources: d.sources }; }
+    for (const w of want) for (const s of transfers(w)) { const d = described.find((x) => x.concepts.has(s.id)); if (d) return { level: "transferable", how: `${conceptName(s.id)} → ${conceptName(w)}`, entry: d.entry, sources: d.sources }; }
+    return null;
+  };
   const demonstratedLevel = (u: QualUnit) => u.level === "direct" || u.level === "contextual";
   const byId = new Map(context.requirements.map((r) => [r.id, r]));
   const groupOf = (r: ValidatedRequirement, category: ReqCategory): QualGroup | null =>
@@ -827,6 +847,22 @@ export function contextualAtsV2(input: AtsInput, context: AtsContext, rubric: Qu
       } else if (/\bhands[- ]?on technical project\b/i.test(u.label)) {
         const proj = content.entries.find((e) => (e.section === "projects" || /\b(?:capstone|design team|aerospace|soar)\b/i.test(`${e.title} ${e.organization}`)) && e.bullets.length >= 1);
         if (proj) { u.credit = Q.contextual; u.level = "contextual"; u.shown.push(`${proj.title} — contextual (hands-on engineering project)`); u.entries.push(proj.title); }
+      }
+    }
+    // qualification-v3.1 backstop: the interpretation left the unit unmatched, but a described page bullet (verified master
+    // text) shows its concept exactly, through a curated hierarchy (≥ 0.85), or as transferable work. Never the skills list.
+    if (rubric.semanticBackstop && category !== "eligibility" && category !== "background") {
+      for (const u of mine) {
+        if (u.level) continue;
+        const want = [...new Set((u.terms.length ? u.terms.flat() : [u.label]).flatMap((t) => conceptIds(t)))];
+        if (!want.length) continue;
+        const hit = backstopHit(want);
+        if (!hit) continue;
+        u.level = hit.level; u.credit = Q[hit.level];
+        u.shown.push(`${hit.entry.title} — ${hit.level === "transferable" ? "transferable" : "contextual"} (${hit.how})`);
+        if (hit.entry.experienceId && !u.entries.includes(hit.entry.experienceId)) u.entries.push(hit.entry.experienceId);
+        u.sources = [...new Set([...(u.sources ?? []), ...hit.sources])];
+        u.note = hit.level === "transferable" ? `Related work on the page (${hit.how}); transferable, not equivalent.` : `Shown by described work on the page (${hit.how}); matched by code, not by the interpretation.`;
       }
     }
     for (const [i, labels] of lostBy) {

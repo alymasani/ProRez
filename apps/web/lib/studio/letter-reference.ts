@@ -6,7 +6,7 @@
  *   font        Times New Roman throughout (regular; bold for the position title)
  *   name        18 pt, left, baseline 48 pt from the top; a 1.5 pt black rule directly beneath (top 52 pt), full width
  *   contact     two-column table under the rule: email + phone left; address lines right-aligned; 12 pt (BMW 11 pt)
- *   date        one blank line below, "June 4th, 2026" with a superscript ordinal
+ *   date        one blank line below, "June 4th, 2026" (ordinal inline, body size and baseline)
  *   position    one blank line below, bold
  *   salutation  one blank line below; body paragraphs justified, 1.15 leading, one blank line between paragraphs
  *   sign-off    "Sincerely," then the name at 18 pt as the signature line, then the name at body size
@@ -45,11 +45,6 @@ export function referenceBodyPt(blocks: readonly Block[]): number {
   return words > REFERENCE_LONG_LETTER_WORDS ? 11 : 12;
 }
 
-/** "June 4th, 2026" → June 4<sup>th</sup>, 2026 (only a day-of-month ordinal is raised). */
-export function withOrdinal(text: string, esc: (s: string) => string): string {
-  const m = text.match(/^(.*?\b\d{1,2})(st|nd|rd|th)(\b.*)$/);
-  return m ? `${esc(m[1])}<sup>${m[2]}</sup>${esc(m[3])}` : esc(text);
-}
 
 /** Long-form date with an ordinal day, as in the reference ("December 18th, 2026"). */
 export function referenceDate(d: Date): string {
@@ -69,7 +64,7 @@ export const REFERENCE_LETTER_CSS = (bodyPt: number) => {
     `body{font-family:"Times New Roman",Tinos,"Liberation Serif",Times,serif;font-size:${bodyPt}pt;line-height:${lead};color:#000;font-variant-ligatures:none}`,
     `h1.lh-name{font-size:18pt;font-weight:400;line-height:1;margin:0;padding:0 0 3pt;border-bottom:1.5pt solid #000}`,
     `table.lh{width:100%;border-collapse:collapse;margin:0}table.lh td{vertical-align:top;padding:0;font-size:${bodyPt}pt}td.lh-r{text-align:right}`,
-    `p{margin:0}.ref-date{margin:${blank} 0 0}.ref-date sup{font-size:65%;line-height:0}.ref-pos{margin:${blank} 0 0}`,
+    `p{margin:0}.ref-date{margin:${blank} 0 0}.ref-pos{margin:${blank} 0 0}`,
     `.para{margin:${blank} 0 0;text-align:justify;text-justify:inter-word;hyphens:manual}`,
     `.ref-sign{margin:${blank} 0 0;break-inside:avoid}.ref-sign .sig{font-size:18pt;line-height:1;margin:${(bodyPt * 1.25).toFixed(1)}pt 0 2pt}`,
   ].join("");

@@ -113,7 +113,11 @@ describe("messages", () => {
   it("labels scores as internal estimates and shows partial packages honestly", () => {
     const t = readyText(view());
     expect(t).toMatch(/internal estimate — not the employer's ATS ranking or a hiring probability/);
-    expect(t).toMatch(/Qualification match \(provisional\): 48%/);
+    expect(t).toMatch(/Qualification match \(provisional, full posting\): 48%/);
+    expect(t).not.toMatch(/ATS \(deterministic\)/); // older reviews without a deterministic score: no line, never a substitute
+    const withAts = readyText(view({ scores: { qualification: 48, qualificationStatus: "assessed", hiring: 71, verdict: "ready_after_fixes", letter: null, current: true, ats: 88, utilization: 0.81 } }));
+    expect(withAts).toMatch(/ATS \(deterministic\): 88%/);
+    expect(withAts).toMatch(/Evidence utilization: 81% of what your record supports/);
     expect(t).toMatch(/Hiring-manager review: 71% — verdict: ready after fixes/);
     expect(t).toMatch(/Failed steps: cover letter/);
     expect(t).toMatch(/Nothing has been sent to the employer/);

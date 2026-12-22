@@ -1,12 +1,19 @@
 /**
- * Résumé quality gate (resume-quality-v1): an ATS quality-control layer on top of the frozen Resume Studio pipeline.
+ * Résumé quality gate (resume-quality-v2): an ATS quality-control layer on top of the frozen Resume Studio pipeline.
  *
  * It never changes the writer, its prompts, the model configuration, the template or the scoring rubric. It reads the
- * review the pipeline already produced (qualification-v3 match + hiring-review-v3.1) and:
+ * review the pipeline already produced and keeps three measures apart (docs/m22/ATS_SCORING_AUDIT.md §1):
  *
- *   1. assesses it against configurable thresholds (ATS 75 min / 80 target, HM 70 / 80, evidence utilization 90 %),
- *      separating composition gaps (the record supports it, the page does not show it) from candidate gaps (no evidence
- *      anywhere in the record). The headline ATS score stays the actual score against the FULL posting;
+ *   - ATS (deterministic, ats-compat-v1): parsing, structure and posting terminology. The 75 / 80 thresholds apply here.
+ *   - Qualification match (qualification-v3) against the FULL posting: reported as is, never gated by an absolute number.
+ *   - Evidence utilization = page ÷ record qualification coverage: gated at 90 %, and every mandatory unit the record
+ *     supports must be on the page (or reported as an unavoidable omission).
+ *
+ * v1 gated the qualification match under the ATS name; v2 is the corrected gate. It:
+ *
+ *   1. assesses the review against configurable thresholds (ATS 75 / 80, HM 70 / 80, utilization 90 %, no omitted
+ *      supported mandatory unit), separating composition gaps (the record supports it, the page does not show it) from
+ *      candidate gaps (no evidence anywhere in the record);
  *   2. when the score is below target and the record holds stronger evidence, plans surgical corrections
  *      deterministically (0 model calls), in the owner's priority order:
  *        1. verified rewrites the review already proposed (already paid for), and verified skills,
@@ -26,13 +33,13 @@ import type { Layout } from "../studio/format";
 import { entryFromExperience, sectionOfExperience, type Evidence } from "../studio/master";
 import { blocking, guardResume } from "../studio/facts";
 import { contextualAtsV2, type AtsContext, type ContextualQualificationV2, type ContextualReportV2, type QualificationMatch } from "./ats-context";
-import type { AtsInput } from "./ats-engine";
+import { atsCompatibility, type AtsInput } from "./ats-engine";
 import { BULLET_POLICY, guardedCandidates, masterCandidates, structureViolations } from "./bullet-structure";
-import { evidenceUtilization, type CoverageUnit } from "./coverage";
+import { evidenceUtilization, qualificationCoverage, type CoverageUnit } from "./coverage";
 import { applyRecommendations } from "./operations";
 import type { Recommendation } from "./review";
 
-export const QUALITY_GATE_VERSION = "resume-quality-v1";
+export const QUALITY_GATE_VERSION = "resume-quality-v2";
 
 // ---------------------------------------------------------------------------
 // Configuration
@@ -47,10 +54,12 @@ export interface QualityThresholds {
   minGain: number;
   /** HM points a candidate may lose and still pass (review noise, REVIEW_NOISE.hiringPoints). */
   hmTolerance: number;
+  /** Deterministic ATS points a candidate may lose and still pass. */
+  atsTolerance: number;
   /** Corrective passes (each ≤ 1 hiring-manager call); capped at 2. */
   maxPasses: number;
 }
-export const DEFAULT_THRESHOLDS: QualityThresholds = { atsMin: 75, atsTarget: 80, hmMin: 70, hmTarget: 80, utilizationTarget: 0.9, minGain: 3, hmTolerance: 4, maxPasses: 2 };
+export const DEFAULT_THRESHOLDS: QualityThresholds = { atsMin: 75, atsTarget: 80, hmMin: 70, hmTarget: 80, utilizationTarget: 0.9, minGain: 3, hmTolerance: 4, atsTolerance: 2, maxPasses: 2 };
 
 type Env = Readonly<Record<string, string | undefined>>;
 const num = (env: Env, key: string, fallback: number, lo: number, hi: number) => {
@@ -73,6 +82,7 @@ export function qualityGateFromEnv(env: Env = typeof process === "undefined" ? {
     utilizationTarget: num(env, "PROREZ_RESUME_UTILIZATION_TARGET", DEFAULT_THRESHOLDS.utilizationTarget, 0, 1),
     minGain: num(env, "PROREZ_RESUME_OPT_MIN_GAIN", DEFAULT_THRESHOLDS.minGain, 1, 30),
     hmTolerance: num(env, "PROREZ_RESUME_HM_TOLERANCE", DEFAULT_THRESHOLDS.hmTolerance, 0, 20),
+    atsTolerance: num(env, "PROREZ_RESUME_ATS_TOLERANCE", DEFAULT_THRESHOLDS.atsTolerance, 0, 20),
     maxPasses: num(env, "PROREZ_RESUME_OPT_MAX_PASSES", DEFAULT_THRESHOLDS.maxPasses, 0, 2),
   };
   if (t.atsMin > t.atsTarget) throw new Error("PROREZ_RESUME_ATS_MIN cannot exceed PROREZ_RESUME_ATS_TARGET.");
@@ -104,15 +114,24 @@ export const QUALITY_STATUS_LABEL: Record<QualityStatus, string> = {
 
 export interface GapItem { requirementId: string; requirement: string; unit: string; category: string; weight: number }
 export interface QualityAssessment {
+  /** Deterministic ATS (ats-compat-v1) of this version: the score the ATS thresholds apply to. */
   ats: number | null;
   hm: number | null;
-  /** Score of a virtual page holding every eligible record unit: the theoretical ceiling, not a one-page promise. */
+  /** Qualification match against the FULL posting (qualification-v3): reported, never gated by an absolute number. */
+  qualification: number | null;
+  /** Qualification match of a virtual page holding every eligible record unit: the ceiling, not a one-page promise. */
   recordCeiling: number | null;
-  /** Best one-page score the deterministic planner found (≥ ats); null until planned. */
+  /** Best one-page qualification match the deterministic planner found (≥ qualification); null until planned. */
   estimatedAchievable: number | null;
   /** Document ÷ record coverage (0–1): utilization of the evidence that exists. Candidate gaps are not penalized. */
   utilization: number | null;
   utilizationMet: boolean | null;
+  /** Mandatory units the record supports more strongly than the page shows them (must be prioritised). */
+  omittedMandatory: GapItem[];
+  /** Supported units the page does not show at all (after optimization: the unavoidable omissions, reported). */
+  omissions: GapItem[];
+  /** The record ceiling is below the ATS minimum: the posting cannot be matched honestly with the current record. */
+  evidenceLimited: boolean;
   compositionGaps: GapItem[];
   candidateGaps: GapItem[];
   /** Mandatory requirements with no evidence anywhere in the record, and confirmed-unmet eligibility. */
@@ -125,13 +144,30 @@ export interface ReviewView {
   qualification: QualificationMatch;
   requirements: readonly ContextualQualificationV2[];
   hm: number | null;
+  /** Deterministic ATS of the reviewed file (or of the structured content when an older review lacks it). */
+  ats: number | null;
+}
+
+type ReviewLike = { qualification?: QualificationMatch; ats: unknown; hiring: { score: number | null }; deterministicAts?: { score: number | null } };
+
+/** Deterministic ATS of a structured version (no file): the fallback for reviews stored before deterministicAts existed. */
+export function structuredAts(content: ResumeContent, evidence: Evidence, job: AtsInput["job"]): number | null {
+  return atsCompatibility({ content, documentHash: contentHash(content), job, evidence, file: null }).score;
 }
 
 /** The parts of a stored v3 review the gate reads (the review itself is never modified). */
-export function reviewView(result: { qualification?: QualificationMatch; ats: unknown; hiring: { score: number | null } }): ReviewView | null {
+export function reviewView(result: ReviewLike, fallbackAts?: () => number | null): ReviewView | null {
   if (!result.qualification || result.qualification.status !== "assessed") return null;
   const reqs = ((result.ats as Partial<ContextualReportV2>).contextual?.requirements ?? []) as ContextualQualificationV2[];
-  return { qualification: result.qualification, requirements: reqs, hm: typeof result.hiring?.score === "number" ? result.hiring.score : null };
+  const stored = result.deterministicAts?.score;
+  return { qualification: result.qualification, requirements: reqs, hm: typeof result.hiring?.score === "number" ? result.hiring.score : null, ats: typeof stored === "number" ? stored : fallbackAts?.() ?? null };
+}
+
+const MANDATORY = "mandatory_qualification";
+const counted = (units: readonly CoverageUnit[]) => units.filter((u) => !u.duplicateOf && u.weight > 0);
+/** Mandatory units whose record credit exceeds the page credit (the record supports more than the page shows). */
+export function omittedMandatoryUnits(units: readonly CoverageUnit[]): CoverageUnit[] {
+  return counted(units).filter((u) => u.category === MANDATORY && u.recordCredit > u.documentCredit);
 }
 
 const TECH_KINDS = new Set(["technology", "domain"]);
@@ -146,10 +182,10 @@ const gap = (u: CoverageUnit): GapItem => ({ requirementId: u.requirementId, req
 
 export function assessQuality(view: ReviewView, t: QualityThresholds, opts: { estimatedAchievable?: number | null; improvable?: boolean } = {}): QualityAssessment {
   const q = view.qualification;
-  const ats = q.score;
+  const ats = view.ats;
   const coverage = q.coverage ?? null;
   const util = coverage ? evidenceUtilization(coverage) : null;
-  const units = (coverage?.units ?? []).filter((u) => !u.duplicateOf && u.weight > 0);
+  const units = counted(coverage?.units ?? []);
   const kindById = new Map(view.requirements.map((r) => [r.id, r.kind]));
 
   // Framework diagnostic: same units and credits, regrouped; terminology = keyword discoverability.
@@ -178,16 +214,24 @@ export function assessQuality(view: ReviewView, t: QualityThresholds, opts: { es
   const hm = view.hm;
   const estimatedAchievable = opts.estimatedAchievable ?? null;
   const hmOk = (min: number) => hm === null || hm >= min;
+  const atsOk = (min: number) => ats !== null && ats >= min;
+  // No record coverage measured (nothing in the record for this posting): utilization is not applicable, not failed.
+  const utilizationMet = utilization === null ? null : utilization >= t.utilizationTarget;
+  const omittedMandatory = omittedMandatoryUnits(units).map(gap).sort((a, b) => b.weight - a.weight);
+  const evidenceOk = utilizationMet !== false && omittedMandatory.length === 0;
   let status: QualityStatus;
   if (mandatoryMissing.length) status = "mandatory_missing";
-  else if (ats !== null && ats >= t.atsTarget && hmOk(t.hmTarget)) status = "target_achieved";
-  else if (ats !== null && ats >= t.atsMin && hmOk(t.hmMin)) status = "minimum_achieved";
-  else if (ats !== null && ats < t.atsMin && (opts.improvable === false || (coverage?.record ?? 0) < t.atsMin || (estimatedAchievable !== null && estimatedAchievable < t.atsMin))) status = "evidence_limited";
+  else if (atsOk(t.atsTarget) && hmOk(t.hmTarget) && evidenceOk) status = "target_achieved";
+  else if (atsOk(t.atsMin) && hmOk(t.hmMin) && evidenceOk) status = "minimum_achieved";
+  // Below a gated threshold and no honest move left (the planner found nothing, or the page cannot hold more).
+  else if (opts.improvable === false && (!evidenceOk || !atsOk(t.atsMin))) status = "evidence_limited";
   else status = "improvement_required";
 
   return {
-    ats, hm, recordCeiling: coverage?.record ?? null, estimatedAchievable, utilization,
-    utilizationMet: utilization === null ? null : utilization >= t.utilizationTarget,
+    ats, hm, qualification: q.score, recordCeiling: coverage?.record ?? null, estimatedAchievable, utilization, utilizationMet,
+    omittedMandatory,
+    omissions: (util?.omittedSupportedUnits ?? []).map(gap).sort((a, b) => Number(b.category === MANDATORY) - Number(a.category === MANDATORY) || b.weight - a.weight),
+    evidenceLimited: coverage?.record !== null && coverage?.record !== undefined && coverage.record < t.atsMin,
     compositionGaps: units.filter((u) => u.class === "document_gap").map(gap).sort((a, b) => b.weight - a.weight),
     candidateGaps: units.filter((u) => u.class === "unknown").map(gap).sort((a, b) => b.weight - a.weight),
     mandatoryMissing,
@@ -205,10 +249,15 @@ export interface PlannedChange { priority: 1 | 2 | 3 | 4; kind: ChangeKind; labe
 export interface CorrectionPlan {
   content: ResumeContent;
   changes: PlannedChange[];
-  /** Structured-content scores (no file): comparable with each other, not with the measured review score. */
+  /** Structured-content qualification match (no file): comparable with each other, not with the measured review score. */
   predicted: { before: number; after: number };
+  /** Record-supported mandatory units the page under-shows, before and after the plan. */
+  omittedMandatory: { before: number; after: number };
   pagesEstimate: number;
 }
+/** A plan is worth an independent review when it gains meaningfully or shows a supported mandatory unit it did not. */
+export const planHelps = (p: CorrectionPlan | null, t: Pick<QualityThresholds, "minGain">): boolean =>
+  !!p && (p.predicted.after - p.predicted.before >= t.minGain || p.omittedMandatory.after < p.omittedMandatory.before);
 
 export interface PlanInput {
   content: ResumeContent;
@@ -230,9 +279,27 @@ const strongSources = (evidence: Evidence) => new Set(evidence.experiences.flatM
 
 /** Structured-content qualification score with a cached interpretation (deterministic, no call). */
 export function predictedScore(content: ResumeContent, input: Pick<PlanInput, "evidence" | "job" | "context">): number {
-  const r = contextualAtsV2({ content, documentHash: contentHash(content), job: input.job, evidence: input.evidence, file: null }, input.context);
-  return r.qualification.status === "assessed" ? (r.qualification.score ?? 0) : 0;
+  return predictedDetail(content, input, new Map()).score;
 }
+
+const unitKey = (requirementId: string, unit: string) => `${requirementId}\u0000${unit}`;
+/** Record credit of every mandatory unit (the record side never depends on the page). */
+function mandatoryRecordCredits(input: Pick<PlanInput, "content" | "evidence" | "job" | "context">): { credits: Map<string, number>; record: number } {
+  const { coverage } = qualificationCoverage({ content: input.content, documentHash: contentHash(input.content), job: input.job, evidence: input.evidence, file: null }, input.context);
+  return { credits: new Map(counted(coverage?.units ?? []).filter((u) => u.category === MANDATORY).map((u) => [unitKey(u.requirementId, u.unit), u.recordCredit])), record: coverage?.record ?? 0 };
+}
+/** Qualification score and the count of record-supported mandatory units the page under-shows. */
+function predictedDetail(content: ResumeContent, input: Pick<PlanInput, "evidence" | "job" | "context">, mandatory: ReadonlyMap<string, number>): { score: number; omitted: number } {
+  const r = contextualAtsV2({ content, documentHash: contentHash(content), job: input.job, evidence: input.evidence, file: null }, input.context);
+  if (r.qualification.status !== "assessed") return { score: 0, omitted: mandatory.size };
+  const doc = new Map((r.qualification.decomposition ?? []).filter((d) => !d.duplicateOf).map((d) => [unitKey(d.requirementId, d.unit), d.credit]));
+  let omitted = 0;
+  for (const [k, rec] of mandatory) if (rec > (doc.get(k) ?? 0)) omitted++;
+  return { score: r.qualification.score ?? 0, omitted };
+}
+/** Supported mandatory units dominate the objective: showing one is worth more than any non-mandatory gain. */
+const MANDATORY_PRIORITY = 25;
+const objective = (d: { score: number; omitted: number }) => d.score - MANDATORY_PRIORITY * d.omitted;
 
 type Move = { priority: PlannedChange["priority"]; kind: ChangeKind; label: string; sources: string[]; relevance: number; apply: (c: ResumeContent) => ResumeContent | null };
 
@@ -328,18 +395,24 @@ const tick = () => new Promise<void>((resolve) => setImmediate(resolve));
 export async function planCorrections(input: PlanInput & { budgetMs?: number; now?: () => number }): Promise<CorrectionPlan | null> {
   const now = input.now ?? (() => performance.now());
   const deadline = now() + (input.budgetMs ?? 15_000);
-  const memo = new Map<string, number>();
-  const score = async (x: ResumeContent) => { const k = contentHash(x); let v = memo.get(k); if (v === undefined) { await tick(); v = predictedScore(x, input); memo.set(k, v); } return v; };
-  const stopAt = input.stopAt ?? input.thresholds.atsTarget;
+  const { credits: mandatory, record: recordCeiling } = mandatoryRecordCredits(input);
+  const memo = new Map<string, { score: number; omitted: number }>();
+  const detail = async (x: ResumeContent) => { const k = contentHash(x); let v = memo.get(k); if (v === undefined) { await tick(); v = predictedDetail(x, input, mandatory); memo.set(k, v); } return v; };
+  const score = async (x: ResumeContent) => objective(await detail(x));
+  // Deterministic ATS must not regress materially while the page gains qualification coverage.
+  const atsOf = (x: ResumeContent) => structuredAts(x, input.evidence, input.job) ?? 0;
+  const atsFloor = atsOf(input.content) - input.thresholds.atsTolerance;
+  // Default stop: utilization target met and no record-supported mandatory unit under-shown.
+  const done = async (x: ResumeContent) => { const d = await detail(x); return input.stopAt !== undefined ? d.score >= input.stopAt : d.omitted === 0 && d.score >= input.thresholds.utilizationTarget * recordCeiling; };
   const strong = strongSources(input.evidence);
-  const before = await score(input.content);
+  const beforeDetail = await detail(input.content);
   const knownBlocking = new Set(guardResume(input.content, input.evidence).map((i) => i.id));
   const baseViolations = structureViolations(input.content).length;
   const protect = new Set(input.content.entries.flatMap((e) => e.bullets.filter((b) => b.sourceIds.some((s) => strong.has(s))).map((b) => b.id)));
   let cur = input.content;
   const changes: PlannedChange[] = [];
   const maxChanges = input.maxChanges ?? 5;
-  while (changes.length < maxChanges && (await score(cur)) < stopAt && now() < deadline) {
+  while (changes.length < maxChanges && !(await done(cur)) && now() < deadline) {
     const base = await score(cur);
     const rep = contextualAtsV2({ content: cur, documentHash: contentHash(cur), job: input.job, evidence: input.evidence, file: null }, input.context);
     const demonstrated = new Set(((rep as Partial<ContextualReportV2>).contextual?.requirements as ContextualQualificationV2[] | undefined ?? []).filter((r) => r.assessment === "demonstrated").map((r) => r.id));
@@ -387,18 +460,21 @@ export async function planCorrections(input: PlanInput & { budgetMs?: number; no
         if (structureViolations(next).length > baseViolations) continue;
         if (blocking(guardResume(next, input.evidence)).some((i) => !knownBlocking.has(i.id))) continue;
         if ([...sourcesOf(cur)].some((s) => strong.has(s) && !sourcesOf(next).has(s))) continue;
+        if (atsOf(next) < atsFloor) continue;
         const gain = (await score(next)) - base;
         if (gain >= 1 && (!pick || gain > pick.gain)) pick = { content: next, gain, move: m, removed: fitted.removed };
       }
       if (pick) break; // a lower tier is considered only when this one cannot help
     }
     if (!pick) break;
-    changes.push({ priority: pick.move.priority, kind: pick.move.kind, label: pick.move.label, gain: Math.round(pick.gain * 10) / 10, sources: pick.move.sources });
+    const qualGain = (await detail(pick.content)).score - (await detail(cur)).score;
+    changes.push({ priority: pick.move.priority, kind: pick.move.kind, label: pick.move.label, gain: Math.round(qualGain * 10) / 10, sources: pick.move.sources });
     for (const b of pick.removed) changes.push({ priority: 4, kind: "remove_bullet", label: `Remove less relevant bullet: “${b.text.slice(0, 90)}${b.text.length > 90 ? "…" : ""}”`, gain: 0, sources: b.sourceIds });
     cur = pick.content;
   }
   if (!changes.length) return null;
-  return { content: cur, changes, predicted: { before, after: await score(cur) }, pagesEstimate: estimatePages(cur, input.layout) };
+  const afterDetail = await detail(cur);
+  return { content: cur, changes, predicted: { before: beforeDetail.score, after: afterDetail.score }, omittedMandatory: { before: beforeDetail.omitted, after: afterDetail.omitted }, pagesEstimate: estimatePages(cur, input.layout) };
 }
 
 // ---------------------------------------------------------------------------
@@ -406,7 +482,12 @@ export async function planCorrections(input: PlanInput & { budgetMs?: number; no
 // ---------------------------------------------------------------------------
 
 export interface EvaluatedVersion {
+  /** Deterministic ATS. */
   ats: number | null; hm: number | null;
+  /** Qualification match against the full posting. */
+  qualification: number | null;
+  /** Record-supported mandatory units the page under-shows. */
+  omittedMandatory: number;
   /** Measured pages of the rendered file (null = not measured). */
   pages: number | null; pageTarget: number;
   factBlocking: number;
@@ -416,10 +497,13 @@ export interface EvaluatedVersion {
   strongSources: string[];
 }
 
-export function evaluatedVersion(content: ResumeContent, evidence: Evidence, review: { qualification?: QualificationMatch; hiring: { score: number | null }; layout?: { pages?: number | null }; factual?: { blocking: number }; fileCompatibility?: { parsingFailure: boolean } }): EvaluatedVersion {
+export function evaluatedVersion(content: ResumeContent, evidence: Evidence, review: { qualification?: QualificationMatch; hiring: { score: number | null }; deterministicAts?: { score: number | null }; layout?: { pages?: number | null }; factual?: { blocking: number }; fileCompatibility?: { parsingFailure: boolean } }, job?: AtsInput["job"]): EvaluatedVersion {
   const strong = strongSources(evidence);
+  const stored = review.deterministicAts?.score;
   return {
-    ats: review.qualification?.status === "assessed" ? review.qualification.score : null,
+    ats: typeof stored === "number" ? stored : job ? structuredAts(content, evidence, job) : null,
+    qualification: review.qualification?.status === "assessed" ? review.qualification.score : null,
+    omittedMandatory: omittedMandatoryUnits(review.qualification?.coverage?.units ?? []).length,
     hm: typeof review.hiring?.score === "number" ? review.hiring.score : null,
     pages: typeof review.layout?.pages === "number" ? review.layout.pages : null, pageTarget: content.pageLimit,
     factBlocking: review.factual?.blocking ?? blocking(guardResume(content, evidence)).length,
@@ -431,8 +515,15 @@ export function evaluatedVersion(content: ResumeContent, evidence: Evidence, rev
 
 export function acceptanceGate(before: EvaluatedVersion, after: EvaluatedVersion, t: QualityThresholds): { accepted: boolean; reasons: string[] } {
   const reasons: string[] = [];
-  if (after.ats === null || before.ats === null) reasons.push("The ATS score of one version is unavailable.");
-  else if (after.ats - before.ats < t.minGain) reasons.push(`ATS gain ${after.ats - before.ats} point(s) is below the meaningful minimum of ${t.minGain}.`);
+  // Improvement: qualification coverage, a supported mandatory unit now shown, or a below-minimum ATS score recovered.
+  const qualGain = after.qualification !== null && before.qualification !== null ? after.qualification - before.qualification : null;
+  const mandatoryGain = before.omittedMandatory - after.omittedMandatory;
+  const atsGain = after.ats !== null && before.ats !== null && before.ats < t.atsMin ? after.ats - before.ats : null;
+  if (qualGain === null && atsGain === null && mandatoryGain <= 0) reasons.push("The qualification match of one version is unavailable.");
+  else if (!((qualGain ?? 0) >= t.minGain || mandatoryGain > 0 || (atsGain ?? 0) >= t.minGain)) reasons.push(`No meaningful improvement: qualification match ${qualGain === null ? "unavailable" : `${qualGain >= 0 ? "+" : ""}${qualGain}`} (minimum +${t.minGain}), no additional supported mandatory requirement shown.`);
+  if (after.ats !== null && before.ats !== null && after.ats < before.ats - t.atsTolerance) reasons.push(`Deterministic ATS regressed ${before.ats} → ${after.ats} (tolerance ${t.atsTolerance}).`);
+  else if (after.ats !== null && after.ats < t.atsMin && (before.ats === null || before.ats >= t.atsMin)) reasons.push(`Deterministic ATS ${after.ats} fell below the minimum ${t.atsMin}.`);
+  if (after.ats === null && before.ats !== null) reasons.push("The deterministic ATS score of the candidate is unavailable.");
   if (before.hm !== null && (after.hm === null || after.hm < before.hm - t.hmTolerance)) reasons.push(`Hiring-manager score regressed ${before.hm} → ${after.hm ?? "unavailable"} (tolerance ${t.hmTolerance}).`);
   else if (after.hm !== null && before.hm !== null && after.hm < t.hmMin && after.hm < before.hm) reasons.push(`Hiring-manager score ${after.hm} fell below the minimum ${t.hmMin}.`);
   if (after.factBlocking > before.factBlocking) reasons.push(`The fact guard found ${after.factBlocking - before.factBlocking} new unsupported claim(s).`);
@@ -452,7 +543,7 @@ export type StopReason =
   | "target_reached" | "minimum_reached_no_meaningful_gain" | "no_supported_improvement" | "mandatory_missing"
   | "candidate_rejected" | "pass_limit" | "report_only" | "review_unavailable" | "page_overflow" | "candidate_review_failed";
 export const STOP_REASON_LABEL: Record<StopReason, string> = {
-  target_reached: "ATS target reached; no optimization needed.",
+  target_reached: "ATS, hiring-manager and evidence-utilization targets reached; no optimization needed.",
   minimum_reached_no_meaningful_gain: "Minimum reached; no meaningful improvement is available without risking quality.",
   no_supported_improvement: "No further improvement is supported by your verified evidence.",
   mandatory_missing: "A mandatory qualification is missing; optimization cannot fix it.",
@@ -471,7 +562,7 @@ export type CandidateReviewFailure = { ok: false; error: string; calls: number; 
 
 export interface PassRecord {
   pass: number; changes: PlannedChange[]; predicted: { before: number; after: number };
-  measured: { ats: number | null; hm: number | null; pages: number | null } | null;
+  measured: { ats: number | null; qualification?: number | null; hm: number | null; pages: number | null } | null;
   accepted: boolean; reasons: string[];
 }
 export interface QualityGateReport {
@@ -490,6 +581,8 @@ export interface QualityGateReport {
   latencyMs: number;
   /** The requirements limiting the score (heaviest candidate gaps), when the threshold cannot be reached honestly. */
   limiting: GapItem[];
+  /** Supported units still off the page when the gate stopped (page limit or no honest move): reported, never hidden. */
+  unavoidableOmissions: GapItem[];
 }
 
 export interface GateInput<R> {
@@ -514,7 +607,8 @@ export async function runQualityGate<R>(input: GateInput<R>): Promise<GateOutcom
   const now = input.now ?? Date.now;
   const t0 = now();
   const t = input.thresholds;
-  const view0 = reviewView(input.review);
+  const fallbackAts = (c: ResumeContent) => () => structuredAts(c, input.evidence, input.job);
+  const view0 = reviewView(input.review, fallbackAts(input.content));
   const tokens = { input: 0, output: 0 };
   let calls = 0;
   const done = (initial: QualityAssessment, final: QualityAssessment, stopReason: StopReason, passes: PassRecord[], accepted: GateOutcome<R>["accepted"]): GateOutcome<R> => ({
@@ -522,22 +616,25 @@ export async function runQualityGate<R>(input: GateInput<R>): Promise<GateOutcom
       version: QUALITY_GATE_VERSION, mode: input.mode, thresholds: t, initial, final, status: final.status, stopReason, passes,
       kept: accepted ? "optimized" : "original", modelCalls: calls, tokens, latencyMs: Math.max(0, now() - t0),
       limiting: final.status === "evidence_limited" || final.status === "improvement_required" || final.status === "mandatory_missing" ? final.candidateGaps.slice(0, 5) : [],
+      unavoidableOmissions: stopReason === "target_reached" ? [] : final.omissions.slice(0, 8),
     },
     accepted,
   });
   if (!view0) {
-    const empty: QualityAssessment = { ats: null, hm: typeof input.review.hiring?.score === "number" ? input.review.hiring.score : null, recordCeiling: null, estimatedAchievable: null, utilization: null, utilizationMet: null, compositionGaps: [], candidateGaps: [], mandatoryMissing: [], framework: { score: null, buckets: { requiredTechnical: null, responsibilities: null, requiredQualifications: null, preferred: null, terminology: null } }, status: "improvement_required" };
+    const empty: QualityAssessment = { ats: (input.review as ReviewLike).deterministicAts?.score ?? structuredAts(input.content, input.evidence, input.job), hm: typeof input.review.hiring?.score === "number" ? input.review.hiring.score : null, qualification: null, recordCeiling: null, estimatedAchievable: null, utilization: null, utilizationMet: null, omittedMandatory: [], omissions: [], evidenceLimited: false, compositionGaps: [], candidateGaps: [], mandatoryMissing: [], framework: { score: null, buckets: { requiredTechnical: null, responsibilities: null, requiredQualifications: null, preferred: null, terminology: null } }, status: "improvement_required" };
     return done(empty, empty, "review_unavailable", [], null);
   }
 
   // Plan once up front (deterministic): it gives the estimated achievable score even in report mode.
   const firstPlan = input.context ? await planCorrections({ content: input.content, evidence: input.evidence, job: input.job, context: input.context, layout: input.layout, recommendations: input.review.recommendations, thresholds: t }) : null;
-  const est = (plan: CorrectionPlan | null, ats: number | null) => ats === null ? null : plan ? Math.max(ats, ats + Math.round(plan.predicted.after - plan.predicted.before)) : ats;
-  const initial = assessQuality(view0, t, { estimatedAchievable: est(firstPlan, view0.qualification.score), improvable: !!firstPlan && firstPlan.predicted.after - firstPlan.predicted.before >= t.minGain });
-  const ats0 = view0.qualification.score ?? 0;
+  const est = (plan: CorrectionPlan | null, q: number | null) => q === null ? null : plan ? Math.max(q, q + Math.round(plan.predicted.after - plan.predicted.before)) : q;
+  const initial = assessQuality(view0, t, { estimatedAchievable: est(firstPlan, view0.qualification.score), improvable: planHelps(firstPlan, t) });
+  // Everything the gate enforces is met: the ATS and HM targets, utilization and supported mandatory units. A mandatory
+  // requirement with no evidence anywhere cannot be fixed by the page, so it does not block "met" here.
+  const targetMet = (a: QualityAssessment) => a.ats !== null && a.ats >= t.atsTarget && (a.hm === null || a.hm >= t.hmTarget) && a.utilizationMet !== false && !a.omittedMandatory.length;
 
   if (initial.mandatoryMissing.some((m) => m.reason === "confirmed_unmet")) return done(initial, initial, "mandatory_missing", [], null);
-  if (ats0 >= t.atsTarget) return done(initial, initial, "target_reached", [], null);
+  if (targetMet(initial)) return done(initial, initial, "target_reached", [], null);
   if (input.mode !== "optimize" || t.maxPasses < 1) return done(initial, initial, "report_only", [], null);
 
   const passes: PassRecord[] = [];
@@ -547,27 +644,26 @@ export async function runQualityGate<R>(input: GateInput<R>): Promise<GateOutcom
   let accepted: GateOutcome<R>["accepted"] = null;
   let stop: StopReason = "pass_limit";
   for (let pass = 1; pass <= t.maxPasses; pass++) {
-    const curAts = curReview.qualification?.score ?? 0;
-    if (curAts >= t.atsTarget) { stop = "target_reached"; break; }
+    const cur = pass === 1 ? initial : assessQuality(reviewView(curReview, fallbackAts(curContent)) ?? view0, t);
+    if (targetMet(cur)) { stop = "target_reached"; break; }
     if (pass > 1 && input.context) plan = await planCorrections({ content: curContent, evidence: input.evidence, job: input.job, context: input.context, layout: input.layout, recommendations: curReview.recommendations, thresholds: t });
-    const gain = plan ? plan.predicted.after - plan.predicted.before : 0;
-    if (!plan || gain < t.minGain) { stop = curAts >= t.atsMin ? "minimum_reached_no_meaningful_gain" : "no_supported_improvement"; break; }
+    if (!plan || !planHelps(plan, t)) { stop = cur.status === "minimum_achieved" ? "minimum_reached_no_meaningful_gain" : "no_supported_improvement"; break; }
     const candidate = input.finalize ? input.finalize(plan.content) : plan.content;
     const r = await input.reviewCandidate(candidate, pass);
     calls += r.calls; tokens.input += r.tokens.input; tokens.output += r.tokens.output;
     if (!r.ok) { passes.push({ pass, changes: plan.changes, predicted: plan.predicted, measured: null, accepted: false, reasons: [r.error] }); stop = "candidate_review_failed"; break; }
-    const before = evaluatedVersion(curContent, input.evidence, curReview);
-    const after = evaluatedVersion(candidate, input.evidence, r.result);
+    const before = evaluatedVersion(curContent, input.evidence, curReview, input.job);
+    const after = evaluatedVersion(candidate, input.evidence, r.result, input.job);
     const gate = acceptanceGate(before, after, t);
-    passes.push({ pass, changes: plan.changes, predicted: plan.predicted, measured: { ats: after.ats, hm: after.hm, pages: after.pages }, accepted: gate.accepted, reasons: gate.reasons });
+    passes.push({ pass, changes: plan.changes, predicted: plan.predicted, measured: { ats: after.ats, qualification: after.qualification, hm: after.hm, pages: after.pages }, accepted: gate.accepted, reasons: gate.reasons });
     if (!gate.accepted) { stop = after.pages !== null && after.pages > after.pageTarget ? "page_overflow" : "candidate_rejected"; break; }
     curContent = candidate; curReview = r.result; accepted = { content: candidate, review: r.result };
-    if ((after.ats ?? 0) >= t.atsTarget) { stop = "target_reached"; break; }
+    if (targetMet(assessQuality(reviewView(curReview, fallbackAts(curContent)) ?? view0, t))) { stop = "target_reached"; break; }
   }
 
-  const view = reviewView(curReview) ?? view0;
+  const view = reviewView(curReview, fallbackAts(curContent)) ?? view0;
   const nextPlan = accepted && input.context && stop === "pass_limit" ? await planCorrections({ content: curContent, evidence: input.evidence, job: input.job, context: input.context, layout: input.layout, recommendations: curReview.recommendations, thresholds: t }) : null;
-  const improvable = stop === "pass_limit" ? !!nextPlan && nextPlan.predicted.after - nextPlan.predicted.before >= t.minGain : false;
+  const improvable = stop === "pass_limit" ? planHelps(nextPlan, t) : false;
   const final = assessQuality(view, t, { estimatedAchievable: Math.max(view.qualification.score ?? 0, initial.estimatedAchievable ?? 0), improvable });
   return done(initial, final, stop, passes, accepted);
 }

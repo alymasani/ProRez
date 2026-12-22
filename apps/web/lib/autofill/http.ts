@@ -7,7 +7,7 @@ import type { z } from "zod";
 import type { ExtensionDevice, PrismaClient } from "../generated/prisma/client";
 import { getPrisma } from "../db/client";
 import { resolveDataSource } from "../repositories/source";
-import { authenticateDevice, autofillEnabled, type Fail } from "./service";
+import { authenticateDevice, autofillEnabled, bridgeApiEnabled, type DeviceScope, type Fail } from "./service";
 
 const MAX_BODY = 512 * 1024;
 
@@ -36,12 +36,24 @@ export function extensionApiUnavailable(): Response | null {
   return null;
 }
 
-/** Runs an authenticated extension request. */
-export async function withDevice(req: Request, run: (db: PrismaClient, device: ExtensionDevice) => Promise<Response>): Promise<Response> {
-  const off = extensionApiUnavailable();
+/** Bridge routes answer only when PROREZ_BRIDGE_API=on and a Bridge extension is allow-listed; no database query before that. */
+export function bridgeApiUnavailable(): Response | null {
+  if (!bridgeApiEnabled()) return json({ ok: false, code: "disabled", message: "The ProRez Bridge API is turned off on this server." }, 404);
+  if (resolveDataSource(process.env) !== "database") return json({ ok: false, code: "unavailable", message: "ProRez is not running against its database." }, 503);
+  return null;
+}
+
+/** Pairing serves both extensions: it is available when either autofill or Bridge is on. */
+export function pairingUnavailable(): Response | null {
+  return autofillEnabled() ? extensionApiUnavailable() : bridgeApiUnavailable();
+}
+
+/** Runs an authenticated extension request. Autofill/M21 routes use the default scope; Bridge routes use `withBridgeDevice`. */
+export async function withDevice(req: Request, run: (db: PrismaClient, device: ExtensionDevice) => Promise<Response>, scope: DeviceScope = "autofill"): Promise<Response> {
+  const off = scope === "bridge" ? bridgeApiUnavailable() : extensionApiUnavailable();
   if (off) return off;
   const db = getPrisma();
-  const auth = await authenticateDevice(db, { authorization: req.headers.get("authorization"), origin: req.headers.get("origin") });
+  const auth = await authenticateDevice(db, { authorization: req.headers.get("authorization"), origin: req.headers.get("origin") }, new Date(), scope);
   if (!auth.ok) return failure(auth);
   try {
     return await run(db, auth.value);
@@ -50,3 +62,6 @@ export async function withDevice(req: Request, run: (db: PrismaClient, device: E
     return json({ ok: false, code: "unexpected", message: "ProRez could not complete this request." }, 500);
   }
 }
+
+/** A Bridge request: only a device paired from a `PROREZ_BRIDGE_EXTENSION_IDS` extension is accepted. */
+export const withBridgeDevice = (req: Request, run: (db: PrismaClient, device: ExtensionDevice) => Promise<Response>) => withDevice(req, run, "bridge");
