@@ -16,3 +16,4 @@
 **Docs:** `apps/web/docs/cl/CL1_AUDIT.md` (decisions D1–D13), `CL2_IMPLEMENTATION.md`, `LETTER_BASELINE_RESULTS.md`.
 
 **Tests:** `lib/studio/letter-*.test.ts`, `lib/studio/cover-letter-v2.test.ts`.
+- `[V]` 2026-12-21 Personal Intelligence **saved to production** (27 items) after the worker restart; v3 prompt and guard verified byte-identical. Reduced v3-vs-v4 benchmark `scripts/cl/letter-v4-benchmark.ts` (plan 0 calls; run 12 calls ≈233k/37k, approval hash) `[PEND]`.

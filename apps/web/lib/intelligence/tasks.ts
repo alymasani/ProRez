@@ -95,7 +95,7 @@ function taskFormat(
  * is asked for relationships only. Failure is not fatal: callers fall back to ats-compat-v1 and say so.
  */
 /** The v4 letter's role-fit block from the cached job analysis (0 model calls; "" when no analysis is cached). */
-async function letterFitFor(ctx: IntelTaskContext, mode: QualityMode, makeProvider: MakeProvider, resume: ResumeContent | null): Promise<string> {
+export async function letterFitFor(ctx: IntelTaskContext, mode: QualityMode, makeProvider: MakeProvider, resume: ResumeContent | null): Promise<string> {
   const atsx = await ensureAtsContext(ctx, mode, makeProvider, { cachedOnly: true });
   if (!atsx.context) return "";
   const content = resume ?? recordDocument(ctx.evidence, { header: { name: "", email: "", phone: "", location: "", links: [] }, pageLimit: 1 } as unknown as Pick<ResumeContent, "header" | "pageLimit">);

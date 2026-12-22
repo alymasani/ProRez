@@ -31,3 +31,4 @@
 - `board_sync_runs` retention policy quantified (21.9 MB disk / 33% of DB); **deferred** (no production rows deleted without owner approval).
 
 **Docs:** `apps/web/docs/database.md`, `SUPABASE_SETUP.md`, `apps/web/docs/m16/DB_ROLES_AND_RLS.md`, `DB_TEST_SETUP.md`, `apps/web/docs/m20-1/M20_1_AUDIT_AND_PLAN.md` (M20.1A/B/C/D/F audit, benchmarks, corrected sync protocol, and rollout plan).
+- `[V]` 2026-12-21: 5 M22 migrations applied after backup `prorez-pre-m22-20261221.dump` (restore + rehearsal verified); 28/28. `20270203000000_rls_new_tables` (RLS on `source_health`, `repository_skill_scans`, `skill_inventories`) prepared, not applied.

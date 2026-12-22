@@ -31,3 +31,4 @@
 - Pipeline functions own their renderer: pass a factory (`createChromiumRenderer`).
 - With `compactProjects` on, single-bullet projects render inline as "Title: text" and lose their technologies line.
 - Do not reuse résumé v3 or cover letter v6 from before the guard fixes. Do not reuse approved résumés that say "May 2027" (regenerate them).
+- `[V]` 2026-12-21 quality gate live in **report** mode (`.env.worker.local`); `optimize` still off.
