@@ -10,7 +10,7 @@ import { join } from "node:path";
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createLocalStore } from "@/lib/documents/store";
 import { authenticateDevice, createPairingCode, pairDevice, revokeDevice } from "@/lib/autofill/service";
-import { bridgeDocument, bridgeFit, bridgeJob, bridgePackageStatus, bridgeStartPackage } from "@/lib/bridge/service";
+import { bridgeDocument, bridgeFit, bridgeHistory, bridgeJob, bridgePackageStatus, bridgeStartPackage } from "@/lib/bridge/service";
 import { importMasterResume, parseMasterMarkdown } from "@/lib/studio/master";
 import { createTestPrisma, truncateAll } from "./helpers";
 import { seedApprovedPackage, seedOwner } from "./m20-seed";
@@ -142,6 +142,20 @@ describe("fit check", () => {
     const j = await bridgeJob(db, userId, posting());
     expect((await bridgeFit(db, userId, { jobId: j.ok ? j.value.job.id : "" })).ok).toBe(true);
     expect(await bridgeFit(db, userId, { jobId: "job-missing" })).toMatchObject({ ok: false, status: 404 });
+  });
+});
+
+describe("history", () => {
+  it("lists each job's latest package for its owner only, without writing", async () => {
+    const userId = await owner();
+    const j = await bridgeJob(db, userId, posting());
+    const jobId = j.ok ? j.value.job.id : "";
+    await bridgeStartPackage(db, userId, { jobId });
+    const before = await db.applicationPackage.count();
+    const h = await bridgeHistory(db, userId);
+    expect(h.value.items).toMatchObject([{ jobId, client: "bridge", submissionStatus: "not_submitted", submittedAt: null, reviewUrl: `/jobs/${jobId}/apply` }]);
+    expect((await bridgeHistory(db, randomUUID())).value.items).toEqual([]);
+    expect(await db.applicationPackage.count()).toBe(before);
   });
 });
 

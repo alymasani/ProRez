@@ -1,6 +1,6 @@
 # Current state
 
-Last updated: 2026-12-21 (night) · `origin/main` = `febd051`; newer work is committed locally, **not pushed**. Since the rollout: batch-2 owner skills applied, scan v3 rescan, coursework proposals (nothing applied), letter v4.1 (rollout §10). **Production 2026-12-21:** backups + 6 migrations applied (29/29, incl. RLS hardening), worker restarted on the new code, 12 owner-confirmed skills + IPaDex/AirExtend entries + Personal Intelligence saved, quality gate `report`, **GitHub skill discovery ON** (deterministic, 24 h); every other new flag off. Rollout: `apps/web/docs/m22/ROLLOUT_2026-12-21.md`.
+Last updated: 2026-12-21 (night) · `origin/main` = `febd051`; newer work (2026-12-22: unified coursework records, letter rules, `bridge/history`) sits on top. Since the rollout: batch-2 owner skills applied, scan v3 rescan, coursework proposals (nothing applied), letter v4.1 (rollout §10). **Production 2026-12-21:** backups + 6 migrations applied (29/29, incl. RLS hardening), worker restarted on the new code, 12 owner-confirmed skills + IPaDex/AirExtend entries + Personal Intelligence saved, quality gate `report`, **GitHub skill discovery ON** (deterministic, 24 h); every other new flag off. Rollout: `apps/web/docs/m22/ROLLOUT_2026-12-21.md`.
 
 ## Live in production (owner's PC + Supabase)
 | Area | State | Reference |

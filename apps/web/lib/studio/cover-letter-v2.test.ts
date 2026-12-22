@@ -181,6 +181,10 @@ describe("v4 deterministic checks", () => {
     expect(ids).toEqual(expect.arrayContaining(["hypothetical_opening", "ungrounded_motivation", "closing_unsupported", "closing_claim_unsourced", "opening_unsubstantiated"]));
     expect(f.filter((x) => x.id === "closing_unsupported").map((x) => x.message)).toEqual([expect.stringContaining("load testing")]);
   });
+  it("v4.1: flags invented company affinity and stacked qualifiers on a figure", () => {
+    const f = letterV4Checks(letter(["I have long admired this company.", "Fixing a bug used to take at least about 3 hours."]), { jobDescription: ROBOTICS_JD, sources: [] });
+    expect(f.map((x) => x.id)).toEqual(expect.arrayContaining(["company_affinity", "stacked_qualifier"]));
+  });
   it("v4.1: a motivation with cited refs is only flagged for verification, and a supported closing passes", () => {
     const f = letterV4Checks(letter(["Building small automations at home got me curious about robots, and that interest draws me to this role.", "I rebuilt a slow workflow at my internship.", "I could contribute experience rebuilding slow workflows."]), {
       jobDescription: ROBOTICS_JD, sources: [],

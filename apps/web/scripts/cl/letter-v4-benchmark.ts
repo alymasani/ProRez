@@ -22,7 +22,7 @@ import { getPrisma } from "../../lib/db/client";
 import { intelConfigFromEnv, modelFor } from "../../lib/intelligence/config";
 import { defaultMakeProvider, runLetterGeneration, runLetterReview, type MakeProvider } from "../../lib/intelligence/pipeline";
 import { ensureAtsContext, letterFitFor, type IntelTaskContext } from "../../lib/intelligence/tasks";
-import { letterV4Checks } from "../../lib/intelligence/letter-v4";
+import { letterV4Checks, LETTER_REVIEW_SYSTEM_V4 } from "../../lib/intelligence/letter-v4";
 import { buildLetterV4Context, recentOpenings } from "../../lib/studio/letter-v4-context";
 import { letterSettings } from "../../lib/studio/letter-settings";
 import { loadEvidence } from "../../lib/studio/master";
@@ -36,6 +36,8 @@ const TARGETS = [{ key: "affirm", match: "affirm", title: "" }, { key: "gdmsi", 
 const TELEMETRY = { writer: { in: 18_364, out: 1_179 }, review: { in: 21_246, out: 4_989 } };
 const CHARS_PER_TOKEN = 3.6;
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
+
+const REVIEWER = "v4" as const;
 
 async function main() {
   const [mode = "plan"] = process.argv.slice(2);
@@ -118,6 +120,8 @@ async function main() {
 
   if (process.env.PROREZ_LETTER_V4_BENCH_APPROVED !== approval) throw new Error(`Not approved: set PROREZ_LETTER_V4_BENCH_APPROVED=${approval} (the plan hash changes when any request changes).`);
   const make = defaultMakeProvider();
+  // Every letter is judged by one reviewer, whoever wrote it; scores compare only between equal rubric hashes.
+  const rubric = sha(LETTER_REVIEW_SYSTEM_V4).slice(0, 12);
   const results: unknown[] = [];
   for (const c of cases) {
     const { ls, v4 } = contexts.get(c.key)!;
@@ -128,8 +132,8 @@ async function main() {
       const { paragraphs } = toParagraphs(g.value.paragraphs, g.aliases);
       const content = letterScaffold(evidence, c.job, options, paragraphs, new Date(), { displayName: ls.display, basis: { resumeVersionId: c.resume?.id ?? null, resumeContentHash: null } });
       const plan4 = (g.value as { plan?: unknown }).plan ?? null;
-      const rv = await runLetterReview({ letter: { id: `bench-${c.key}-${writer}`, version: 1, content }, resume: c.resume ? { id: c.resume.id, content: c.resume.parsed } : null, evidence, job: c.job, mode: quality, choice: reviewChoice, makeProvider: make, template: defaultFormat(), renderer: null, review: writer, voice: ls.voice, guard: writer === "v4" ? { ...ls.guard, motivations: [...(ls.guard.motivations ?? []), ...v4.motivations] } : ls.guard, ...(writer === "v4" ? { v4: { ...v4, plan: plan4 as never } } : {}) });
-      results.push({ key: c.key, writer, ms: Date.now() - t0, writerUsage: g.usage, plan: plan4, letter: content.paragraphs.map((p) => p.text), sources: content.paragraphs.map((p) => p.sourceIds), findings: writer === "v4" ? letterV4Checks(content, { jobDescription: c.job.description, sources: v4.sources ?? [], plan: plan4 as never, allowedRefs: v4.allowedRefs }) : [], review: rv.ok ? { scores: rv.result.review, tests: rv.result.tests, words: rv.result.words, pages: rv.result.pages, usage: rv.result.usage } : { error: rv.error } });
+      const rv = await runLetterReview({ letter: { id: `bench-${c.key}-${writer}`, version: 1, content }, resume: c.resume ? { id: c.resume.id, content: c.resume.parsed } : null, evidence, job: c.job, mode: quality, choice: reviewChoice, makeProvider: make, template: defaultFormat(), renderer: null, review: REVIEWER, voice: ls.voice, guard: { ...ls.guard, motivations: [...(ls.guard.motivations ?? []), ...v4.motivations] }, v4: { ...v4, plan: plan4 as never } });
+      results.push({ key: c.key, writer, reviewer: REVIEWER, rubric, ms: Date.now() - t0, writerUsage: g.usage, plan: plan4, letter: content.paragraphs.map((p) => p.text), sources: content.paragraphs.map((p) => p.sourceIds), findings: writer === "v4" ? letterV4Checks(content, { jobDescription: c.job.description, sources: v4.sources ?? [], plan: plan4 as never, allowedRefs: v4.allowedRefs }) : [], review: rv.ok ? { scores: rv.result.review, tests: rv.result.tests, words: rv.result.words, pages: rv.result.pages, usage: rv.result.usage } : { error: rv.error } });
     }
   }
   writeFileSync(path.join(outDir, `run-${new Date().toISOString().slice(0, 19).replace(/:/g, "")}${tag}.json`), JSON.stringify({ approval, results }, null, 2));

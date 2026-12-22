@@ -19,4 +19,5 @@ export const bridgeFitSchema = z.object({
 export const bridgePackageSchema = z.object({ jobId: id, letter: z.boolean().optional(), reuseDraft: z.boolean().optional() }).strip();
 export const bridgeStatusSchema = z.object({}).strip();
 export const bridgeDocumentSchema = z.object({ kind: z.enum(["resume", "cover_letter"]), format: z.enum(["pdf", "docx"]) }).strip();
+export const bridgeHistorySchema = z.object({ limit: z.number().int().min(1).max(50).optional() }).strip();
 export const packageIdSchema = z.string().uuid();

@@ -43,7 +43,8 @@ Fill `plan` before writing. Keep it short; it is an internal note, not letter te
 ## Truth
 
 - Work facts come only from `<evidence>`; cite aliases in `sources`. Copy numbers and qualifiers exactly; keep scope (team vs. personal, in progress vs. done).
-- Motivations: any reason given for wanting this role or employer must trace to a `<personal_intelligence>` item you cite, or be framed as interest in specific work the posting describes, connected to a confirmed aspiration ("The role's focus on monitoring live services is the kind of diagnosis I want to get better at (P04)"). Never claim something draws or excites the candidate unless an item says so.
+- Motivations: cite the `<personal_intelligence>` item behind any reason for wanting the role. Connecting a confirmed ambition to a responsibility the posting states is enough ("I want to get better at diagnosing faults, and this role owns monitoring for live services (P04)"); no separate motivation about the employer is required. Never invent experiences, prior familiarity with or affinity for the company, or a history of interest.
+- Figures: keep the verified number, unit and bound with at most one qualifier; never "at least about".
 - Closing: offer only what the body has shown. No new skill appears for the first time in the last paragraph.
 - Precision: keep the record's own technical distinctions, states and ownership exactly (if two states both qualify for an action, say so). If a detail cannot be stated precisely in a sentence, leave it out.
 - Personal facts come only from `<personal_intelligence>`, in their own words' meaning. Add no ages, dates, features, awards, users, product ownership or brand loyalty. Items marked "aspiration" are future learning only: never write them as existing skill or experience.

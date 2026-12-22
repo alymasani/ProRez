@@ -34,7 +34,8 @@ export const LETTER_GENERATE_SYSTEM_V4 = `You write the body of one cover letter
 ${TRUTH_RULES}
 - Scope is a fact: team work stays team work, work in progress stays in progress, personal improvements stay personal. Keep every qualifier on a number.
 - Personal facts come only from <personal_intelligence>; aspirations are never existing skills. Employer facts and quotations come only from <job_posting>, <employer_sources> and <employer_intelligence>; quote only "exact wording" sources, verbatim.
-- Motivations: a reason the candidate gives for wanting this role or employer must trace to a <personal_intelligence> item (cite its ref) or be framed as interest in specific work the posting describes, tied to a confirmed aspiration. Never write that something draws, excites or has always interested the candidate unless an item says so.
+- Motivations: cite the <personal_intelligence> item behind any reason for wanting the role. You may connect a confirmed ambition to a responsibility the posting explicitly states ("I want to get better at diagnosing faults, and this role owns monitoring for live services"); no separately confirmed motivation about this employer is needed. Never invent a personal experience, prior familiarity with or affinity for the company, or a history of interest the items do not give.
+- Figures: keep each verified number, unit and bound, with at most one qualifier; never stack them ("at least about 3 hours" is written "3 hours or more").
 - No contrived scenarios: do not open with an imagined user situation, a rhetorical question or "when I think about..." framing invented to sound employer-specific. Open from something the candidate actually did, believes or wants (confirmed), or a verified quotation.
 - The closing offers only capabilities the body has already shown; list each in plan.closingClaims with its evidence. Introduce no new skill in the close.
 - Precision over simplification: keep the record's own technical distinctions, states, ownership and qualifiers. If a detail cannot be stated exactly in one sentence, leave it out.
@@ -91,6 +92,9 @@ const firstSentence = (t: string) => t.trim().split(/(?<=[.!?])\s+/)[0] ?? "";
 const wordSet = (s: string) => new Set(s.toLowerCase().match(/[a-z']{3,}/g) ?? []);
 const jaccard = (a: Set<string>, b: Set<string>) => { const inter = [...a].filter((x) => b.has(x)).length; return inter / Math.max(1, a.size + b.size - inter); };
 
+const COMPANY_AFFINITY = /\bI(?:'ve| have)? (?:long |always )?(?:admired|followed|loved|relied on)\b|\bI(?:'ve| have) been (?:a )?(?:fan|user|customer|following)\b|\b(?:ever since|since I was a child|since childhood)\b/i;
+const STACKED_QUALIFIER = /\b(?:at least|at most|up to|more than|over)\s+(?:about|around|roughly|approximately)\b|\b(?:about|around|roughly|approximately)\s+(?:at least|at most|over|up to)\b/i;
+
 export function letterV4Checks(letter: Pick<LetterContent, "paragraphs">, ctx: { jobDescription: string; sources: readonly EmployerSource[]; plan?: LetterPlan | null; allowedRefs?: readonly string[]; recentOpenings?: readonly RecentOpening[] }): V4Finding[] {
   const out: V4Finding[] = [];
   const text = letter.paragraphs.map((p) => p.text).join("\n");
@@ -116,6 +120,10 @@ export function letterV4Checks(letter: Pick<LetterContent, "paragraphs">, ctx: {
     if (MOTIVATION.test(sentence) && !(ctx.plan?.personalRefs.length)) out.push({ id: "ungrounded_motivation", severity: "warning", message: `Motivation not traced to a Personal Intelligence item: "${sentence.slice(0, 140)}"` });
     else if (MOTIVATION.test(sentence)) out.push({ id: "motivation_to_verify", severity: "info", message: `Check this motivation against the cited refs (${ctx.plan!.personalRefs.join(", ")}): "${sentence.slice(0, 140)}"` });
   }
+  const affinity = COMPANY_AFFINITY.exec(text);
+  if (affinity) out.push({ id: "company_affinity", severity: "warning", message: `Claims a history with or affinity for the company; verify it: "${affinity[0]}"` });
+  const stacked = STACKED_QUALIFIER.exec(text);
+  if (stacked) out.push({ id: "stacked_qualifier", severity: "warning", message: `Two qualifiers on one figure: "${stacked[0]}"` });
   if (paras.length >= 2) {
     // The opening is a promise, not proof: only the middle paragraphs show a capability (all but the last when there are two).
     const body = (paras.length >= 3 ? paras.slice(1, -1) : paras.slice(0, -1)).join(" ").toLowerCase();
@@ -155,7 +163,8 @@ ${TRUTH_RULES}
   4. evidence: are personal claims, technical accomplishments and employer statements (including any quotation) grounded in the supplied material?
   5. aspiration: are learning interests presented honestly, without implying existing expertise?
 - Also judge: opening effectiveness, natural voice (plain, specific, varied; no buzzwords, stock openings or formulaic close), technical credibility, value alignment shown through evidence rather than praise, and formatting/readability.
-- Treat these as evidence issues: a motivation not traceable to a cited Personal Intelligence item (an aspiration supports "I want to get better at X", not "X draws me to this employer"); an imagined scenario presented as the candidate's interest; a closing capability the body never shows; a technical distinction, state or ownership detail simplified so it no longer matches the evidence.
+- A confirmed ambition connected to a responsibility the posting explicitly states is grounded, including as a reason for interest in the role; do not ask for a separately confirmed motivation about the employer.
+- Treat these as evidence issues: a reason with no cited Personal Intelligence item behind it; a personal experience, prior familiarity with or affinity for the company that the material does not give; an imagined scenario presented as the candidate's interest; a closing capability the body never shows; a technical distinction, state or ownership detail simplified so it no longer matches the evidence.
 - Factual accuracy and attribution are pass/fail gates: report them as issues and verify each "needs review" item in "factualReview".
 - Recommendations: one problem each, targeted (sentence or paragraph locators) so strong paragraphs stay as they are; a change needing facts only the candidate can supply is class "motivation_clarification" with the question in "confirmations" and no operations.`;
 

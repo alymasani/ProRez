@@ -21,3 +21,4 @@
 - `[I]` 2026-12-22 **v4.1** prompt + checks (`lib/intelligence/letter-v4.ts`, `skills/cover-letter-writer-v4`): grounded motivations, no contrived openings, supported closings, opening substantiation; unit-tested, not yet run live. Remaining benchmark: 12 calls ≈272k in / 22k out `[PEND]`.
 
 - `[I]` 2026-12-21 writer/reviewer v4.1 (grounded motivations, supported closings, precision; v4 only, still off). Plan opening evidence is resolved to record ids at generation (`openingEvidenceIds`). One live Affirm run: review 58, two reviewer issues open; Rivian/GDMSI not run. Rollout `apps/web/docs/m22/ROLLOUT_2026-12-21.md` §10.
+- `[I]` 2026-12-22 v4: confirmed ambition + posted responsibility is enough; affinity and stacked-qualifier checks. Benchmark reviews all letters with one reviewer (earlier v3/v4 scores are not comparable). No new model calls.

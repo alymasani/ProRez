@@ -156,6 +156,35 @@ export async function bridgePackageStatus(db: PrismaClient, userId: string, pack
 }
 
 // ---------------------------------------------------------------------------------------------------------------
+// History (read only)
+// ---------------------------------------------------------------------------------------------------------------
+
+export interface BridgeHistoryItem {
+  packageId: string; jobId: string; title: string; company: string; postingUrl: string | null;
+  packageStatus: string; client: string; submissionStatus: string; submittedAt: string | null; updatedAt: string; reviewUrl: string;
+}
+
+/** The owner's latest application packages (one per job), for the extension's history list. Narrow columns only. */
+export async function bridgeHistory(db: PrismaClient, userId: string, limit = 25): Promise<BridgeOk<{ items: BridgeHistoryItem[] }>> {
+  const packages = await db.applicationPackage.findMany({
+    where: { userId }, orderBy: { updatedAt: "desc" }, take: limit * 2,
+    select: { id: true, jobId: true, applicationId: true, status: true, source: true, handoff: true, updatedAt: true },
+  });
+  const latest = [...new Map([...packages].reverse().map((p) => [p.jobId, p])).values()].reverse().slice(0, limit);
+  const [jobs, applications] = await Promise.all([
+    db.jobPosting.findMany({ where: { id: { in: latest.map((p) => p.jobId) } }, select: { id: true, title: true, company: true, postingUrl: true } }),
+    db.application.findMany({ where: { id: { in: latest.map((p) => p.applicationId) } }, select: { id: true, submissionStatus: true, submittedAt: true } }),
+  ]);
+  const job = new Map(jobs.map((j) => [j.id, j])), app = new Map(applications.map((a) => [a.id, a]));
+  return { ok: true, value: { items: latest.flatMap((p) => {
+    const j = job.get(p.jobId);
+    return j ? [{ packageId: p.id, jobId: j.id, title: j.title, company: j.company, postingUrl: j.postingUrl, packageStatus: p.status,
+      client: (p.handoff as { client?: string } | null)?.client ?? p.source, submissionStatus: app.get(p.applicationId)?.submissionStatus ?? "not_submitted",
+      submittedAt: app.get(p.applicationId)?.submittedAt?.toISOString() ?? null, updatedAt: p.updatedAt.toISOString(), reviewUrl: reviewPath(j.id) }] : [];
+  }) } };
+}
+
+// ---------------------------------------------------------------------------------------------------------------
 // Document: approved files only, with a checksum
 // ---------------------------------------------------------------------------------------------------------------
 
