@@ -563,7 +563,9 @@ export async function runLetterGeneration(input: {
     const r4 = await input.makeProvider(input.choice).generate({ system, prompt, schema: letterGenerateOutputSchemaV4, signal: input.signal, pseudonyms: input.choice.provider === "auto" ? input.pseudonyms : undefined });
     await input.record?.(r4.usage).catch(() => undefined);
     if (!r4.ok) return { ok: false as const, error: `${input.choice.label} could not write the letter: ${r4.error}`, cancelled: r4.cancelled };
-    return { ok: true as const, value: r4.value as LetterGenerateOutputV4, aliases: pack.aliases, usage: toIntelUsage([r4.usage], input.choice, input.mode, t0), promptVersion: LETTER_VERSIONS[writer].writer };
+    const value = r4.value as LetterGenerateOutputV4;
+    const plan: LetterPlan = { ...value.plan, openingEvidenceIds: (value.plan.openingEvidence ?? []).flatMap((a) => pack.aliases.toId.get(a.trim().toUpperCase()) ?? []) };
+    return { ok: true as const, value: { ...value, plan }, aliases: pack.aliases, usage: toIntelUsage([r4.usage], input.choice, input.mode, t0), promptVersion: LETTER_VERSIONS[writer].writer };
   }
   if (writer === "v3" || writer === "v2") {
     // Every eligible item, unlabelled: the writer judges relevance from the whole record (no code-side pre-selection).

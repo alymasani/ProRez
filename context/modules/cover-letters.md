@@ -17,3 +17,7 @@
 
 **Tests:** `lib/studio/letter-*.test.ts`, `lib/studio/cover-letter-v2.test.ts`.
 - `[V]` 2026-12-21 Personal Intelligence **saved to production** (27 items) after the worker restart; v3 prompt and guard verified byte-identical. Reduced v3-vs-v4 benchmark `scripts/cl/letter-v4-benchmark.ts` (plan 0 calls; run 12 calls ≈233k/37k, approval hash) `[PEND]`.
+- `[V]` 2026-12-21 Affirm v3 vs v4 (live, 5 calls incl. job analysis, 107.6k in / 9.4k out): review 55 → 69; company-substitution and evidence tests flag concerns. Rivian + GDMSI pending owner `[PEND]`. Rollout §8.
+- `[I]` 2026-12-22 **v4.1** prompt + checks (`lib/intelligence/letter-v4.ts`, `skills/cover-letter-writer-v4`): grounded motivations, no contrived openings, supported closings, opening substantiation; unit-tested, not yet run live. Remaining benchmark: 12 calls ≈272k in / 22k out `[PEND]`.
+
+- `[I]` 2026-12-21 writer/reviewer v4.1 (grounded motivations, supported closings, precision; v4 only, still off). Plan opening evidence is resolved to record ids at generation (`openingEvidenceIds`). One live Affirm run: review 58, two reviewer issues open; Rivian/GDMSI not run. Rollout `apps/web/docs/m22/ROLLOUT_2026-12-21.md` §10.

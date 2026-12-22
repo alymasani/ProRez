@@ -135,6 +135,12 @@ export const catalogSupplement = [
   { id: "jenkins", name: "Jenkins", category: "DevOps" },
   { id: "github-actions", name: "GitHub Actions", category: "DevOps" },
   { id: "pytest", name: "pytest", category: "Testing" },
+  { id: "microcontrollers", name: "Microcontrollers", category: "Embedded" },
+  { id: "realtime-systems", name: "Real-time systems", category: "Embedded" },
+  { id: "ble", name: "Bluetooth Low Energy", category: "Embedded" },
+  { id: "comm-protocols", name: "Communication protocols", category: "Embedded" },
+  { id: "cloud", name: "Cloud platforms", category: "DevOps" },
+  { id: "programming-language", name: "Programming languages", category: "Languages" },
 ] as const;
 
 export const skillRelationships = [

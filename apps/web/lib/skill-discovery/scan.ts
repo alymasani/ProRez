@@ -18,7 +18,8 @@ import { languageOf } from "../repo-index/classify";
 import { fileSignals, notebookCode, summarizeTree, type Signal } from "./signals";
 import { classify } from "../repo-index/classify";
 
-export const SCAN_VERSION = 2;
+/** 3: protocol and driver path rules (BLE, SPI, I2C, UART, CAN source files). A bump re-reads every repository once. */
+export const SCAN_VERSION = 3;
 
 export interface SkillScanReader {
   getBranch(o: string, n: string, branch: string): Promise<{ sha: string; treeSha: string }>;

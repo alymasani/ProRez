@@ -8,7 +8,10 @@
  *          PROREZ_LETTER_V4_BENCH_APPROVED equals the plan's approval hash. One attempt per call; no retry, no fallback,
  *          no database writes (letters and reviews go to the git-ignored results folder).
  *
- *   npx tsx --env-file=<env> scripts/cl/letter-v4-benchmark.ts plan|run [--out ../../benchmarks/cover-letter-v4/results]
+ *   refresh LIVE: runs the existing contextual job analysis (ensureAtsContext, 1 call per posting) and saves it where the
+ *          app saves it, so v4 receives its role-fit block. Only with PROREZ_LETTER_V4_BENCH_REFRESH=1.
+ *
+ *   npx tsx --env-file=<env> scripts/cl/letter-v4-benchmark.ts plan|refresh|run [--only affirm] [--writers v4] [--out ../../benchmarks/cover-letter-v4/results]
  *
  * The console shows aggregates only; per-letter text stays in the results folder (private).
  */
@@ -18,7 +21,8 @@ import path from "node:path";
 import { getPrisma } from "../../lib/db/client";
 import { intelConfigFromEnv, modelFor } from "../../lib/intelligence/config";
 import { defaultMakeProvider, runLetterGeneration, runLetterReview, type MakeProvider } from "../../lib/intelligence/pipeline";
-import { letterFitFor, type IntelTaskContext } from "../../lib/intelligence/tasks";
+import { ensureAtsContext, letterFitFor, type IntelTaskContext } from "../../lib/intelligence/tasks";
+import { letterV4Checks } from "../../lib/intelligence/letter-v4";
 import { buildLetterV4Context, recentOpenings } from "../../lib/studio/letter-v4-context";
 import { letterSettings } from "../../lib/studio/letter-settings";
 import { loadEvidence } from "../../lib/studio/master";
@@ -48,7 +52,9 @@ async function main() {
   const options = { tone: "conversational" as const, length: "standard" as const, instructions: "" };
 
   const cases: { key: string; applicationId: string | null; job: NonNullable<Awaited<ReturnType<typeof loadJobContext>>>; resume: Awaited<ReturnType<typeof ownedResume>> }[] = [];
-  for (const t of TARGETS) {
+  const writers = (process.argv.includes("--writers") ? process.argv[process.argv.indexOf("--writers") + 1].split(",") : ["v3", "v4"]).filter((w): w is "v3" | "v4" => w === "v3" || w === "v4");
+  const only = process.argv.includes("--only") ? process.argv[process.argv.indexOf("--only") + 1] : null;
+  for (const t of TARGETS.filter((x) => !only || x.key === only)) {
     const apps = await db.application.findMany({ where: { userId }, orderBy: { createdAt: "desc" }, select: { id: true, jobId: true, job: { select: { company: true } } } });
     const app = apps.find((a) => new RegExp(t.match, "i").test(a.job?.company ?? ""));
     const jobId = app?.jobId ?? (t.title ? (await db.jobPosting.findMany({ where: { title: { contains: t.title, mode: "insensitive" } }, select: { id: true, company: true } })).find((j) => new RegExp(t.match, "i").test(j.company))?.id : undefined);
@@ -57,6 +63,17 @@ async function main() {
     if (!job) { console.log(`${t.key}: job missing (skipped)`); continue; }
     const latest = app ? await db.resumeArtifact.findFirst({ where: { userId, applicationId: app.id }, orderBy: [{ approvedAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }], select: { id: true } }) : null;
     cases.push({ key: t.key, applicationId: app?.id ?? null, job, resume: latest ? await ownedResume(db, userId, latest.id) : null });
+  }
+
+  if (mode === "refresh") {
+    if (process.env.PROREZ_LETTER_V4_BENCH_REFRESH !== "1") throw new Error("Set PROREZ_LETTER_V4_BENCH_REFRESH=1 to run the job analysis (1 model call per posting).");
+    for (const c of cases) {
+      const usage: unknown[] = []; const t0 = Date.now();
+      const ctx = { db, userId, applicationId: c.applicationId ?? "", job: c.job, evidence, payload: {}, signal: new AbortController().signal, pseudonyms: [], record: async (u: unknown) => { usage.push(u); } } as unknown as IntelTaskContext;
+      const r = await ensureAtsContext(ctx, quality, defaultMakeProvider());
+      console.log(JSON.stringify({ key: c.key, context: !!r.context, called: r.called, note: r.note, ms: Date.now() - t0, usage }));
+    }
+    await db.$disconnect(); return;
   }
 
   const contexts = new Map<string, { ls: ReturnType<typeof letterSettings>; v4: ReturnType<typeof buildLetterV4Context> & { fit: string } }>();
@@ -72,7 +89,7 @@ async function main() {
   const requests: { key: string; writer: "v3" | "v4"; chars: number; hash: string; fit: boolean; personalRefs: number }[] = [];
   for (const c of cases) {
     const { ls, v4 } = contexts.get(c.key)!;
-    for (const writer of ["v3", "v4"] as const) {
+    for (const writer of writers) {
       let captured = "";
       const capture: MakeProvider = (choice) => ({ name: "capture", model: choice.model, generate: async (r: { system: string; prompt: string }) => { captured = `${r.system}\n---\n${r.prompt}`; return { ok: false, error: "plan", cancelled: false, usage: { provider: "capture", model: choice.model, inputTokens: 0, outputTokens: 0, costUsd: 0, costNote: "" } }; } }) as never;
       await runLetterGeneration({ evidence, job: c.job, resume: c.resume?.parsed ?? null, options, mode: quality, choice: writerChoice, makeProvider: capture, writer, voice: ls.voice, employerNotes: ls.employerNotes, companyDisplay: ls.display, ...(writer === "v4" ? { v4 } : {}) });
@@ -80,10 +97,11 @@ async function main() {
     }
   }
   const approval = sha(requests.map((r) => r.hash).join("|")).slice(0, 16);
+  const tag = `${only ? `-${only}` : ""}${writers.length === 1 ? `-${writers[0]}` : ""}`;
   const tok = (chars: number) => Math.round(chars / CHARS_PER_TOKEN);
   const writerIn = requests.reduce((a, r) => a + tok(r.chars), 0);
   const plan = {
-    generatedAt: new Date().toISOString(), modelCalls: 0, quality, writerModel: writerChoice.label, reviewModel: reviewChoice.label,
+    only, generatedAt: new Date().toISOString(), modelCalls: 0, quality, writerModel: writerChoice.label, reviewModel: reviewChoice.label,
     cases: cases.map((c) => c.key), missing: TARGETS.filter((t) => !cases.some((c) => c.key === t.key)).map((t) => t.key),
     requests: requests.map((r) => ({ ...r, estInputTokens: tok(r.chars) })),
     budget: {
@@ -94,7 +112,7 @@ async function main() {
     approval,
   };
   mkdirSync(outDir, { recursive: true });
-  writeFileSync(path.join(outDir, `plan-${plan.generatedAt.slice(0, 10)}.json`), JSON.stringify(plan, null, 2));
+  writeFileSync(path.join(outDir, `plan-${plan.generatedAt.slice(0, 10)}${tag}.json`), JSON.stringify(plan, null, 2));
   console.log(JSON.stringify({ ...plan, requests: plan.requests.map(({ hash: _hash, ...r }) => (void _hash, r)) }, null, 2));
   if (mode !== "run") { console.log(`PLAN ONLY (0 model calls). To run: PROREZ_LETTER_V4_BENCH_APPROVED=${approval}`); await db.$disconnect(); return; }
 
@@ -103,7 +121,7 @@ async function main() {
   const results: unknown[] = [];
   for (const c of cases) {
     const { ls, v4 } = contexts.get(c.key)!;
-    for (const writer of ["v3", "v4"] as const) {
+    for (const writer of writers) {
       const t0 = Date.now();
       const g = await runLetterGeneration({ evidence, job: c.job, resume: c.resume?.parsed ?? null, options, mode: quality, choice: writerChoice, makeProvider: make, writer, voice: ls.voice, employerNotes: ls.employerNotes, companyDisplay: ls.display, ...(writer === "v4" ? { v4 } : {}) });
       if (!g.ok) { results.push({ key: c.key, writer, error: g.error }); continue; }
@@ -111,10 +129,10 @@ async function main() {
       const content = letterScaffold(evidence, c.job, options, paragraphs, new Date(), { displayName: ls.display, basis: { resumeVersionId: c.resume?.id ?? null, resumeContentHash: null } });
       const plan4 = (g.value as { plan?: unknown }).plan ?? null;
       const rv = await runLetterReview({ letter: { id: `bench-${c.key}-${writer}`, version: 1, content }, resume: c.resume ? { id: c.resume.id, content: c.resume.parsed } : null, evidence, job: c.job, mode: quality, choice: reviewChoice, makeProvider: make, template: defaultFormat(), renderer: null, review: writer, voice: ls.voice, guard: writer === "v4" ? { ...ls.guard, motivations: [...(ls.guard.motivations ?? []), ...v4.motivations] } : ls.guard, ...(writer === "v4" ? { v4: { ...v4, plan: plan4 as never } } : {}) });
-      results.push({ key: c.key, writer, ms: Date.now() - t0, writerUsage: g.usage, plan: plan4, letter: content.paragraphs.map((p) => p.text), review: rv.ok ? { scores: rv.result.review, tests: rv.result.tests, words: rv.result.words, pages: rv.result.pages, usage: rv.result.usage } : { error: rv.error } });
+      results.push({ key: c.key, writer, ms: Date.now() - t0, writerUsage: g.usage, plan: plan4, letter: content.paragraphs.map((p) => p.text), sources: content.paragraphs.map((p) => p.sourceIds), findings: writer === "v4" ? letterV4Checks(content, { jobDescription: c.job.description, sources: v4.sources ?? [], plan: plan4 as never, allowedRefs: v4.allowedRefs }) : [], review: rv.ok ? { scores: rv.result.review, tests: rv.result.tests, words: rv.result.words, pages: rv.result.pages, usage: rv.result.usage } : { error: rv.error } });
     }
   }
-  writeFileSync(path.join(outDir, `run-${new Date().toISOString().slice(0, 19).replace(/:/g, "")}.json`), JSON.stringify({ approval, results }, null, 2));
+  writeFileSync(path.join(outDir, `run-${new Date().toISOString().slice(0, 19).replace(/:/g, "")}${tag}.json`), JSON.stringify({ approval, results }, null, 2));
   console.log(`RUN complete: ${results.length} letters; results in ${outDir} (private).`);
   await db.$disconnect();
 }

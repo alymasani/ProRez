@@ -298,3 +298,14 @@ describe("Master Skills classification", () => {
     expect(inv.summary.raw.dependencies + inv.summary.raw.tooling + inv.summary.skills).toBe(inv.skills.length);
   });
 });
+
+describe("protocol and driver path rules (scan v3)", () => {
+  it("finds a project's own BLE, SPI, I2C and UART source files but not vendored HAL drivers or look-alike names", async () => {
+    const { summarizeTree } = await import("./signals");
+    const f = (path: string) => ({ path, blobSha: path, size: 100 });
+    const skills = (paths: string[]) => [...new Set(summarizeTree(paths.map(f)).signals.map((s) => s.skill))].filter((s) => ["ble", "spi", "i2c", "uart", "can"].includes(s)).sort();
+    expect(skills(["Components/Communications/Bluetooth/BleProtocol.cpp", "app/src/main/java/org/x/BluetoothLink.kt", "Components/BSP/HalSpiDevice.cpp", "src/drivers/i2c_bus.c", "Core/Src/HalUartPort.cpp", "src/spi.c", "src/flash_spi.h"])).toEqual(["ble", "i2c", "spi", "uart"]);
+    expect(skills(["Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_spi.c", "Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_uart.c", "src/Blender.cpp", "src/scanner.cpp", "docs/Bluetooth.md", "src/Spinlock.cpp", "src/spinlock.c", "src/scan_utils.c", "src/task_cancel.cpp", "src/BLEND_modes.h"])).toEqual([]);
+  });
+});
+

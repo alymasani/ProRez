@@ -136,6 +136,13 @@ const PATH_RULES: readonly { re: RegExp; skills: string[]; source: SignalSource 
   { re: /(^|\/)(vercel\.json|netlify\.toml|fly\.toml|render\.ya?ml|Procfile)$/i, skills: ["tech:paas-deployment"], source: "infra" },
   { re: /(^|\/)serverless\.ya?ml$/i, skills: ["aws", "tech:serverless"], source: "infra" },
   { re: /(^|\/)\.sln$|\.csproj$/i, skills: ["dotnet"], source: "build" },
+  // Protocol and driver source files (vendored HAL drivers are skipped above): a project's own BLE, SPI, I2C, UART or CAN code.
+  // A name must be its own word: CamelCase (HalSpiDevice) or snake_case (i2c_bus), never part of another (Spinlock, scan_x).
+  { re: /(^|\/)(?:[Bb]luetooth|[Bb][Ll][Ee])\/[^/]+\.(?:c|cc|cpp|h|hpp|kt|java|swift|py|ts)$|(^|\/)(?:Ble(?=[A-Z_])|BLE(?=_|[A-Z][a-z])|Bluetooth)\w*\.(?:c|cc|cpp|h|hpp|kt|java|swift)$/, skills: ["ble"], source: "firmware" },
+  { re: /(^|\/)(?:\w*(?:Spi|SPI)(?![a-z])\w*|(?:\w*_)?spi(?:_\w*)?)\.(?:c|cc|cpp|h|hpp)$/, skills: ["spi"], source: "firmware" },
+  { re: /(^|\/)(?:\w*(?:I2c|I2C)(?![a-z])\w*|(?:\w*_)?i2c(?:_\w*)?)\.(?:c|cc|cpp|h|hpp)$/, skills: ["i2c"], source: "firmware" },
+  { re: /(^|\/)(?:\w*(?:Uart|UART)(?![a-z])\w*|(?:\w*_)?uart(?:_\w*)?)\.(?:c|cc|cpp|h|hpp)$/, skills: ["uart"], source: "firmware" },
+  { re: /(^|\/)(?:\w*(?:CanBus|CANBus|Fdcan|FDCAN)\w*|(?:\w*_)?can(?:_\w*)?)\.(?:c|cc|cpp|h|hpp)$/, skills: ["can"], source: "firmware" },
   { re: /(^|\/)pom\.xml$/, skills: ["maven"], source: "build" },
   { re: /(^|\/)build\.gradle(\.kts)?$/, skills: ["gradle"], source: "build" },
 ];

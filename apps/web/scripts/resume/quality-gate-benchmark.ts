@@ -12,6 +12,9 @@
  *
  *   npx tsx --env-file=<env> scripts/resume/quality-gate-benchmark.ts [--limit 40] [--proposals docs/m22/private/evidence-proposals.json] [--out ../../benchmarks/resume-quality/results/<date>.json]
  *
+ * With --skills <id,id>, it simulates the owner claiming those canonical skills (skills list only, in memory) and reports
+ * the record ceiling that would result (e.g. coursework proposals before approval).
+ *
  * The console shows aggregates only. The optional --out file holds per-résumé rows (titles, gaps): keep it under
  * benchmarks/*\/results (git-ignored).
  */
@@ -25,9 +28,10 @@ import { qualificationCoverage } from "../../lib/intelligence/coverage";
 import { assessQuality, DEFAULT_THRESHOLDS, planCorrections, planHelps, reviewView, structuredAts, type ChangeKind } from "../../lib/intelligence/resume-quality";
 import { manifestSchema } from "../../lib/profile/evidence-proposals";
 import type { Evidence } from "../../lib/studio/master";
+import { conceptName } from "../../lib/ats/taxonomy";
 import { contentHash, resumeContentSchema } from "../../lib/studio/content";
 import { applicationFormat, type FormatPreferences } from "../../lib/studio/format";
-import { loadEvidence } from "../../lib/studio/master";
+import { CLAIMED_SKILL_STATES, loadEvidence } from "../../lib/studio/master";
 import { loadJobContext } from "../../lib/studio/service";
 
 const family = (title: string) =>
@@ -51,6 +55,9 @@ async function main() {
     const add = manifest.proposals.filter((p) => p.attribution !== "teammate_authored" && p.experienceId);
     return { ...e, hash: `${e.hash}+proposals`, experiences: e.experiences.map((x) => ({ ...x, accomplishments: [...x.accomplishments, ...add.filter((p) => p.experienceId === x.id).map((p, i) => ({ id: `00000000-0000-4000-8000-${String(i).padStart(4, "0")}${Buffer.from(p.key).toString("hex").slice(0, 8)}`, text: p.title, verification: "verified" as const, note: "", archived: false, position: 100 + i }))] })) };
   };
+  const skillIdx = args.indexOf("--skills");
+  const extraSkills = skillIdx >= 0 ? (args[skillIdx + 1] ?? "").split(",").filter(Boolean) : [];
+  const withSkills = (e: Evidence): Evidence => ({ ...e, hash: `${e.hash}+skills`, skills: [...e.skills, ...extraSkills.filter((id) => !e.skills.some((s) => s.skillId === id && CLAIMED_SKILL_STATES.includes(s.verification))).map((id) => ({ skillId: id, name: conceptName(id), category: "Coursework", verification: "user_confirmed" }))] });
   const db = getPrisma();
   const checks = await db.documentCheck.findMany({
     where: { kind: "alignment", artifactKind: "resume", provider: { startsWith: "intel:review:" }, schemaVersion: INTEL_SCHEMA_VERSION },
@@ -91,11 +98,12 @@ async function main() {
     // What the gate would attempt: a gated threshold unmet and a plan that helps (≤ 2 HM calls each).
     const wouldOptimize = a.status !== "target_achieved" && planHelps(plan, DEFAULT_THRESHOLDS) && !a.mandatoryMissing.some((m) => m.reason === "confirmed_unmet");
     const ceilingAfterProposals = manifest ? qualificationCoverage({ ...atsInput, evidence: withProposals(evidence) }, context).coverage?.record ?? null : null;
+    const ceilingAfterSkills = extraSkills.length ? qualificationCoverage({ ...atsInput, evidence: withSkills(evidence) }, context).coverage?.record ?? null : null;
     rows.push({
       artifactId: c.artifactId, family: family(job.title), title: job.title, company: job.company, source: art.source, reviewedAt: c.createdAt,
       storedQualification: r.qualification?.score ?? null, hm: r.hiring?.score ?? null, ats: detAts, atsBasis: typeof stored === "number" ? "review" : "structured",
       qualificationV3: v3.qualification.score ?? null, qualification: q, recordCeiling: a.recordCeiling, recordCeilingV3: v3.qualification.coverage?.record ?? null,
-      ceilingAfterProposals, utilization: a.utilization, omittedMandatory: a.omittedMandatory.length, omissions: a.omissions.length,
+      ceilingAfterProposals, ceilingAfterSkills, utilization: a.utilization, omittedMandatory: a.omittedMandatory.length, omissions: a.omissions.length,
       predictedAfter: plan ? Math.round(q + gain) : q, gain: Math.round(gain * 10) / 10,
       omittedMandatoryAfter: plan ? plan.omittedMandatory.after : a.omittedMandatory.length, wouldOptimize,
       status: a.status, evidenceLimited: a.evidenceLimited, framework: a.framework.score, changes: plan?.changes.map((x) => x.kind) ?? [], plannerMs: Math.round(ms),
@@ -113,6 +121,7 @@ async function main() {
     recordCeilingV3Mean: mean(xs.map((x) => x.recordCeilingV3 as number).filter((v) => typeof v === "number")),
     recordCeilingMean: mean(xs.map((x) => x.recordCeiling as number).filter((v) => typeof v === "number")),
     ceilingAfterProposalsMean: mean(xs.map((x) => x.ceilingAfterProposals as number).filter((v) => typeof v === "number")),
+    ceilingAfterSkillsMean: mean(xs.map((x) => x.ceilingAfterSkills as number).filter((v) => typeof v === "number")),
     utilizationAtLeast90: share(xs.map((x) => typeof x.utilization === "number" && (x.utilization as number) >= 0.9)),
     omittedMandatoryMean: mean(xs.map((x) => x.omittedMandatory as number)), omittedMandatoryAfterMean: mean(xs.map((x) => x.omittedMandatoryAfter as number)),
     utilizationMean: mean(xs.map((x) => x.utilization as number).filter((v) => typeof v === "number").map((v) => v * 100)),

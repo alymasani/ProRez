@@ -169,6 +169,25 @@ describe("v4 deterministic checks", () => {
     expect(f.map((x) => x.id).sort()).toEqual(["dashes", "exclamation", "repeated_opening", "stock_opening", "unknown_personal_ref", "unverified_quote"]);
     expect(f.find((x) => x.id === "unverified_quote")!.severity).toBe("blocking");
   });
+  it("v4.1: flags imagined-scenario openings, ungrounded motivations and closing capabilities the body never shows", () => {
+    const plan = { employerTheme: "", themeSources: [], personalRefs: [], openingStrategy: "philosophy" as const, centralNarrative: "", learningConnection: null, closingDirection: "",
+      openingEvidence: ["A9"], openingEvidenceIds: ["A9"], closingClaims: [{ claim: "load testing", sources: [] }] };
+    const f = letterV4Checks({ paragraphs: [
+      { id: "p0", text: "When I think about a slow checkout, I think about what happens when someone gives up. That problem draws me to Acme.", sourceIds: [], origin: "ai" },
+      { id: "p1", text: "At my internship I split a slow workflow into smaller flows and cut its runtime.", sourceIds: ["A1"], origin: "ai" },
+      { id: "p2", text: "I could contribute experience with smaller flows and load testing at scale.", sourceIds: ["A1"], origin: "ai" },
+    ] }, { jobDescription: ROBOTICS_JD, sources: [], plan });
+    const ids = f.map((x) => x.id);
+    expect(ids).toEqual(expect.arrayContaining(["hypothetical_opening", "ungrounded_motivation", "closing_unsupported", "closing_claim_unsourced", "opening_unsubstantiated"]));
+    expect(f.filter((x) => x.id === "closing_unsupported").map((x) => x.message)).toEqual([expect.stringContaining("load testing")]);
+  });
+  it("v4.1: a motivation with cited refs is only flagged for verification, and a supported closing passes", () => {
+    const f = letterV4Checks(letter(["Building small automations at home got me curious about robots, and that interest draws me to this role.", "I rebuilt a slow workflow at my internship.", "I could contribute experience rebuilding slow workflows."]), {
+      jobDescription: ROBOTICS_JD, sources: [],
+      plan: { employerTheme: "", themeSources: [], personalRefs: ["P06"], openingStrategy: "interest_product", centralNarrative: "", learningConnection: null, closingDirection: "" },
+    });
+    expect(f.map((x) => x.id)).toEqual(["motivation_to_verify"]);
+  });
   it("a clean letter has no findings", () => {
     expect(letterV4Checks(letter(["Automating small chores at home is what first got me curious about robots.", "At my internship I rebuilt a slow workflow."]), { jobDescription: ROBOTICS_JD, sources: [] })).toEqual([]);
   });

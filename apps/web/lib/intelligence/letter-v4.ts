@@ -20,8 +20,13 @@ export const letterPlanSchema = z.object({
   centralNarrative: z.string().max(300),
   learningConnection: z.string().max(240).nullable(),
   closingDirection: z.string().max(240),
+  /** v4.1: evidence aliases the body uses to substantiate the opening's theme (the opening is a promise the body keeps). */
+  openingEvidence: z.array(z.string().max(12)).max(6).optional().default([]),
+  /** v4.1: every capability the closing offers, with the evidence that shows it (already demonstrated in the body). */
+  closingClaims: z.array(z.object({ claim: z.string().max(160), sources: z.array(z.string().max(12)).max(4) })).max(4).optional().default([]),
 });
-export type LetterPlan = z.infer<typeof letterPlanSchema>;
+/** Input shape: the v4.1 fields are optional so stored v4 plans stay valid. */
+export type LetterPlan = z.input<typeof letterPlanSchema> & { /** openingEvidence resolved to record ids (set by code at generation; paragraphs cite ids, not aliases). */ openingEvidenceIds?: string[] };
 export const letterGenerateOutputSchemaV4 = letterGenerateOutputSchema.extend({ plan: letterPlanSchema });
 export type LetterGenerateOutputV4 = z.infer<typeof letterGenerateOutputSchemaV4>;
 
@@ -29,6 +34,11 @@ export const LETTER_GENERATE_SYSTEM_V4 = `You write the body of one cover letter
 ${TRUTH_RULES}
 - Scope is a fact: team work stays team work, work in progress stays in progress, personal improvements stay personal. Keep every qualifier on a number.
 - Personal facts come only from <personal_intelligence>; aspirations are never existing skills. Employer facts and quotations come only from <job_posting>, <employer_sources> and <employer_intelligence>; quote only "exact wording" sources, verbatim.
+- Motivations: a reason the candidate gives for wanting this role or employer must trace to a <personal_intelligence> item (cite its ref) or be framed as interest in specific work the posting describes, tied to a confirmed aspiration. Never write that something draws, excites or has always interested the candidate unless an item says so.
+- No contrived scenarios: do not open with an imagined user situation, a rhetorical question or "when I think about..." framing invented to sound employer-specific. Open from something the candidate actually did, believes or wants (confirmed), or a verified quotation.
+- The closing offers only capabilities the body has already shown; list each in plan.closingClaims with its evidence. Introduce no new skill in the close.
+- Precision over simplification: keep the record's own technical distinctions, states, ownership and qualifiers. If a detail cannot be stated exactly in one sentence, leave it out.
+- Employer specificity comes from a specific responsibility, product or exact phrase in the posting or sources, never from praise. A sentence that would be equally true of a competitor is not specific.
 - Body only (no greeting, no sign-off). One page.`;
 
 /** Opening strategies and first sentences of the owner's recent letters (other employers), to vary openings. */
@@ -64,6 +74,19 @@ export function letterGeneratePromptV4(input: {
 export const STOCK_OPENINGS = [/^what i enjoy most\b/i, /^i(?:'ve| have) always been passionate\b/i, /^one of the things i appreciate\b/i, /^i am thrilled to apply\b/i, /^your commitment to innovation\b/i, /^i am writing to\b/i, /^i am excited to apply\b/i];
 export interface V4Finding { id: string; severity: "blocking" | "warning" | "info"; message: string }
 
+/** Imagined-scenario openers (v4.1). */
+const HYPOTHETICAL = /\b(imagine|picture this|what happens when|when someone|when i think about|halfway through|have you ever)\b/i;
+/** Motivation claims that need a Personal Intelligence basis (v4.1). */
+const MOTIVATION = /\b(draws? me|drew me|excites? me|i(?:'ve| have) always (?:wanted|been)|passionate about|i love|fascinat(?:es|ed) me|what drew me)\b/i;
+/** Words too generic to show that a closing capability appeared in the body. */
+const GENERIC = new Set(["experience", "experiences", "handling", "making", "building", "working", "systems", "system", "software", "engineering", "skills", "skill", "strong", "solid", "background", "knowledge", "ability", "team", "work", "with", "your", "that", "from", "into", "also"]);
+/** Capability phrases offered in a closing: "contribute/bring/offer ... experience with|in|handling X and Y". */
+function closingOffers(p: string): string[] {
+  const out: string[] = [];
+  for (const m of p.matchAll(/\b(?:contribute|bring|offer)\b[^.]*?\b(?:experience|skills?|background)\s+(?:with|in|of|handling|building|on)?\s*([^.]+)/gi)) out.push(...m[1].split(/,\s*|\s+and\s+/).map((x) => x.trim()).filter((x) => x.length > 3));
+  return out;
+}
+
 const firstSentence = (t: string) => t.trim().split(/(?<=[.!?])\s+/)[0] ?? "";
 const wordSet = (s: string) => new Set(s.toLowerCase().match(/[a-z']{3,}/g) ?? []);
 const jaccard = (a: Set<string>, b: Set<string>) => { const inter = [...a].filter((x) => b.has(x)).length; return inter / Math.max(1, a.size + b.size - inter); };
@@ -85,6 +108,27 @@ export function letterV4Checks(letter: Pick<LetterContent, "paragraphs">, ctx: {
   if (ctx.plan && ctx.allowedRefs) {
     const bad = ctx.plan.personalRefs.filter((r) => !ctx.allowedRefs!.includes(r));
     if (bad.length) out.push({ id: "unknown_personal_ref", severity: "warning", message: `Plan cites personal refs that were not provided: ${bad.join(", ")}` });
+  }
+  const paras = letter.paragraphs.map((p) => p.text);
+  const opener = paras[0] ?? "";
+  if (/\?/.test(opener) || HYPOTHETICAL.test(opener)) out.push({ id: "hypothetical_opening", severity: "warning", message: `Opening uses an imagined scenario or rhetorical question: "${opener.slice(0, 120)}"` });
+  for (const sentence of text.split(/(?<=[.!?])\s+/)) {
+    if (MOTIVATION.test(sentence) && !(ctx.plan?.personalRefs.length)) out.push({ id: "ungrounded_motivation", severity: "warning", message: `Motivation not traced to a Personal Intelligence item: "${sentence.slice(0, 140)}"` });
+    else if (MOTIVATION.test(sentence)) out.push({ id: "motivation_to_verify", severity: "info", message: `Check this motivation against the cited refs (${ctx.plan!.personalRefs.join(", ")}): "${sentence.slice(0, 140)}"` });
+  }
+  if (paras.length >= 2) {
+    // The opening is a promise, not proof: only the middle paragraphs show a capability (all but the last when there are two).
+    const body = (paras.length >= 3 ? paras.slice(1, -1) : paras.slice(0, -1)).join(" ").toLowerCase();
+    for (const phrase of closingOffers(paras[paras.length - 1])) {
+      const words = (phrase.toLowerCase().match(/[a-z]{4,}/g) ?? []).filter((w) => !GENERIC.has(w));
+      if (words.length && !words.some((w) => body.includes(w.replace(/(ing|s)$/, "")))) out.push({ id: "closing_unsupported", severity: "warning", message: `The closing offers "${phrase.slice(0, 100)}", which the body never shows.` });
+    }
+  }
+  if (ctx.plan) {
+    for (const c of ctx.plan.closingClaims ?? []) if (!c.sources.length) out.push({ id: "closing_claim_unsourced", severity: "warning", message: `Plan closing claim without evidence: "${c.claim.slice(0, 100)}"` });
+    const cited = new Set(letter.paragraphs.slice(1).flatMap((p) => p.sourceIds));
+    const missing = (ctx.plan.openingEvidenceIds ?? []).filter((id) => cited.size && !cited.has(id));
+    if (missing.length) out.push({ id: "opening_unsubstantiated", severity: "warning", message: `Opening evidence never cited by the body: ${missing.join(", ")}` });
   }
   if (/!/.test(text)) out.push({ id: "exclamation", severity: "warning", message: "Exclamation mark in the letter." });
   return out;
@@ -111,6 +155,7 @@ ${TRUTH_RULES}
   4. evidence: are personal claims, technical accomplishments and employer statements (including any quotation) grounded in the supplied material?
   5. aspiration: are learning interests presented honestly, without implying existing expertise?
 - Also judge: opening effectiveness, natural voice (plain, specific, varied; no buzzwords, stock openings or formulaic close), technical credibility, value alignment shown through evidence rather than praise, and formatting/readability.
+- Treat these as evidence issues: a motivation not traceable to a cited Personal Intelligence item (an aspiration supports "I want to get better at X", not "X draws me to this employer"); an imagined scenario presented as the candidate's interest; a closing capability the body never shows; a technical distinction, state or ownership detail simplified so it no longer matches the evidence.
 - Factual accuracy and attribution are pass/fail gates: report them as issues and verify each "needs review" item in "factualReview".
 - Recommendations: one problem each, targeted (sentence or paragraph locators) so strong paragraphs stay as they are; a change needing facts only the candidate can supply is class "motivation_clarification" with the question in "confirmations" and no operations.`;
 

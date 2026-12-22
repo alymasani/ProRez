@@ -45,11 +45,13 @@ async function main() {
   if (apply) await ensureSkillCatalog(db);
   const catalog = new Set((await db.skill.findMany({ select: { id: true } })).map((s) => s.id));
   const experiences = await db.experience.findMany({ where: { userId }, select: { id: true, title: true } });
-  const existing = new Map((await db.userSkill.findMany({ where: { userId }, select: { skillId: true, version: true, verification: true, selfProficiency: true, interest: true, learningGoal: true, years: true, firstUsed: true, lastUsed: true, evidenceProficiency: true } })).map((s) => [s.skillId, s]));
+  const existing = new Map((await db.userSkill.findMany({ where: { userId }, select: { skillId: true, version: true, notes: true, verification: true, selfProficiency: true, interest: true, learningGoal: true, years: true, firstUsed: true, lastUsed: true, evidenceProficiency: true } })).map((s) => [s.skillId, s]));
   for (const s of m.skills) {
     const prev = existing.get(s.skillId);
     const inCatalog = catalog.has(s.skillId) || apply;
-    const notes = `Owner-confirmed ${m.confirmedAt} · involvement: ${s.involvement.replace(/_/g, " ")} · proficiency ${s.selfProficiency}/5. ${s.notes}`;
+    const added = `Owner-confirmed ${m.confirmedAt} · involvement: ${s.involvement.replace(/_/g, " ")} · proficiency ${s.selfProficiency}/5. ${s.notes}`;
+    // Keep earlier notes; a re-run of the same manifest adds nothing.
+    const notes = !prev?.notes || prev.notes.includes(added) ? (prev?.notes || added) : `${prev.notes}\n${added}`.slice(-2000);
     const line = `${s.skillId.padEnd(10)} ${prev ? `update (${prev.verification} → user_confirmed)` : "create"}${inCatalog ? "" : " [catalogue row added on --apply]"}`;
     const links = s.links.map((l) => ({ ...l, exp: experiences.find((e) => e.title === l.experience) }));
     console.log(line, links.map((l) => (l.exp ? `→ ${l.experience}` : `→ MISSING "${l.experience}" (skipped)`)).join(" "));
