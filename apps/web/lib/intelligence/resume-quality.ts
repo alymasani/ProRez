@@ -106,10 +106,10 @@ export const FRAMEWORK_LABELS: Record<FrameworkBucket, string> = {
   preferred: "Preferred qualifications", terminology: "Terminology and ATS readability",
 };
 
-export type QualityStatus = "target_achieved" | "minimum_achieved" | "improvement_required" | "evidence_limited" | "mandatory_missing";
+export type QualityStatus = "target_achieved" | "minimum_achieved" | "improvement_required" | "evidence_limited" | "mandatory_unconfirmed" | "mandatory_missing";
 export const QUALITY_STATUS_LABEL: Record<QualityStatus, string> = {
   target_achieved: "Target achieved", minimum_achieved: "Minimum achieved", improvement_required: "Improvement required",
-  evidence_limited: "Evidence limited", mandatory_missing: "Mandatory qualification missing",
+  evidence_limited: "Evidence limited", mandatory_unconfirmed: "Mandatory requirement not confirmed", mandatory_missing: "Mandatory qualification missing",
 };
 
 export interface GapItem { requirementId: string; requirement: string; unit: string; category: string; weight: number }
@@ -134,8 +134,13 @@ export interface QualityAssessment {
   evidenceLimited: boolean;
   compositionGaps: GapItem[];
   candidateGaps: GapItem[];
-  /** Mandatory requirements with no evidence anywhere in the record, and confirmed-unmet eligibility. */
-  mandatoryMissing: { requirementId: string; text: string; reason: "no_record_evidence" | "confirmed_unmet" }[];
+  /** Related evidence was matched but code could not confirm it: insufficient information, not a gap (absent on older reports). */
+  needsChecking?: GapItem[];
+  /**
+   * Mandatory requirements that are not established. Only `confirmed_unmet` is missing; `no_record_evidence` (nothing in the
+   * record) and `needs_check` (evidence matched, not confirmed) are insufficient information.
+   */
+  mandatoryMissing: { requirementId: string; text: string; reason: "no_record_evidence" | "needs_check" | "confirmed_unmet" }[];
   framework: { score: number | null; buckets: Record<FrameworkBucket, number | null> };
   status: QualityStatus;
 }
@@ -207,7 +212,7 @@ export function assessQuality(view: ReviewView, t: QualityThresholds, opts: { es
   const mandatoryReqIds = new Set(view.requirements.filter((r) => r.category === "mandatory_qualification").map((r) => r.id));
   for (const id of mandatoryReqIds) {
     const us = units.filter((u) => u.requirementId === id && !u.constraint);
-    if (us.length && us.every((u) => u.recordCredit <= 0)) mandatoryMissing.push({ requirementId: id, text: us[0].requirement, reason: "no_record_evidence" });
+    if (us.length && us.every((u) => u.recordCredit <= 0)) mandatoryMissing.push({ requirementId: id, text: us[0].requirement, reason: us.some((u) => u.needsCheck) ? "needs_check" : "no_record_evidence" });
   }
 
   const utilization = util?.utilizationRatio ?? null;
@@ -220,7 +225,8 @@ export function assessQuality(view: ReviewView, t: QualityThresholds, opts: { es
   const omittedMandatory = omittedMandatoryUnits(units).map(gap).sort((a, b) => b.weight - a.weight);
   const evidenceOk = utilizationMet !== false && omittedMandatory.length === 0;
   let status: QualityStatus;
-  if (mandatoryMissing.length) status = "mandatory_missing";
+  if (mandatoryMissing.some((m) => m.reason === "confirmed_unmet")) status = "mandatory_missing";
+  else if (mandatoryMissing.length) status = "mandatory_unconfirmed";
   else if (atsOk(t.atsTarget) && hmOk(t.hmTarget) && evidenceOk) status = "target_achieved";
   else if (atsOk(t.atsMin) && hmOk(t.hmMin) && evidenceOk) status = "minimum_achieved";
   // Below a gated threshold and no honest move left (the planner found nothing, or the page cannot hold more).
@@ -233,7 +239,8 @@ export function assessQuality(view: ReviewView, t: QualityThresholds, opts: { es
     omissions: (util?.omittedSupportedUnits ?? []).map(gap).sort((a, b) => Number(b.category === MANDATORY) - Number(a.category === MANDATORY) || b.weight - a.weight),
     evidenceLimited: coverage?.record !== null && coverage?.record !== undefined && coverage.record < t.atsMin,
     compositionGaps: units.filter((u) => u.class === "document_gap").map(gap).sort((a, b) => b.weight - a.weight),
-    candidateGaps: units.filter((u) => u.class === "unknown").map(gap).sort((a, b) => b.weight - a.weight),
+    candidateGaps: units.filter((u) => u.class === "unknown" && !u.needsCheck).map(gap).sort((a, b) => b.weight - a.weight),
+    needsChecking: units.filter((u) => u.needsCheck).map(gap).sort((a, b) => b.weight - a.weight),
     mandatoryMissing,
     framework: { score: frameworkScore, buckets },
     status,
@@ -615,7 +622,7 @@ export async function runQualityGate<R>(input: GateInput<R>): Promise<GateOutcom
     report: {
       version: QUALITY_GATE_VERSION, mode: input.mode, thresholds: t, initial, final, status: final.status, stopReason, passes,
       kept: accepted ? "optimized" : "original", modelCalls: calls, tokens, latencyMs: Math.max(0, now() - t0),
-      limiting: final.status === "evidence_limited" || final.status === "improvement_required" || final.status === "mandatory_missing" ? final.candidateGaps.slice(0, 5) : [],
+      limiting: final.status === "evidence_limited" || final.status === "improvement_required" || final.status === "mandatory_missing" || final.status === "mandatory_unconfirmed" ? final.candidateGaps.slice(0, 5) : [],
       unavoidableOmissions: stopReason === "target_reached" ? [] : final.omissions.slice(0, 8),
     },
     accepted,

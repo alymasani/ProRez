@@ -8,7 +8,7 @@
  */
 import type { Disclosure, ImplementationStatus, Involvement, Origin, Ownership, RepoDisclosure, ReviewState } from "./types";
 
-export type VerbClass = "led" | "implemented" | "designed" | "integrated" | "tested" | "audited" | "reviewed" | "maintained" | "collaborated";
+export type VerbClass = "led" | "implemented" | "designed" | "integrated" | "tested" | "analyzed" | "audited" | "reviewed" | "maintained" | "collaborated";
 
 /** Leading-verb lexicon (lower case, base and -ed forms). Unrecognised verbs get no verdict. */
 const LEXICON: Record<VerbClass, readonly string[]> = {
@@ -21,7 +21,9 @@ const LEXICON: Record<VerbClass, readonly string[]> = {
   designed: ["designed", "design", "architected", "architect", "specified", "defined", "modeled", "modelled", "planned", "prototyped"],
   integrated: ["integrated", "integrate", "connected", "interfaced", "wired", "ported", "bridged", "adapted", "configured", "set", "installed"],
   tested: ["tested", "test", "validated", "verified", "benchmarked", "profiled", "measured", "characterized", "characterised", "debugged", "diagnosed", "evaluated"],
-  audited: ["audited", "audit", "assessed", "analyzed", "analysed", "investigated", "inspected", "surveyed", "scanned", "reviewed-security"],
+  // Analysis is a kind of work, part of building, designing, testing or auditing something. It is not a formal audit.
+  analyzed: ["analyzed", "analysed", "analyze", "analyse", "assessed", "investigated"],
+  audited: ["audited", "audit", "inspected", "surveyed", "scanned", "reviewed-security"],
   reviewed: ["reviewed", "review", "critiqued", "approved", "triaged", "vetted"],
   maintained: ["maintained", "maintain", "supported", "sustained", "updated", "upgraded", "patched", "fixed", "operated", "monitored", "administered", "managed", "resolved", "serviced"],
   collaborated: ["collaborated", "collaborate", "contributed", "contribute", "co-developed", "co-designed", "co-authored", "partnered", "paired", "assisted", "helped", "participated", "worked", "supported"],
@@ -48,7 +50,8 @@ const PARTICIPLE_LEXICON: Record<VerbClass, readonly string[]> = {
   designed: ["designing", "architecting", "specifying", "defining", "modeling", "modelling", "planning", "prototyping"],
   integrated: ["integrating", "connecting", "interfacing", "wiring", "porting", "bridging", "adapting", "configuring", "setting", "installing"],
   tested: ["testing", "validating", "verifying", "benchmarking", "profiling", "measuring", "characterizing", "characterising", "debugging", "diagnosing", "evaluating"],
-  audited: ["auditing", "assessing", "analyzing", "analysing", "investigating", "inspecting", "surveying", "scanning"],
+  analyzed: ["analyzing", "analysing", "assessing", "investigating"],
+  audited: ["auditing", "inspecting", "surveying", "scanning"],
   reviewed: ["reviewing", "critiquing", "approving", "triaging", "vetting"],
   maintained: ["maintaining", "supporting", "sustaining", "updating", "upgrading", "patching", "fixing", "operating", "monitoring", "administering", "managing", "resolving", "servicing"],
   collaborated: ["collaborating", "contributing", "co-developing", "co-designing", "co-authoring", "partnering", "pairing", "assisting", "helping", "participating", "working"],
@@ -65,13 +68,13 @@ function verbClassesOf(word: string): VerbClass[] {
 
 /** What each involvement may be worded as (a stronger involvement permits weaker verbs it implies). */
 const ALLOWED: Record<Exclude<Involvement, "unknown">, readonly VerbClass[]> = {
-  led: ["led", "implemented", "designed", "integrated", "tested", "audited", "reviewed", "maintained", "collaborated"],
-  implemented: ["implemented", "integrated", "tested", "maintained", "collaborated"],
-  designed: ["designed", "collaborated"],
+  led: ["led", "implemented", "designed", "integrated", "tested", "analyzed", "audited", "reviewed", "maintained", "collaborated"],
+  implemented: ["implemented", "integrated", "tested", "analyzed", "maintained", "collaborated"],
+  designed: ["designed", "analyzed", "collaborated"],
   integrated: ["integrated", "tested", "maintained", "collaborated"],
-  tested: ["tested", "collaborated"],
-  audited: ["audited", "reviewed", "tested", "collaborated"],
-  reviewed: ["reviewed", "collaborated"],
+  tested: ["tested", "analyzed", "collaborated"],
+  audited: ["audited", "analyzed", "reviewed", "tested", "collaborated"],
+  reviewed: ["reviewed", "analyzed", "collaborated"],
   maintained: ["maintained", "collaborated"],
   collaborated: ["collaborated"],
 };
@@ -152,7 +155,7 @@ export function checkAttribution(text: string, cited: readonly { involvement: In
 /** Verbs a writer may use for a contribution (shown in generation prompts). */
 export function allowedVerbHint(involvement: Involvement): string | null {
   if (involvement === "unknown") return null;
-  const first = ALLOWED[involvement].map((k) => LEXICON[k][0]);
+  const first = ALLOWED[involvement].filter((k) => k !== "analyzed").map((k) => LEXICON[k][0]);
   return [...new Set(first)].join("/");
 }
 

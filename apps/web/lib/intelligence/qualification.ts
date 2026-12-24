@@ -22,9 +22,11 @@ export interface QualUnit {
   /** Alternative groups the unit is about (any one member shows it). */ terms: string[][];
   level: UnitLevel; credit: number;
   shown: string[]; recordOnly: string[]; lost: string[]; entries: string[];
+  /** Evidence the interpretation matched but code could not confirm (v3.2): earns nothing, and is never reported as missing. */ unverified?: string[];
   /** Record units (accomplishment ids) whose on-page bullets show this unit; used for same-work context checks. */ sources?: string[];
   /** A context unit ("scale in the same work"), not a capability. */ constraint: boolean;
   points: number; note: string | null;
+  /** Years the requirement asks for (v3.2): "5 years of Python" is not the same capability as "Python". */ years?: number;
 }
 export interface DecompositionRow {
   requirementId: string; requirement: string; category: string; group: QualGroup; unit: string; level: UnitLevel; credit: number;
@@ -32,6 +34,7 @@ export interface DecompositionRow {
   /** Weight of the unit (by group); duplicates carry 0. */ weight: number;
   /** Points this unit adds to the headline (0–100 scale). Duplicates show 0 and name the unit they count under. */ points: number;
   duplicateOf: string | null; note: string | null;
+  /** Matched by the interpretation, not confirmed by code: needs checking, not missing. */ unverified?: string[];
 }
 export interface QualificationAggregate {
   score: number | null;
@@ -62,6 +65,7 @@ const phraseIn = (small: string[], big: string[]) => small.length > 0 && small.l
  * merge only by (b): they are distinct by construction unless their wording is redundant.
  */
 export function sameCapability(a: QualUnit, b: QualUnit): boolean {
+  if ((a.years ?? 0) !== (b.years ?? 0)) return false;
   if (a.constraint || b.constraint || constraintsOf(a) !== constraintsOf(b) || activities(a.label) !== activities(b.label)) return false;
   if (a.terms.length && b.terms.length) return a.requirementId !== b.requirementId && termSet(a) === termSet(b);
   if (a.terms.length || b.terms.length) return false;
@@ -128,7 +132,7 @@ export function aggregateQualification(units: QualUnit[], rubric: QualRubric = Q
     const xs = kept.filter((u) => u.group === g);
     return [g, { score: xs.length ? Math.round((100 * xs.reduce((s, u) => s + u.credit, 0)) / xs.length) : null, units: xs.length, weightShare: wsum ? Math.round((1000 * xs.reduce((s, u) => s + weightOf(u), 0)) / wsum) / 1000 : 0 }];
   })) as QualificationAggregate["groups"];
-  const unknown = kept.filter((u) => !u.credit && !u.recordOnly.length && !u.lost.length).reduce((s, u) => s + weightOf(u), 0);
+  const unknown = kept.filter((u) => !u.credit && !u.recordOnly.length && !u.lost.length && !u.unverified?.length).reduce((s, u) => s + weightOf(u), 0);
   return {
     score: kept.length ? Math.round(kept.reduce((s, u) => s + u.points, 0)) : null,
     groups,
@@ -138,6 +142,7 @@ export function aggregateQualification(units: QualUnit[], rubric: QualRubric = Q
         requirementId: u.requirementId, requirement: u.requirement, category: u.category, group: u.group, unit: u.label, level: u.level, credit: u.credit,
         shown: u.shown, recordOnly: [...new Set(u.recordOnly)], lost: [...new Set(u.lost)], constraint: u.constraint,
         weight: dup ? 0 : Math.round(weightOf(u) * 1000) / 1000, points: dup ? 0 : Math.round(u.points * 100) / 100, duplicateOf: dup ? `${r.requirementId}: ${r.label}` : null, note: u.note,
+        ...(u.unverified?.length && !u.credit ? { unverified: [...new Set(u.unverified)] } : {}),
       };
     }),
     unknownShare: wsum ? Math.round((100 * unknown) / wsum) / 100 : null,

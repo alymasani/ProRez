@@ -159,6 +159,7 @@ export function qualificationRisks(reqs: readonly { id: string; text: string; ca
     transferable: "shown only through transferable experience",
     unknown: "no supporting evidence found in your record (not proof you lack it)",
     partial: "only partly shown on this page",
+    needs_check: "related evidence was found, but it does not confirm this: check it yourself",
   };
   const out: QualificationRisk[] = [];
   for (const q of reqs) {

@@ -149,7 +149,7 @@ export function progressText(v: PackageView): string {
   ].filter((l, i, a) => !(l === "" && a[i - 1] === "")).join("\n");
 }
 
-const QUALITY_LABEL: Record<string, string> = { target_achieved: "target achieved", minimum_achieved: "minimum achieved", improvement_required: "improvement required", evidence_limited: "evidence limited", mandatory_missing: "mandatory qualification missing" };
+const QUALITY_LABEL: Record<string, string> = { target_achieved: "target achieved", minimum_achieved: "minimum achieved", improvement_required: "improvement required", evidence_limited: "evidence limited", mandatory_unconfirmed: "mandatory requirement not confirmed", mandatory_missing: "mandatory qualification missing" };
 
 export function readyText(v: PackageView): string {
   const p = v.package, s = v.scores;

@@ -91,9 +91,9 @@ function CoverageLines({ q }: { q: V3["qualification"] }) {
 // Mirrors lib/intelligence/resume-quality.ts (server-only): QUALITY_STATUS_LABEL and STOP_REASON_LABEL.
 export const GATE_STATUS_LABEL = {
   target_achieved: "Target achieved", minimum_achieved: "Minimum achieved", improvement_required: "Improvement required",
-  evidence_limited: "Evidence limited", mandatory_missing: "Mandatory qualification missing",
+  evidence_limited: "Evidence limited", mandatory_unconfirmed: "Mandatory requirement not confirmed", mandatory_missing: "Mandatory qualification missing",
 } as const;
-const GATE_STATUS_VARIANT = { target_achieved: "success", minimum_achieved: "success", improvement_required: "warning", evidence_limited: "warning", mandatory_missing: "danger" } as const;
+const GATE_STATUS_VARIANT = { target_achieved: "success", minimum_achieved: "success", improvement_required: "warning", evidence_limited: "warning", mandatory_unconfirmed: "warning", mandatory_missing: "danger" } as const;
 export const GATE_STOP_LABEL: Record<string, string> = {
   target_reached: "ATS, hiring-manager and evidence-utilization targets reached; no optimization needed.",
   minimum_reached_no_meaningful_gain: "Minimum reached; no meaningful improvement is available without risking quality.",
@@ -112,12 +112,14 @@ export function V3QualityGate({ gate }: { gate: NonNullable<V3["qualityGate"]> }
   const f = gate.final, t = gate.thresholds;
   // resume-quality-v1 reports stored the qualification match under "ats"; v2 keeps ATS (deterministic) and the qualification match apart.
   const v2 = gate.version === "resume-quality-v2";
+  // Older reports called a requirement with no evidence "missing"; only one the record contradicts is.
+  const status = f.status === "mandatory_missing" && !f.mandatoryMissing.some((m) => m.reason === "confirmed_unmet") ? "mandatory_unconfirmed" : f.status;
   const row = (label: string, value: string, note?: string) => (
     <div className="flex items-baseline justify-between gap-2"><span>{label}{note ? <span className="text-muted-foreground"> ({note})</span> : null}</span><span className="font-mono tabular-nums">{value}</span></div>
   );
   return (
     <div className="space-y-1 rounded border border-border/70 p-2 text-xs" data-testid="v3-quality-gate">
-      <p className="flex items-center gap-2 font-medium">Quality gate <Badge variant={GATE_STATUS_VARIANT[f.status]}>{GATE_STATUS_LABEL[f.status]}</Badge></p>
+      <p className="flex items-center gap-2 font-medium">Quality gate <Badge variant={GATE_STATUS_VARIANT[status]}>{GATE_STATUS_LABEL[status]}</Badge></p>
       {v2 ? row("ATS (deterministic)", pct(f.ats), `minimum ${t.atsMin}, target ${t.atsTarget}`) : null}
       {row("Hiring manager", pct(f.hm), `minimum ${t.hmMin}, target ${t.hmTarget}`)}
       {row("Qualification match (full posting)", pct(v2 ? f.qualification ?? null : f.ats), "reported, not gated")}
@@ -129,8 +131,9 @@ export function V3QualityGate({ gate }: { gate: NonNullable<V3["qualityGate"]> }
       {v2 && f.omittedMandatory?.length ? <p className="text-amber-800 dark:text-amber-300">Mandatory requirements your record supports but the page under-shows: {f.omittedMandatory.map((g) => g.unit).join("; ")}</p> : null}
       {v2 && gate.unavoidableOmissions?.length ? <details><summary className="cursor-pointer">Left off the page ({gate.unavoidableOmissions.length})</summary><p className="text-muted-foreground">Supported by your record but not shown: the page limit or no stronger honest wording.</p><ul className="list-disc pl-4">{gate.unavoidableOmissions.map((g, i) => <li key={`${g.requirementId}-${i}`}>{g.unit}</li>)}</ul></details> : null}
       <p className="text-muted-foreground">{GATE_STOP_LABEL[gate.stopReason] ?? gate.stopReason}{gate.modelCalls ? ` (${gate.modelCalls} extra review call${gate.modelCalls === 1 ? "" : "s"})` : ""}</p>
-      {f.mandatoryMissing.length ? <p className="text-rose-800 dark:text-rose-300">Mandatory: {f.mandatoryMissing.map((m) => `${m.text} (${m.reason === "confirmed_unmet" ? "your record contradicts it" : "no evidence in your record"})`).join("; ")}</p> : null}
+      {f.mandatoryMissing.length ? <p className="text-rose-800 dark:text-rose-300">Mandatory: {f.mandatoryMissing.map((m) => `${m.text} (${m.reason === "confirmed_unmet" ? "your record contradicts it" : m.reason === "needs_check" ? "related evidence found, check it yourself" : "no evidence in your record; not proof you lack it"})`).join("; ")}</p> : null}
       {f.compositionGaps.length ? <details><summary className="cursor-pointer">Composition gaps: in your record, not on the page ({f.compositionGaps.length})</summary><ul className="list-disc pl-4">{f.compositionGaps.slice(0, 8).map((g, i) => <li key={`${g.requirementId}-${i}`}>{g.unit}</li>)}</ul></details> : null}
+      {f.needsChecking?.length ? <details><summary className="cursor-pointer">Needs checking: related evidence found, not confirmed ({f.needsChecking.length})</summary><ul className="list-disc pl-4">{f.needsChecking.slice(0, 8).map((g, i) => <li key={`${g.requirementId}-${i}`}>{g.unit}</li>)}</ul></details> : null}
       {f.candidateGaps.length ? <details><summary className="cursor-pointer">Skill gaps: no evidence in your record ({f.candidateGaps.length})</summary><p className="text-muted-foreground">Never added to the résumé. Add real evidence to your master record if you have it.</p><ul className="list-disc pl-4">{f.candidateGaps.slice(0, 8).map((g, i) => <li key={`${g.requirementId}-${i}`}>{g.unit}</li>)}</ul></details> : null}
       {gate.passes.length ? <details><summary className="cursor-pointer">Corrective passes ({gate.passes.length})</summary><ul className="list-disc pl-4">{gate.passes.map((p) => <li key={p.pass}>Pass {p.pass}: {p.accepted ? "accepted" : "rejected"}{p.measured ? ` (${v2 ? `ATS ${pct(p.measured.ats)}, qualification ${pct(p.measured.qualification ?? null)}` : `qualification ${pct(p.measured.ats)}`}, hiring manager ${pct(p.measured.hm)})` : ""}{p.reasons.length ? `: ${p.reasons.join(" ")}` : ""}<ul className="list-[circle] pl-4">{p.changes.map((c, i) => <li key={i}>{c.label}</li>)}</ul></li>)}</ul></details> : null}
     </div>

@@ -128,7 +128,7 @@ async function main() {
     hmMean: mean(xs.map((x) => x.hm as number).filter((v) => typeof v === "number")),
     frameworkMean: mean(xs.map((x) => x.framework as number).filter((v) => typeof v === "number")),
     wouldOptimize: xs.filter((x) => x.wouldOptimize).length,
-    statuses: Object.fromEntries(["target_achieved", "minimum_achieved", "improvement_required", "evidence_limited", "mandatory_missing"].map((s) => [s, xs.filter((x) => x.status === s).length])),
+    statuses: Object.fromEntries(["target_achieved", "minimum_achieved", "improvement_required", "evidence_limited", "mandatory_unconfirmed", "mandatory_missing"].map((s) => [s, xs.filter((x) => x.status === s).length])),
     changes: Object.fromEntries((["rewrite", "add_bullet", "include_project", "swap_project", "remove_bullet"] as ChangeKind[]).map((k) => [k, xs.reduce((s, x) => s + (x.changes as string[]).filter((c) => c === k).length, 0)])),
     plannerMsMedian: xs.length ? [...xs.map((x) => x.plannerMs as number)].sort((p, q) => p - q)[Math.floor(xs.length / 2)] : null,
   });

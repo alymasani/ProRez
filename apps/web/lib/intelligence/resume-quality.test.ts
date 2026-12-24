@@ -130,7 +130,7 @@ describe("assessment", () => {
   });
   it("flags a mandatory qualification with no record evidence and evaluates it independently of the score", () => {
     expect(a.mandatoryMissing).toEqual([{ requirementId: "R5", text: "Fortran numerical code", reason: "no_record_evidence" }]);
-    expect(a.status).toBe("mandatory_missing");
+    expect(a.status).toBe("mandatory_unconfirmed"); // no evidence is not proof it is missing
   });
   it("shows the requested weighting framework as a diagnostic next to the actual score", () => {
     expect(a.framework.buckets.requiredTechnical).not.toBeNull();

@@ -39,6 +39,7 @@ export interface CoverageUnit {
   requirementId: string; requirement: string; category: string; unit: string; constraint: boolean;
   weight: number; documentCredit: number; recordCredit: number; documentLevel: DecompositionRow["level"]; recordLevel: DecompositionRow["level"];
   class: CoverageClass; duplicateOf: string | null;
+  /** No confirmed evidence, but the interpretation matched some: needs checking, not missing. */ needsCheck?: boolean;
 }
 export interface QualificationCoverage {
   rubric: string;
@@ -101,6 +102,7 @@ export function coverageOf(doc: DecompositionRow[], rec: DecompositionRow[], rub
       requirementId: d.requirementId, requirement: d.requirement, category: d.category, unit: d.unit, constraint: d.constraint,
       weight: d.weight, documentCredit: d.credit, recordCredit: rc, documentLevel: d.level, recordLevel: (r && r.credit >= d.credit ? r.level : d.level) ?? null,
       class: classify(d.credit, rc, (r && r.credit >= d.credit ? r.level : d.level) ?? null, rubric.credit.direct), duplicateOf: d.duplicateOf,
+      ...(rc <= 0 && (d.unverified?.length || r?.unverified?.length) ? { needsCheck: true } : {}),
     };
   });
   const counted = units.filter((u) => !u.duplicateOf && u.weight > 0);

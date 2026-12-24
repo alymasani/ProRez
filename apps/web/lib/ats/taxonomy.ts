@@ -94,6 +94,17 @@ export const CONCEPTS: Concept[] = [
   ...EXTRA.filter((e) => !skillCatalog.some((s) => s.id === e.id)),
 ].map((c) => (ALIAS_EXTRA[c.id] ? { ...c, aliases: [...new Set([...c.aliases, ...ALIAS_EXTRA[c.id]])] } : c));
 const byId = new Map(CONCEPTS.map((c) => [c.id, c]));
+/**
+ * Concepts that describe a capability ("version control") rather than name one thing ("Git"). Evidence can show a
+ * capability in other words; a named technology must be named, or be shown by a curated equivalent (SATISFIES).
+ */
+const GENERAL_CONCEPTS = new Set([
+  "programming-language", "bash", "relational-design", "backend", "rest", "pubsub", "event-driven", "frontend", "cloud", "systems", "concurrency", "embedded", "device-drivers",
+  "sensor-calibration", "comm-protocols", "rtos", "realtime", "realtime-systems", "microcontrollers", "networking", "security", "security-automation", "data-engineering", "data-analysis",
+  "statistics", "ml", "forecasting", "llm", "ai-assisted-dev", "ci", "iac", "agile", "oop", "data-structures", "version-control", "code-review", "automation", "testing", "unit-testing",
+  "software-validation", "data-replay", "sensor-fusion", "state-estimation", "pcb", "oscilloscope",
+]);
+export const isGeneralConcept = (id: string) => GENERAL_CONCEPTS.has(id);
 export const conceptName = (id: string) => byId.get(id)?.name ?? id;
 
 /** [evidence concept, requirement concept, confidence]: the evidence demonstrates the requirement. */
@@ -176,7 +187,7 @@ export function mentions(text: string): Mention[] {
     p.re.lastIndex = 0;
     for (let m = p.re.exec(text); m; m = p.re.exec(text)) {
       // "Go" only as a language when written as Go/Golang next to code words; "CAN" only in capitals with bus/protocol context.
-      if (p.id === "go" && !/^Go(lang)?$/.test(m[0])) continue;
+      if (p.id === "go" && m[0] !== "Go" && !/^golang$/i.test(m[0])) continue;
       // "Windows" only as the operating system (same rule as skillMentions): not "timestamp windows" or "sliding windows".
       if (p.id === "windows" && !isWindowsOsAt(text, m.index, m[0].length)) continue;
       if (p.id === "go" && !/\b(?:language|golang|programming|backend|services?|python|java|rust|c\+\+|typescript|,)\b|,\s*$/i.test(text.slice(Math.max(0, m.index - 40), m.index + 40))) continue;

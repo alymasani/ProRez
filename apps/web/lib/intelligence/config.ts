@@ -459,6 +459,13 @@ export interface QualRubric {
    * credit; a TRANSFERS relation earns transferable credit. Skills-list mentions never count (they stay "named only").
    */
   semanticBackstop?: boolean;
+  /**
+   * qualification-v3.2: evidence is judged on meaning. A requirement's general term and its examples are one capability;
+   * a validated, quoted match speaks to every capability it was made for, while a NAMED technology must still be named by
+   * the evidence (or a curated equivalent); student standing comes from education dates; required years need dated work;
+   * and what code cannot settle is "needs checking", never missing.
+   */
+  meaning?: boolean;
   /** A context ("at scale") counts only when the cited RECORD unit itself states it, not just the page wording. */
   constraintNeedsRecord: boolean;
   /**
@@ -504,10 +511,16 @@ export const QUALIFICATION_RUBRIC_V3: QualRubric = {
  */
 export const QUALIFICATION_RUBRIC_V3_1: QualRubric = { ...QUALIFICATION_RUBRIC_V3, id: "qualification-v3.1", semanticBackstop: true };
 
-export const QUALIFICATION_RUBRICS: Record<string, QualRubric> = { [QUALIFICATION_RUBRIC_V2_1.id]: QUALIFICATION_RUBRIC_V2_1, [QUALIFICATION_RUBRIC_V3.id]: QUALIFICATION_RUBRIC_V3, [QUALIFICATION_RUBRIC_V3_1.id]: QUALIFICATION_RUBRIC_V3_1 };
+/**
+ * qualification-v3.2 (2026-12-24, docs/m22/QUALIFICATION_MATCHING_FIX.md): v3.1 plus meaning-based matching. Weights and
+ * credits are unchanged. It can lower a score too: a match whose evidence never names the named technology no longer counts.
+ */
+export const QUALIFICATION_RUBRIC_V3_2: QualRubric = { ...QUALIFICATION_RUBRIC_V3_1, id: "qualification-v3.2", meaning: true };
+
+export const QUALIFICATION_RUBRICS: Record<string, QualRubric> = { [QUALIFICATION_RUBRIC_V2_1.id]: QUALIFICATION_RUBRIC_V2_1, [QUALIFICATION_RUBRIC_V3.id]: QUALIFICATION_RUBRIC_V3, [QUALIFICATION_RUBRIC_V3_1.id]: QUALIFICATION_RUBRIC_V3_1, [QUALIFICATION_RUBRIC_V3_2.id]: QUALIFICATION_RUBRIC_V3_2 };
 
 /** The rubric new assessments use. Deterministic: changing it never invalidates a hiring-manager review (see cache.ts). */
-export const QUALIFICATION_RUBRIC: QualRubric = QUALIFICATION_RUBRIC_V3_1;
+export const QUALIFICATION_RUBRIC: QualRubric = QUALIFICATION_RUBRIC_V3_2;
 /** Calibration status shown with every qualification and overall percentage. */
 export const QUALIFICATION_CALIBRATION = "provisional" as const;
 

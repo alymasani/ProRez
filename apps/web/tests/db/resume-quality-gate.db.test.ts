@@ -113,7 +113,7 @@ describe("résumé quality gate wiring", () => {
     expect(rows).toHaveLength(1);
     const gate = (rows[0].result as { qualityGate?: { mode: string; modelCalls: number; kept: string; final: { status: string } } }).qualityGate;
     expect(gate).toMatchObject({ mode: "report", modelCalls: 0, kept: "original" });
-    expect(["target_achieved", "minimum_achieved", "improvement_required", "evidence_limited", "mandatory_missing"]).toContain(gate!.final.status);
+    expect(["target_achieved", "minimum_achieved", "improvement_required", "evidence_limited", "mandatory_unconfirmed", "mandatory_missing"]).toContain(gate!.final.status);
     expect(calls.filter((c) => c === "hm")).toHaveLength(1);
     expect(await db.resumeArtifact.count({ where: { applicationId } })).toBe(1);
   });

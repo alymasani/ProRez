@@ -35,7 +35,9 @@ import { ATS_CATEGORIES, ATS_CONTEXT_RUBRIC, ATS_CONTEXT_RUBRIC_V2, INTEL_SCHEMA
 import { evidencePack } from "./evidence";
 import { interpretJob } from "./job";
 import { classifyTerm, mentionsTerm, requirementConstraints, showsConstraint, substantiveTerms } from "./requirement-terms";
-import { conceptIds, conceptName, satisfiers, transfers } from "../ats/taxonomy";
+import { conceptIds, conceptName, isGeneralConcept, relatedTo, satisfiers, transfers } from "../ats/taxonomy";
+import { standings, studyAsk, type EducationRecord, type Standing } from "../profile/standing";
+import { isNamedTerm, requirementParts } from "./requirement-structure";
 import { aggregateQualification, discoverability, shareEvidence, type DecompositionRow, type Discoverability, type QualGroup, type QualUnit, type UnitLevel } from "./qualification";
 import { qualificationCoverage, type QualificationCoverage } from "./coverage";
 import { TRUTH_RULES } from "./prompts";
@@ -626,9 +628,9 @@ export interface FileCompatibility {
  * What the evidence says about one requirement, separate from the credit it earns. "unknown" means no evidence was
  * found — never proof the candidate lacks it; only "confirmed_unmet" (eligibility contradicted by a grounded quote) does.
  */
-export type QualificationAssessment6 = "demonstrated" | "partial" | "transferable" | "omitted" | "unknown" | "confirmed_unmet";
+export type QualificationAssessment6 = "demonstrated" | "partial" | "transferable" | "omitted" | "needs_check" | "unknown" | "confirmed_unmet";
 export const ASSESSMENT_LABEL: Record<QualificationAssessment6, string> = {
-  demonstrated: "Demonstrated", partial: "Partially demonstrated", transferable: "Transferable", omitted: "Supported but omitted", unknown: "No evidence found", confirmed_unmet: "Confirmed unmet",
+  demonstrated: "Demonstrated", partial: "Partially demonstrated", transferable: "Transferable", omitted: "Supported but omitted", needs_check: "Needs checking", unknown: "No evidence found", confirmed_unmet: "Confirmed unmet",
 };
 export interface ContextualQualificationV2 extends ContextualQualification {
   derivedFrom: "qualification" | "responsibility" | "background";
@@ -696,16 +698,19 @@ const DEGREE_LEVELS: [RegExp, RegExp][] = [
 ];
 const GENERIC_KEYWORD = /\b(?:currently|enrol(?:l)?(?:ed|ment)?|accredited|university|degree|bachelor'?s?|master'?s?|program(?:me)?|principles?|process(?:es)?|practices?|skills?|experience|ability|knowledge|exposure|familiarity|activities|environment)\b/i;
 const DEGREE_PART = /\b(?:bachelor|master)/i;
+/** Words of an education requirement that are about standing or level, not the field of study. */
+const STUDY_WORDS = /\b(?:enrol\w*|students?|undergraduate|graduate|university|college|post-?secondary|program(?:me)?s?|degrees?|diplomas?|bachelor\S*|master\S*|registered|related|current|pursuing|co-?op|years?|accredited|full[- ]time|first|second|third|fourth|fifth|final|\d(?:st|nd|rd|th))\b/i;
 export const degreeAlias = (text: string, term: string) => DEGREE_LEVELS.some(([want, has]) => want.test(term) && has.test(text));
 
 /** Requirement parts for messages: what the page shows and, separately, what it does not establish and why. */
 export interface RequirementParts { shown: string[]; missing: string[] }
-export function partsOf(units: readonly Pick<QualUnit, "label" | "level" | "recordOnly" | "lost" | "constraint" | "credit">[]): RequirementParts {
+export function partsOf(units: readonly Pick<QualUnit, "label" | "level" | "recordOnly" | "lost" | "constraint" | "credit" | "unverified">[]): RequirementParts {
   const ok = (u: (typeof units)[number]) => u.level === "direct" || u.level === "contextual";
   const why = (u: (typeof units)[number]) =>
     u.constraint ? "no bullet connects it to the same work"
       : u.level === "transferable" ? "transferable experience only"
       : u.recordOnly.length || u.lost.length ? `your record supports it but this page does not show it${u.level === "term" || u.level === "mention_only" ? "; it is only named" : ""}`
+      : u.unverified?.length ? "needs checking: related evidence was found, but it does not confirm this"
       : u.level === "term" || u.level === "mention_only" ? "named, no described work"
       : "no supporting evidence in your record; not proof you lack it";
   return { shown: units.filter(ok).map((u) => u.label), missing: units.filter((u) => !ok(u)).map((u) => `${u.label} (${why(u)})`) };
@@ -774,6 +779,26 @@ export function contextualAtsV2(input: AtsInput, context: AtsContext, rubric: Qu
   };
   const demonstratedLevel = (u: QualUnit) => u.level === "direct" || u.level === "contextual";
   const byId = new Map(context.requirements.map((r) => [r.id, r]));
+  // qualification-v3.2 -------------------------------------------------------------------------------------------------
+  /** Named technologies the evidence must name (or show through a curated equivalent); empty when none is required. */
+  const mustName = (terms: string[][], label: string | null) => (label !== null ? conceptIds(label) : terms.length && terms.every((g) => g.every((t) => conceptIds(t).length > 0)) ? terms.flat().flatMap((t) => conceptIds(t)) : []);
+  /** "named" = shown by the evidence; "related" = a different, related technology; "absent" = neither. */
+  const naming = (want: string[], text: string): "named" | "related" | "absent" => {
+    const has = new Set(conceptIds(text));
+    if (want.some((w) => has.has(w) || satisfiers(w).some((s) => s.confidence >= 0.8 && has.has(s.id)))) return "named";
+    return want.some((w) => [...relatedTo(w), ...transfers(w).map((x) => x.id), ...satisfiers(w).map((x) => x.id)].some((x) => has.has(x))) ? "related" : "absent";
+  };
+  const scoredAt = new Date(context.createdAt);
+  const study = standings((input.evidence?.experiences ?? []) as EducationRecord[], scoredAt);
+  /** Months of dated, non-education work behind a set of experiences (overlaps counted once). */
+  const monthsOf = (ids: string[]) => {
+    const spans = (input.evidence?.experiences ?? []).filter((x) => ids.includes(x.id) && x.kind !== "education" && x.startDate)
+      .map((x) => [new Date(x.startDate!).getTime(), Math.min(scoredAt.getTime(), x.endDate ? new Date(x.endDate).getTime() : x.isCurrent ? scoredAt.getTime() : new Date(x.startDate!).getTime())] as [number, number])
+      .filter(([a, b]) => b > a).sort((a, b) => a[0] - b[0]);
+    let total = 0, end = -Infinity;
+    for (const [a, b] of spans) { total += Math.max(0, b - Math.max(a, end)); end = Math.max(end, b); }
+    return total / (30.44 * 86_400_000);
+  };
   const groupOf = (r: ValidatedRequirement, category: ReqCategory): QualGroup | null =>
     category === "mandatory_qualification" || category === "core_responsibility" ? "mandatory"
       : category === "preferred_qualification" ? (r.kind === "technology" ? "skills" : "preferred")
@@ -794,7 +819,8 @@ export function contextualAtsV2(input: AtsInput, context: AtsContext, rubric: Qu
     const strong = substantiveTerms(r.terms).filter((t) => !altMembers.has(t.toLowerCase()) && classifyTerm(t).strength === "strong");
     const compound = (r.facets ?? []).length >= 2;
     const supportQuotes = (i: number) => r.matches.flatMap((m) => (m.support ?? []).filter((x) => x.facet === i).map((x) => x.quote));
-    type U = { label: string; terms: string[][]; facet: number | null };
+    type U = { label: string; terms: string[][]; facet: number | null; open?: boolean };
+    const education = r.kind === "education" || r.kind === "eligibility";
     const defs: U[] = compound
       ? r.facets!.map((f, i) => {
         // Literal names only: a quote about Flask must not make "backend systems" a Python unit (taxonomy synonyms are for
@@ -802,7 +828,10 @@ export function contextualAtsV2(input: AtsInput, context: AtsContext, rubric: Qu
         const owns = (t: string) => mentionsTerm(f, t) || supportQuotes(i).some((qt) => mentionsTerm(qt, t));
         return { label: f, facet: i, terms: [...alts.filter((g) => g.some(owns)), ...strong.filter(owns).map((t) => [t])] };
       })
-      : category !== "professional_behaviour" && alts.length + strong.length >= 2
+      // An education requirement is one standing ("currently enrolled in a related programme"), not a list of words.
+      : rubric.meaning && category !== "professional_behaviour" && !education && r.kind !== "soft_skill" && alts.length + strong.length >= 2
+        ? requirementParts(r.text, alts, strong).map((p) => ({ ...p, facet: null }))
+      : (!rubric.meaning || (!education && r.kind !== "soft_skill")) && category !== "professional_behaviour" && alts.length + strong.length >= 2
         ? [...alts.map((g) => ({ label: g.join(" or "), terms: [g], facet: null })), ...strong.map((t) => ({ label: t, terms: [[t]], facet: null }))]
         : [{ label: r.text, terms: [...alts, ...strong.map((t) => [t])], facet: null }];
     // Requirement-level constraints ("… at scale") not carried by any unit: one context unit, met only when the SAME entry
@@ -825,9 +854,25 @@ export function contextualAtsV2(input: AtsInput, context: AtsContext, rubric: Qu
       const claims = compound
         ? (m.support ?? []).map((x) => x.facet).filter((i) => i < defs.length)
         : routed(defs.map((d) => d.terms), m.ref.text);
+      // A quoted match was made for the requirement as a whole. It speaks to a capability described in other words, unless
+      // the reviewer itself reported a gap; a named technology the evidence never names stays unconfirmed.
+      if (rubric.meaning && !compound && (m.level === "direct" || m.level === "contextual") && m.support?.length) {
+        for (let i = 0; i < defs.length; i++) {
+          if (claims.includes(i)) continue;
+          if (defs[i].terms.flat().every((t) => isNamedTerm(t, r.text)) || r.gap) mine[i].unverified = [...(mine[i].unverified ?? []), m.ref.label];
+          else claims.push(i);
+        }
+      }
       for (const i of [...new Set(claims)]) {
         const d = defs[i], u = capability(i);
-        if (!onPage) { if (m.level !== "mention_only") { u.recordOnly.push(m.ref.label); recordLevels.push(m.level); } continue; }
+        let level: MatchLevel = m.level;
+        if (rubric.meaning && !d.open && (level === "direct" || level === "contextual")) {
+          const want = mustName(d.terms, compound ? d.label : null);
+          const verdict = want.length && want.every((id) => !isGeneralConcept(id)) ? naming(want, m.ref.text) : "named";
+          if (verdict === "absent") { u.unverified = [...(u.unverified ?? []), m.ref.label]; continue; }
+          if (verdict === "related") level = "transferable";
+        }
+        if (!onPage) { if (level !== "mention_only") { u.recordOnly.push(m.ref.label); recordLevels.push(level); } continue; }
         const quote = (m.support ?? []).find((x) => x.facet === (d.facet ?? 0))?.quote ?? null;
         const fams = unitFams(d);
         const termsOk = d.terms.some((g) => g.some((t) => (rubric.routing >= 3 ? looseShows(joined, t) : shows(joined, t))));
@@ -836,13 +881,50 @@ export function contextualAtsV2(input: AtsInput, context: AtsContext, rubric: Qu
           && (termsOk || (!!quote && (groundedQuote(quote, joined) || quoteSurvives(quote, joined) || componentsSurvive(quote, joined))) || (fw.length > 0 && fw.filter((w) => jw.has(w)).length / fw.length >= 0.6) || (!quote && !d.terms.length));
         if (!keep) { lostBy.set(i, [...(lostBy.get(i) ?? []), m.ref.label]); continue; }
         // A "direct" match whose posting term is no longer in the citing text is contextual on this page.
-        const lv: MatchLevel = m.level === "direct" && d.terms.length && !termsOk ? "contextual" : m.level;
+        const lv: MatchLevel = level === "direct" && d.terms.length && !termsOk ? "contextual" : level;
         if (lv === "transferable") transferableShown = true;
         if (Q[lv] > u.credit) { u.credit = Q[lv]; u.level = lv; }
         u.shown.push(`${m.ref.label} — ${lv.replace("_", " ")}`);
         const e = entryOf(m.ref); if (e && !u.entries.includes(e)) u.entries.push(e);
         if (m.ref.type === "accomplishment") u.sources = [...new Set([...(u.sources ?? []), m.ref.id])];
       }
+    }
+    // Student standing and degree completion are facts about dates: the record decides, whatever the wording or the model said.
+    const settled = new Set<QualUnit>();
+    if (rubric.meaning && education && study.length) for (const [i, u] of mine.entries()) {
+      const label = defs[i].facet !== null ? u.label : r.text;
+      const ask = studyAsk(label);
+      const onPage = study.filter((s) => entriesByExp.has(s.id));
+      const strip = (note: string) => { u.level = null; u.credit = 0; u.shown = []; u.entries = []; u.unverified = []; u.recordOnly = []; u.note = note; lostBy.delete(i); settled.add(u); };
+      if (ask.enrolment) {
+        const ok = (s: Standing) => (s.state === "enrolled" && (!ask.graduateOnly || s.level === "graduate")) || (ask.completed && s.state === "completed");
+        // The field of study is the interpretation's call when it matched the record; otherwise the programme's own title must show it.
+        const fields = (defs[i].facet !== null ? defs[i].terms : [...r.alternatives, ...r.terms.filter((t) => !r.alternatives.some((g) => g.includes(t))).map((t) => [t])]).map((g) => g.filter((t) => !STUDY_WORDS.test(t))).filter((g) => g.length);
+        const field = (s: Standing) => u.credit > 0 || !fields.length || /\brelated\b/i.test(label) && r.matches.length > 0 || fields.some((g) => g.some((t) => looseShows(s.title, t)));
+        const hit = onPage.find((s) => ok(s) && field(s));
+        const known = study.filter((s) => s.state !== "unknown");
+        if (hit && ask.yearOfStudy && !u.credit) { u.unverified = [...(u.unverified ?? []), hit.title]; u.note = "Enrolment is confirmed by your education dates; the year of study is not recorded."; settled.add(u); }
+        else if (hit) { u.level = "contextual"; u.credit = Q.contextual; u.shown = [`${hit.title} — ${hit.state === "enrolled" ? `enrolled${hit.expected ? `, expected ${hit.expected}` : ""}` : "completed"} (education dates)`]; u.entries = [hit.id]; u.unverified = []; u.note = "Confirmed from your education dates."; lostBy.delete(i); settled.add(u); }
+        else if (study.some((s) => ok(s) && field(s))) { u.recordOnly.push("Education record"); }
+        else if (known.length === study.length && !study.some(ok)) strip(study.some((s) => s.state === "enrolled") ? "Your record shows a different level of study." : "Your education dates do not show current enrolment.");
+      } else if (ask.degree && u.credit > 0) {
+        const pursuing = studyAsk(r.text).enrolment;
+        const cited = study.filter((s) => u.entries.includes(s.id));
+        if (cited.length && cited.every((s) => s.state !== "completed") && !pursuing) {
+          if (ask.completed) strip("The degree is in progress; this asks for a completed one.");
+          else if (u.credit > rubric.degreeInProgressCredit) { u.credit = rubric.degreeInProgressCredit; u.note = "Degree program shown; completion is not established."; }
+        }
+      }
+    }
+    // Required years: described work shows the skill, only dated work shows the time.
+    const years = rubric.meaning && !education ? r.years ?? 0 : 0;
+    // A requirement with its own "N years" part is judged on that part only (never penalized twice).
+    const yearParts = mine.filter((u) => /\byears?\b/i.test(u.label));
+    const timed = years ? (yearParts.length ? yearParts : mine) : [];
+    for (const u of timed) u.years = years;
+    for (const u of timed) if (demonstratedLevel(u) && monthsOf(u.entries) < years * 12 - 1) {
+      u.level = "transferable"; u.credit = Math.min(u.credit, Q.transferable);
+      u.note = `The work shows this, but the dated record does not show ${years} year${years === 1 ? "" : "s"} of it.`;
     }
     // M18 Task 4: Principled broad-competency fallback for general software development (R21) & hands-on technical projects (R18)
     // when the page clearly demonstrates them via verified entries; never applies to domain-specific or aerospace-only requirements.
@@ -879,7 +961,7 @@ export function contextualAtsV2(input: AtsInput, context: AtsContext, rubric: Qu
     }
     // A degree part ("Bachelor's degree") with no linked evidence: the education entry's degree terminology shows the
     // program (BSc ≡ Bachelor's). Completion is not assessed or implied.
-    for (const u of mine) if (!u.level && DEGREE_PART.test(u.label)) {
+    for (const u of mine) if (!u.level && !settled.has(u) && DEGREE_PART.test(u.label)) {
       const edu = content.entries.find((e) => degreeAlias(`${e.title} ${e.organization}`, u.label));
       if (edu) {
         // Completion is established only by a past end date in the record (relative to the interpretation's date, so the
@@ -893,7 +975,7 @@ export function contextualAtsV2(input: AtsInput, context: AtsContext, rubric: Qu
       }
     }
     // Named on the page (skills list, another bullet) without validated described work: terminology, not capability.
-    for (const u of mine) if (!u.level && u.terms.some((g: string[]) => g.some((t) => shows(visibleText, t)))) {
+    for (const u of mine) if (!u.level && !settled.has(u) && u.terms.some((g: string[]) => g.some((t) => shows(visibleText, t)))) {
       // A keyword the owner's record never names is not even a claim: it earns nothing (keyword stuffing).
       const backed = !rubric.termNeedsRecord || u.terms.some((g: string[]) => g.some((t) => shows(visibleText, t) && shows(recordText, t)));
       u.level = "term"; u.credit = backed ? Q.term : 0;
@@ -946,13 +1028,17 @@ export function contextualAtsV2(input: AtsInput, context: AtsContext, rubric: Qu
     const oneContext = caps.length <= 1 || caps[0].entries.some((e) => caps.every((u) => u.entries.includes(e)));
     const complete = allShown && oneContext;
     const recordOnly = mine.some((u) => u.recordOnly.length || u.lost.length);
-    const status: QualificationStatus = complete ? "satisfied" : vcredit > 0 ? "partially_satisfied" : recordOnly || q.masterEvidence.length ? "not_demonstrated" : "unsupported";
+    // Matched by the interpretation but not confirmed by code: insufficient information, never a missing qualification.
+    const needsCheck = !vcredit && !recordOnly && mine.some((u) => u.unverified?.length);
+    const refuted = !vcredit && !recordOnly && !needsCheck && !!rubric.meaning && mine.some((u) => u.note && !u.level && !u.constraint);
+    const status: QualificationStatus = complete ? "satisfied" : vcredit > 0 ? "partially_satisfied" : needsCheck ? "ambiguous" : refuted ? "unsupported" : recordOnly || q.masterEvidence.length ? "not_demonstrated" : "unsupported";
     const confirmedUnmet = category === "eligibility" ? r.confirmedUnmet ?? null : null;
     const onlyTransferable = mine.some((u) => u.level === "transferable") && !mine.some((u) => u.level === "direct" || u.level === "contextual");
     const assessment: QualificationAssessment6 = confirmedUnmet ? "confirmed_unmet"
       : complete ? "demonstrated"
       : onlyTransferable || (!vcredit && (transferableShown || (recordLevels.length > 0 && recordLevels.every((l) => l === "transferable")))) ? "transferable"
       : vcredit > 0 ? "partial"
+      : needsCheck ? "needs_check"
       : status === "not_demonstrated" ? "omitted" : "unknown";
     const separateContexts = caps.length > 1 && allShown && !oneContext || (mine.some((u) => u.constraint && !u.credit) && caps.every((u) => demonstratedLevel(u)));
     const lostLabels = mine.filter((u) => u.lost.length).map((u) => u.label);

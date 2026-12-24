@@ -47,11 +47,11 @@ const REQS: R[] = [
 
 describe("qualification-v3 rubric", () => {
   it("is the current rubric, provisional, and v2.1 stays available for historical reports", () => {
-    expect(QUALIFICATION_RUBRIC.id).toBe("qualification-v3.1"); // v3 + the deterministic semantic backstop (same weights and credits)
+    expect(QUALIFICATION_RUBRIC.id).toBe("qualification-v3.2"); // v3.1 + meaning-based matching (same weights and credits)
     expect(QUALIFICATION_RUBRICS["qualification-v3"]).toBe(QUALIFICATION_RUBRIC_V3);
     expect(QUALIFICATION_RUBRICS["qualification-v2.1"]).toBe(QUALIFICATION_RUBRIC_V2_1);
     const r = run(page(), REQS);
-    expect(r.qualification).toMatchObject({ rubric: "qualification-v3.1", calibration: "provisional" });
+    expect(r.qualification).toMatchObject({ rubric: "qualification-v3.2", calibration: "provisional" });
     expect(r.note).toContain("provisional");
     expect(run(page(), REQS, QUALIFICATION_RUBRIC_V2_1).qualification.calibration).toBeUndefined();
   });
@@ -94,7 +94,7 @@ describe("qualification-v3 rubric", () => {
 describe("document vs record coverage", () => {
   it("uses one scoring function: the record is never below the page, and the page is a subset", () => {
     const c = run(page(), REQS).qualification.coverage!;
-    expect(c.rubric).toBe("qualification-v3.1");
+    expect(c.rubric).toBe("qualification-v3.2");
     for (const u of c.units) expect(u.recordCredit).toBeGreaterThanOrEqual(u.documentCredit);
     expect(c.record!).toBeGreaterThanOrEqual(c.document!);
     expect(c.document).toBe(run(page(), REQS).qualification.score);
@@ -202,7 +202,7 @@ describe("versioning and caching", () => {
     const old = atsReportV3(atsInput, context, QUALIFICATION_RUBRIC_V2_1);
     const stored = { ats: old, atsContextKey: context.key } as unknown as Parameters<typeof rescoredUnderCurrentRubric>[0];
     const out = rescoredUnderCurrentRubric(stored, atsInput, context) as ContextualReportV2;
-    expect(out.qualification.rubric).toBe("qualification-v3.1");
+    expect(out.qualification.rubric).toBe("qualification-v3.2");
     expect(out.qualification.rescoredFrom).toEqual({ rubric: "qualification-v2.1", score: old.qualification.score });
     expect((stored.ats as ContextualReportV2).qualification.rubric).toBe("qualification-v2.1"); // stored object untouched
     // Another interpretation, or the current rubric already: unchanged.
