@@ -19,7 +19,7 @@ describe("base résumé", () => {
     expect(allBullets).not.toContain("142 tests");
     expect(r.skills.find((g) => g.group === "Developer Tools")?.items[0]).toBe("PostgreSQL");
     expect(r.skills.flatMap((g) => g.items)).not.toContain("Rust");
-    expect(r.awards).toEqual(["Dean's List, Example University"]);
+    expect(r.awards).toEqual([]); // no Awards section in the owner's format
   });
   it("formats dates, current roles and expected graduation", () => {
     expect(formatDates({ kind: "employment", startDate: new Date("2025-05-01Z"), endDate: new Date("2025-08-31Z"), isCurrent: false })).toBe("May 2025 – Aug. 2025");

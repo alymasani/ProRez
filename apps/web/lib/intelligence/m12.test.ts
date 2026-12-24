@@ -45,9 +45,9 @@ function fakeProvider(reply: (req: GenerateRequest<unknown>) => unknown, calls: 
 describe("page fill configuration (M12C)", () => {
   it("classifies fill against a configurable target range", () => {
     const cfg = pageFillFromEnv({});
-    expect(cfg).toMatchObject({ min: 0.85, max: 0.97, maxCorrectivePasses: 1 });
+    expect(cfg).toMatchObject({ min: 0.925, max: 0.95, maxCorrectivePasses: 1 });
     expect(fillStatus(1, 0.6, 1, cfg).status).toBe("underfilled");
-    expect(fillStatus(1, 0.9, 1, cfg).status).toBe("within_target");
+    expect(fillStatus(1, 0.94, 1, cfg).status).toBe("within_target");
     expect(fillStatus(1, 0.99, 1, cfg).status).toBe("full");
     expect(fillStatus(2, 0.1, 1, cfg).status).toBe("overflow");
     expect(fillStatus(1, 0.9, 2, cfg)).toMatchObject({ status: "underfilled", fill: 0.45 });

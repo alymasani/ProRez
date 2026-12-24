@@ -32,7 +32,7 @@ import { buildPreGenAtsContract, formatAtsGuidanceBlock } from "./ats-hint";
 import { atsCompatibility } from "./ats-engine";
 import { fitStructure, guardedCandidates, masterCandidates, type StructureCandidate, type StructureReport } from "./bullet-structure";
 import { COMPOSITION_V2_VERSION, composeV2, valueContext, type CompositionV2Report } from "./composition-v2";
-import { addProjects, PROJECT_MAX_FILL } from "./add-project";
+import { fillPage } from "./add-project";
 import type { ReserveBullet } from "./reserve-fit";
 import type { IntelUsage } from "./cache";
 import { compositionFromEnv, pageFillFromEnv, PROMPT_VERSIONS, STRUCTURE_PROMPT_VERSION, structurePromptFromEnv, type CompositionVersion, type FillStatus, type ModelChoice, type PageFillConfig, type QualityMode } from "./config";
@@ -45,7 +45,7 @@ import { buildEducationEntries, evidenceInventory, freshScaffold, planFreshResum
 import { CONDENSE_SYSTEM, EXPAND_SYSTEM, TRUTH_RULES } from "./prompts";
 import { layoutMetrics } from "./review";
 
-const SKILL_ROWS_RULE = "\nTechnical Skills format (owner format): use exactly these groups, leaving out empty ones: Languages; Frameworks; Developer Tools; Libraries. Never name other groups. List concrete languages, frameworks, tools and libraries only, not practices such as testing or analysis; show those in bullets. This overrides any other grouping guidance. Certifications are added by code. Code also orders the groups by length and Experience entries most recent first, so choose entries and items by relevance, not position.";
+const SKILL_ROWS_RULE = "\nTechnical Skills format (owner format): use exactly these groups, leaving out empty ones: Languages; Frameworks; Developer Tools; Libraries. Never name other groups. List concrete languages, frameworks, tools and libraries only, not practices such as testing or analysis; show those in bullets. This overrides any other grouping guidance. Certifications are added by code. Code also orders the groups by length and Experience entries most recent first, so choose entries and items by relevance, not position.\nSections (owner format): Education, Experience, Projects and Technical Skills only. There is no Awards section: return \"awards\" as [] and plan no space for it. This overrides any other awards guidance. Projects use one format: every project has exactly one bullet, or every project has 2-4 bullets; never mix them. Prefer 2-4 when the space and verified evidence allow. Aim for 92.5-95% of the page, instead of any other fill range given.";
 
 const ALIAS = z.preprocess((v) => (typeof v === "string" ? (v.match(/\b[AE]\d+\b/)?.[0] ?? v.trim()) : v), z.string().max(12));
 const SECTION_NAME = z.enum(resumeSections);
@@ -885,19 +885,23 @@ export async function runFreshGeneration(input: {
     }
   }
 
-  // Room left for another project: composition only adds bullets to entries the writer chose (0 calls).
+  // Room left: composition only adds bullets to entries the writer chose, so bring the page into the owner's range here (0 calls).
   if (final.stats.pages <= target) {
-    const extra = await addProjects(final.content, {
-      evidence: input.evidence, value: valueCtx, measure: measured, targetPages: target, maxFill: Math.max(fillCfg.max, PROJECT_MAX_FILL),
+    const filled = await fillPage(final.content, [
+      ...((structure as Partial<CompositionV2Report>).removed ?? []).map((r) => ({ entryId: r.entryId, text: r.text, sources: r.sourceIds })),
+      ...cleanReserves,
+    ], {
+      evidence: input.evidence, value: valueCtx, measure: measured, targetPages: target, minFill: fillCfg.min, maxFill: fillCfg.max,
       score: (input.atsContext ? coverage.score : undefined) ?? deterministicCoverage.score,
     });
-    if (extra.added.length) {
-      final = await measure(extra.content);
-      finalAssembled = { ...finalAssembled, content: extra.content };
-      const projects = extra.content.entries.filter((e) => e.section === "projects").map((e) => e.bullets.length);
+    if (filled.actions.length) {
+      final = await measure(filled.content);
+      finalAssembled = { ...finalAssembled, content: filled.content };
+      const projects = filled.content.entries.filter((e) => e.section === "projects").map((e) => e.bullets.length);
       structure = {
-        ...structure, projectBullets: projects, projectMode: projects.every((n) => n === 1) ? "inline" : "detailed",
-        actions: [...structure.actions, ...extra.added.map((t) => `fit: added project ${t} (space was free)`)],
+        ...structure, projectBullets: projects, projectMode: !projects.length ? "none" : projects.every((n) => n === 1) ? "inline" : "detailed",
+        experienceBullets: filled.content.entries.filter((e) => e.section === "experience").map((e) => e.bullets.length),
+        actions: [...structure.actions, ...filled.actions],
       };
     }
   }

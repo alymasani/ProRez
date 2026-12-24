@@ -3,13 +3,14 @@
  *
  * Enforces owner-confirmed Jake's presentation rules while keeping Master Profile evidence untouched
  * (e.g. co-op enrollment remains in `experiences` for application eligibility checks):
- * 1. Canonical section order: (summary?) -> education -> experience -> projects -> skills -> (awards?).
+ * 1. Canonical section order: (summary?) -> education -> experience -> projects -> skills.
  * 2. Education honours: always preserve "Dean's List" on the degree line (`Degree | Dean's List`).
  * 3. Remove the standalone co-op program / Schulich School of Engineering bullet from the rendered résumé.
  * 4. Move certifications (e.g. AWS Certified Cloud Practitioner) from Education into `Technical Skills -> Certifications`.
  * 5. Never alter adaptive Experience vs Projects placement (e.g. capstone/project entries placed in Experience stay there).
  * 6. Technical Skills rows are always Languages, Frameworks, Developer Tools, Libraries (longest first, then Certifications): skill-rows.ts.
  * 7. Experience is reverse-chronological: current roles first, then by end date, then by start date.
+ * 8. No Awards section (owner format, 2026-12-24): Dean's List is on the degree line, a hackathon placing in its project title.
  */
 import type { ResumeContent, ResumeSection } from "./content";
 import type { Evidence } from "./master";
@@ -21,7 +22,6 @@ const CANONICAL_ORDER: readonly ResumeSection[] = [
   "experience",
   "projects",
   "skills",
-  "awards",
 ];
 
 const DEANS_LIST_RE = /\bdean['’]s\s+list\b/i;
@@ -121,15 +121,15 @@ export function applyResumePresentationRules(
   }
 
   next.skills = toSkillRows(next.skills);
+  next.awards = [];
 
-  // Canonical section order: (summary?) -> education -> experience -> projects -> skills -> (awards?)
+  // Canonical section order: (summary?) -> education -> experience -> projects -> skills
   const populated = new Set<ResumeSection>();
   if (next.summary.text.trim()) populated.add("summary");
   if (next.entries.some((e) => e.section === "education")) populated.add("education");
   if (next.entries.some((e) => e.section === "experience")) populated.add("experience");
   if (next.entries.some((e) => e.section === "projects")) populated.add("projects");
   if (next.skills.some((g) => g.items.length > 0)) populated.add("skills");
-  if (next.awards.length > 0) populated.add("awards");
 
   next.sectionOrder = CANONICAL_ORDER.filter((s) => populated.has(s));
   return next;

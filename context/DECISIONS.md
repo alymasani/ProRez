@@ -18,6 +18,7 @@ These decisions are current. Each one gives its date and the record it comes fro
 - `[O]` 2026-12-10: critique uses `hiring-review-v3.1` (frozen) and `qualification-v3` (percentages labelled provisional); combined critique is deferred. Record: `apps/web/docs/m17/QUALIFICATION_V3_RESULTS.md`.
 - `[O]` 2026-12-12: structure rules are 2–4 bullets per experience entry and one project format per résumé (all inline, or all 2–4 bullets).
 - `[O]` 2026-12-23: Technical Skills rows are always Languages, Frameworks, Developer Tools, Libraries, the row with the most items first (then Certifications); the writer never names its own groups. Experience is most recent first (current roles, then end date). When the page has room, another relevant verified project is added.
+- `[O]` 2026-12-24: no Awards section; sections are Education, Experience, Projects, Technical Skills. Pages aim for 92.5–95% (up to 98.5% only when nothing lands inside). Projects are all single-bullet or all multi-bullet, multi when space and facts allow. All rules: `context/RESUME_AND_LETTER_RULES.md`.
   - These are soft preferences under quality: writing quality, facts and relevance come first.
   - Fill pages by choosing content, never by padding.
   - Record: `apps/web/docs/benchmarks/direct-v21-structure-2026-12-12.md`.
@@ -29,7 +30,7 @@ These decisions are current. Each one gives its date and the record it comes fro
 - `[O]` ParaGuardian: the owner was the sole software developer (confirmed 2026-12-10, `apps/web/docs/cl/CL2_IMPLEMENTATION.md`). SOAR optimisation work by a teammate is not the owner's and must not be attributed to ParaGuardian.
 
 ## Applications
-- `[O]` The human approves every document and submits every application by hand. Nothing auto-submits.
+- `[O]` The human approves every document and submits every application by hand. Nothing auto-submits. (Still the current behaviour; the approved target is the 2026-12-24 approval entry below.)
 - `[O]` M20 Autofill: deterministic profile facts first, then confirmed Answer Bank answers, then AI drafts (M20C only).
   - Sensitive, legal and consent fields are never filled automatically.
   - Autofill stays off until the owner enables it.
@@ -84,3 +85,10 @@ These decisions are current. Each one gives its date and the record it comes fro
 - `[O]` 2026-12-22 A cover letter may connect a confirmed ambition to a responsibility the posting states; no employer-specific motivation needs separate confirmation. Invented experiences, company affinity and unsupported claims stay prohibited.
 - `[O]` 2026-12-22 ProRez Bridge may call the local ProRez API at `http://127.0.0.1:3000` only. ProRez Studio is its default writer; ChatGPT runs only when chosen. Approval and submission stay with the owner.
 - `[O]` 2026-12-22 Cover letter writer/reviewer v4.1 and the reference layout activated in production by the owner, with Xsolla as the first real letter.
+- `[O]` 2026-12-24 Document governance (all in `context/RESUME_AND_LETTER_RULES.md`; policy approved, enforcement partly `[PEND]`, see `apps/web/docs/m22/OWNER_RULES_GAP_REPORT.md`):
+  - **Résumé:** template and structure stay fixed; content adapts to the role. 75% deterministic ATS (80% preferred) is a goal, not a pass mark. Mandatory qualifications come first, but never at the cost of stronger engineering content. Every bullet is distinct.
+  - **Cover letter:** prefer 350–400 words without padding (was 250–350), one or two developed experiences, and an opening that fits only this employer.
+  - **Reviewers:** judge the document alone, use the record separately, label finding types, and may pass a document unchanged.
+  - **Versions:** targeted edits stay targeted; approved manual content wins; material changes cancel approval.
+  - **Routes:** every route follows the same rules. The Bridge's ChatGPT route is a gap to close, no longer an accepted exception.
+  - **Approval:** one yes/no decision binds the exact résumé, letter and answers. This doesn't enable automatic submission.

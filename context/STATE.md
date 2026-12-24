@@ -24,6 +24,12 @@ Last updated: 2026-12-22 · `origin/main` = `febd051`; newer work (2026-12-22: u
 | Capital One placeholder validator fix & Telegram error reporting | `[V]` **2026-12-15** — fixed `ats.ts` `\bto confirm\b` false positive (`ATS_SCHEMA_VERSION=2`); **live retry verified**: Capital One (`4d7c907d`) recovered saved response `b64904fb` with **`0` résumé generation calls** (7.6 s) and completed to `review_ready` | `apps/web/lib/studio/ats.ts` |
 | Deterministic résumé presentation enforcement | `[V]` **2026-12-15** — `applyResumePresentationRules` wired into `assembleFreshResume`, `runFreshGeneration`, `tasks.ts`, `studio/service.ts` (`applyProposal`), and `intelligence/service.ts` (`applyResumeRecommendationsAction`): enforces `Education → Experience → Projects → Technical Skills`, inline `Dean's List`, co-op bullet removal (retained in Master Profile), AWS cert under `Technical Skills → Certifications`, adaptive placement preserved | `apps/web/lib/studio/presentation.ts` |
 
+**Auto Apply is not working end to end (audit 2026-12-24):** no production code inspects forms or creates snapshots, and the dispatcher does not enforce the approved answers. Keep the M21 flags off; the `[V]` labels on M21 below cover isolated parts only. Report and milestones A1–A7: `apps/web/docs/m21/AUTO_APPLY_AUDIT.md`.
+
+**Résumé format, uncommitted (2026-12-24)** `[I]`: no Awards section, 92.5–95% page fill, one project format. Unit and related DB tests pass; no live generation; the running worker still has the old code. Rules for all documents: `context/RESUME_AND_LETTER_RULES.md`.
+
+**Known defect `[V]` (2026-12-24):** qualification scoring discards about 12% of the model's validated matches when wording differs (e.g. "actively enrolled"), so some "missing" items are false. Not fixed. Cause, fix order and rule gaps: `apps/web/docs/m22/OWNER_RULES_GAP_REPORT.md`.
+
 ## Committed, off by default
 | Item | State | Reference |
 |---|---|---|
@@ -48,6 +54,7 @@ Last updated: 2026-12-22 · `origin/main` = `febd051`; newer work (2026-12-22: u
 `748178f` close private `pg.Pool` on `$disconnect()` (fixes `reset-e2e-db` hang) · `48d7c18` Telegram `quickApply.notifyBlockers` with persistent dedup + recorder tests · `b904e3f` M21 security race hardening + Affirm Stage 2 live review (+ context handoff commit). Earlier today: `6187651` context · `9e1e7d8` M21 foundation · `c844a34` M20 D11 + M20E queue · `6b4e860` Telegram v2 narrow projection · `1221242` restore telemetry Prisma cols · `b77faef` M20.1 closure.
 
 ## Pending owner approval `[B]`
+- Affirm was filled and its résumé attached live on 2026-12-18 (not submitted; 2 dropdowns failed). Item 1 below is therefore done, except those dropdowns.
 - Live M20 Stage 2 (`apps/web/docs/m20/M20_STAGE2_PROPOSAL.md`, all 3 postings verified OPEN `HTTP 200`):
   1. **Affirm (Greenhouse, `resume_only` Option A):** posting verified **genuinely open** (`boards-api` + HTML form `200`, 19 questions / 11 required); package `6e01b91c` and Résumé **v6** (`res-525368eb`, Jake's) approved, and **PDF automatically prepared & SHA-256 verified** (`versionId: c8123bce`, `pdfSha256: bce9e2c1...`, 1 page, `64,780 B`); ready for explicit owner disclosure approval before live fill/attach (never submit).
   2. **Ashby (Feathery) & Lever (EQ Bank):** prepare/approve packages and authorize one provider at a time after Affirm.

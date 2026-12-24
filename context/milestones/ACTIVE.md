@@ -26,6 +26,8 @@ Plan and brief: `apps/web/docs/m20/M20_PLAN.md`. Stage 2 proposal: `apps/web/doc
 | M21 | M21 Authorized Quick Apply foundation + Application Profile (`/settings/profile`, province/state alias matching, before/after coverage benchmark) | `[V]` Application Profile live; preflight/snapshot/auth/executor offline behind disabled flags (`PROREZ_M21_AUTHORIZED_APPLY`, `PROREZ_M21_AUTO_SUBMIT` OFF); see `apps/web/docs/m21/M21_FOUNDATION.md` & `M21_AUTOFILL_COVERAGE_ANALYSIS.md` |
 
 ## Next task
+**Auto Apply:** proposed next is A1, safe execution core (offline, flags off) `[P]`, awaiting the owner. See `apps/web/docs/m21/AUTO_APPLY_AUDIT.md` §10–12.
+
 0b. **Résumé quality gate (owner):** review `apps/web/docs/m22/RESUME_QUALITY_GATE.md`; decide threshold calibration; then `report` mode, approve the ≤ 8-call live HM run, then `optimize`.
 0a. **Workday traffic policy (owner):** restart the worker so the committed C16 fixes (`94e231c`) take effect; the adaptive source health is committed (off), apply `20270201000000_source_health` after a backup, set `PROREZ_SOURCE_GOVERNOR=workday`, then follow the 14-day plan (`apps/web/docs/m22/ADAPTIVE_SOURCE_HEALTH.md` §6–7).
 0. **M22 owner gates:** review/commit, backup + 3 migrations, then flags one workstream at a time (`apps/web/docs/m22/MILESTONE_REPORT.md` §6).

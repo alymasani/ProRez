@@ -7,6 +7,7 @@ Read only what the task needs. The usual load is `STATE.md` plus one module file
 | `STATE.md` | Always. What is live, pending or blocked, the latest test results and the latest commits. |
 | `milestones/ACTIVE.md` | You are continuing the active milestone. |
 | `milestones/INDEX.md` | You need an older milestone's record. |
+| `RESUME_AND_LETTER_RULES.md` | **Always**, before touching résumé or cover letter generation, or judging a generated document. |
 | `DECISIONS.md` | Your change touches an owner decision (models, architecture, scoring, safety). |
 | `ROADMAP.md` | You are choosing what to do next. |
 | `PROJECT.md` | You are new to the project: purpose, stack, architecture rules. |

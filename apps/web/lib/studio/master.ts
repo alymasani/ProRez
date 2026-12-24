@@ -215,8 +215,8 @@ export function baseResume(e: Evidence, requirementSkillIds: readonly string[], 
     summary: { text: e.summary, sourceIds: [], origin: "master" },
     skills: toSkillRows(groupSkills(e.skills, wanted)),
     entries: mostRecentFirst(entries),
-    awards: e.awards.filter((a) => a.verification === "verified").map((a) => a.text).slice(0, 4),
-    sectionOrder: e.summary ? ["summary", "education", "experience", "projects", "skills", "awards"] : ["education", "experience", "projects", "skills", "awards"],
+    awards: [], // the owner's format has no Awards section (presentation.ts)
+    sectionOrder: e.summary ? ["summary", "education", "experience", "projects", "skills"] : ["education", "experience", "projects", "skills"],
     pageLimit,
   };
   // The caps above are upper bounds; leave out the least relevant bullets until it fits the page limit

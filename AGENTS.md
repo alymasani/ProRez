@@ -9,7 +9,8 @@ These are the shared instructions for every coding agent (Claude, Codex, Neon an
 2. To continue the milestone, read `context/milestones/ACTIVE.md`.
 3. Use `context/INDEX.md` to find the one or two module files for your task (`context/modules/<area>.md`), then read the source they point to.
 4. Follow the matching workflow in `context/workflows/` (`implement`, `audit`, `test`, `benchmark`, `handoff`).
-5. Open historical reports (`apps/web/docs/`, `context/archive/`) only when a module file sends you there.
+5. For anything that writes, reviews or lays out a résumé or cover letter, follow `context/RESUME_AND_LETTER_RULES.md` (owner rules).
+6. Open historical reports (`apps/web/docs/`, `context/archive/`) only when a module file sends you there.
 
 Source code is the authority. If a context file disagrees with the code, trust the code and fix the context file.
 

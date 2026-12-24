@@ -806,7 +806,7 @@ export function modelFor(mode: QualityMode, config: IntelConfig, operation: Inte
 
 /**
  * Target share of the usable printable height for the LAST page of a
- * document at its page target. An engineering hypothesis, not a résumé
+ * document at its page target. Owner range since 2026-12-24: 92.5-95%. An engineering hypothesis, not a résumé
  * standard: below `min` with unused relevant verified evidence, generation may
  * spend one corrective pass expanding; whitespace is fine when evidence runs out.
  */
@@ -828,9 +828,9 @@ export interface PageFillConfig { id: string; min: number; max: number; maxCorre
 export function pageFillFromEnv(env: Readonly<Record<string, string | undefined>> = typeof process === "undefined" ? {} : process.env): PageFillConfig {
   const num = (v: string | undefined, d: number, lo: number, hi: number) => { const n = Number(v); return Number.isFinite(n) && v !== undefined && v !== "" ? Math.min(hi, Math.max(lo, n)) : d; };
   return {
-    id: "page-fill-v1",
-    min: num(env.PROREZ_INTEL_FILL_MIN, 0.85, 0.5, 0.99),
-    max: num(env.PROREZ_INTEL_FILL_MAX, 0.97, 0.6, 1),
+    id: "page-fill-v2",
+    min: num(env.PROREZ_INTEL_FILL_MIN, 0.925, 0.5, 0.99),
+    max: num(env.PROREZ_INTEL_FILL_MAX, 0.95, 0.6, 1),
     maxCorrectivePasses: Math.round(num(env.PROREZ_INTEL_CORRECTIVE_PASSES, 1, 0, 2)),
   };
 }

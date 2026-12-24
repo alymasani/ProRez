@@ -419,7 +419,8 @@ describe("M14B runFreshGeneration pipeline", () => {
     // Result has valid content, page metrics, and immutable input provenance
     expect(result.content.pageLimit).toBe(1);
     expect(result.content.summary.text).toBe("");
-    expect(result.content.awards).toEqual(["Dean's List 2025"]);
+    expect(result.content.awards).toEqual([]); // the owner's format has no Awards section, even when the writer returns one
+    expect(result.content.sectionOrder).not.toContain("awards");
     expect(result.pages).toMatchObject({ target: 1, final: 1 });
     expect(result.inputs).toMatchObject({
       jobHash: DATA_JOB.hash,
@@ -517,7 +518,7 @@ describe("M14B runFreshGeneration pipeline", () => {
     const aE1 = pack.aliases.toAlias.get("acc-e1")!;
     const aE2 = pack.aliases.toAlias.get("acc-e2")!;
     const aE3 = pack.aliases.toAlias.get("acc-e3")!;
-    const pad = " engineered with comprehensive automated regression verification, strict schema validation, detailed telemetry monitoring, and reproducible production deployment workflows across multiple engineering teams.";
+    const pad = " engineered with comprehensive automated regression verification, strict schema validation, detailed telemetry monitoring, and reproducible production deployment workflows across multiple engineering teams and several regional operations centres.";
     verbosePayload.entries = [
       {
         entry: eData,
