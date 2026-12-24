@@ -31,7 +31,7 @@ import { letterScaffold, loadJobContext, ownedResume } from "../../lib/studio/se
 import { defaultFormat } from "../../lib/studio/format";
 
 /** The December 12 benchmark postings. `title` picks the posting when there is no application (GDMSI: no résumé either). */
-const TARGETS = [{ key: "affirm", match: "affirm", title: "" }, { key: "gdmsi", match: "general dynamics|gdms", title: "embedded software" }, { key: "rivian", match: "rivian", title: "" }];
+const TARGETS = [{ key: "affirm", match: "affirm", title: "" }, { key: "xsolla", match: "xsolla", title: "" }, { key: "gdmsi", match: "general dynamics|gdms", title: "embedded software" }, { key: "rivian", match: "rivian", title: "" }];
 /** Production telemetry (project_ai_usage, 2026-12-21): studio_cover_letter n=10, studio_alignment n=36. */
 const TELEMETRY = { writer: { in: 18_364, out: 1_179 }, review: { in: 21_246, out: 4_989 } };
 const CHARS_PER_TOKEN = 3.6;

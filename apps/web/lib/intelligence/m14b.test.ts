@@ -1,3 +1,4 @@
+import { summaryRequested } from "../studio/presentation";
 import { describe, expect, it } from "vitest";
 import { defaultFormat } from "../studio/format";
 import type { Evidence } from "../studio/master";
@@ -347,6 +348,19 @@ describe("M14B assembleFreshResume validation & explicit omit semantics", () => 
     expect(dataEntry.organization).toBe("Northwind Energy");
     expect(dataEntry.title).toBe("Data & Software Intern");
     expect(dataEntry.dates).toMatch(/May 2025.*Aug/);
+  });
+
+  it("never adds a summary the writer chose on its own; only an owner request allows one", () => {
+    const ev = richEvidence();
+    const pack = independentEvidencePack(ev, interpretJob(DATA_JOB), DATA_JOB.description, { pageLimit: 1 });
+    const payload = validFreshPayload(pack.aliases, { includeSummary: true });
+    const auto = assembleFreshResume(payload, ev, pack.aliases, 1);
+    const asked = assembleFreshResume(payload, ev, pack.aliases, 1, true);
+    expect(auto.ok && auto.content.summary.text).toBe("");
+    expect(auto.ok && auto.content.sectionOrder).not.toContain("summary");
+    expect(asked.ok && asked.content.summary.text.length).toBeGreaterThan(15);
+    for (const t of [undefined, "", "Focus on Python", "Remove the summary", "Do not add a professional summary"]) expect(summaryRequested(t)).toBe(false);
+    expect(summaryRequested("Add a short summary")).toBe(true);
   });
 
   it("B8/B9: rejects unknown aliases, cross-entry citations, and unverified skills cleanly without falling back to baseResume", () => {

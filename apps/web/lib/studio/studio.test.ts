@@ -17,7 +17,7 @@ describe("base résumé", () => {
     expect(r.entries.map((e) => e.experienceId)).not.toContain("e1000000-0000-0000-0000-000000000003");
     const allBullets = r.entries.flatMap((e) => e.bullets.map((b) => b.text)).join(" ");
     expect(allBullets).not.toContain("142 tests");
-    expect(r.skills[0].items).toContain("PostgreSQL");
+    expect(r.skills.find((g) => g.group === "Developer Tools")?.items[0]).toBe("PostgreSQL");
     expect(r.skills.flatMap((g) => g.items)).not.toContain("Rust");
     expect(r.awards).toEqual(["Dean's List, Example University"]);
   });

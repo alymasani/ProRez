@@ -1,3 +1,4 @@
+import { withoutAgeLimits } from "../matching/age";
 import { skillCatalog, normalizeSkill, skillRelationships } from "../skills/catalog";
 import { mentionsWindowsOs } from "../skills/windows-os";
 
@@ -90,7 +91,7 @@ export function analyzeRequirements(job: RecommendationJob) {
     }
     if (priority === "preferred") return;
     if (meter.test(excerpt) && !/\b(?:nice to have|up to|no (?:prior )?experience|required years of education)\b/i.test(excerpt)) {
-      const match = /\b(\d{1,2})\s*(?:\+|[-–]\s*\d{1,2})?\s*(?:years?|yrs?)\b/i.exec(excerpt);
+      const match = /\b(\d{1,2})\s*(?:\+|[-–]\s*\d{1,2})?\s*(?:years?|yrs?)\b/i.exec(withoutAgeLimits(excerpt));
       if (match && (/experience|at least|minimum|required/i.test(excerpt) || priority === "required")) minimum.push({ years: Number(match[1]), excerpt });
     }
     if (/\b(?:degree|bachelor|master.s degree|diploma)\b/i.test(excerpt) && (priority === "required" || /\b(?:must|required|minimum)\b/i.test(excerpt))) degree ??= excerpt;

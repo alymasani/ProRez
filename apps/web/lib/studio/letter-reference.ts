@@ -8,8 +8,11 @@
  *   contact     two-column table under the rule: email + phone left; address lines right-aligned; 12 pt (BMW 11 pt)
  *   date        one blank line below, "June 4th, 2026" (ordinal inline, body size and baseline)
  *   position    one blank line below, bold
- *   salutation  one blank line below; body paragraphs justified, 1.15 leading, one blank line between paragraphs
- *   sign-off    "Sincerely," then the name at 18 pt as the signature line, then the name at body size
+ *   salutation  one blank line below; body paragraphs 1.15 leading, one blank line between paragraphs
+ *   sign-off    "Sincerely," then the name once at body size, then the owner's sign-off line when one is saved
+ *
+ * Owner changes to the reference (2026-12-22): the second, 18 pt name is gone, the body is left-aligned (justified text
+ * left wide gaps) and 12 pt letters get a little more space between paragraphs.
  *
  * The body steps down from 12 pt to 11 pt (as in the BMW letter) for longer letters so the page stays single.
  * Times New Roman is not bundled (licence): the PDF renders with the installed face (present on Windows), falling
@@ -35,7 +38,7 @@ export function referenceLetterBlocks(c: LetterContent): Block[] {
   if (c.position) b.push({ t: "position", text: c.position });
   b.push({ t: "para", text: c.greeting });
   for (const p of c.paragraphs) b.push({ t: "para", text: p.text });
-  b.push({ t: "signoff", closing: c.closing, name: c.signature || c.header.name });
+  b.push({ t: "signoff", closing: c.closing, name: c.signature || c.header.name, ...(c.affiliation ? { affiliation: c.affiliation } : {}) });
   return b;
 }
 
@@ -60,12 +63,13 @@ export const REFERENCE_MARGIN = "33pt 36pt 32pt";
 export const REFERENCE_LETTER_CSS = (bodyPt: number) => {
   const lead = 1.15;
   const blank = `${(bodyPt * lead).toFixed(2)}pt`;
+  const between = bodyPt >= 12 ? "17pt" : blank;
   return [
     `body{font-family:"Times New Roman",Tinos,"Liberation Serif",Times,serif;font-size:${bodyPt}pt;line-height:${lead};color:#000;font-variant-ligatures:none}`,
     `h1.lh-name{font-size:18pt;font-weight:400;line-height:1;margin:0;padding:0 0 3pt;border-bottom:1.5pt solid #000}`,
     `table.lh{width:100%;border-collapse:collapse;margin:0}table.lh td{vertical-align:top;padding:0;font-size:${bodyPt}pt}td.lh-r{text-align:right}`,
     `p{margin:0}.ref-date{margin:${blank} 0 0}.ref-pos{margin:${blank} 0 0}`,
-    `.para{margin:${blank} 0 0;text-align:justify;text-justify:inter-word;hyphens:manual}`,
-    `.ref-sign{margin:${blank} 0 0;break-inside:avoid}.ref-sign .sig{font-size:18pt;line-height:1;margin:${(bodyPt * 1.25).toFixed(1)}pt 0 2pt}`,
+    `.para{margin:${between} 0 0;text-align:left;hyphens:manual}`,
+    `.ref-sign{margin:${between} 0 0;break-inside:avoid}.ref-sign .sig{margin:${(bodyPt * 1.25).toFixed(1)}pt 0 0}`,
   ].join("");
 };

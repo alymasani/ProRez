@@ -373,3 +373,11 @@ describe("pipeline (mocked provider)", () => {
     expect(r.usage.model).toBe("gpt-6.2-sol");
   });
 });
+
+describe("sentence split", () => {
+  it("keeps every word around dots inside names and numbers", () => {
+    const text = "Using TypeScript and Next.js 16, I implemented versioned settings. It cut load time by 3.5 seconds! Did it work?";
+    expect(splitSentences(text)).toEqual(["Using TypeScript and Next.js 16, I implemented versioned settings.", "It cut load time by 3.5 seconds!", "Did it work?"]);
+    expect(splitSentences(text).join(" ")).toBe(text);
+  });
+});

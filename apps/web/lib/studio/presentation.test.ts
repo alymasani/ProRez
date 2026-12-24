@@ -142,7 +142,7 @@ describe("applyResumePresentationRules", () => {
 
     // Adaptive placement preserved: exp-capstone stays in experience even though Master Profile kind is "project".
     const exp = out.entries.filter((e) => e.section === "experience");
-    expect(exp.map((e) => e.experienceId)).toEqual(["exp-work", "exp-capstone"]);
+    expect(exp.map((e) => e.experienceId)).toEqual(["exp-capstone", "exp-work"]);
 
     // AWS Certified Cloud Practitioner moved to Technical Skills -> Certifications.
     const certGroup = out.skills.find((g) => g.group === "Certifications");

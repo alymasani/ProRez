@@ -5,6 +5,7 @@
  * explicitly whether a requirement was found and whether it is ambiguous
  * (several different numbers, e.g. "2+ years required, 5 preferred").
  */
+import { withoutAgeLimits } from "./age";
 const NUMBER_WORDS: Record<string, number> = {
   zero: 0,
   one: 1,
@@ -40,7 +41,7 @@ export interface ExperienceRequirement {
 const toNumber = (token: string) => NUMBER_WORDS[token.toLowerCase()] ?? Number(token);
 
 export function extractExperienceRequirement(texts: readonly string[]): ExperienceRequirement {
-  const text = texts.join("\n");
+  const text = withoutAgeLimits(texts.join("\n"));
   const values: number[] = [];
   const evidence: string[] = [];
 

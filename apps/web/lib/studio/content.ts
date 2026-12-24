@@ -89,6 +89,8 @@ export const letterContentSchema = z.strictObject({
   layout: z.enum(["reference-v1"]).optional(),
   /** The position title shown under the date in the reference layout (e.g. "Software Developer Intern (R-1234)"). */
   position: text(200).optional(),
+  /** One line under the typed name in the reference layout (the owner's saved `signOffLine`). */
+  affiliation: text(120).optional(),
   /**
    * CL4: the résumé this letter was written against (immutable with the version). Absent on letters from before CL4.
    * Freshness compares résumé CONTENT hashes, so restoring or re-selecting an identical résumé does not stale a review.

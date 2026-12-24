@@ -8,6 +8,7 @@
  * mandatory. Skill lists keep their logic: "Java or C++" is one requirement
  * met by either, "Python and SQL" needs both, "C/C++" and "such as …" mean any.
  */
+import { withoutAgeLimits } from "../matching/age";
 import { createHash } from "node:crypto";
 import { mentions } from "./taxonomy";
 
@@ -161,7 +162,7 @@ export function extractRequirements(description: string): Requirement[] {
     if (section === "context" && REQUIRED_CUE.test(line) && !hasQualificationSection) importance = "required";
 
     const groups = skillGroups(line);
-    const yearsMatch = YEARS.exec(line);
+    const yearsMatch = YEARS.exec(withoutAgeLimits(line));
     const years = yearsMatch && /experience|work|develop|program|industry/i.test(line) && !/\byears? (?:of (?:study|school|university|post-secondary))|\b(?:\d)(?:st|nd|rd|th) year\b/i.test(line)
       ? { min: Number(yearsMatch[1]), concepts: groups.flatMap((g) => g.anyOf) } : null;
     const degreeHit = DEGREE.exec(line);

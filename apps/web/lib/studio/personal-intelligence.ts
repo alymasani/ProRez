@@ -43,21 +43,31 @@ export interface SelectedItem { item: VoiceItem; score: number; reasons: string[
 /** Kinds that anchor a letter's opening; one is kept when available even without a keyword match. */
 const ANCHOR_KINDS: ReadonlySet<VoiceItem["kind"]> = new Set(["philosophy", "identity", "motivation", "anecdote", "story"]);
 
+/** Where the candidate is heading. Two are always supplied, or a letter has no ambition to connect to the employer. */
+const DIRECTION_KINDS: ReadonlySet<VoiceItem["kind"]> = new Set(["aspiration", "goal", "learning", "motivation"]);
+const DIRECTION_MIN = 2;
+const isDirection = (i: VoiceItem) => DIRECTION_KINDS.has(i.kind) || (i.kind === "identity" && /\b(?:wants?|aspires?|hopes?) to\b/i.test(i.text));
+/** Anecdotes are full of technical words, so on keywords alone they would crowd out everything personal. */
+const ANECDOTE_KINDS: ReadonlySet<VoiceItem["kind"]> = new Set(["anecdote", "story"]);
+const ANECDOTE_MAX = 2;
+
 /**
  * Relevance-ranked, owner-confirmed items for this job: tag and keyword overlap with the job text, company/role scope
- * first, at most one item per ref, at least one anchor (origin, philosophy or anecdote) when the profile has one.
+ * first, at most one item per ref, at least one anchor (origin, philosophy or anecdote) when the profile has one,
+ * at least two ambitions (never one about another field, such as robotics for a web job) and at most two anecdotes.
  */
 export function selectPersonalContext(p: VoiceProfile, t: VoiceTarget, job: PersonalJob, max = PERSONAL_MAX_ITEMS): SelectedItem[] {
   const jobText = [job.title, job.company, job.description, ...(job.qualifications ?? []), ...(job.responsibilities ?? [])].join(" ");
   const jobWords = tokens(jobText);
+  const jobThemes = themesOf(jobText);
+  const itemThemes = (item: VoiceItem) => themesOf(`${item.title ?? ""} ${item.text} ${(item.tags ?? []).join(" ")}`);
   const scored = applicableItems(p, t).map((item): SelectedItem => {
     const reasons: string[] = [];
     let score = 0;
     if (item.scope !== "reusable") { score += 5; reasons.push(`scoped to this ${item.scope}`); }
     const tagHits = (item.tags ?? []).filter((g) => g.split(/\s+/).every((w) => jobWords.has(stem(w.toLowerCase()))));
     if (tagHits.length) { score += 3 * tagHits.length; reasons.push(`tags: ${tagHits.join(", ")}`); }
-    const jobThemes = themesOf(jobText);
-    const shared = THEMES.filter((th) => jobThemes.has(th.id) && themesOf(`${item.title ?? ""} ${item.text} ${(item.tags ?? []).join(" ")}`).has(th.id));
+    const shared = THEMES.filter((th) => jobThemes.has(th.id) && itemThemes(item).has(th.id));
     if (shared.length) { score += Math.min(6, shared.reduce((a, th) => a + th.weight, 0)); reasons.push(`themes: ${shared.map((th) => th.id).join(", ")}`); }
     const textHits = [...tokens(item.text)].filter((w) => jobWords.has(w));
     if (textHits.length) { score += Math.min(4, textHits.length * 0.5); reasons.push(`shares: ${textHits.slice(0, 5).join(", ")}`); }
@@ -68,15 +78,18 @@ export function selectPersonalContext(p: VoiceProfile, t: VoiceTarget, job: Pers
   const seenRefs = new Set<string>();
   let chars = 0;
   const take = (s: SelectedItem) => {
+    if (ANECDOTE_KINDS.has(s.item.kind) && out.filter((x) => ANECDOTE_KINDS.has(x.item.kind)).length >= ANECDOTE_MAX) return;
     if (out.length >= max || out.includes(s) || (s.item.ref && seenRefs.has(s.item.ref)) || chars + s.item.text.length > PERSONAL_MAX_CHARS) return;
     out.push(s); chars += s.item.text.length; if (s.item.ref) seenRefs.add(s.item.ref);
   };
-  for (const s of scored) if (s.score > 0) take(s);
+  const otherField = (item: VoiceItem) => { const own = itemThemes(item); return THEMES.some((th) => th.weight >= 3 && own.has(th.id) && !jobThemes.has(th.id)); };
+  for (const s of scored.filter((x) => isDirection(x.item) && !otherField(x.item)).slice(0, DIRECTION_MIN)) take(s.score > 0 ? s : { ...s, reasons: ["ambition"] });
+  for (const s of scored) if (s.score > 0 && !out.some((o) => o.item === s.item)) take(s);
   if (!out.some((s) => ANCHOR_KINDS.has(s.item.kind))) {
     const anchor = scored.find((s) => ANCHOR_KINDS.has(s.item.kind));
     if (anchor) { if (out.length >= max) out.pop(); take({ ...anchor, reasons: [...anchor.reasons, "opening anchor"] }); }
   }
-  return out;
+  return out.sort((a, b) => b.score - a.score);
 }
 
 const CERTAINTY_NOTE: Record<VoiceCertainty, string> = {

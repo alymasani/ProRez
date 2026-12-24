@@ -7,6 +7,8 @@
  * Nothing here calls a model. Imports never delete or overwrite existing text:
  * they add missing records and update verification flags.
  */
+import { mostRecentFirst } from "./presentation";
+import { toSkillRows } from "./skill-rows";
 import { studioEvidence } from "../intelligence/eligibility";
 import type { PrismaClient } from "../generated/prisma/client";
 import { skillMentions } from "../recommend/engine";
@@ -211,8 +213,8 @@ export function baseResume(e: Evidence, requirementSkillIds: readonly string[], 
     kind: "resume",
     header: e.header,
     summary: { text: e.summary, sourceIds: [], origin: "master" },
-    skills: groupSkills(e.skills, wanted),
-    entries,
+    skills: toSkillRows(groupSkills(e.skills, wanted)),
+    entries: mostRecentFirst(entries),
     awards: e.awards.filter((a) => a.verification === "verified").map((a) => a.text).slice(0, 4),
     sectionOrder: e.summary ? ["summary", "education", "experience", "projects", "skills", "awards"] : ["education", "experience", "projects", "skills", "awards"],
     pageLimit,

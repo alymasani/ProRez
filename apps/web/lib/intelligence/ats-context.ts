@@ -284,6 +284,13 @@ export async function findAtsContext(db: Db, i: { userId: string; jobHash: strin
   return { exact: all.find((c) => c.key === key) ?? null, interpretation: all[0] ?? null };
 }
 
+/** The newest stored interpretation of this exact posting, whatever model or evidence it was made with. Its requirements hold; its links may not. */
+export async function newestInterpretation(db: Db, i: { userId: string; jobHash: string }): Promise<AtsContext | null> {
+  const row = await db.documentCheck.findFirst({ where: { userId: i.userId, kind: ROW.kind, jobDescriptionHash: i.jobHash, schemaVersion: INTEL_SCHEMA_VERSION, provider: { startsWith: "intel:ats-context:" } }, orderBy: { createdAt: "desc" }, select: { result: true } });
+  const c = row?.result as unknown as AtsContext | undefined;
+  return c?.requirements?.length ? c : null;
+}
+
 /** The newest validated context for this job and evidence (any model): what the Studio view scores with. */
 export async function latestAtsContext(db: Db, i: { userId: string; jobHash: string; evidenceHash: string; ats?: AtsContextVersion }): Promise<AtsContext | null> {
   const rows = await db.documentCheck.findMany({ where: { userId: i.userId, kind: ROW.kind, jobDescriptionHash: i.jobHash, schemaVersion: INTEL_SCHEMA_VERSION, provider: { startsWith: "intel:ats-context:" } }, orderBy: { createdAt: "desc" }, take: 20, select: { result: true } });

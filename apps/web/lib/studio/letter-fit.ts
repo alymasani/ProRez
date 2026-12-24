@@ -49,14 +49,14 @@ const LABEL: Record<FitClass, string> = {
   in_record: "In the verified record, not on the résumé (usable in the letter)",
   partial: "Partial experience (keep the real scope)",
   transferable: "Transferable foundations (present as a foundation, never as the skill itself)",
-  missing_mandatory: "Missing mandatory qualifications (never disguise or claim; leave out or address honestly)",
-  not_evidenced: "Not evidenced (a learning connection only if <personal_intelligence> confirms the interest; otherwise leave out)",
+  missing_mandatory: "Required, but the analysis found no evidence (it can miss things: use what <evidence> really shows; otherwise never claim or disguise it)",
+  not_evidenced: "No evidence found by the analysis (same caution; a learning connection only if <personal_intelligence> confirms the interest; otherwise leave out)",
 };
 
-/** Compact prompt block (≤ ~900 characters); empty when there is no analysis. */
+/** Compact prompt block (≤ ~1,500 characters); empty when there is no analysis. */
 export function letterFitBlock(items: readonly FitItem[], opts: { perClass?: number; maxChars?: number } = {}): string {
   if (!items.length) return "";
-  const per = opts.perClass ?? 6; const max = opts.maxChars ?? 900;
+  const per = opts.perClass ?? 6; const max = opts.maxChars ?? 1500;
   const lines: string[] = [];
   for (const c of ORDER) {
     const xs = items.filter((i) => i.class === c).slice(0, per).map((i) => i.unit.replace(/\s+/g, " ").slice(0, 60));

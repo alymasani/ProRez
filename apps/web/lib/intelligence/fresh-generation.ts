@@ -12,6 +12,7 @@
  * NEVER inherits a prior résumé's summary, skills, project list, or section order,
  * and NEVER silently falls back to a generic résumé when model output is invalid.
  */
+import { addCourseworkLine, courseworkFrom, type CourseworkDecision } from "../coursework/resume-line";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { resumeContentChecks, type AtsCheck } from "../studio/ats";
@@ -21,7 +22,7 @@ import { bulletLineCapacity } from "../studio/fit";
 import { formatKey, TEMPLATE_CAPABILITIES, toFormat, type Layout } from "../studio/format";
 import { inspectLayout, layoutHints, templateCapacity } from "../studio/layout-tools";
 import { CLAIMED_SKILL_STATES, entryFromExperience, type Evidence } from "../studio/master";
-import { applyResumePresentationRules } from "../studio/presentation";
+import { applyResumePresentationRules, summaryRequested } from "../studio/presentation";
 import type { PdfRenderer } from "../studio/pdf";
 import { jobBlock, type Aliases, type JobContext } from "../studio/proposals";
 import type { GenerateResult, Usage } from "../studio/providers";
@@ -31,6 +32,7 @@ import { buildPreGenAtsContract, formatAtsGuidanceBlock } from "./ats-hint";
 import { atsCompatibility } from "./ats-engine";
 import { fitStructure, guardedCandidates, masterCandidates, type StructureCandidate, type StructureReport } from "./bullet-structure";
 import { COMPOSITION_V2_VERSION, composeV2, valueContext, type CompositionV2Report } from "./composition-v2";
+import { addProjects, PROJECT_MAX_FILL } from "./add-project";
 import type { ReserveBullet } from "./reserve-fit";
 import type { IntelUsage } from "./cache";
 import { compositionFromEnv, pageFillFromEnv, PROMPT_VERSIONS, STRUCTURE_PROMPT_VERSION, structurePromptFromEnv, type CompositionVersion, type FillStatus, type ModelChoice, type PageFillConfig, type QualityMode } from "./config";
@@ -42,6 +44,8 @@ import {
 import { buildEducationEntries, evidenceInventory, freshScaffold, planFreshResume, planLines, retentionLedger } from "./plan";
 import { CONDENSE_SYSTEM, EXPAND_SYSTEM, TRUTH_RULES } from "./prompts";
 import { layoutMetrics } from "./review";
+
+const SKILL_ROWS_RULE = "\nTechnical Skills format (owner format): use exactly these groups, leaving out empty ones: Languages; Frameworks; Developer Tools; Libraries. Never name other groups. List concrete languages, frameworks, tools and libraries only, not practices such as testing or analysis; show those in bullets. This overrides any other grouping guidance. Certifications are added by code. Code also orders the groups by length and Experience entries most recent first, so choose entries and items by relevance, not position.";
 
 const ALIAS = z.preprocess((v) => (typeof v === "string" ? (v.match(/\b[AE]\d+\b/)?.[0] ?? v.trim()) : v), z.string().max(12));
 const SECTION_NAME = z.enum(resumeSections);
@@ -187,8 +191,9 @@ export function freshGeneratePrompt(input: {
   const allocation = input.structurePreferences
     ? "Allocate bullets by evidence strength, within the structure preferences below."
     : "Prefer adaptive allocation (~4–5 bullets for a flagship experience, 3–4 for highly relevant, 2–3 for supporting, 1 inline accomplishment for a compact project, 2–3 for a featured project) based on evidence strength rather than fixed quotas.";
-  const internGuidance = input.interp.seniority === "intern"
-    ? `\nInternship/co-op default: set summary.include=false unless a tight 1–2 sentence summary adds distinct value not already clear from Education and Experience. ${allocation} Sponsored engineering capstones and student engineering design teams are eligible under Engineering Experience when clearly attributed (never misrepresented as conventional employment).`
+  const noSummary = summaryRequested(input.instruction) ? "" : "\nNo summary section (owner format): set summary.include=false, text null and sources []. This overrides any other summary guidance.";
+  const internGuidance = input.interp.seniority === "intern" || input.interp.seniority === "coop"
+    ? `\nInternship/co-op default: ${allocation} Sponsored engineering capstones and student engineering design teams are eligible under Engineering Experience when clearly attributed (never misrepresented as conventional employment).`
     : "";
   const structure = input.structurePreferences ? `\n${STRUCTURE_PREFERENCES}` : "";
   return `<evidence>
@@ -205,7 +210,7 @@ ${jobBlock(input.job)}
 <document_constraints>
 Page target: ${input.pageTarget} page${input.pageTarget === 1 ? "" : "s"} (US Letter, measured after rendering).
 Clean-slate space budget (calibrated for this template, excluding header and education): about ${input.space.lines} bullet lines total (about ${input.space.charsPerLine} characters per line); each experience/project entry header costs about ${input.space.entryHeaderLines} lines.
-Education (assembled deterministically from verified records — do not include E# education records in "entries" and do not repeat graduation dates elsewhere): ${input.educationSummary || "(none)"}${internGuidance}${structure}
+Education (assembled deterministically from verified records — do not include E# education records in "entries" and do not repeat graduation dates elsewhere): ${input.educationSummary || "(none)"}${noSummary}${SKILL_ROWS_RULE}${internGuidance}${structure}
 </document_constraints>${input.plan.length ? `\n\n<evidence_plan source="code: clean-slate marginal value ranking, validated requirement support, estimated line cost">\n${input.plan.join("\n")}\n</evidence_plan>` : ""}${input.preferences?.length ? `\n\n<style_preferences>\n${input.preferences.join("\n")}\nStyle preferences guide phrasing only and never authorize unverified claims.\n</style_preferences>` : ""}${input.instruction?.trim() ? `\n\n<owner_request>\n${input.instruction.trim().slice(0, 1500)}\n</owner_request>\nApply the owner's request within the truth rules; if any part is unsupported by <evidence>, omit it and add a gap.` : ""}
 
 Task: construct the complete, independent résumé JSON for this role from scratch:
@@ -213,7 +218,7 @@ Task: construct the complete, independent résumé JSON for this role from scrat
 - "summary": explicit { include, text, sources, reason }. If include=false, text must be null and sources must be [].
 - "sectionOrder": complete ordered list of sections for this role.
 - "entries": every included employment/project alias (E…) in exact display order within its section, with job-relevant verified "technologies", ordered evidence-grounded "bullets" (each citing only its own A…/E… aliases), and a concise "reason".
-- "skills": up to 5 focused, role-prioritized groups drawn strictly from CLAIMED SKILLS or verified entry technologies (no irrelevant bloat; [] to omit).
+- "skills": the groups Languages, Frameworks, Developer Tools and Libraries, drawn strictly from CLAIMED SKILLS or verified entry technologies, most job-relevant first (no irrelevant bloat; [] to omit).
 - "awards": exact verified strings from AWARDS that add value for this role ([] to omit).
 - "gaps": mandatory or preferred requirements unsupported by <evidence>.
 - "reserves" (optional, up to 6): strong omitted accomplishments (with entry alias, text, sources, priority 1..10, optional compactText) that deterministic page fitting may add without another model call if space remains.
@@ -297,15 +302,16 @@ export function assembleFreshResume(
   evidence: Evidence,
   aliases: Aliases,
   pageLimit: 1 | 2,
+  allowSummary = false,
 ): AssembleResult {
   const errors: string[] = [];
   const dropped: string[] = [];
   const warnings: string[] = [];
   const expById = new Map(evidence.experiences.filter((x) => x.source !== "project_builder").map((x) => [x.id, x]));
 
-  // 1. Summary (explicit include/omit semantics)
+  // 1. Summary: the owner's format has none, so the model's choice counts only when the owner asked for one
   let summary: ResumeContent["summary"] = { text: "", sourceIds: [], origin: "ai" };
-  if (out.summary.include) {
+  if (allowSummary && out.summary.include) {
     const text = (out.summary.text ?? "").trim();
     if (text.length < 15) {
       errors.push("summary.include is true but summary.text is missing or too short.");
@@ -596,6 +602,7 @@ export async function runFreshGeneration(input: {
   const composition: CompositionVersion = input.composition ?? compositionFromEnv();
   const structurePrompt = input.structurePrompt ?? structurePromptFromEnv();
   const target: 1 | 2 = input.pageLimit === 2 ? 2 : 1;
+  const allowSummary = summaryRequested(input.instruction);
   const fullJobText = jobText(input.job);
   const interp = interpretJob(input.job);
   const pack = independentEvidencePack(input.evidence, interp, fullJobText, { atsContext: input.atsContext ?? null, pageLimit: target, ...(input.direct?.allEvidence ? { maxProjects: 1_000, maxAccomplishments: 10_000 } : {}), ...(input.direct?.relevanceLabels === false ? { relevanceLabels: false } : {}) });
@@ -661,7 +668,7 @@ export async function runFreshGeneration(input: {
   }
 
   let out: FreshResumeOutput = r.value;
-  let assembled = assembleFreshResume(out, input.evidence, pack.aliases, target);
+  let assembled = assembleFreshResume(out, input.evidence, pack.aliases, target, allowSummary);
   let repairs = 0;
 
   // Bounded repair (at most 1 repair call if initial structured assembly failed validation; NEVER falls back to baseResume)
@@ -676,7 +683,7 @@ export async function runFreshGeneration(input: {
       return { ok: false, error: `Generated résumé failed validation (${assembled.errors.slice(0, 2).join(" ")}) and repair failed: ${repaired.error}`, cancelled: repaired.cancelled, usage: toIntelUsage(usages, input.choice, input.mode, t0), errors: assembled.errors };
     }
     out = repaired.value;
-    assembled = assembleFreshResume(out, input.evidence, pack.aliases, target);
+    assembled = assembleFreshResume(out, input.evidence, pack.aliases, target, allowSummary);
     if (!assembled.ok) {
       return { ok: false, error: `Generated résumé could not be validated after bounded repair: ${assembled.errors.slice(0, 3).join(" ")}`, usage: toIntelUsage(usages, input.choice, input.mode, t0), errors: assembled.errors };
     }
@@ -773,7 +780,7 @@ export async function runFreshGeneration(input: {
       );
       if (!c.ok) { correction.status = "failed"; correction.reasons.push(c.error.slice(0, 200)); }
       else {
-        const a2 = assembleFreshResume(c.value, input.evidence, pack.aliases, target);
+        const a2 = assembleFreshResume(c.value, input.evidence, pack.aliases, target, allowSummary);
         if (!a2.ok) { correction.status = "rejected"; correction.reasons.push(...a2.errors.slice(0, 2)); }
         else {
           const cand = await measure(a2.content);
@@ -832,7 +839,7 @@ export async function runFreshGeneration(input: {
       if (!e.ok) { correction.status = "failed"; correction.reasons.push(e.error.slice(0, 200)); }
       else {
         let candOut = e.value;
-        let a2 = assembleFreshResume(candOut, input.evidence, pack.aliases, target);
+        let a2 = assembleFreshResume(candOut, input.evidence, pack.aliases, target, allowSummary);
         if (!a2.ok) {
           correction.status = "rejected";
           correction.reasons.push(...a2.errors.slice(0, 2));
@@ -841,7 +848,7 @@ export async function runFreshGeneration(input: {
           for (let i = 0; i < 6 && cand.stats.pages > target; i++) {
             const trimmed = dropLastFreshAddition(candOut, cited, pack.aliases);
             if (!trimmed) break;
-            const at = assembleFreshResume(trimmed, input.evidence, pack.aliases, target);
+            const at = assembleFreshResume(trimmed, input.evidence, pack.aliases, target, allowSummary);
             if (!at.ok) break;
             candOut = trimmed;
             a2 = at;
@@ -878,6 +885,23 @@ export async function runFreshGeneration(input: {
     }
   }
 
+  // Room left for another project: composition only adds bullets to entries the writer chose (0 calls).
+  if (final.stats.pages <= target) {
+    const extra = await addProjects(final.content, {
+      evidence: input.evidence, value: valueCtx, measure: measured, targetPages: target, maxFill: Math.max(fillCfg.max, PROJECT_MAX_FILL),
+      score: (input.atsContext ? coverage.score : undefined) ?? deterministicCoverage.score,
+    });
+    if (extra.added.length) {
+      final = await measure(extra.content);
+      finalAssembled = { ...finalAssembled, content: extra.content };
+      const projects = extra.content.entries.filter((e) => e.section === "projects").map((e) => e.bullets.length);
+      structure = {
+        ...structure, projectBullets: projects, projectMode: projects.every((n) => n === 1) ? "inline" : "detailed",
+        actions: [...structure.actions, ...extra.added.map((t) => `fit: added project ${t} (space was free)`)],
+      };
+    }
+  }
+
   const ledger = retentionLedger({
     plan,
     first: first.content,
@@ -899,10 +923,18 @@ export async function runFreshGeneration(input: {
     generatedAt: new Date().toISOString(),
   };
 
-  const normalizedFinal = applyResumePresentationRules(final.content, input.evidence);
+  let normalizedFinal = applyResumePresentationRules(final.content, input.evidence);
+  // Optional, after composition and with no model call: a coursework line only where it helps and the page still fits.
+  let coursework: CourseworkDecision | undefined;
+  if (process.env.PROREZ_RESUME_COURSEWORK === "on") {
+    const added = await addCourseworkLine(normalizedFinal, { records: courseworkFrom(input.evidence.letterPreferences), jobText: fullJobText, targetPages: target, pages: async (d) => (await measure(d)).stats.pages });
+    normalizedFinal = added.content;
+    coursework = added.decision;
+  }
   return {
     ok: true,
     content: normalizedFinal,
+    ...(coursework ? { coursework } : {}),
     strategy: out.strategy,
     gaps: out.gaps.slice(0, 15),
     dropped: finalAssembled.dropped,

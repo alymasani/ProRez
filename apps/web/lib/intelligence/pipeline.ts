@@ -16,6 +16,7 @@
  * Every result records the provider/model/effort that actually ran. A failed
  * or refused call returns an error; nothing is ever substituted.
  */
+import { summaryRequested } from "../studio/presentation";
 import { assessCandidate, summarizeImpact, type ImpactSummary } from "./impact";
 import { applyRecommendations } from "./operations";
 import { evidenceInventory, planLines, planResume, retentionLedger, type LedgerEntry, type RetentionLedger } from "./plan";
@@ -30,6 +31,7 @@ import { bulletLineCapacity, estimatePages } from "../studio/fit";
 import { blocking, guardLetter, guardResume, type LetterGuardOptions } from "../studio/facts";
 import type { OtherLetter } from "./letter-style";
 import type { EmployerSource } from "./employer-sources";
+import { letterEvidence, letterJob, reviewSelection } from "./letter-context";
 import { LETTER_GENERATE_SYSTEM_V4, LETTER_REVIEW_SYSTEM_V4, letterGenerateOutputSchemaV4, letterGeneratePromptV4, letterReviewOutputSchemaV4, letterReviewPromptV4, letterV4Checks, type LetterGenerateOutputV4, type LetterPlan, type LetterTests, type RecentOpening, type V4Finding } from "./letter-v4";
 import { measurePdfLayout, type PdfLayout } from "../studio/pdf-layout";
 import type { Evidence } from "../studio/master";
@@ -271,8 +273,8 @@ export async function runGeneration(input: {
   const plan = planResume(inventory, input.base, input.template, (fillCfg.min + fillCfg.max) / 2);
   const atsGuidance = formatAtsGuidanceBlock(buildPreGenAtsContract({ job: input.job, evidence: input.evidence, cachedContext: input.atsContext ?? null }));
   const revisionGuardrails = [
-    interp.seniority === "intern" && !input.base.summary.text.trim() && !/\bsummary\b/i.test(input.instruction ?? "")
-      ? "Internship default: keep summary omitted (do NOT add a generic professional summary)."
+    !input.base.summary.text.trim() && !summaryRequested(input.instruction)
+      ? "Keep the summary omitted: the owner's résumé format has none."
       : "",
     "Targeted-edit preservation: keep unaffected high-value engineering accomplishments intact; do NOT remove strong verified bullets or add unrelated experiences unless explicitly requested.",
   ].filter(Boolean).join(" ");
@@ -281,8 +283,8 @@ export async function runGeneration(input: {
   if (!r.ok) return { ok: false, error: `${input.choice.label} could not generate the résumé: ${r.error}`, cancelled: r.cancelled, usage: toIntelUsage(usages, input.choice, input.mode, t0) };
   let out: GenerateOutput = r.value;
   let proposal = toProposal(out as TailorOutput, input.base, input.evidence, pack.aliases, "all");
-  // M18: Guard against legacy Operation 2 regression (Kepler V1->V2): never inject an unrequested summary on an internship résumé.
-  if (interp.seniority === "intern" && !input.base.summary.text.trim() && !/\bsummary\b/i.test(input.instruction ?? "")) {
+  // M18: Guard against legacy Operation 2 regression (Kepler V1->V2): never inject an unrequested summary.
+  if (!input.base.summary.text.trim() && !summaryRequested(input.instruction)) {
     proposal = { ...proposal, changes: proposal.changes.filter((c) => c.type !== "summary") };
   }
   // M18 Task 5: Active regression prevention — on targeted edits, restore unrequested high-value bullets dropped from existing entries.
@@ -556,16 +558,19 @@ export async function runLetterGeneration(input: {
   const resumeTextForLetter = input.resume ? resumeText({ ...input.resume, header: { ...input.resume.header, email: "", phone: "", links: [] } }) : null;
   let pack: ReturnType<typeof evidencePack>, system: string, prompt: string;
   if (writer === "v4") {
-    pack = evidencePack(input.evidence, interp, jobText(input.job), { current: input.resume, pageLimit: 1, maxProjects: 1_000, maxAccomplishments: 10_000, relevanceLabels: false, now: input.now });
+    // The whole eligible record, written compactly: relevance is the writer's judgement, never a code-side cut.
+    const record = letterEvidence(input.evidence);
+    const shown = new Set((input.resume?.entries ?? []).flatMap((e) => e.bullets.flatMap((x) => x.sourceIds)));
+    const onResume = [...record.aliases.toAlias].filter(([id]) => shown.has(id)).map(([, alias]) => alias);
     system = withSkill(LETTER_GENERATE_SYSTEM_V4, "cover-letter-writer-v4", await loadSkill("cover-letter-writer-v4"));
     const wordsTarget: [number, number] = input.options.length === "standard" ? [230, 330] : LETTER_WORD_TARGETS[input.options.length];
-    prompt = letterGeneratePromptV4({ evidenceText: pack.text, job: input.job, companyDisplay: input.companyDisplay ?? null, resumeText: resumeTextForLetter, personal: input.v4?.personal ?? "", style: input.v4?.style ?? "", employerSources: input.v4?.employerSources ?? "", employerIntelligence: input.employerIntelligence, recentOpenings: input.v4?.recentOpenings ?? [], fit: input.v4?.fit ?? "", tone, words: wordsTarget, instructions: input.options.instructions });
+    prompt = letterGeneratePromptV4({ evidenceText: record.text, onResume, job: letterJob(input.job), companyDisplay: input.companyDisplay ?? null, resumeText: resumeTextForLetter, personal: input.v4?.personal ?? "", style: input.v4?.style ?? "", employerSources: input.v4?.employerSources ?? "", employerIntelligence: input.employerIntelligence, recentOpenings: input.v4?.recentOpenings ?? [], fit: input.v4?.fit ?? "", tone, words: wordsTarget, instructions: input.options.instructions });
     const r4 = await input.makeProvider(input.choice).generate({ system, prompt, schema: letterGenerateOutputSchemaV4, signal: input.signal, pseudonyms: input.choice.provider === "auto" ? input.pseudonyms : undefined });
     await input.record?.(r4.usage).catch(() => undefined);
     if (!r4.ok) return { ok: false as const, error: `${input.choice.label} could not write the letter: ${r4.error}`, cancelled: r4.cancelled };
     const value = r4.value as LetterGenerateOutputV4;
-    const plan: LetterPlan = { ...value.plan, openingEvidenceIds: (value.plan.openingEvidence ?? []).flatMap((a) => pack.aliases.toId.get(a.trim().toUpperCase()) ?? []) };
-    return { ok: true as const, value: { ...value, plan }, aliases: pack.aliases, usage: toIntelUsage([r4.usage], input.choice, input.mode, t0), promptVersion: LETTER_VERSIONS[writer].writer };
+    const plan: LetterPlan = { ...value.plan, openingEvidenceIds: (value.plan.openingEvidence ?? []).flatMap((a) => record.aliases.toId.get(a.trim().toUpperCase()) ?? []) };
+    return { ok: true as const, value: { ...value, plan }, aliases: record.aliases, usage: toIntelUsage([r4.usage], input.choice, input.mode, t0), promptVersion: LETTER_VERSIONS[writer].writer };
   }
   if (writer === "v3" || writer === "v2") {
     // Every eligible item, unlabelled: the writer judges relevance from the whole record (no code-side pre-selection).
@@ -630,15 +635,18 @@ export async function runLetterReview(input: {
   // (or miss the cache) because another letter changed.
   const checkLines = [...checks.filter((c) => c.status !== "pass" && c.id !== "repetition").map((c) => `- [${c.status}] ${c.label}: ${c.detail}`), `- Rendered pages: ${pages.count} (${pages.basis})`];
   const reviewItems = guard.filter((g) => g.review === "semantic").map((g, i) => ({ id: `R${i + 1}`, issueId: g.id, text: `${g.location}: "${g.text.slice(0, 220)}" — ${g.message}` }));
-  let pack: ReturnType<typeof evidencePack>, system: string, prompt: string;
+  let pack: ReturnType<typeof evidencePack> | null = null, aliases: Aliases | null = null, system: string, prompt: string;
   const v4Findings = version === "v4" ? letterV4Checks(input.letter.content, { jobDescription: input.job.description, sources: input.v4?.sources ?? [], plan: input.v4?.plan ?? null, allowedRefs: input.v4?.allowedRefs, recentOpenings: input.v4?.recentOpenings }) : [];
   if (version === "v4") {
-    pack = evidencePack(input.evidence, interp, jobText(input.job), { current: input.resume?.content ?? null, pageLimit: 1, maxProjects: 1_000, maxAccomplishments: 10_000, relevanceLabels: false, now: input.now });
+    // What the letter cites plus the strongest unused items (chosen by code from the whole record). The fact guard above used the whole record.
+    const pick = reviewSelection(input.evidence, new Set(input.letter.content.paragraphs.flatMap((p) => p.sourceIds)), input.letter.content.paragraphs.map((p) => p.text).join("\n"), interp, jobText(input.job));
+    const record = letterEvidence(input.evidence, { only: new Set([...pick.cited, ...pick.alternatives]), entries: pick.entries, brief: pick.alternatives, skillsIn: `${input.letter.content.paragraphs.map((p) => p.text).join("\n")}\n${jobText(input.job)}`, mark: (id) => (pick.cited.has(id) ? " (cited)" : "") });
+    aliases = record.aliases;
     system = LETTER_REVIEW_SYSTEM_V4;
     const R = letterRubric("v4");
     const rubric = LETTER_CATEGORIES.map((c) => `${c} (${R.labels[c]}, weight ${R.weights[c]}):\n${R.anchors[c].map((a, i) => `  ${i + 1}. ${a}`).join("\n")}`).join("\n");
     const lines = [...checkLines, ...v4Findings.map((f) => `- [${f.severity}] ${f.message}`)];
-    prompt = letterReviewPromptV4({ letterText: letterForReview(input.letter.content), resumeText: resumeTextForReview, job: input.job, personal: input.v4?.personal ?? "", style: input.v4?.style ?? "", employerSources: input.v4?.employerSources ?? "", employerIntelligence: input.employerIntelligence, evidenceText: pack.text, checks: lines, reviewItems, words, target, rubric, plan: input.v4?.plan ?? null });
+    prompt = letterReviewPromptV4({ letterText: letterForReview(input.letter.content), resumeText: resumeTextForReview, job: letterJob(input.job), personal: input.v4?.personal ?? "", style: input.v4?.style ?? "", employerSources: input.v4?.employerSources ?? "", employerIntelligence: input.employerIntelligence, evidenceText: record.text, checks: lines, reviewItems, words, target, rubric, plan: input.v4?.plan ?? null });
   } else if (version === "v3" || version === "v2") {
     pack = evidencePack(input.evidence, interp, jobText(input.job), { current: input.resume?.content ?? null, pageLimit: 1, maxProjects: 1_000, maxAccomplishments: 10_000, relevanceLabels: false, now: input.now });
     if (version === "v3") {
@@ -658,7 +666,7 @@ export async function runLetterReview(input: {
   await input.record?.(r.usage).catch(() => undefined);
   if (!r.ok) return { ok: false, error: `${input.choice.label} could not review the letter: ${r.error}`, cancelled: r.cancelled };
   const out = r.value as LetterReviewOutput;
-  const mapped = toLetterReview(out, input.letter.content, input.evidence, pack.aliases, { id: input.letter.id, version: input.letter.version, jobHash: input.job.hash }, { rubric: version });
+  const mapped = toLetterReview(out, input.letter.content, input.evidence, (aliases ?? pack!.aliases), { id: input.letter.id, version: input.letter.version, jobHash: input.job.hash }, { rubric: version });
   const factualReview = (out.factualReview ?? []).map((f) => ({ ...f, issueId: reviewItems.find((x) => x.id === f.check.trim().toUpperCase())?.issueId ?? null })).filter((f) => f.issueId);
   return {
     ok: true,

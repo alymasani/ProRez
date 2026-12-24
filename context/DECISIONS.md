@@ -17,6 +17,7 @@ These decisions are current. Each one gives its date and the record it comes fro
 - `[O]` 2026-12-09: **Direct V2.1 is the writing architecture.** M15 composition is frozen (`[D]` for generation work). Record: `apps/web/docs/m17/DIRECT_GENERATION_RESULTS.md` §7.
 - `[O]` 2026-12-10: critique uses `hiring-review-v3.1` (frozen) and `qualification-v3` (percentages labelled provisional); combined critique is deferred. Record: `apps/web/docs/m17/QUALIFICATION_V3_RESULTS.md`.
 - `[O]` 2026-12-12: structure rules are 2–4 bullets per experience entry and one project format per résumé (all inline, or all 2–4 bullets).
+- `[O]` 2026-12-23: Technical Skills rows are always Languages, Frameworks, Developer Tools, Libraries, the row with the most items first (then Certifications); the writer never names its own groups. Experience is most recent first (current roles, then end date). When the page has room, another relevant verified project is added.
   - These are soft preferences under quality: writing quality, facts and relevance come first.
   - Fill pages by choosing content, never by padding.
   - Record: `apps/web/docs/benchmarks/direct-v21-structure-2026-12-12.md`.
@@ -81,3 +82,5 @@ These decisions are current. Each one gives its date and the record it comes fro
 - `[V]` 2026-12-21 Master Skills counts only canonical competencies; raw dependencies and build tooling stay in an internal inventory; broader competencies are derived only through hierarchical taxonomy relations.
 - `[O]` 2026-12-21 Coursework is its own evidence source: coursework exposure, academic implementation, independent project and professional experience stay distinct; unfinished (registered) courses never count; no framework is inferred from a general course description; transcripts, grades and identifiers stay private.
 - `[O]` 2026-12-22 A cover letter may connect a confirmed ambition to a responsibility the posting states; no employer-specific motivation needs separate confirmation. Invented experiences, company affinity and unsupported claims stay prohibited.
+- `[O]` 2026-12-22 ProRez Bridge may call the local ProRez API at `http://127.0.0.1:3000` only. ProRez Studio is its default writer; ChatGPT runs only when chosen. Approval and submission stay with the owner.
+- `[O]` 2026-12-22 Cover letter writer/reviewer v4.1 and the reference layout activated in production by the owner, with Xsolla as the first real letter.

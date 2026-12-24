@@ -8,9 +8,12 @@
  * 3. Remove the standalone co-op program / Schulich School of Engineering bullet from the rendered résumé.
  * 4. Move certifications (e.g. AWS Certified Cloud Practitioner) from Education into `Technical Skills -> Certifications`.
  * 5. Never alter adaptive Experience vs Projects placement (e.g. capstone/project entries placed in Experience stay there).
+ * 6. Technical Skills rows are always Languages, Frameworks, Developer Tools, Libraries (longest first, then Certifications): skill-rows.ts.
+ * 7. Experience is reverse-chronological: current roles first, then by end date, then by start date.
  */
 import type { ResumeContent, ResumeSection } from "./content";
 import type { Evidence } from "./master";
+import { toSkillRows } from "./skill-rows";
 
 const CANONICAL_ORDER: readonly ResumeSection[] = [
   "summary",
@@ -24,6 +27,27 @@ const CANONICAL_ORDER: readonly ResumeSection[] = [
 const DEANS_LIST_RE = /\bdean['’]s\s+list\b/i;
 const COOP_SCHULICH_RE = /\bco-?op\s+program\b|\bschulich\s+school\s+of\s+engineering\b/i;
 const CERT_TITLE_RE = /\b(certified|certification|certificate|aws\s+certified)\b/i;
+
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+/** Sortable [end, start] of a printed date range such as "May 2025 – Aug. 2026"; undated entries sort last. */
+function printedRange(dates: string): [number, number] {
+  const at = (s: string) => {
+    if (/present|current/i.test(s)) return Infinity;
+    const year = /\b(?:19|20)\d{2}\b/.exec(s)?.[0];
+    return year ? Number(year) * 12 + Math.max(0, MONTHS.findIndex((m) => new RegExp(`\\b${m}`, "i").test(s))) : -1;
+  };
+  const [from, to = from] = dates.split(/\s*[–—]\s*|\s+-\s+/);
+  return [at(to), at(from)];
+}
+
+/** Experience entries most recent first; every other section keeps its order and position. */
+export function mostRecentFirst(entries: ResumeContent["entries"]): ResumeContent["entries"] {
+  const compare = (a: number, b: number) => (a === b ? 0 : b - a);
+  const sorted = entries.filter((e) => e.section === "experience").map((e) => ({ e, r: printedRange(e.dates) }))
+    .sort((a, b) => compare(a.r[0], b.r[0]) || compare(a.r[1], b.r[1])).map((x) => x.e);
+  let i = 0;
+  return entries.map((e) => (e.section === "experience" ? sorted[i++] : e));
+}
 
 export function applyResumePresentationRules(
   content: ResumeContent,
@@ -80,7 +104,7 @@ export function applyResumePresentationRules(
     keptEntries.push(entry);
   }
 
-  next.entries = keptEntries;
+  next.entries = mostRecentFirst(keptEntries);
 
   // Move extracted certifications under Technical Skills -> Certifications (deduplicated).
   if (certNames.length > 0) {
@@ -96,6 +120,8 @@ export function applyResumePresentationRules(
     }
   }
 
+  next.skills = toSkillRows(next.skills);
+
   // Canonical section order: (summary?) -> education -> experience -> projects -> skills -> (awards?)
   const populated = new Set<ResumeSection>();
   if (next.summary.text.trim()) populated.add("summary");
@@ -107,4 +133,10 @@ export function applyResumePresentationRules(
 
   next.sectionOrder = CANONICAL_ORDER.filter((s) => populated.has(s));
   return next;
+}
+
+/** The owner's résumé format has no summary section; only an owner request for this résumé that asks for one allows it. */
+export function summaryRequested(instruction: string | null | undefined): boolean {
+  const t = instruction ?? "";
+  return /\bsummary\b/i.test(t) && !/\b(?:no|not|don'?t|without|remove|omit|skip|drop|delete|avoid)\b[^.\n]{0,40}\bsummary\b/i.test(t);
 }

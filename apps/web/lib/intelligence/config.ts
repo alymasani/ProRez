@@ -36,7 +36,7 @@ export const LETTER_VERSIONS = {
   v2: { writer: "letter-generate-v2", skill: "cover-letter-writer-v2", review: "letter-review-v2" },
   v3: { writer: "letter-generate-v3.1", skill: "cover-letter-writer-v3", review: "letter-review-v3.1" },
   /** Cover Letter Studio V2: Personal Intelligence, in-call narrative plan, employer sources, five-test critique. */
-  v4: { writer: "letter-generate-v4", skill: "cover-letter-writer-v4", review: "letter-review-v4" },
+  v4: { writer: "letter-generate-v4.2", skill: "cover-letter-writer-v4", review: "letter-review-v4.2" },
 } as const;
 export type LetterVersion = keyof typeof LETTER_VERSIONS;
 export const letterWriterFromEnv = (env: Record<string, string | undefined> = process.env): LetterVersion =>

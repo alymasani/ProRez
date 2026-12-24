@@ -295,7 +295,7 @@ describe("M18 End-to-End Pipeline Integration — runFreshGeneration with ATS gu
     expect(res.ok).toBe(true);
     expect(capturedPrompts).toHaveLength(1);
     expect(capturedPrompts[0]).toContain('<ats_guidance source="deterministic_preliminary" role="guidance_only">');
-    expect(capturedPrompts[0]).toContain("Internship/co-op default: set summary.include=false");
+    expect(capturedPrompts[0]).toContain("No summary section (owner format): set summary.include=false");
     if (res.ok) {
       // The fabricated 9999% reserve bullet must have been blocked by guardResume() and never added.
       const allText = res.content.entries.flatMap((e) => e.bullets.map((b) => b.text)).join(" ");

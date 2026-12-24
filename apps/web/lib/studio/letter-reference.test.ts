@@ -36,6 +36,13 @@ describe("reference letter template", () => {
     expect(blocksText(b)).toContain("Software Developer Intern");
   });
 
+  it("signs once, with the owner's line under the name", () => {
+    const text = blocksText(letterBlocks(letter([para("p1", 40)], { affiliation: "Student of Example School" })));
+    expect(text.endsWith("Sincerely,\nSam Rivera\nStudent of Example School")).toBe(true);
+    expect(text.match(/Sam Rivera/g)).toHaveLength(2);
+    expect(blocksText(letterBlocks(letter([para("p1", 40)]))).endsWith("Sincerely,\nSam Rivera")).toBe(true);
+  });
+
   it("formats ordinal dates inline, as both reference PDFs print them", () => {
     expect(referenceDate(new Date("2026-06-04T12:00:00Z"))).toBe("June 4th, 2026");
     expect(referenceDate(new Date("2026-12-01T12:00:00Z"))).toBe("December 1st, 2026");

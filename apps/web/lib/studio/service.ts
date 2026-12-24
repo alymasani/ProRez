@@ -572,11 +572,13 @@ export async function cancelTask(db: PrismaClient, userId: string, runId: string
 export function letterScaffold(evidence: Evidence, job: JobContext, options: LetterOptions, paragraphs: LetterContent["paragraphs"], today = new Date(), extra: { displayName?: string | null; basis?: LetterContent["basis"]; reference?: boolean } = {}): LetterContent {
   // Cover Letter Studio V2 (PROREZ_LETTER_TEMPLATE=reference): the reference layout, its date style and salutation.
   if (extra.reference ?? referenceTemplateEnabled()) {
+    const line = (evidence.letterPreferences as { signOffLine?: unknown } | null)?.signOffLine;
     return {
       kind: "cover_letter", header: evidence.header, date: referenceDate(new Date(today.toLocaleDateString("en-CA", { timeZone: "America/Edmonton" }) + "T12:00:00Z")),
       recipient: { company: (extra.displayName?.trim() || job.company).slice(0, 200), lines: [] },
       greeting: "Dear Hiring Manager,", paragraphs, closing: "Sincerely,", signature: evidence.header.name || "",
       tone: options.tone, length: options.length, layout: REFERENCE_LAYOUT, position: job.title.slice(0, 200),
+      ...(typeof line === "string" && line.trim() ? { affiliation: line.trim().slice(0, 120) } : {}),
       ...(extra.basis ? { basis: extra.basis } : {}),
     };
   }

@@ -29,6 +29,7 @@ import { REVIEW_PROVIDER, planFromItems, toStoredRecommendations, type PlanItem 
 import { isProviderName, PROVIDER_LABEL, providerFor, studioAiConfigFromEnv, type ProviderName, type StudioProvider, type Usage } from "./providers";
 import { TEMPLATES, blocksText, blocksToHtml, documentTitle, exportFilename, letterBlocks, resumeBlocks, type TemplateId } from "./render";
 import { loadSkill, withSkill } from "./writing-skills";
+import { renderDraftPdf } from "../bridge/draft";
 import { isIntelPayload, runIntelTask } from "../intelligence/tasks";
 import { createLetterVersion, hasGeminiConsent, letterScaffold, loadJobContext, ownedLetter, ownedResume, planFollowUpReview, saveLetterPreferences, scheduleFollowUpReview, setPreparation } from "./service";
 import { intelConfigFromEnv } from "../intelligence/config";
@@ -52,6 +53,8 @@ export interface StudioDeps {
   log?: Log;
   /** M20.1F: skip stale-lease cleanup UPDATE on ticks where the periodic sweep is not due. Default true. */
   sweepStale?: boolean;
+  /** Take only this kind of task (the file loop beside a long writing task). Default: any task, oldest first. */
+  only?: "export";
   /** M20.1F: shared worker wake-up bus for instant cross-lane activation. */
   wakeup?: LaneWakeup<WorkerLane>;
   /** M20.1 §G: returns true while cross-process LISTEN/NOTIFY is connected, allowing 60s slow fallback polling. */
@@ -65,12 +68,13 @@ export async function claimStudioTask(
   owner: string,
   leaseMs: number,
   now = new Date(),
-  opts: { protocol?: number } = {},
+  opts: { protocol?: number; only?: "export" } = {},
 ): Promise<string | null> {
   const protocol = opts.protocol ?? STUDIO_TASK_PROTOCOL;
   const rows = await db.$queryRaw<{ id: string }[]>`
     UPDATE workflow_runs SET status = 'running', lease_owner = ${owner}, lease_expires_at = ${new Date(now.getTime() + leaseMs)}, attempts = attempts + 1, updated_at = ${now}
     WHERE id = (SELECT id FROM workflow_runs WHERE task IS NOT NULL AND attempts < ${MAX_ATTEMPTS} AND cancel_requested = false
+      AND (${opts.only ?? null}::text IS NULL OR task = ${opts.only ?? null}::text)
       AND (status = 'queued' OR (status = 'running' AND lease_expires_at < ${now}))
       AND COALESCE(CASE WHEN (payload->>'minProtocol') ~ '^[0-9]+$' THEN (payload->>'minProtocol')::int END, 1) <= ${protocol}
       AND COALESCE(CASE WHEN (payload->>'maxProtocol') ~ '^[0-9]+$' THEN (payload->>'maxProtocol')::int END, 9999) >= ${protocol}
@@ -91,7 +95,7 @@ export async function processNextStudioTask(db: PrismaClient, owner: string, log
       data: { status: "failed", finishedAt: now, errorMessage: "Stopped: interrupted repeatedly or cancelled while the worker was offline.", leaseOwner: null, leaseExpiresAt: null } });
   }
   const leaseMs = deps.leaseMs ?? 15 * 60_000;
-  const id = await claimStudioTask(db, owner, leaseMs, now, { protocol });
+  const id = await claimStudioTask(db, owner, leaseMs, now, { protocol, only: deps.only });
   if (!id) return false;
   const run = await db.workflowRun.findUniqueOrThrow({ where: { id } });
   log("studio_task_started", { runId: id, task: run.task, attempt: run.attempts, workerProtocol: protocol, workerBuild: buildId });
@@ -327,6 +331,11 @@ async function runTask(db: PrismaClient, run: RunRow, signal: AbortSignal, deps:
     return { ok: true, summary: `GPT-6 Luna recommended ${stored.recommendations.length} fix(es).`, result: { checkId: row.id, usage: r.usage } };
   }
 
+  if (run.task === "export" && payload.draft === true) {
+    // A Bridge draft PDF: rendered to the local cache only; nothing is stored or approved.
+    const r = await renderDraftPdf(db, userId, { applicationId: app.id, jobId: app.jobId, kind: payload.artifactKind === "cover_letter" ? "cover_letter" : "resume", artifactId: String(payload.artifactId ?? "") }, deps.renderer);
+    return r.ok ? { ok: true, summary: "Draft PDF ready.", result: { draft: true, cached: r.cached } } : r;
+  }
   if (run.task === "export") return exportTask(db, userId, app.id, job, payload, signal, deps);
   return { ok: false, error: `Unsupported task ${run.task}.` };
 }
@@ -477,16 +486,20 @@ export function startStudioWorker(db: PrismaClient, owner: string, log: Log, dep
           t.unref?.();
           controller.signal.addEventListener("abort", onAbort, { once: true });
         });
+  let busy = false;
   const current = (async () => {
     await sleep(500);
     while (!controller.signal.aborted) {
       let worked = false;
+      busy = true;
       try {
         while (!controller.signal.aborted && (await processNextStudioTask(db, owner, log, { ...deps, sweepStale: staleGate.due() }))) {
           worked = true;
         }
       } catch (e) {
         log("studio_worker_error", { error: e instanceof Error ? e.message : String(e) });
+      } finally {
+        busy = false;
       }
       if (controller.signal.aborted) break;
       const cap = deps.isEventDriven?.() ? eventDrivenMaxMs : fallbackMaxMs;
@@ -494,8 +507,25 @@ export function startStudioWorker(db: PrismaClient, owner: string, log: Log, dep
       if (woken) backoff.reset();
     }
   })();
+  // PDF/Word files need no model, so they do not wait behind a review or letter that takes minutes. This loop asks for
+  // them only while the main loop is busy; when it is idle the main loop takes them itself, so nothing extra is polled.
+  const files = (async () => {
+    while (!controller.signal.aborted) {
+      await new Promise<void>((resolve) => {
+        const finish = () => { clearTimeout(t); controller.signal.removeEventListener("abort", finish); resolve(); };
+        const t = setTimeout(finish, baseMs);
+        t.unref?.();
+        controller.signal.addEventListener("abort", finish, { once: true });
+      });
+      try {
+        while (busy && !controller.signal.aborted && (await processNextStudioTask(db, owner, log, { ...deps, only: "export", sweepStale: false })));
+      } catch (e) {
+        log("studio_worker_error", { lane: "files", error: e instanceof Error ? e.message : String(e) });
+      }
+    }
+  })();
   const protocol = deps.protocol ?? STUDIO_TASK_PROTOCOL;
   const buildId = deps.buildId ?? currentBuildId();
   log("studio_worker_started", { owner, intervalSeconds: baseMs / 1000, idleMaxSeconds: fallbackMaxMs / 1000, eventDrivenIdleMaxSeconds: eventDrivenMaxMs / 1000, protocol, buildId, pid: process.pid });
-  return { stop: async () => { controller.abort(); await current.catch(() => undefined); } };
+  return { stop: async () => { controller.abort(); await Promise.all([current, files].map((loop) => loop.catch(() => undefined))); } };
 }

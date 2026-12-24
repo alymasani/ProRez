@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { intelConfigFromEnv, letterReviewFromEnv, letterWriterFromEnv, LETTER_CATEGORIES, modelFor } from "../intelligence/config";
 import { employerSources, jobQuotables, ownerSources, verifyQuotes } from "../intelligence/employer-sources";
+import { englishPosting } from "../intelligence/letter-context";
 import { letterV4Checks } from "../intelligence/letter-v4";
 import { runLetterGeneration, runLetterReview } from "../intelligence/pipeline";
 import type { LetterContent } from "./content";
@@ -44,6 +45,27 @@ describe("Personal Intelligence: what reaches a writer", () => {
     expect(refs).not.toContain("OC-INTERESTS-PERSONAL");
     expect(refs).not.toContain("P05");
     expect(refs).not.toContain("P06");
+  });
+
+  it("always supplies ambitions, never one from another field, and caps anecdotes", () => {
+    const items = [
+      ...["A01", "A02", "A03", "A04", "A05"].map((ref) => item({ id: ref, ref, kind: "anecdote", certainty: "documented_evidence", text: `Frontend web app product with React backend APIs and testing ${ref}.` })),
+      item({ id: "g1", ref: "P04", kind: "aspiration", certainty: "confirmed_aspiration", text: "Wants to become an engineer who writes dependable code." }),
+      item({ id: "g2", ref: "P06", kind: "aspiration", certainty: "confirmed_aspiration", text: "Excited by robotics and wants to create machinery." }),
+      item({ id: "g3", ref: "P13", kind: "identity", text: "Wants to learn in a new environment and improve." }),
+    ];
+    const refs = selectPersonalContext(profile(items), target, job("Build React frontend web apps with backend APIs and testing.", { title: "Frontend Developer", company: "Shop Co" })).map((s) => s.item.ref!);
+    expect(refs).toEqual(expect.arrayContaining(["P04", "P13"]));
+    expect(refs).not.toContain("P06");
+    expect(refs.filter((r) => r.startsWith("A"))).toHaveLength(2);
+  });
+
+  it("drops the French copy of a bilingual posting and leaves other postings alone", () => {
+    const en = Array.from({ length: 20 }, (_, i) => `Work with the team on the product and own your features for our customers, part ${i}.`).join("\n");
+    const fr = Array.from({ length: 20 }, (_, i) => `Travailler avec les équipes sur le produit et gérer vos fonctions pour nous dans une équipe, partie ${i}.`).join("\n");
+    expect(englishPosting(`${en}\n${fr}`)).toBe(en);
+    expect(englishPosting(en)).toBe(en);
+    expect(englishPosting(fr)).toBe(fr);
   });
 
   it("keeps one opening anchor even when nothing matches the job", () => {
@@ -232,7 +254,7 @@ describe("v4 writer and reviewer wiring (fake provider, no live call)", () => {
     expect(prompt).toContain("<recent_openings");
     expect(prompt).not.toMatch(/SHOULD-NOT-APPEAR/);
     expect(r.ok && r.value.plan?.openingStrategy).toBe("employer_quote");
-    expect(r.ok && r.promptVersion).toBe("letter-generate-v4");
+    expect(r.ok && r.promptVersion).toBe("letter-generate-v4.2");
   });
 
   it("review v4 returns the five tests and blocks an invented quotation deterministically", async () => {
@@ -249,7 +271,7 @@ describe("v4 writer and reviewer wiring (fake provider, no live call)", () => {
     if (!r.ok) return;
     expect(r.result.tests?.evidence.verdict).toBe("fail");
     expect(r.result.v4Findings?.map((f) => f.id)).toContain("unverified_quote");
-    expect(r.result.versions.prompt).toBe("letter-review-v4");
+    expect(r.result.versions.prompt).toBe("letter-review-v4.2");
     expect(calls[0].prompt).toContain("<writer_plan");
     expect(calls[0].prompt).toContain("Quotation not found");
   });

@@ -232,9 +232,13 @@ export type LetterOp =
   | { op: "remove_paragraph"; paragraphId: string }
   | { op: "reorder_paragraphs"; paragraphIds: string[] };
 
-/** Sentence split shared by the reviewer's locators and sentence operations (must stay identical). */
+/**
+ * Sentence split shared by the reviewer's locators and sentence operations (must stay identical). Splits only at
+ * whitespace after end punctuation, so a dot inside a word ("Next.js 16", "3.5") never loses text.
+ */
 export function splitSentences(text: string): string[] {
-  return text.match(/[^.!?]+(?:[.!?]+(?=\s|$)|$)/g)?.map((x) => x.trim()).filter(Boolean) ?? [text];
+  const parts = text.split(/(?<=[.!?])\s+/).map((x) => x.trim()).filter(Boolean);
+  return parts.length ? parts : [text];
 }
 
 export function letterOpTargets(o: LetterOp): string[] {

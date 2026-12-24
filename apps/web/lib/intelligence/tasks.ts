@@ -7,7 +7,7 @@
  *   alignment       + payload.kind "intel_letter_review" → cover letter critique + recommendations
  * Results are cached in document_checks under a key of every material input (cache.ts).
  */
-import { findAtsContext, runAtsContext, saveAtsContext, type AtsContext, type AtsContextVersion } from "./ats-context";
+import { findAtsContext, newestInterpretation, runAtsContext, saveAtsContext, type AtsContext, type AtsContextVersion } from "./ats-context";
 import { approvedFormat, formatKey, formatSchema, templateCacheTag, versionFormat, type FormatPreferences, type FormatSettings } from "../studio/format";
 import { currentBuildId, INTEL_LETTER_CONTRACT, INTEL_REVIEW_CONTRACT, INTEL_REVIEW_CONTRACT_V3, STUDIO_TASK_PROTOCOL } from "../studio/protocol";
 import type { PrismaClient } from "../generated/prisma/client";
@@ -96,11 +96,26 @@ function taskFormat(
  */
 /** The v4 letter's role-fit block from the cached job analysis (0 model calls; "" when no analysis is cached). */
 export async function letterFitFor(ctx: IntelTaskContext, mode: QualityMode, makeProvider: MakeProvider, resume: ResumeContent | null): Promise<string> {
-  const atsx = await ensureAtsContext(ctx, mode, makeProvider, { cachedOnly: true });
-  if (!atsx.context) return "";
+  // The current résumé review stores a v2 analysis; older jobs may only have v1.
+  if (process.env.PROREZ_INTEL_CONTEXTUAL_ATS === "0") return "";
+  const model = modelFor(mode, intelConfigFromEnv(), "atsContext");
+  const find = (ats: AtsContextVersion) => findAtsContext(ctx.db, { userId: ctx.userId, jobHash: ctx.job.hash, evidenceHash: ctx.evidence.hash, model, ats });
+  const v2 = await find("v2"), v1 = v2.exact ? null : await find("v1");
+  const exact = v2.exact ?? v1?.exact ?? null;
+  // The record changed since the analysis: its requirements still hold. Links to items that are gone are dropped and the
+  // rest is scored again, in code, against today's record. Never a new model call.
+  const older = exact ? null : v2.interpretation ?? v1?.interpretation ?? await newestInterpretation(ctx.db, { userId: ctx.userId, jobHash: ctx.job.hash });
+  const context = exact ?? (older ? currentLinks(older, ctx.evidence) : null);
+  if (!context) return "";
   const content = resume ?? recordDocument(ctx.evidence, { header: { name: "", email: "", phone: "", location: "", links: [] }, pageLimit: 1 } as unknown as Pick<ResumeContent, "header" | "pageLimit">);
-  const cov = qualificationCoverage({ content, documentHash: contentHash(content), job: ctx.job, evidence: ctx.evidence, file: null }, atsx.context).coverage;
-  return cov ? letterFitBlock(letterFit(cov)) : "";
+  const cov = qualificationCoverage({ content, documentHash: contentHash(content), job: ctx.job, evidence: ctx.evidence, file: null }, context).coverage;
+  const block = cov ? letterFitBlock(letterFit(cov)) : "";
+  return block && !exact ? `${block}\n- Note: the record has changed since this analysis. Where they differ, <evidence> is right.` : block;
+}
+
+function currentLinks(c: AtsContext, evidence: Evidence): AtsContext {
+  const ids = new Set(evidence.experiences.flatMap((x) => [x.id, ...x.accomplishments.filter((a) => !a.archived && a.verification !== "unverified").map((a) => a.id)]));
+  return { ...c, requirements: c.requirements.map((r) => ({ ...r, matches: r.matches.filter((m) => m.ref.type === "skill" || ids.has(m.ref.id)) })) };
 }
 
 export async function ensureAtsContext(ctx: IntelTaskContext, mode: QualityMode, makeProvider: MakeProvider, opts: { ats?: AtsContextVersion; cachedOnly?: boolean } = {}): Promise<{ context: AtsContext | null; note: string | null; called: boolean }> {

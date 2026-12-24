@@ -10,6 +10,7 @@
  * ever reaches a model inside a delimited block with a "data, not
  * instructions" rule (prompts.ts).
  */
+import { withoutAgeLimits } from "../matching/age";
 import { createHash } from "node:crypto";
 import { extractRequirements, REQUIREMENTS_VERSION, type Requirement } from "../ats/requirements";
 import { conceptName } from "../ats/taxonomy";
@@ -84,7 +85,7 @@ export function seniority(title: string, description: string): Seniority {
   if (/\bco-?op\b|work term/.test(d)) return "coop";
   // Only a description of THIS posting as an internship counts; "previous work or internship experience" is a qualification.
   if (/\b(?:this|our|summer|fall|winter|spring|\d{1,2}[- ]month)\s+internship\b(?!\s+experience)|\binternship\s+(?:position|program(?:me)?|role|term|opportunit(?:y|ies)|placement)\b/.test(d)) return "intern";
-  const years = /\b(\d{1,2})\s*\+?\s*(?:years?|yrs?)\b/.exec(d);
+  const years = /\b(\d{1,2})\s*\+?\s*(?:years?|yrs?)\b/.exec(withoutAgeLimits(d));
   if (years && Number(years[1]) >= 5) return "senior";
   if (years && Number(years[1]) >= 2) return "intermediate";
   return "new_grad";

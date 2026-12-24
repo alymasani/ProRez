@@ -10,7 +10,8 @@ import { join } from "node:path";
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createLocalStore } from "@/lib/documents/store";
 import { authenticateDevice, createPairingCode, pairDevice, revokeDevice } from "@/lib/autofill/service";
-import { bridgeDocument, bridgeFit, bridgeHistory, bridgeJob, bridgePackageStatus, bridgeStartPackage } from "@/lib/bridge/service";
+import { bridgeDocument, bridgeDraft, bridgeFit, bridgeHistory, bridgeJob, bridgePackageStatus, bridgeStartPackage, bridgeVersions } from "@/lib/bridge/service";
+import { claimStudioTask, processNextStudioTask, startStudioWorker } from "@/lib/studio/worker";
 import { importMasterResume, parseMasterMarkdown } from "@/lib/studio/master";
 import { createTestPrisma, truncateAll } from "./helpers";
 import { seedApprovedPackage, seedOwner } from "./m20-seed";
@@ -145,6 +146,25 @@ describe("fit check", () => {
   });
 });
 
+describe("documents and versions", () => {
+  it("never generates a résumé for a letter-only request, and lists versions to the owner only", async () => {
+    const userId = await owner();
+    const j = await bridgeJob(db, userId, posting());
+    const jobId = j.ok ? j.value.job.id : "";
+    expect(await bridgeStartPackage(db, userId, { jobId, documents: "cover_letter" })).toMatchObject({ ok: false, status: 409, code: "no_resume" });
+    expect(await db.applicationPackage.count()).toBe(0);
+    const started = await bridgeStartPackage(db, userId, { jobId, documents: "resume" });
+    const packageId = started.ok ? started.value.package.id : "";
+    expect(await bridgeVersions(db, userId, packageId)).toEqual({ ok: true, value: { resume: [], letter: [] } });
+    expect(await bridgeVersions(db, randomUUID(), packageId)).toMatchObject({ ok: false, status: 404 });
+  });
+  it("reports required and preferred skill coverage", async () => {
+    const userId = await owner();
+    const fit = await bridgeFit(db, userId, { posting: { title: "Developer Intern", description: "Requirements:\nPython\nKubernetes\nNice to have: React" } });
+    expect(fit.ok && fit.value.coverage.required).toMatchObject({ total: 2 });
+  });
+});
+
 describe("history", () => {
   it("lists each job's latest package for its owner only, without writing", async () => {
     const userId = await owner();
@@ -234,10 +254,143 @@ describe("documents", () => {
     expect((await auth(token, BRIDGE, "bridge")).ok).toBe(false);
   });
 
+  it("builds a draft before approval, stores nothing, and approves nothing", async () => {
+    const userId = await seedOwner(db);
+    const seeded = await seedApprovedPackage(db, store, { userId, withLetter: true });
+    // Back to the state between generation and approval, with the review still running.
+    const seen = await db.applicationPackage.findUniqueOrThrow({ where: { id: seeded.packageId } });
+    await db.applicationPackage.update({ where: { id: seen.id }, data: { status: "preparing", resumeId: seeded.resumeId, coverLetterId: seen.approvedCoverLetterId, approvedResumeId: null, approvedResumeHash: null, approvedCoverLetterId: null, approvedCoverLetterHash: null, approvedAt: null, approvedBy: null } });
+    const snapshot = async () => JSON.stringify([await db.applicationPackage.findMany(), await db.resumeArtifact.findMany(), await db.coverLetterArtifact.findMany(), await db.careerDocumentVersion.findMany(), await db.documentCheck.findMany()]);
+    const before = await snapshot();
+
+    const cacheDir = mkdtempSync(join(tmpdir(), "prorez-bridge-drafts-"));
+    setEnv({ PROREZ_PDF_CACHE_DIR: cacheDir });
+    let html = "", renders = 0;
+    const renderer = async () => ({ render: async (h: string) => { html = h; renders++; return Buffer.from("%PDF-1.4 draft"); }, close: async () => undefined });
+    const work = () => processNextStudioTask(db, "test-worker", () => undefined, { renderer, store });
+    // The web server never renders: the first request queues the worker, and the same request again finds the same task.
+    const first = await bridgeDraft(db, userId, seen.id, "resume", "pdf");
+    expect(first).toMatchObject({ ok: false, status: 202, code: "preparing", runId: expect.any(String) });
+    const runId = String(!first.ok && first.runId);
+    expect(await bridgeDraft(db, userId, seen.id, "resume", "pdf")).toMatchObject({ status: 202, runId });
+    expect(await bridgeDraft(db, userId, seen.id, "resume", "pdf", runId)).toMatchObject({ status: 202, runId });
+    expect(renders).toBe(0);
+    expect(await work()).toBe(true);
+    const pdf = await bridgeDraft(db, userId, seen.id, "resume", "pdf", runId);
+    expect(pdf).toMatchObject({ ok: true, value: { artifactId: seeded.resumeId, format: "pdf", mimeType: "application/pdf", filename: expect.stringMatching(/^DRAFT .*\.pdf$/) } });
+    expect(html).toContain("<html");
+    // Another click reuses the file; no further task is queued.
+    expect(await bridgeDraft(db, userId, seen.id, "resume", "pdf")).toMatchObject({ ok: true });
+    expect(await work()).toBe(false);
+    // A worker that does not know drafts yet refuses the unapproved version: the owner is told to restart it.
+    await db.workflowRun.updateMany({ where: { id: runId }, data: { status: "failed", errorMessage: "Approve this version before exporting it." } });
+    rmSync(cacheDir, { recursive: true, force: true });
+    expect(await bridgeDraft(db, userId, seen.id, "resume", "pdf", runId)).toMatchObject({ ok: false, status: 409, code: "worker_outdated" });
+
+    const word = await bridgeDraft(db, userId, seen.id, "cover_letter", "docx");
+    expect(word.ok && Buffer.from(word.value.bytes.slice(0, 2)).toString()).toBe("PK");
+    expect(word.ok && word.value.sha256).toBe(word.ok && createHash("sha256").update(word.value.bytes).digest("hex"));
+
+    expect(await snapshot()).toBe(before);
+    // The approved route still refuses, and other owners see nothing.
+    expect(await bridgeDocument(db, store, userId, seen.id, "resume", "pdf")).toMatchObject({ ok: false, status: 409, code: "not_approved" });
+    expect(await bridgeDraft(db, await seedOwner(db), seen.id, "resume", "pdf", runId)).toMatchObject({ ok: false, status: 404 });
+  });
+
+  it("makes a file while the worker is busy with a longer task, and only files", async () => {
+    const userId = await seedOwner(db);
+    const seeded = await seedApprovedPackage(db, store, { userId, withLetter: true });
+    const seen = await db.applicationPackage.findUniqueOrThrow({ where: { id: seeded.packageId } });
+    await db.applicationPackage.update({ where: { id: seen.id }, data: { resumeId: seeded.resumeId, coverLetterId: seen.approvedCoverLetterId } });
+    const cacheDir = mkdtempSync(join(tmpdir(), "prorez-bridge-lane-"));
+    setEnv({ PROREZ_PDF_CACHE_DIR: cacheDir, PROREZ_STUDIO_POLL_SECONDS: "1" });
+    let release = () => {}, renders = 0;
+    const held = new Promise<void>((done) => { release = done; });
+    // The first task takes until it is released, like a review that runs for minutes.
+    const renderer = async () => ({ render: async () => { if (++renders === 1) await held; return Buffer.from("%PDF-1.4 draft"); }, close: async () => undefined });
+    const long = await bridgeDraft(db, userId, seen.id, "resume", "pdf");
+    const longId = String(!long.ok && long.runId);
+    const worker = startStudioWorker(db, "test-worker", () => undefined, { renderer, store });
+    try {
+      await expect.poll(() => renders, { timeout: 10_000 }).toBe(1);
+      // An older writing task must wait its turn: the second loop takes files only.
+      const writing = `run-${randomUUID()}`;
+      await db.workflowRun.create({ data: { id: writing, applicationId: seen.applicationId, userId, kind: "cover_letter", task: "cover_letter", status: "queued", startedAt: new Date(), provider: "codex", payload: {} } });
+      const file = await bridgeDraft(db, userId, seen.id, "cover_letter", "pdf");
+      const fileId = String(!file.ok && file.runId);
+      await expect.poll(async () => (await bridgeDraft(db, userId, seen.id, "cover_letter", "pdf", fileId)).ok, { timeout: 10_000 }).toBe(true);
+      const status = async (id: string) => (await db.workflowRun.findUniqueOrThrow({ where: { id } })).status;
+      expect(await status(longId)).toBe("running");
+      expect(await status(writing)).toBe("queued");
+      expect(await claimStudioTask(db, "files", 60_000, new Date(), { only: "export" })).toBeNull();
+      await db.workflowRun.delete({ where: { id: writing } });
+    } finally {
+      release();
+      await worker.stop();
+      rmSync(cacheDir, { recursive: true, force: true });
+    }
+    expect((await db.workflowRun.findUniqueOrThrow({ where: { id: longId } })).status).toBe("succeeded");
+  });
+
+  it("has the worker export an approved version that has no files yet, then serves them", async () => {
+    const userId = await seedOwner(db);
+    const seeded = await seedApprovedPackage(db, store, { userId, withLetter: true });
+    await db.careerDocument.deleteMany({ where: { userId } });
+    const first = await bridgeDocument(db, store, userId, seeded.packageId, "resume", "pdf");
+    expect(first).toMatchObject({ ok: false, status: 202, code: "preparing" });
+    const runId = String(!first.ok && first.runId);
+    expect(await db.workflowRun.findUnique({ where: { id: runId } })).toMatchObject({ task: "export", provider: "local", dedupeKey: `export:${seeded.resumeId}:approved` });
+    // Another owner can neither see nor continue the task.
+    expect(await bridgeDocument(db, store, await seedOwner(db), seeded.packageId, "resume", "pdf", runId)).toMatchObject({ ok: false, status: 404 });
+    expect(await processNextStudioTask(db, "test-worker", () => undefined, { store })).toBe(true);
+    const pdf = await bridgeDocument(db, store, userId, seeded.packageId, "resume", "pdf", runId);
+    expect(pdf.ok ? Buffer.from(pdf.value.bytes.slice(0, 5)).toString() : pdf).toBe("%PDF-");
+    expect(await bridgeDocument(db, store, userId, seeded.packageId, "resume", "docx")).toMatchObject({ ok: true });
+  });
+
+  it("has no draft before the document is generated", async () => {
+    const userId = await owner();
+    const j = await bridgeJob(db, userId, posting());
+    const s = await bridgeStartPackage(db, userId, { jobId: j.ok ? j.value.job.id : "" });
+    expect(await bridgeDraft(db, userId, s.ok ? s.value.package.id : "", "resume", "docx")).toMatchObject({ ok: false, status: 409, code: "not_generated" });
+  });
+
   it("refuses files of a package that is not approved", async () => {
     const userId = await owner();
     const j = await bridgeJob(db, userId, posting());
     const s = await bridgeStartPackage(db, userId, { jobId: j.ok ? j.value.job.id : "" });
     expect(await bridgeDocument(db, store, userId, s.ok ? s.value.package.id : "", "resume", "pdf")).toMatchObject({ ok: false, status: 409, code: "not_approved" });
+  });
+});
+
+describe("bridge capture from a LinkedIn card", () => {
+  const card = { url: "https://www.linkedin.com/jobs/view/4100000555/", company: "Contoso", description: "Required: Python, PostgreSQL and React. You will build internal tools and data pipelines with the platform team." };
+
+  it("takes the level from the title and keeps a stated location", async () => {
+    const userId = await seedOwner(db);
+    const r = await bridgeJob(db, userId, { ...card, title: "Platform Intern", location: "Calgary, AB (Hybrid)" });
+    expect(r.ok).toBe(true);
+    const job = await db.jobPosting.findFirstOrThrow({ where: { title: "Platform Intern" }, select: { jobType: true, locations: { select: { city: true } } } });
+    expect(job).toEqual({ jobType: "internship", locations: [{ city: "Calgary" }] });
+  });
+
+  it("asks for the level when the title states none, and saves no unstated arrangement", async () => {
+    const userId = await seedOwner(db);
+    const asked = await bridgeJob(db, userId, { ...card, title: "Software Developer", location: "Calgary, AB" });
+    expect(asked).toMatchObject({ ok: false, status: 409, code: "job_type_needed" });
+    expect(await db.jobPosting.count({ where: { title: "Software Developer" } })).toBe(0);
+    const saved = await bridgeJob(db, userId, { ...card, title: "Software Developer", location: "Calgary, AB", jobType: "new_grad" });
+    expect(saved.ok).toBe(true);
+    expect((await db.jobPosting.findFirstOrThrow({ where: { title: "Software Developer" }, select: { locations: true } })).locations).toEqual([]);
+  });
+
+  it("reads a card's location and level for the fit check", async () => {
+    const userId = await seedOwner(db);
+    const posting = { title: "Software Developer Intern", description: card.description };
+    const bare = await bridgeFit(db, userId, { posting });
+    const placed = await bridgeFit(db, userId, { posting: { ...posting, location: "Calgary, AB (Hybrid)" } });
+    const stated = await bridgeFit(db, userId, { posting: { ...posting, jobType: "internship", city: "Calgary", province: "AB", arrangement: "hybrid" } });
+    expect(bare.ok && placed.ok && stated.ok).toBe(true);
+    if (placed.ok && stated.ok) expect({ category: placed.value.category, score: placed.value.score }).toEqual({ category: stated.value.category, score: stated.value.score });
   });
 });

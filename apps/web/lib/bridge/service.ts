@@ -6,7 +6,8 @@
  *   fit      → rankJob, the deterministic recommendation engine (0 AI calls, nothing saved)
  *   package  → requestPackage(source "web", client "bridge" in handoff; no Telegram chat), the Quick Apply pipeline
  *   status   → packageView, projected to the fields the card needs
- *   document → approved versions only; PDF prepared with ensureBoundDocumentPdf (deterministic), DOCX from Studio exports
+ *   document → approved versions from Studio exports; a missing export is queued for the worker (deterministic, 0 AI calls)
+ *   draft    → the package's current version before approval (0 AI calls), never stored as a document (./draft.ts)
  * Approval stays in ProRez: the status carries a link to the review page, and no endpoint approves or submits.
  */
 import { createHash } from "node:crypto";
@@ -15,9 +16,12 @@ import type { ObjectStore } from "../documents/store";
 import { readVersion } from "../documents/service";
 import { createManualJob } from "../jobs/service";
 import { parseManualJobInput } from "../jobs/schema";
+import { classifyEmployment } from "../ats/classify";
+import { inferJobType, parseLinkedInLocation } from "../jobs/linkedin/normalize";
 import { rankJob, type RecommendationJob } from "../recommend/engine";
 import { recommendationProfile } from "../recommend/service";
-import { ensureBoundDocumentPdf } from "../quick-apply/pdf-prep";
+import { enqueueTask } from "../studio/service";
+import { loadDraft, readDraftPdf, type DocumentKind } from "./draft";
 import { activePackageForJob, ownedPackage, packageView, requestPackage, type Package } from "../quick-apply/service";
 
 export type BridgeFail = { ok: false; status: number; code: string; message: string; [extra: string]: unknown };
@@ -37,6 +41,7 @@ const packageSummary = (p: Package): BridgePackageSummary => ({ id: p.id, status
 export interface BridgeJobInput {
   url: string; title: string; company: string; description: string;
   city?: string; province?: string; arrangement?: string; jobType?: string; term?: string; durationMonths?: string;
+  location?: string;
   /** Possible duplicates the owner confirmed are different postings (job ids from an earlier `possible_duplicate`). */
   confirmSeparateFrom?: string[];
 }
@@ -48,9 +53,16 @@ export interface BridgeJobResult {
 
 /** Adds the posting as a ProRez job, or returns the job it already is. Possible (uncertain) duplicates are never merged silently. */
 export async function bridgeJob(db: PrismaClient, userId: string, input: BridgeJobInput, now = new Date()): Promise<BridgeOk<BridgeJobResult> | BridgeFail> {
+  // Never guessed: a title that states no level is sent back for the owner to choose.
+  const classified = classifyEmployment(input.title, null);
+  const jobType = input.jobType || (classified.ok ? classified.jobType : inferJobType(input.title));
+  if (!jobType) return fail(409, "job_type_needed", "ProRez needs the employment type for this posting.");
+  // A job's location is all three parts or none, so a posting that states no arrangement is saved without one.
+  const shown = input.location ? parseLinkedInLocation(input.location) : null;
+  const place = input.city && input.province && input.arrangement ? input : shown && shown.arrangementStated !== false ? shown : null;
   const parsed = parseManualJobInput({
     jobUrl: input.url, description: input.description, company: input.company, title: input.title,
-    city: input.city ?? "", province: input.province ?? "", arrangement: input.arrangement ?? "", jobType: input.jobType ?? "",
+    city: place?.city ?? "", province: place?.province ?? "", arrangement: place?.arrangement ?? "", jobType,
     durationMonths: input.durationMonths ?? "", term: input.term ?? "", experienceRequirement: "", disciplines: [],
     salaryMin: "", salaryMax: "", salaryCurrency: "", salaryPeriod: "", notes: "Added from ProRez Bridge.",
   }, "create");
@@ -78,12 +90,14 @@ export async function bridgeJob(db: PrismaClient, userId: string, input: BridgeJ
 // Fit check (deterministic; nothing is written)
 // ---------------------------------------------------------------------------------------------------------------
 
-export interface BridgeFitInput { jobId?: string; posting?: { title: string; description: string; jobType?: string; city?: string; province?: string; arrangement?: string } }
+export interface BridgeFitInput { jobId?: string; posting?: { title: string; description: string; jobType?: string; city?: string; province?: string; arrangement?: string; location?: string } }
 export interface BridgeFit {
   category: string; score: number; explanation: string;
   matched: { skill: string; status: string; via: string | null }[];
   missing: { skill: string; priority: string }[];
   gates: string[];
+  /** Named skills in the posting against the record. A skill-name check, not the AI qualification score. */
+  coverage: Record<"required" | "preferred" | "unstated", { met: number; transferable: number; total: number }>;
   modelCalls: 0;
 }
 
@@ -96,18 +110,25 @@ export async function bridgeFit(db: PrismaClient, userId: string, input: BridgeF
       locations: j.locations.map(({ city, province, arrangement, arrangementStated }) => ({ city, province, arrangement, arrangementStated })) };
   } else if (input.posting) {
     const p = input.posting;
-    job = { title: p.title, summary: p.description.slice(0, 600), description: p.description, responsibilities: [], qualifications: [], experienceRequirement: null, jobType: p.jobType ?? "unknown",
-      locations: p.city ? [{ city: p.city, province: p.province ?? null, arrangement: p.arrangement ?? "unknown", arrangementStated: !!p.arrangement }] : [] };
+    // Read the posting as capture would, so the answer does not change once the job is saved.
+    const shown = p.location ? parseLinkedInLocation(p.location) : null;
+    const classified = classifyEmployment(p.title, null);
+    job = { title: p.title, summary: p.description.slice(0, 600), description: p.description, responsibilities: [], qualifications: [], experienceRequirement: null, jobType: p.jobType ?? (classified.ok ? classified.jobType : inferJobType(p.title)) ?? "unknown",
+      locations: p.city ? [{ city: p.city, province: p.province ?? null, arrangement: p.arrangement ?? "unknown", arrangementStated: !!p.arrangement }] : shown ? [{ city: shown.city, province: shown.province, arrangement: shown.arrangement, arrangementStated: shown.arrangementStated !== false }] : [] };
   } else return fail(400, "invalid", "Send a jobId or the posting text.");
   const loaded = await recommendationProfile(db, userId);
   if (!loaded) return fail(404, "no_profile", "No ProRez profile to compare against.");
   const r = rankJob(job, loaded.profile);
   const skills = r.requirements.skills;
+  const coverage = (priority: string) => {
+    const of = skills.filter((s) => s.priority === priority);
+    return { met: of.filter((s) => s.status === "direct").length, transferable: of.filter((s) => s.status.endsWith("_transfer")).length, total: of.length };
+  };
   return { ok: true, value: {
     category: r.category, score: r.score, explanation: r.explanation,
     matched: skills.filter((s) => s.status === "direct" || s.status.endsWith("_transfer")).map((s) => ({ skill: s.name, status: s.status, via: s.status === "direct" ? null : s.fromSkill })),
     missing: skills.filter((s) => s.status === "missing" || s.status === "gap").map((s) => ({ skill: s.name, priority: s.priority })),
-    gates: r.gates, modelCalls: 0,
+    gates: r.gates, coverage: { required: coverage("required"), preferred: coverage("preferred"), unstated: coverage("unknown") }, modelCalls: 0,
   } };
 }
 
@@ -115,11 +136,19 @@ export async function bridgeFit(db: PrismaClient, userId: string, input: BridgeF
 // Package: start and status
 // ---------------------------------------------------------------------------------------------------------------
 
-export async function bridgeStartPackage(db: PrismaClient, userId: string, input: { jobId: string; letter?: boolean; reuseDraft?: boolean }, now = new Date()): Promise<BridgeOk<{ outcome: "started" | "existing"; package: BridgePackageSummary; concerns: string[] }> | BridgeFail> {
+export async function bridgeStartPackage(db: PrismaClient, userId: string, input: { jobId: string; letter?: boolean; reuseDraft?: boolean; documents?: "both" | "resume" | "cover_letter" }, now = new Date()): Promise<BridgeOk<{ outcome: "started" | "existing"; package: BridgePackageSummary; concerns: string[] }> | BridgeFail> {
   const job = await db.jobPosting.findUnique({ where: { id: input.jobId }, select: { id: true } });
   if (!job) return fail(404, "job_missing", "That job no longer exists in ProRez.");
+  const documents = input.documents ?? (input.letter === false ? "resume" : "both");
+  let reuseDraft = input.reuseDraft ?? false;
+  if (documents === "cover_letter") {
+    // A letter is written for a résumé version, so "cover letter only" needs one; a résumé is never generated silently.
+    const resume = await db.resumeArtifact.findFirst({ where: { userId, jobId: input.jobId }, select: { id: true } });
+    if (!resume && !(await activePackageForJob(db, userId, input.jobId))) return fail(409, "no_resume", "There is no résumé for this job yet. Generate both, or write the résumé first.");
+    reuseDraft = true;
+  }
   // No chatId: Telegram only acts on packages with a chat, so a Bridge package never sends Telegram messages.
-  const r = await requestPackage(db, userId, { jobId: input.jobId, letterMode: input.letter === false ? "resume_only" : "with_letter", reuseDraft: input.reuseDraft ?? false, source: "web", client: "bridge", chatId: null }, now);
+  const r = await requestPackage(db, userId, { jobId: input.jobId, letterMode: documents === "resume" ? "resume_only" : "with_letter", reuseDraft, source: "web", client: "bridge", chatId: null }, now);
   if (r.kind === "blocked") return fail(409, "blocked", r.reason);
   return { ok: true, value: { outcome: r.kind === "started" ? "started" : "existing", package: packageSummary(r.package), concerns: r.kind === "started" ? r.concerns.map((c) => `${c.label}: ${c.quote}`) : [] } };
 }
@@ -153,6 +182,23 @@ export async function bridgePackageStatus(db: PrismaClient, userId: string, pack
     blocking: v.blocking, warnings: v.warnings,
     running: pkg.status === "preparing" || v.stages.some((s) => s.status === "queued" || s.status === "running" || s.status === "pending"),
   } };
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Versions (read only)
+// ---------------------------------------------------------------------------------------------------------------
+
+export interface BridgeVersion { id: string; version: string; createdAt: string; current: boolean; approved: boolean }
+
+/** Every résumé and letter version of the package's application, newest first. Lists metadata only, never content. */
+export async function bridgeVersions(db: PrismaClient, userId: string, packageId: string): Promise<BridgeOk<{ resume: BridgeVersion[]; letter: BridgeVersion[] }> | BridgeFail> {
+  const pkg = await ownedPackage(db, userId, packageId);
+  if (!pkg) return fail(404, "no_package", "No such package.");
+  const query = { where: { applicationId: pkg.applicationId, userId }, orderBy: { createdAt: "desc" as const }, take: 20, select: { id: true, version: true, createdAt: true } };
+  const [resumes, letters] = await Promise.all([db.resumeArtifact.findMany(query), db.coverLetterArtifact.findMany(query)]);
+  const view = (rows: typeof resumes, current: string | null, approved: string | null): BridgeVersion[] =>
+    rows.map((r) => ({ id: r.id, version: r.version, createdAt: r.createdAt.toISOString(), current: r.id === current, approved: r.id === approved }));
+  return { ok: true, value: { resume: view(resumes, pkg.resumeId, pkg.approvedResumeId), letter: view(letters, pkg.coverLetterId, pkg.approvedCoverLetterId) } };
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -191,7 +237,7 @@ export async function bridgeHistory(db: PrismaClient, userId: string, limit = 25
 export interface BridgeDocument { bytes: Uint8Array; sha256: string; mimeType: string; filename: string; artifactId: string; format: "pdf" | "docx" }
 const sha256 = (b: Uint8Array) => createHash("sha256").update(b).digest("hex");
 
-export async function bridgeDocument(db: PrismaClient, store: ObjectStore, userId: string, packageId: string, kind: "resume" | "cover_letter", format: "pdf" | "docx"): Promise<BridgeOk<BridgeDocument> | BridgeFail> {
+export async function bridgeDocument(db: PrismaClient, store: ObjectStore, userId: string, packageId: string, kind: DocumentKind, format: "pdf" | "docx", runId?: string): Promise<BridgeOk<BridgeDocument> | BridgeFail> {
   const pkg = await ownedPackage(db, userId, packageId);
   if (!pkg) return fail(404, "no_package", "No such package.");
   const artifactId = kind === "resume" ? pkg.approvedResumeId : pkg.approvedCoverLetterId;
@@ -210,16 +256,54 @@ export async function bridgeDocument(db: PrismaClient, store: ObjectStore, userI
     where: { document: { userId, kind }, structuredContent: { path: ["artifactId"], equals: artifactId } },
     orderBy: { createdAt: "desc" }, select: { id: true, sha256: true, sizeBytes: true, mimeType: true, originalFilename: true, structuredContent: true },
   });
-  const pick = (rows: Awaited<ReturnType<typeof find>>) => rows.find((r) => { const sc = r.structuredContent as { format?: string; formatOverride?: boolean } | null; return sc?.format === format && sc.formatOverride !== true; });
-  let row = pick(await find());
-  if (!row && format === "pdf") {
-    // Deterministic render of the exact approved version with its approved format (0 AI calls; reuses a valid PDF).
-    const prep = await ensureBoundDocumentPdf(db, store, { userId, applicationId: pkg.applicationId, jobId: pkg.jobId, kind, artifactId });
-    if (!prep.ok) return fail(409, prep.code, prep.error);
-    row = pick(await find());
-  }
+  const pick = (rows: Awaited<ReturnType<typeof find>>, format: string) => rows.find((r) => { const sc = r.structuredContent as { format?: string; formatOverride?: boolean } | null; return sc?.format === format && sc.formatOverride !== true; });
+  const rows = await find();
+  const row = pick(rows, format);
+  // Nothing exported yet: the worker makes both files from the exact approved version with its approved format.
+  if (!row && !pick(rows, "pdf")) return prepareInWorker(db, userId, { applicationId: pkg.applicationId, kind, artifactId, draft: false, runId });
   if (!row) return fail(404, "not_exported", "No Word file has been exported for this approved version yet. Export it in ProRez (Studio → Export).", { reviewUrl: reviewPath(pkg.jobId) });
   const file = await readVersion(db, store, { userId, versionId: row.id }).catch(() => null);
   if (!file || sha256(file.bytes) !== row.sha256 || file.bytes.length !== row.sizeBytes) return fail(410, "document_gone", "The stored file is missing or failed its integrity check.");
   return { ok: true, value: { bytes: file.bytes, sha256: row.sha256, mimeType: row.mimeType, filename: row.originalFilename, artifactId, format } };
+}
+
+/**
+ * Files the background worker makes (Chromium never runs in the web server). The first request queues the task and answers
+ * 202 `preparing` with its `runId`; the caller asks again with that id until the file is there or the task has failed.
+ */
+async function prepareInWorker(db: PrismaClient, userId: string, input: { applicationId: string; kind: DocumentKind; artifactId: string; draft: boolean; runId?: string }): Promise<BridgeFail> {
+  const preparing = (runId: string) => fail(202, "preparing", "ProRez is preparing the file.", { runId });
+  if (input.runId) {
+    const run = await db.workflowRun.findFirst({ where: { id: input.runId, userId, applicationId: input.applicationId, task: "export" }, select: { status: true, errorMessage: true } });
+    if (!run) return fail(404, "no_task", "ProRez no longer has this request. Try the download again.");
+    if (run.status === "queued" || run.status === "running") return preparing(input.runId);
+    // A worker started before drafts existed runs the task as an ordinary export and refuses the unapproved version.
+    if (input.draft && run.errorMessage?.startsWith("Approve this version")) return fail(409, "worker_outdated", "Restart ProRez's background worker (worker:cloud) once, then try again.");
+    return fail(409, "export_failed", run.status === "succeeded" ? "The document changed while its file was being made. Try the download again." : run.errorMessage ?? "ProRez could not make the file.");
+  }
+  // Approved versions use the same task, and the same key, as Studio's own Export button.
+  const queued = await enqueueTask(db, userId, {
+    applicationId: input.applicationId, task: "export", payload: { artifactKind: input.kind, artifactId: input.artifactId, ...(input.draft ? { draft: true } : { useCurrentFormat: false }) },
+    dedupeKey: `export:${input.artifactId}:${input.draft ? "draft" : "approved"}`, ...(input.draft && { label: "Draft PDF for ProRez Bridge" }),
+  });
+  return queued.ok ? preparing(queued.value.id) : fail(409, "export_failed", queued.message);
+}
+
+/**
+ * The package's current résumé or letter before approval (also while its review runs), in the application's current format.
+ * Nothing is stored as a document or approved, so approved downloads and submissions, which read only approved versions
+ * and stored files, cannot pick a draft up.
+ */
+export async function bridgeDraft(db: PrismaClient, userId: string, packageId: string, kind: DocumentKind, format: "pdf" | "docx", runId?: string): Promise<BridgeOk<BridgeDocument> | BridgeFail> {
+  const pkg = await ownedPackage(db, userId, packageId);
+  if (!pkg) return fail(404, "no_package", "No such package.");
+  const label = kind === "resume" ? "résumé" : "cover letter";
+  const artifactId = kind === "resume" ? pkg.resumeId : pkg.coverLetterId;
+  if (!artifactId) return fail(409, "not_generated", `The ${label} has not been generated yet.`);
+  const draft = await loadDraft(db, userId, { applicationId: pkg.applicationId, jobId: pkg.jobId, kind, artifactId });
+  if (!draft) return fail(404, "document_gone", `The ${label} is no longer available.`);
+  const bytes = format === "docx" ? draft.docx() : await readDraftPdf(draft.cache);
+  if (!bytes) return prepareInWorker(db, userId, { applicationId: pkg.applicationId, kind, artifactId, draft: true, runId });
+  const mimeType = format === "pdf" ? "application/pdf" : "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+  return { ok: true, value: { bytes, sha256: sha256(bytes), mimeType, filename: draft.filename(format), artifactId, format } };
 }

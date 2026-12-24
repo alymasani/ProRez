@@ -47,7 +47,7 @@ function paragraph(b: Block, l: Layout): string {
     }
     case "dateline": return `<w:p><w:pPr><w:spacing w:before="240" w:after="240"/></w:pPr>${run(b.text)}</w:p>`;
     case "position": return `<w:p><w:pPr><w:spacing w:before="0" w:after="240"/></w:pPr>${run(b.text, "<w:b/>")}</w:p>`;
-    case "signoff": return `<w:p><w:pPr><w:spacing w:before="240" w:after="240"/></w:pPr>${run(b.closing)}</w:p><w:p><w:pPr><w:spacing w:before="0" w:after="0"/></w:pPr>${run(b.name, `<w:sz w:val="36"/>`)}</w:p><w:p>${run(b.name)}</w:p>`;
+    case "signoff": return `<w:p><w:pPr><w:spacing w:before="240" w:after="240"/></w:pPr>${run(b.closing)}</w:p><w:p><w:pPr><w:spacing w:before="0" w:after="0"/></w:pPr>${run(b.name)}</w:p>${b.affiliation ? `<w:p>${run(b.affiliation)}</w:p>` : ""}`;
   }
 }
 
@@ -62,6 +62,12 @@ const LOOK: Record<TemplateId, { heading: string; border: string; title: string 
   minimal: { heading: `<w:b/><w:color w:val="334155"/>`, border: "D4D4D8", title: `<w:b/><w:color w:val="09090B"/>` },
   compact: { heading: `<w:b/><w:caps/><w:color w:val="0F172A"/>`, border: "0F172A", title: `<w:b/><w:color w:val="0F172A"/>` },
 };
+
+/**
+ * CSS line-height multiplies the font size; Word's "multiple" spacing multiplies the font's own line height (about 1.15 em
+ * for Times New Roman). Dividing by it gives Word the PDF's line pitch, so a full one-page résumé or letter stays on one page.
+ */
+const NATURAL_LINE: Record<string, number> = { "Times New Roman": 1.15, Arial: 1.15, Calibri: 1.22, Garamond: 1.125 };
 
 function styles(l: Layout): string {
   const face = TEMPLATES[l.template].docxFont;
@@ -97,7 +103,7 @@ export function buildDocx(blocks: readonly Block[], opts: { title: string; autho
   const mm = resume ? spec.resumeMarginsIn : spec.letterMarginsIn;
   const l: Layout = {
     margins: { top: tw(mm.top), bottom: tw(mm.bottom), left: tw(mm.left), right: tw(mm.right) }, resume, template,
-    body: hp(resume ? spec.bodyPt : spec.letterBodyPt), line: Math.round(240 * (resume ? spec.lineHeight : spec.letterLineHeight) * fmt.lineSpacing),
+    body: hp(resume ? spec.bodyPt : spec.letterBodyPt), line: Math.round(240 * ((resume ? spec.lineHeight : spec.letterLineHeight) / NATURAL_LINE[TEMPLATES[template].docxFont]) * fmt.lineSpacing),
     h1: hp(resume ? spec.h1Pt : spec.h1Pt * 0.8), h2: hp(spec.h2Pt), contact: hp(spec.contactPt), sub: hp(spec.subPt),
     before: tp(spec.sectionGapPt * fmt.sectionSpacing * k), after: tp(spec.headingGapPt * fmt.sectionSpacing * k), entry: tp(spec.entryGapPt * k), bullet: tp(spec.bulletGapPt * fmt.bulletSpacing * k),
     indent: Math.round(spec.indentIn * 1440),

@@ -5,6 +5,7 @@
  */
 import type { PrismaClient } from "../generated/prisma/client";
 import { employerSources, employerSourcesBlock, type EmployerSource } from "../intelligence/employer-sources";
+import { letterPosting } from "../intelligence/letter-context";
 import type { RecentOpening } from "../intelligence/letter-v4";
 import type { LetterSettings } from "./letter-settings";
 import type { Evidence } from "./master";
@@ -18,7 +19,7 @@ export function buildLetterV4Context(ls: LetterSettings, job: JobContext, eviden
   const selected = selectPersonalContext(ls.profile, ls.target, job);
   const evidenceNames = evidence.experiences.map((x) => `${x.title} ${x.organization ?? ""} ${x.technologies.join(" ")}`).join(" ");
   const attribution = applicableAttribution(ls.profile, `${job.title} ${job.company} ${job.description} ${evidenceNames} ${selected.map((s) => s.item.text).join(" ")}`);
-  const sources = employerSources(job, ls.employerNotes, now);
+  const sources = employerSources({ description: letterPosting(job.description) }, ls.employerNotes, now);
   const allowedRefs = selected.map((s) => s.item.ref ?? s.item.id);
   return {
     personal: personalBlock(selected, attribution),

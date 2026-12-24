@@ -25,7 +25,7 @@ export type Block =
   | { t: "letterhead"; name: string; left: string[]; right: string[] }
   | { t: "dateline"; text: string }
   | { t: "position"; text: string }
-  | { t: "signoff"; closing: string; name: string };
+  | { t: "signoff"; closing: string; name: string; affiliation?: string };
 
 /** Section order of the owner's résumé (summary first only when present). */
 export const DEFAULT_SECTION_ORDER = ["summary", "education", "experience", "projects", "skills", "awards"] as const;
@@ -290,7 +290,7 @@ export function blocksToHtml(blocks: readonly Block[], opts: { title: string; ki
       // The reference letters print the ordinal inline at body size and baseline ("June 4th, 2026", measured with pdf.js).
       case "dateline": body.push(`<p class="ref-date">${esc(b.text)}</p>`); break;
       case "position": body.push(`<p class="ref-pos"><b>${esc(b.text)}</b></p>`); break;
-      case "signoff": body.push(`<div class="ref-sign"><p>${esc(b.closing)}</p><p class="sig">${esc(b.name)}</p><p>${esc(b.name)}</p></div>`); break;
+      case "signoff": body.push(`<div class="ref-sign"><p>${esc(b.closing)}</p><p class="sig">${esc(b.name)}</p>${b.affiliation ? `<p>${esc(b.affiliation)}</p>` : ""}</div>`); break;
     }
   }
   flush();
@@ -338,7 +338,7 @@ export function blocksText(blocks: readonly Block[]): string {
       case "skill": return `${b.label}: ${b.text}`;
       case "letterhead": return [b.name, ...b.left, ...b.right].join("\n");
       case "dateline": case "position": return b.text;
-      case "signoff": return `${b.closing}\n${b.name}\n${b.name}`;
+      case "signoff": return [b.closing, b.name, b.affiliation].filter(Boolean).join("\n");
       default: return "";
     }
   }).filter(Boolean).join("\n");

@@ -8,7 +8,9 @@
 - UI: `components/studio/letter-settings-section.tsx`.
 
 **Status**
-- `[V]` Production: writer/critique v3.1 (`PROREZ_LETTER_WRITER=v3`, `PROREZ_LETTER_REVIEW=v3`, since 2026-12-15).
+- `[V]` Production since 2026-12-22: writer/critique v4.1 and the reference template (`PROREZ_LETTER_WRITER=v4`, `PROREZ_LETTER_REVIEW=v4`, `PROREZ_LETTER_TEMPLATE=reference`). v3.1 (2026-12-15) is the rollback. Notes below that call v4 off predate this.
+- `[I]` 2026-12-22 **v4.2** (unit-tested, no live letter yet): employer-specific openings, ambitions always selected, role fit restored, smaller prompts, single name + `signOffLine`, left-aligned body. Rollout §14.
+- `[I]` 2026-12-22 letter context (`lib/intelligence/letter-context.ts`): whole record in compact form, trimmed posting, role fit from older analyses, reviewer gets cited + 10 unused items. Audit: `scripts/cl/letter-context-audit.ts`; report `apps/web/docs/m22/LETTER_CONTEXT_OPTIMIZATION.md`. Live benchmark `[PEND]`.
 - `[I]` M22, off: v4 (`lib/intelligence/letter-v4.ts`, skill `cover-letter-writer-v4`, `lib/studio/personal-intelligence.ts`, `letter-v4-context.ts`, `lib/intelligence/employer-sources.ts`) and the reference template (`lib/studio/letter-reference.ts`, `layout: reference-v1`). Editor: Settings → Voice → Personal Intelligence. Report: `apps/web/docs/m22/WORKSTREAM_B_COVER_LETTERS.md`.
 - `[V]` 2026-12-21 Stage 3 check (`apps/web/docs/m22/WORKSTREAM_B_COVER_LETTERS.md` §9, uncommitted): v4 writer gets a `<role_fit>` block from the cached job analysis (`lib/studio/letter-fit.ts`, 0 calls); reference template date ordinal now inline (re-measured against both reference PDFs). Profile supplied 2026-12-21: parser fix, P/A items hidden from v1–v3 prompts (isolation tested), theme-weighted selection (§9.1). Production import waits for commit + worker restart `[PEND]`.
 - Letters carry `basis` (résumé id and content hash), so they go stale when the résumé changes.
