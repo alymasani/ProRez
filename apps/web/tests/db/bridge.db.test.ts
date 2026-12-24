@@ -195,6 +195,30 @@ describe("package", () => {
     expect(again.ok && again.value.package?.id).toBe(pkg.id);
   });
 
+  it("regenerates one document: a letter keeps the résumé, a résumé starts afresh, and only the package shown is replaced", async () => {
+    const userId = await seedOwner(db);
+    const seeded = await seedApprovedPackage(db, store, { userId, withLetter: true });
+    const old = await db.applicationPackage.findUniqueOrThrow({ where: { id: seeded.packageId } });
+    const ask = (documents: "both" | "cover_letter", packageId: string, revision: number) => bridgeStartPackage(db, userId, { jobId: old.jobId, documents, regenerate: { packageId, revision } });
+    expect(await ask("cover_letter", old.id, old.revision + 1)).toMatchObject({ ok: false, status: 409, code: "blocked" });
+    expect(await db.applicationPackage.count()).toBe(1);
+
+    const letter = await ask("cover_letter", old.id, old.revision);
+    expect(letter).toMatchObject({ ok: true, value: { outcome: "started" } });
+    const second = await db.applicationPackage.findUniqueOrThrow({ where: { id: letter.ok ? letter.value.package.id : "" } });
+    // The résumé is kept, the old letter is not reused, and nothing is approved.
+    expect(second).toMatchObject({ resumeId: old.resumeId, coverLetterId: null, resumeRunId: null, letterMode: "with_letter", approvedResumeId: null });
+    expect(second.letterRunId).toBeTruthy();
+    expect((await db.applicationPackage.findUniqueOrThrow({ where: { id: old.id } })).status).toBe("superseded");
+    expect(await ask("both", second.id, second.revision)).toMatchObject({ ok: false, status: 409, code: "still_running" });
+
+    await db.applicationPackage.update({ where: { id: second.id }, data: { status: "review_ready" } });
+    const both = await ask("both", second.id, second.revision);
+    const third = await db.applicationPackage.findUniqueOrThrow({ where: { id: both.ok ? both.value.package.id : "" } });
+    expect(third).toMatchObject({ resumeId: null, coverLetterId: null, letterMode: "with_letter" });
+    expect(third.resumeRunId).toBeTruthy();
+  });
+
   it("is blocked when Quick Apply is off", async () => {
     setEnv({ PROREZ_QUICK_APPLY: "off" });
     const userId = await owner();

@@ -12,7 +12,8 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { entryFromExperience, relevance, type Evidence, type EvidenceExperience } from "./master";
-import { guardResume, type GuardIssue } from "./facts";
+import { unifyProjectFormat } from "./project-format";
+import { guardResume, newIssues, type GuardIssue } from "./facts";
 import { changeTouchesLock, enforceLocks } from "./integrity";
 import { analyzeRequirements } from "../recommend/engine";
 import { LETTER_WORD_TARGETS, type LetterContent, type Paragraph, type ResumeContent, type ResumeEntry } from "./content";
@@ -306,12 +307,32 @@ export function toProposal(out: TailorOutput, base: ResumeContent, evidence: Evi
       unlocked.push(c);
     }
   }
-  const baseIds = new Set(guardResume(base, evidence).map((i) => i.id));
-  for (const c of unlocked) {
-    const applied = applyDecisions(base, { changes: [c], gaps: [], dropped: [] }, { [c.id]: { accept: true } }, evidence);
-    c.issues = guardResume(applied, evidence).filter((i) => !baseIds.has(i.id));
+  return proposalInOneFormat({ changes: unlocked, gaps: out.gaps.slice(0, 15), dropped }, base, evidence);
+}
+
+/**
+ * Holds a proposal to one Projects format (owner rule) before the owner sees it, so what is shown is what gets saved, and
+ * attributes fact-guard issues to each change.
+ */
+export function proposalInOneFormat(proposal: Proposal, base: ResumeContent, evidence: Evidence): Proposal {
+  const all = applyDecisions(base, proposal, Object.fromEntries(proposal.changes.map((c) => [c.id, { accept: true }])), evidence);
+  const unified = unifyProjectFormat(all, { base, evidence });
+  let changes = proposal.changes;
+  if (unified !== all) for (const e of unified.entries) {
+    const was = all.entries.find((x) => x.experienceId === e.experienceId)!;
+    if (e.section !== "projects" || e.bullets.length === was.bullets.length) continue;
+    const items = e.bullets.map((b) => ({ text: b.text, sourceIds: [...b.sourceIds] })), after = items.map((i) => i.text);
+    const before = base.entries.find((x) => x.experienceId === e.experienceId)?.bullets.map((b) => b.text) ?? [];
+    const own = changes.find((c) => c.experienceId === e.experienceId && (c.type === "bullets" || c.type === "include"));
+    if (own) changes = before.join("\n") === after.join("\n") ? changes.filter((c) => c !== own) : changes.map((c) => (c === own ? { ...c, items, after } : c));
+    else changes = [...changes, { id: `bullets:${e.experienceId}`, type: "bullets", title: `Bullets: ${e.title}`, experienceId: e.experienceId, section: "projects", before, after, items, rationale: "Keeps every project in the same format.", issues: [] }];
   }
-  return { changes: unlocked, gaps: out.gaps.slice(0, 15), dropped };
+  const baseIssues = guardResume(base, evidence);
+  changes = changes.map((c) => {
+    const applied = applyDecisions(base, { changes: [c], gaps: [], dropped: [] }, { [c.id]: { accept: true } }, evidence);
+    return { ...c, issues: newIssues(guardResume(applied, evidence), baseIssues) };
+  });
+  return { ...proposal, changes };
 }
 
 export interface Decision { accept: boolean; items?: { accept: boolean; text: string }[]; text?: string; skillsText?: string }

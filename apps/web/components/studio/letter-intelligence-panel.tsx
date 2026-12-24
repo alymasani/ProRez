@@ -72,7 +72,7 @@ export function LetterIntelligencePanel({ intel, content, applicationId, version
             <Badge variant={badge.variant}>{badge.label}</Badge>
             {result ? (
               <span>
-                {new Date(result.createdAt).toLocaleString()} ·{" "}
+                <span suppressHydrationWarning>{new Date(result.createdAt).toLocaleString()}</span> ·{" "}
                 {formatModelAttribution({
                   provider: result.usage.provider,
                   model: result.usage.model ?? result.model.model,

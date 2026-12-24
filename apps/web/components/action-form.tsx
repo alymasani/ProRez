@@ -4,11 +4,13 @@ import { useState, useTransition, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import type { MutationResult } from "@/lib/mutations/result";
 
-export function ActionForm({ action, children, submit, danger = false, confirmation, reset = false, onSuccess, successText = "Saved.", disabled = false, clearNoticeKey }: {
+export function ActionForm({ action, children, submit, danger = false, primary = false, confirmation, reset = false, onSuccess, successText = "Saved.", disabled = false, clearNoticeKey }: {
   action: (data: FormData) => Promise<MutationResult<unknown>>;
   children?: ReactNode;
   submit: string;
   danger?: boolean;
+  /** The main action of its area: a filled button. */
+  primary?: boolean;
   confirmation?: string;
   reset?: boolean;
   onSuccess?: (value: unknown) => void;
@@ -43,7 +45,7 @@ export function ActionForm({ action, children, submit, danger = false, confirmat
     }}>
       <fieldset disabled={pending} className="min-w-0 w-full space-y-3">
         {children}
-        <Button variant={danger ? "destructive" : "outline"} size="sm" type="submit" disabled={!!disabled} title={typeof disabled === "string" ? disabled : undefined}>{pending ? "Saving…" : submit}</Button>
+        <Button variant={danger ? "destructive" : primary ? "default" : "outline"} size="sm" type="submit" disabled={!!disabled} title={typeof disabled === "string" ? disabled : undefined}>{pending ? "Saving…" : submit}</Button>
       </fieldset>
       {visibleNotice ? <p className="text-sm" role={visibleNotice.ok ? "status" : "alert"}>{visibleNotice.text}</p> : null}
     </form>

@@ -20,16 +20,18 @@ import { defaultFormat, formatKey, type FormatSettings } from "../studio/format"
 import type { PrismaClient } from "../generated/prisma/client";
 import { resumeContentChecks } from "../studio/ats";
 import { contentHash, letterContentSchema, resumeContentSchema, type LetterContent, type ResumeContent } from "../studio/content";
-import { blocking, guardLetter, guardResume } from "../studio/facts";
+import { blocking, guardLetter, guardResume, newIssues } from "../studio/facts";
 import { loadEvidence, type Evidence } from "../studio/master";
 import { applyTargetedPresentationRules } from "../studio/presentation";
+import { unifyProjectFormat } from "../studio/project-format";
+import { usefulSuggestions } from "./suggestions";
 import type { JobContext } from "../studio/proposals";
 import { createLetterVersion, createResumeVersion, loadJobContext, ownedLetter, ownedResume, planFollowUpReview, scheduleFollowUpReview, type FollowUpOutcome } from "../studio/service";
 import { fail, type MutationResult } from "../mutations/result";
-import { atsCompatibility, type AtsCompatibilityReport, type FileMeasurement } from "./ats-engine";
+import { atsCompatibility, rescoredAts, type AtsCompatibilityReport, type DeterministicAts, type FileMeasurement } from "./ats-engine";
 import { cacheKey, isIntelTag, providerTag } from "./cache";
 import { letterSettings } from "../studio/letter-settings";
-import { critiqueModeFromEnv, engineSpec, LETTER_VERSIONS, letterReviewFromEnv, letterRubric, INTEL_SCHEMA_VERSION, QUALIFICATION_RUBRIC, QUALITY_MODES, intelConfigFromEnv, isQualityMode, modeLabel, modelFor, operationModels, reviewEngineFromEnv, type CritiqueMode, type ModelChoice, type QualityMode, type ReviewEngine } from "./config";
+import { ATS_GOAL, critiqueModeFromEnv, engineSpec, LETTER_VERSIONS, letterReviewFromEnv, letterRubric, INTEL_SCHEMA_VERSION, QUALIFICATION_RUBRIC, QUALITY_MODES, intelConfigFromEnv, isQualityMode, modeLabel, modelFor, operationModels, reviewEngineFromEnv, type CritiqueMode, type ModelChoice, type QualityMode, type ReviewEngine } from "./config";
 import { INTEL_LETTER_CONTRACT, reviewContract } from "../studio/protocol";
 import { applyLetterRecommendations, applyRecommendations } from "./operations";
 import type { LetterIntelResult, ResumeIntelResult } from "./pipeline";
@@ -135,7 +137,7 @@ export interface ResumeIntelView {
     /** Résumé quality gate report stored with this review (PROREZ_RESUME_QUALITY_GATE; absent when off). */
     qualityGate?: QualityGateView | null;
     /** Deterministic ATS (ats-compat-v1): stored with the review when current, else computed for this version (0 calls). */
-    deterministicAts?: { score: number | null; basis: string } | null;
+    deterministicAts?: { score: number | null; basis: string; /** The owner's minimum for this score. */ min: number; /** The score stored with the review, when today's matching gives another. */ rescoredFrom?: number | null } | null;
   };
 }
 
@@ -528,7 +530,9 @@ export function resumeIntelView(input: {
   const modeLabels = Object.fromEntries(QUALITY_MODES.map((m) => [m, modeLabel(m, config, "hiringReview")])) as Record<QualityMode, string>;
   const configuredModels = Object.fromEntries(QUALITY_MODES.map((m) => [m, operationModels(m, config)])) as Record<QualityMode, ReturnType<typeof operationModels>>;
   return {
-    checkId: compatibleRow ? compatibleRow.id : null, state, review: current, stale, ats, overall, readiness: ready,
+    checkId: compatibleRow ? compatibleRow.id : null, state,
+    // Reviews stored before the owner's suggestion rule are held to it when shown; the stored review is unchanged.
+    review: current && v3 ? { ...current, recommendations: usefulSuggestions(current.recommendations, resume.parsed, evidence).kept } : current, stale, ats, overall, readiness: ready,
     pages: { count: layout.pages, target: resume.parsed.pageLimit, basis: layout.pagesBasis, fill: layout.fillOfLastPage, fillBasis: layout.fillBasis ?? "estimated", fillStatus: layout.fillStatus ?? "" },
     error: run.error, applied, defaultMode: config.defaultMode, comparison, autoReview: state === "running" || state === "failed" ? run.auto : null,
     run: run.summary, runIssue, modeLabels, configuredModels,
@@ -555,10 +559,12 @@ export function resumeIntelView(input: {
           readinessPolicy,
           qualityGate: current?.qualityGate ?? null,
           deterministicAts: (() => {
-            const stored = (current as { deterministicAts?: { score: number | null; basis: string } } | null)?.deterministicAts;
-            if (stored) return { score: stored.score, basis: stored.basis };
+            const min = (current?.qualityGate as { thresholds?: { atsMin?: number } } | null | undefined)?.thresholds?.atsMin ?? ATS_GOAL.min;
+            const stored = (current as { deterministicAts?: DeterministicAts } | null)?.deterministicAts;
             const d = atsCompatibility(atsInput);
-            return { score: d.score, basis: d.basis };
+            if (!stored) return { score: d.score, basis: d.basis, min };
+            const now = rescoredAts(stored, d);
+            return { score: now.score, basis: now.basis, min, ...(now.score !== stored.score ? { rescoredFrom: stored.score } : {}) };
           })(),
         },
       };
@@ -704,19 +710,21 @@ export async function applyResumeRecommendationsAction(db: PrismaClient, userId:
   if (!parent || !parent.applicationId || !parent.jobId) return fail("not_found", "The reviewed résumé version no longer exists.");
   const result = check.result as unknown as ResumeIntelResult & { mode?: string };
   if (result.versions.documentHash !== contentHash(parent.parsed)) return fail("version_conflict", "The reviewed version does not match its review; nothing was changed.");
-  const recs = result.recommendations.filter((r) => input.recommendationIds.includes(r.id));
+  const [job, evidence] = await Promise.all([loadJobContext(db, parent.jobId), loadEvidence(db, userId)]);
+  // The same list the owner saw (suggestions.ts), so what is applied is what was shown.
+  const offered = reviewEngineFromEnv() === "v3" ? usefulSuggestions(result.recommendations, parent.parsed, evidence).kept : result.recommendations;
+  const recs = result.recommendations.filter((r) => input.recommendationIds.includes(r.id)).map((r) => offered.find((o) => o.id === r.id) ?? r);
   if (recs.length !== input.recommendationIds.length) return fail("validation", "A selected recommendation does not belong to this review.");
   if (recs.some((r) => !r.autoApplicable)) return fail("validation", "A selected recommendation needs your confirmation or edits first; apply it by hand or revise it with AI.");
-  const [job, evidence] = await Promise.all([loadJobContext(db, parent.jobId), loadEvidence(db, userId)]);
+  if (recs.some((r) => !offered.includes(r))) return fail("validation", "A selected change no longer fits your résumé format or your records. Nothing was changed.");
   const stale = applyStaleness(result, { job: job?.hash ?? null, evidence: evidence.hash });
   if (stale) return fail("version_conflict", stale);
-  const applied = applyRecommendations(parent.parsed, result.recommendations, input.recommendationIds, { strict: true });
+  const applied = applyRecommendations(parent.parsed, offered, input.recommendationIds, { strict: true });
   if (!applied.ok) return fail("validation", applied.errors.join(" "));
   const parsed = resumeContentSchema.safeParse(applied.content);
   if (!parsed.success) return fail("validation", `The edit would make the résumé invalid (${parsed.error.issues[0]?.message}). Nothing was changed.`);
   // Fact guard again, against the records as they are now (not the review's snapshot).
-  const before = new Set(guardResume(parent.parsed, evidence).map((i) => i.id));
-  const added = blocking(guardResume(parsed.data, evidence)).filter((i) => !before.has(i.id));
+  const added = newIssues(blocking(guardResume(parsed.data, evidence)), guardResume(parent.parsed, evidence));
   if (added.length) return fail("validation", `This change is no longer supported by your records: ${added.slice(0, 2).map((i) => `${i.location}: ${i.message}`).join(" ")} Nothing was changed.`);
   // M13E: one batched, deterministic check of the whole selection on a temporary copy (no model call).
   const atsContext = job ? await latestAtsContext(db, { userId, jobHash: job.hash, evidenceHash: evidence.hash, ats: atsVersionFor(reviewEngineFromEnv()) }).catch(() => null) : null;
@@ -768,7 +776,7 @@ export async function revertResumeRecommendationAction(db: PrismaClient, userId:
   return db.$transaction(async (tx) => {
     const newest = await tx.resumeArtifact.findFirst({ where: { userId, applicationId: version.applicationId! }, orderBy: { createdAt: "desc" }, select: { id: true, version: true } });
     if (newest?.id !== version.id) return fail("version_conflict", `Version ${newest?.version} was saved after this one; reverting one change could undo later edits. Restore a version instead.`);
-    const created = await createResumeVersion(tx, { userId, applicationId: version.applicationId!, jobId: version.jobId!, content: rebuilt.content, source: "manual", parentId: version.id, jobDescriptionHash: version.jobDescriptionHash ?? "" });
+    const created = await createResumeVersion(tx, { userId, applicationId: version.applicationId!, jobId: version.jobId!, content: unifyProjectFormat(rebuilt.content, { base: parent.parsed }), source: "manual", parentId: version.id, jobDescriptionHash: version.jobDescriptionHash ?? "" });
     if (!keep.length) return { ok: true as const, value: { id: created.id } };
     const kept = result.recommendations.filter((r) => keep.includes(r.id));
     const titles = kept.map((r) => r.title);

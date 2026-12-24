@@ -1,13 +1,12 @@
 "use client";
 
 /**
- * Resume Intelligence 2.0 panel (functional integration only; the visual
- * redesign comes later). Presentation only: every number, state and edit
+ * Resume Intelligence 2.0 panel. Presentation only: every number, state and edit
  * comes from lib/intelligence (contracts in docs/RESUME_INTELLIGENCE.md), so
  * this component can be replaced without touching the engines.
  */
 import type { ContextualQualification, ContextualReport } from "@/lib/intelligence/ats-context";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { AlertTriangle, CheckCircle2, ChevronDown, CircleDashed, Clock, XCircle } from "lucide-react";
 import { ActionForm } from "@/components/action-form";
 import { Badge } from "@/components/ui/badge";
@@ -15,15 +14,15 @@ import { studioAction } from "@/app/jobs/[jobId]/apply/actions";
 import type { ResumeContent } from "@/lib/studio/content";
 import type { ResumeIntelView } from "@/lib/intelligence/service";
 import type { Recommendation } from "@/lib/intelligence/review";
-import { applyRecommendations, describeOp } from "@/lib/intelligence/operations";
 import { QUALITY_MODES, QUALITY_MODE_LABEL, type QualityMode } from "@/lib/intelligence/config";
 import { SCORE_NOTE } from "@/lib/intelligence/scoring";
 import { formatModelAttribution } from "@/lib/studio/provider-meta";
 import { Hidden } from "./bits";
 import { useStudioLiveSync } from "./studio-live-sync";
 import { ReviewFormatInput, useFormatStatus } from "./template-context";
-import { appliedMessage, VersionComparisonView } from "./version-comparison";
-import { V3QualityGate, V3RecBadges, V3RecDetail, V3ScoreLines, V3Verdict } from "./intelligence-v3";
+import { SuggestionList } from "./suggestions";
+import { VersionComparisonView } from "./version-comparison";
+import { V3QualityGate, V3ScoreLines, V3Verdict } from "./intelligence-v3";
 
 export const tone = (score: number | null) =>
   score === null ? "text-muted-foreground stroke-muted-foreground/40" : score >= 80 ? "text-emerald-700 dark:text-emerald-400 stroke-emerald-500" : score >= 60 ? "text-amber-700 dark:text-amber-400 stroke-amber-500" : "text-rose-700 dark:text-rose-400 stroke-rose-500";
@@ -67,12 +66,12 @@ export function Section({ title, sub, children, open = false }: { title: string;
   );
 }
 
-export function ModeSelect({ value, onChange, labels }: { value: QualityMode; onChange: (m: QualityMode) => void; labels?: Partial<Record<QualityMode, string>> }) {
+export function ModeSelect({ value, onChange, labels, modes = QUALITY_MODES }: { value: QualityMode; onChange: (m: QualityMode) => void; labels?: Partial<Record<QualityMode, string>>; modes?: readonly QualityMode[] }) {
   return (
     <label className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
       Quality
       <select name="mode" value={value} onChange={(e) => onChange(e.target.value as QualityMode)} className="rounded-md border border-input bg-background px-1.5 py-1 text-[11px] text-foreground">
-        {QUALITY_MODES.map((m) => <option key={m} value={m}>{labels?.[m] ?? QUALITY_MODE_LABEL[m]}</option>)}
+        {modes.map((m) => <option key={m} value={m}>{labels?.[m] ?? QUALITY_MODE_LABEL[m]}</option>)}
       </select>
     </label>
   );
@@ -99,22 +98,62 @@ export function SubmissionSummary({ s }: { s: NonNullable<ResumeIntelView["readi
   );
 }
 
-export function IntelligencePanel({ intel, content, applicationId, versionId, version, codexUnavailable, runningGenerate }: {
-  intel: ResumeIntelView; content: ResumeContent; applicationId: string; versionId: string; version: string; codexUnavailable: string | null; runningGenerate: boolean;
+interface ScoreItem { id: string; label: string; value: number | null; meaning: string; min?: number }
+
+/** The three scores as rings. Hover, focus or tap one to read what it measures; the text floats, so nothing moves. */
+function ScoreRings({ items }: { items: ScoreItem[] }) {
+  const [open, setOpen] = useState<string | null>(null);
+  const shown = items.find((i) => i.id === open);
+  const r = 42, c = 2 * Math.PI * r;
+  return (
+    <div className="relative" onMouseLeave={() => setOpen(null)} onKeyDown={(e) => { if (e.key === "Escape") setOpen(null); }}>
+      <div className="grid grid-cols-3 gap-2">
+        {items.map((i) => {
+          const angle = ((i.min ?? 0) / 100) * 2 * Math.PI;
+          return (
+            <button
+              key={i.id} type="button" aria-label={`${i.label}: ${i.value === null ? "not scored" : `${i.value} percent`}${i.min ? `, minimum ${i.min} percent` : ""}`} aria-describedby={`score-${i.id}`}
+              onMouseEnter={() => setOpen(i.id)} onFocus={() => setOpen(i.id)} onBlur={() => setOpen(null)} onClick={() => setOpen(i.id)}
+              className="flex min-w-0 cursor-help flex-col items-center rounded-lg px-1 py-1.5 outline-none hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <span className="relative flex aspect-square w-full max-w-[92px] items-center justify-center">
+                <svg viewBox="0 0 100 100" className="absolute inset-0 size-full -rotate-90" aria-hidden="true">
+                  <circle cx="50" cy="50" r={r} fill="none" strokeWidth="8" className="stroke-muted" />
+                  {i.value ? <circle cx="50" cy="50" r={r} fill="none" strokeWidth="8" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - i.value / 100)} className={tone(i.value)} /> : null}
+                  {i.min ? <line x1={50 + 35 * Math.cos(angle)} y1={50 + 35 * Math.sin(angle)} x2={50 + 49 * Math.cos(angle)} y2={50 + 49 * Math.sin(angle)} strokeWidth="2.5" className="stroke-foreground" /> : null}
+                </svg>
+                <span className="text-[19px] font-semibold tabular-nums text-foreground">{i.value === null ? "—" : `${i.value}%`}</span>
+              </span>
+              <span className="mt-1.5 text-center text-[12.5px] leading-tight font-medium text-foreground">{i.label}</span>
+              <span className="mt-0.5 text-center text-[11px] leading-tight text-muted-foreground">{i.value === null ? "Not scored" : i.min ? (i.value < i.min ? `Below the ${i.min}% minimum` : `Meets the ${i.min}% minimum`) : ""}</span>
+              <span id={`score-${i.id}`} className="sr-only">{i.meaning}</span>
+            </button>
+          );
+        })}
+      </div>
+      {shown ? <div role="tooltip" className="pointer-events-none absolute inset-x-0 top-full z-20 mt-1 rounded-md border border-border bg-popover p-2.5 text-[12.5px] leading-snug text-popover-foreground shadow-md"><span className="font-medium">{shown.label}.</span> {shown.meaning}</div> : null}
+    </div>
+  );
+}
+
+/**
+ * Top to bottom: how this version does, what to change (the review's suggestions, an AI proposal and the owner's own
+ * request in one place), and the full report for anyone who wants the numbers behind it.
+ */
+export function IntelligencePanel({ intel, content, applicationId, versionId, version, codexUnavailable, proposal, ask }: {
+  intel: ResumeIntelView; content: ResumeContent; applicationId: string; versionId: string; version: string; codexUnavailable: string | null;
+  /** AI edits waiting for a decision. */
+  proposal?: ReactNode;
+  /** The owner's own request to the AI. */
+  ask?: ReactNode;
 }) {
   const [mode, setMode] = useState<QualityMode>(intel.defaultMode);
-  const [selected, setSelected] = useState<string[]>([]);
   const { trackFromActionResult, liveStatuses } = useStudioLiveSync();
   const formatStatus = useFormatStatus();
   const review = intel.review;
   const shown = review ?? intel.stale?.result ?? null;
   const recs: Recommendation[] = useMemo(() => review?.recommendations ?? [], [review]);
   const impacts = review?.impacts;
-  const preview = useMemo(() => {
-    if (!selected.length) return null;
-    const r = applyRecommendations(content, recs, selected, { idFactory: (() => { let n = 0; return () => `preview-${n++}`; })() });
-    return r;
-  }, [content, recs, selected]);
   const codexBlocked = mode !== "quick" && !!codexUnavailable;
   const ats = intel.ats;
   const submission = intel.readiness.submission ?? null;
@@ -144,43 +183,28 @@ export function IntelligencePanel({ intel, content, applicationId, versionId, ve
         ? "Saving format change…"
         : false;
   const v3 = intel.v3 ?? null;
-  const blockingRecs = new Set(v3?.verdict?.blockingRecommendationIds ?? []);
   const reviewSubmit = v3 && intel.state === "failed" ? "Retry review" : intel.state === "current" || intel.state === "stale" || intel.state === "failed" || intel.runIssue ? "Re-run review" : "Run review";
 
+  const atsScore = v3?.deterministicAts?.score ?? (v3 ? null : ats.score);
+  const reviewing = intel.state === "running";
+
   return (
-    <section aria-label="Resume intelligence" className="min-w-0 space-y-3 rounded-lg border border-border/80 bg-surface-subtle/35 p-3">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0">
-          <h3 className="text-[13.5px] font-semibold text-foreground">Résumé analysis · v{version}</h3>
-          <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
-            <Badge variant={badge.variant}>{badge.label}</Badge>
-            {review ? (
-              <span>
-                <Clock className="mr-0.5 inline size-3" aria-hidden="true" />
-                {new Date(review.createdAt).toLocaleString()} ·{" "}
-                {formatModelAttribution({
-                  provider: review.usage.provider,
-                  model: review.usage.model ?? review.model.model,
-                  effort: review.usage.effort ?? review.model.effort,
-                  modelVerified: review.usage.modelVerified,
-                  cached: review.usage.cache === "hit",
-                  fallback: review.usage.fallback ?? null,
-                }, "recorded")}
-                {review.usage.provider === "codex" ? " (codex)" : ""}
-              </span>
-            ) : null}
-            {intel.state === "running" && intel.run?.requestedModel ? (
-              <span>
-                Configured:{" "}
-                {formatModelAttribution({
-                  provider: intel.run.requestedModel.provider,
-                  model: intel.run.requestedModel.model,
-                  effort: intel.run.requestedModel.effort,
-                }, "configured")}
-              </span>
-            ) : null}
-            {intel.stale ? <span>Last review {intel.stale.fromVersion ? `of v${intel.stale.fromVersion} ` : ""}is stale: {intel.stale.reason}.</span> : null}
-          </p>
+    <section aria-label="Resume intelligence" className="min-w-0 space-y-6">
+      <div className="space-y-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-[15px] font-semibold tracking-[-0.01em] text-foreground">How v{version} scores</h3>
+          <Badge variant={badge.variant}>{badge.label}</Badge>
+        </div>
+        <ScoreRings items={[
+          { id: "ats", label: "ATS", value: atsScore, min: v3?.deterministicAts?.min, meaning: "Can software read it, and does it cover the skills the posting names? The line on the ring marks your minimum." },
+          { id: "hiring", label: "Hiring manager", value: review?.hiring.score ?? null, meaning: review ? "Would a person reading it want to interview you?" : reviewing ? "The review is running. This fills in when it finishes." : "Run the review to get this score." },
+          ...(v3 ? [{ id: "match", label: "Match to the posting", value: v3.qualification.status === "assessed" ? v3.qualification.score : null, meaning: "How much of what they ask for this page shows. Wording alone cannot raise it past what you have done." }] : []),
+        ]} />
+        <p className="text-[12.5px] text-muted-foreground">
+          {intel.pages.count > intel.pages.target ? `Runs to ${intel.pages.count} pages; the limit is ${intel.pages.target}.` : `Fills ${Math.round(intel.pages.fill * 100)}% of ${intel.pages.target === 1 ? "the page" : "the pages"}${intel.pages.fillStatus === "underfilled" ? ", so there is room for more" : ""}.`}
+        </p>
+        <div>
+          {intel.stale && !intel.stale.detail ? <p className="text-[11.5px] text-muted-foreground">The last review is out of date: {intel.stale.reason}.</p> : null}
           {intel.stale?.detail && intel.state === "stale" ? (
             <p role="status" className="mt-1 rounded border border-amber-500/40 bg-amber-500/10 p-1.5 text-[11px] text-amber-900 dark:text-amber-200">
               {intel.stale.detail}
@@ -211,7 +235,6 @@ export function IntelligencePanel({ intel, content, applicationId, versionId, ve
               Automatic review was skipped{intel.run?.skippedReason ? ` (${intel.run.skippedReason})` : ""}. Run a manual review if you want to score this version.
             </p>
           ) : null}
-          {!intel.autoReview ? <p className="mt-1 text-[10.5px] text-muted-foreground">Reviews run when you ask, and once automatically after each AI change you apply. Never on page load.</p> : null}
           {intel.state === "failed" && intel.error ? <p role="alert" className="mt-1 text-[11px] text-rose-700 dark:text-rose-300">{v3 ? "Review failed — retry review" : "The review failed"}: {intel.error} Your document was saved and is unchanged; {v3 ? "retrying reruns only the review, never the generation." : "run the review again when ready."}</p> : null}
         </div>
         <ActionForm
@@ -222,13 +245,86 @@ export function IntelligencePanel({ intel, content, applicationId, versionId, ve
           onSuccess={trackFromActionResult}
           clearNoticeKey={noticeKey}
         >
-          <Hidden values={{ intent: "intel_review", applicationId, artifactId: versionId }} />
+          <Hidden values={{ intent: "intel_review", applicationId, artifactId: versionId, mode }} />
           <ReviewFormatInput />
-          <ModeSelect value={mode} onChange={setMode} labels={intel.modeLabels} />
         </ActionForm>
       </div>
 
-      {/* Scores: one donut (overall), two percentages. */}
+      <div className="border-t border-border pt-5" aria-label="Suggested changes" role="group">
+        <h3 className="text-[15px] font-semibold tracking-[-0.01em] text-foreground">Suggested changes</h3>
+        {proposal}
+        {proposal ? null : !review ? (
+          <p className="mt-1 text-[12.5px] text-muted-foreground">{reviewing ? "Suggestions appear here when the review finishes." : intel.stale ? "The résumé changed since the last review. Run it again to get suggestions that fit this version." : "Run the review to get suggestions."}</p>
+        ) : !recs.length ? (
+          <p className="mt-1 text-[12.5px] text-muted-foreground">Nothing left that your record supports and that would improve this version.</p>
+        ) : (
+          <>
+            <p className="mt-1 text-[12.5px] text-muted-foreground">Open one to see the edit and why it helps. Tick the ones you want.</p>
+            <SuggestionList key={`${versionId}:${intel.checkId}`} recs={recs} content={content} impacts={impacts} checkId={intel.checkId} version={version} onApplied={trackFromActionResult} />
+          </>
+        )}
+      {intel.applied ? (
+        <div className="space-y-1.5 mt-3 border-t border-border/70 pt-3 text-[12px]">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span>Changed in this version: {intel.applied.titles.join("; ")}.</span>
+            <ActionForm action={studioAction} submit="Undo (restore previous version)" successText="Restored as a new version (no review is run automatically for a restore).">
+              <Hidden values={{ intent: "restore", kind: "resume", versionId: intel.applied.fromVersionId }} />
+            </ActionForm>
+          </div>
+          {intel.applied.recommendationIds && intel.applied.recommendationIds.length > 1 ? (
+            <details>
+              <summary className="cursor-pointer">Revert a single change</summary>
+              <p className="text-muted-foreground">Rebuilds this version from v{intel.comparison?.baseline.version ?? "the previous one"} with the other changes. Only possible while this is the newest version, so later edits are never lost.</p>
+              <ul className="mt-1 space-y-1">{intel.applied.recommendationIds.map((rid, i) => (
+                <li key={rid} className="flex flex-wrap items-center justify-between gap-2"><span>{intel.applied!.titles[i] ?? rid}</span>
+                  <ActionForm action={studioAction} submit="Revert this change" successText="Reverted as a new version; run the review to measure it.">
+                    <Hidden values={{ intent: "intel_revert", versionId, rec: rid }} />
+                  </ActionForm>
+                </li>))}
+              </ul>
+            </details>
+          ) : null}
+        </div>
+      ) : null}
+
+        {ask}
+      </div>
+
+      <details className="group/r border-t border-border pt-4" data-testid="full-report">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-2 rounded-sm text-[13px] font-medium text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
+          Full report
+          <ChevronDown className="size-4 text-muted-foreground transition-transform group-open/r:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
+        </summary>
+        <div className="mt-3 space-y-3">
+          <p className="flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
+            {review ? (
+              <span suppressHydrationWarning>
+                <Clock className="mr-0.5 inline size-3" aria-hidden="true" />
+                {new Date(review.createdAt).toLocaleString()} ·{" "}
+                {formatModelAttribution({
+                  provider: review.usage.provider,
+                  model: review.usage.model ?? review.model.model,
+                  effort: review.usage.effort ?? review.model.effort,
+                  modelVerified: review.usage.modelVerified,
+                  cached: review.usage.cache === "hit",
+                  fallback: review.usage.fallback ?? null,
+                }, "recorded")}
+                {review.usage.provider === "codex" ? " (codex)" : ""}
+              </span>
+            ) : null}
+            {intel.state === "running" && intel.run?.requestedModel ? (
+              <span>
+                Configured:{" "}
+                {formatModelAttribution({
+                  provider: intel.run.requestedModel.provider,
+                  model: intel.run.requestedModel.model,
+                  effort: intel.run.requestedModel.effort,
+                }, "configured")}
+              </span>
+            ) : null}
+            {intel.stale ? <span>Last review {intel.stale.fromVersion ? `of v${intel.stale.fromVersion} ` : ""}is stale: {intel.stale.reason}.</span> : null}
+          </p>
+          <ModeSelect value={mode} onChange={setMode} labels={intel.modeLabels} modes={QUALITY_MODES.filter((m) => m === mode || !/gemini/i.test(intel.modeLabels[m]))} />
       <div className="flex flex-wrap items-center gap-4">
         <div className="relative"><Donut score={intel.overall.score} label="Overall Resume Score" />{v3?.blocking.length ? <span data-testid="v3-blocking-badge" className="absolute -right-1 -top-1 rounded-full bg-rose-600 px-1.5 py-0.5 text-[9.5px] font-semibold text-white">blocking</span> : null}</div>
         <div className="min-w-0 flex-1 space-y-1.5 text-xs">
@@ -247,16 +343,16 @@ export function IntelligencePanel({ intel, content, applicationId, versionId, ve
       </div>
 
       {intel.comparison ? (
-        <Section title="Compared with the previous reviewed version" sub={intel.comparison.pending ? "pending" : `v${intel.comparison.baseline.version ?? "?"} → v${version}`} open>
+        <Section title="Compared with the previous reviewed version" sub={intel.comparison.pending ? "pending" : `v${intel.comparison.baseline.version ?? "?"} → v${version}`}>
           <VersionComparisonView c={intel.comparison} />
         </Section>
       ) : null}
 
-      {v3?.qualityGate ? <V3QualityGate gate={v3.qualityGate} /> : null}
+      {v3?.qualityGate ? <V3QualityGate gate={v3.qualityGate} atsNow={v3.deterministicAts} /> : null}
       {v3 ? <V3Verdict v3={v3} /> : null}
 
       {/* Readiness is separate from the score; approval and export never change the headline. */}
-      <Section title="Readiness" sub={submission ? submission.label.toLowerCase() : intel.readiness.ready ? "technical checks pass" : "not ready"} open={submission ? submission.status !== "ready" : !intel.readiness.ready}>
+      <Section title="Readiness" sub={submission ? submission.label.toLowerCase() : intel.readiness.ready ? "technical checks pass" : "not ready"}>
         {submission ? <SubmissionSummary s={submission} /> : null}
         <ul className="space-y-1">
           {intel.readiness.checks.map((c) => <li key={c.id} className="flex gap-1.5"><span className="mt-0.5">{STATUS_ICON[c.status]}</span><span><span className="font-medium">{c.label}:</span> <span className="text-muted-foreground">{c.detail}</span></span></li>)}
@@ -317,126 +413,8 @@ export function IntelligencePanel({ intel, content, applicationId, versionId, ve
           </>
         ) : <p className="text-muted-foreground">Run the review to get a hiring-manager assessment of this version. Reviews run automatically only after AI changes you requested (generate, apply, revise), never on page load.</p>}
       </Section>
-
-      {intel.applied ? (
-        <div className="space-y-1.5 rounded-md border border-primary/40 bg-accent/40 p-2 text-[11px]">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span>This version applied: {intel.applied.titles.join("; ")}.</span>
-            <ActionForm action={studioAction} submit="Undo (restore previous version)" successText="Restored as a new version (no review is run automatically for a restore).">
-              <Hidden values={{ intent: "restore", kind: "resume", versionId: intel.applied.fromVersionId }} />
-            </ActionForm>
-          </div>
-          {intel.applied.recommendationIds && intel.applied.recommendationIds.length > 1 ? (
-            <details>
-              <summary className="cursor-pointer">Revert a single change</summary>
-              <p className="text-muted-foreground">Rebuilds this version from v{intel.comparison?.baseline.version ?? "the previous one"} with the other changes. Only possible while this is the newest version, so later edits are never lost.</p>
-              <ul className="mt-1 space-y-1">{intel.applied.recommendationIds.map((rid, i) => (
-                <li key={rid} className="flex flex-wrap items-center justify-between gap-2"><span>{intel.applied!.titles[i] ?? rid}</span>
-                  <ActionForm action={studioAction} submit="Revert this change" successText="Reverted as a new version; run the review to measure it.">
-                    <Hidden values={{ intent: "intel_revert", versionId, rec: rid }} />
-                  </ActionForm>
-                </li>))}
-              </ul>
-            </details>
-          ) : null}
         </div>
-      ) : null}
-
-      {/* One consolidated recommendation list. */}
-      <Section title="Recommendations" sub={review ? `${recs.length} for v${version}` : intel.stale ? "stale — re-run the review" : "run the review first"} open>
-        {!review ? <p className="text-muted-foreground">{intel.stale ? "Recommendations from a stale review are hidden because they may target content that has changed." : "No recommendations yet."}</p> : !recs.length ? <p className="text-muted-foreground">No changes recommended for this version.</p> : (
-          <>
-            <ul className="space-y-1.5">
-              {recs.map((rec) => (
-                <li key={rec.id} className="rounded border border-border/70 bg-background/60 p-2">
-                  <div className="flex items-start gap-2">
-                    <input type="checkbox" aria-label={`Select: ${rec.title}`} className="mt-0.5" disabled={!rec.autoApplicable} checked={selected.includes(rec.id)} onChange={(e) => setSelected((s) => (e.target.checked ? [...s, rec.id] : s.filter((x) => x !== rec.id)))} />
-                    <details className="min-w-0 flex-1">
-                      <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden">
-                        <span className="font-medium text-foreground">{rec.title}</span>
-                        <span className="ml-1.5 inline-flex flex-wrap gap-1 align-middle">
-                          <Badge variant={rec.priority === "high" ? "danger" : rec.priority === "medium" ? "warning" : "outline"}>{rec.priority}</Badge>
-                          <Badge variant="outline">{rec.section}</Badge>
-                          {v3 ? <V3RecBadges rec={rec} blocking={blockingRecs.has(rec.id)} /> : null}
-                          {rec.spaceImpactLines ? <Badge variant="outline">{rec.spaceImpactLines > 0 ? "+" : ""}{rec.spaceImpactLines} line(s) est.</Badge> : null}
-                          {!rec.autoApplicable ? <Badge variant="warning">{rec.operations.length ? "needs your confirmation" : "manual"}</Badge> : null}
-                          {rec.conflictsWith.length ? <Badge variant="outline">conflicts with {rec.conflictsWith.length}</Badge> : null}
-                          {impacts?.[rec.id]?.atsDelta ? <Badge variant={impacts[rec.id].atsDelta! < 0 ? "warning" : "outline"}>ATS {impacts[rec.id].atsDelta! > 0 ? "+" : ""}{impacts[rec.id].atsDelta} predicted</Badge> : null}
-                          {impacts?.[rec.id]?.regressions.some((r) => r.severity === "material") ? <Badge variant="danger">regression</Badge> : null}
-                        </span>
-                      </summary>
-                      <div className="mt-1.5 space-y-1.5">
-                        {v3 ? <V3RecDetail rec={rec} /> : null}
-                        {!v3 || !rec.problem ? <p className="text-muted-foreground">{rec.explanation}</p> : null}
-                        {rec.preview.map((p, i) => (
-                          <div key={i} className="rounded border border-border/60 p-1.5">
-                            <p className="font-medium">{p.label}</p>
-                            {p.before.length ? <ul className="text-rose-800 line-through decoration-rose-400/60 dark:text-rose-300">{p.before.map((b, j) => <li key={j}>− {b}</li>)}</ul> : null}
-                            {p.after.length ? <ul className="text-emerald-800 dark:text-emerald-300">{p.after.map((b, j) => <li key={j}>+ {b}</li>)}</ul> : null}
-                          </div>
-                        ))}
-                        {rec.action ? <p><span className="font-medium">What to do:</span> {rec.action}</p> : null}
-                        {rec.evidence.length ? <p className="text-muted-foreground"><span className="font-medium text-foreground">Supported by:</span> {rec.evidence.map((e) => `“${e.text.slice(0, 100)}”`).join("; ")}</p> : null}
-                        {rec.tradeoffs ? <p><span className="font-medium">Trade-off:</span> {rec.tradeoffs}</p> : null}
-                        {rec.confirmations.length ? <div><p className="font-medium">Confirm first:</p><ul className="list-disc pl-4">{rec.confirmations.map((c) => <li key={c}>{c}</li>)}</ul></div> : null}
-                        {rec.guardIssues.length ? <div className="text-rose-800 dark:text-rose-300"><p className="font-medium">Fact guard:</p><ul className="list-disc pl-4">{rec.guardIssues.map((c) => <li key={c}>{c}</li>)}</ul></div> : null}
-                        {rec.conflictsWith.length ? <p className="text-muted-foreground">Edits the same content as: {rec.conflictsWith.map((id) => recs.find((r) => r.id === id)?.title ?? id).join("; ")}.</p> : null}
-                        {rec.dependsOn?.length ? <p className="text-muted-foreground">Pairs with: {rec.dependsOn.map((id) => recs.find((r) => r.id === id)?.title ?? id).join("; ")} (select both to apply them as one replacement).</p> : null}
-                        {impacts?.[rec.id]?.regressions.length ? <div><p className="font-medium">Predicted effect (structured content, before applying):</p><ul className="list-disc pl-4">{impacts[rec.id].regressions.map((r) => <li key={r.id} className={r.severity === "material" ? "text-rose-800 dark:text-rose-300" : "text-muted-foreground"}>{r.message}</li>)}</ul></div> : null}
-                        <p className="text-[10.5px] text-muted-foreground">From: {rec.engines.map((e) => (e === "hiring" ? "Hiring Manager Review" : e === "ats" ? (v3 ? "Qualification assessment" : "ATS Compatibility") : "page length")).join(" + ")}{rec.improves.length ? ` · aims at ${rec.improves.join(", ")}` : ""}. Predicted changes come from structured content; the automatic review after applying measures the rendered file.</p>
-                        {!rec.autoApplicable ? (
-                          <ActionForm action={studioAction} submit="Ask the writer to revise this" successText="Queued. A proposal will appear for your review; accepting it creates a new version and queues one review of it." disabled={codexBlocked ? codexUnavailable! : runningGenerate ? "A generation is already running." : false} onSuccess={trackFromActionResult} clearNoticeKey={noticeKey}>
-                            <Hidden values={{ intent: "intel_generate", applicationId, baseVersionId: versionId, mode, instruction: `Apply only this recommendation and change nothing else: ${rec.title}. ${rec.explanation} ${rec.action ?? ""}`.slice(0, 1500) }} />
-                          </ActionForm>
-                        ) : null}
-                      </div>
-                    </details>
-                  </div>
-                </li>
-              ))}
-            </ul>
-            {preview ? (
-              <div className="space-y-1.5 rounded-md border border-primary/40 bg-accent/30 p-2">
-                <p className="font-medium">Preview of {selected.length} selected change(s)</p>
-                {!preview.ok ? <p role="alert" className="text-rose-700 dark:text-rose-300">{preview.errors.join(" ")}</p> : (
-                  <ul className="space-y-1">{recs.filter((r) => selected.includes(r.id)).flatMap((r) => r.operations.map((o, i) => { const d = describeOp(o, content); return <li key={`${r.id}-${i}`}><span className="font-medium">{d.label}:</span> {d.after.length ? d.after.join(" / ").slice(0, 200) : "removed"}</li>; }))}</ul>
-                )}
-                <p className="text-[10.5px] text-muted-foreground">Applying creates a new version (this one stays available through Undo) and automatically queues one review of the new version{review ? ` with ${review.model.label}` : ""} so you can see what changed. Nothing else runs automatically.</p>
-                <ActionForm action={studioAction} submit={`Apply ${selected.length} change(s) as a new version`} successText={(v) => appliedMessage(v)} disabled={!preview.ok ? "Resolve the conflict first." : false} onSuccess={(v) => { setSelected([]); trackFromActionResult(v); }}>
-                  <Hidden values={{ intent: "intel_apply", checkId: intel.checkId }} />
-                  {selected.map((id) => <input key={id} type="hidden" name="rec" value={id} />)}
-                  {selected.some((id) => impacts?.[id]?.regressions.some((r) => r.severity === "material")) ? (
-                    <p className="text-rose-800 dark:text-rose-300">Predicted regressions: {selected.flatMap((id) => impacts?.[id]?.regressions.filter((r) => r.severity === "material").map((r) => r.message) ?? []).join(" ")}</p>
-                  ) : null}
-                  <label className="flex items-center gap-1.5 text-muted-foreground"><input type="checkbox" name="acceptRegressions" value="1" /> Apply despite these regressions (the selection is re-checked as a whole first; material regressions need this)</label>
-                </ActionForm>
-              </div>
-            ) : null}
-          </>
-        )}
-      </Section>
-
-      <div className="space-y-2 rounded-md border border-border/70 bg-card/70 p-2.5 text-[11px]">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="min-w-0 flex-1">
-            <p className="font-medium text-foreground">Generate fresh résumé (independent of v{version})</p>
-            <p className="text-muted-foreground">Builds a brand-new version directly from your verified master evidence and this job posting—without inheriting v{version}&apos;s structure, summary, or selections. Previous versions remain in history.</p>
-          </div>
-          <ActionForm action={studioAction} submit="Generate fresh résumé" successText="Queued. A new independent résumé version will appear automatically when ready (usually 1–4 minutes), followed by an automatic review." disabled={codexBlocked ? codexUnavailable! : runningGenerate ? "A generation is already running." : formatStatus.saving ? "Saving format change…" : false} onSuccess={trackFromActionResult} clearNoticeKey={noticeKey}>
-            <Hidden values={{ intent: "intel_fresh_generate", applicationId, mode, pageLimit: String(content.pageLimit) }} />
-            <ReviewFormatInput />
-          </ActionForm>
-        </div>
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2">
-          <div className="min-w-0 flex-1">
-            <p className="font-medium text-foreground">Refine current résumé (v{version})</p>
-            <p className="text-muted-foreground">Proposes surgical edits to v{version} while respecting your locks. You review every change before it is applied.</p>
-          </div>
-          <ActionForm action={studioAction} submit="Refine current résumé" successText="Queued. The proposal appears above for review (usually 1–4 minutes)." disabled={codexBlocked ? codexUnavailable! : runningGenerate ? "A generation is already running." : false} onSuccess={trackFromActionResult} clearNoticeKey={noticeKey}>
-            <Hidden values={{ intent: "intel_generate", applicationId, baseVersionId: versionId, mode }} />
-          </ActionForm>
-        </div>
-      </div>
+      </details>
     </section>
   );
 }

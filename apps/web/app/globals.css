@@ -173,3 +173,34 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Writing scene: a page that writes itself while the worker does (components/studio/writing-scene.tsx) */
+.scene-paper { overflow: visible; }
+.scene-leaf { fill: var(--color-white, #fff); stroke: var(--border); stroke-width: 1; }
+.scene-line { fill: none; stroke: #c3ccdb; stroke-width: 2.4; stroke-linecap: round; }
+.scene-line.lead { stroke: #15233f; stroke-width: 3.6; }
+.scene-line.head { stroke: var(--primary); stroke-width: 3; }
+.scene-paper[data-state="waiting"], .scene-paper[data-state="stopped"] { opacity: 0.5; }
+.scene-scan { fill: var(--primary); opacity: 0.18; }
+.scene-stamp circle { fill: var(--primary); }
+.scene-stamp path { fill: none; stroke: #fff; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.scene-fill { transition: width 1s linear; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .scene { animation: scene-in 260ms cubic-bezier(0.22, 1, 0.36, 1); }
+  .scene-paper[data-state="writing"] .scene-line { stroke-dasharray: 1 2; animation: scene-write 4s calc(var(--n) * 280ms) linear infinite backwards; }
+  .scene-paper[data-state="done"] { animation: scene-pop 480ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+  .scene-scan { animation: scene-scan 1.9s ease-in-out infinite alternate; }
+  .scene-stamp { transform-box: fill-box; transform-origin: center; animation: scene-stamp 420ms 160ms cubic-bezier(0.34, 1.56, 0.64, 1) backwards; }
+  .scene-dot { animation: scene-dot 1.2s ease-in-out infinite alternate; }
+}
+@media (prefers-reduced-motion: reduce) { .scene-fill { transition: none; } }
+@keyframes scene-in { from { opacity: 0; transform: translateY(-6px); } }
+@keyframes scene-write {
+  0% { stroke-dashoffset: 1; opacity: 0; } 1% { opacity: 1; }
+  10% { stroke-dashoffset: 0; } 90% { stroke-dashoffset: 0; opacity: 1; } 97%, 100% { stroke-dashoffset: 0; opacity: 0; }
+}
+@keyframes scene-pop { 40% { transform: translateY(-5px) scale(1.04); } }
+@keyframes scene-scan { from { transform: translateY(0); } to { transform: translateY(56px); } }
+@keyframes scene-stamp { from { opacity: 0; transform: scale(2.2); } }
+@keyframes scene-dot { to { opacity: 0.35; } }

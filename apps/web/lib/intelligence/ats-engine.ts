@@ -19,12 +19,12 @@ import { analyzeResume, type AtsAnalysis } from "../ats/analyze";
 import { masterIndex, type RequirementResult } from "../ats/match";
 import { extractRequirements } from "../ats/requirements";
 import { fromContent, fromText, type ResumeDoc } from "../ats/resume-doc";
-import { conceptName, mentions } from "../ats/taxonomy";
+import { conceptName, mentions, satisfiers } from "../ats/taxonomy";
 import { resumeContentChecks, type AtsCheck } from "../studio/ats";
 import type { ResumeContent } from "../studio/content";
-import type { Evidence } from "../studio/master";
+import { TO_CONFIRM, type Evidence } from "../studio/master";
 import type { JobContext } from "../studio/proposals";
-import { ATS_CATEGORIES, ATS_RUBRIC, type AtsCategory } from "./config";
+import { ATS_CATEGORIES, ATS_MATCHING, ATS_RUBRIC, type AtsCategory } from "./config";
 
 export type QualificationStatus = "satisfied" | "partially_satisfied" | "not_demonstrated" | "unsupported" | "not_applicable" | "ambiguous";
 export type CheckStatus = "pass" | "warn" | "fail" | "unavailable";
@@ -166,15 +166,21 @@ export function atsCompatibility(input: AtsInput): AtsCompatibilityReport {
   const resumeConcepts = new Set(mentions(file?.text ?? doc.text).map((m) => m.id));
   const demonstrated = new Set(doc.lines.filter((l) => l.section === "experience" || l.section === "projects" || l.section === "summary").flatMap((l) => mentions(l.text).map((m) => m.id)));
   const master = masterIndex(input.evidence);
-  const unsupported = new Set(master ? [...resumeConcepts].filter((c) => !master.supported.has(c)) : []);
+  // Evidence counts by meaning (owner rule, 2026-12-24): a curated equivalent (Python → programming languages, Power Automate →
+  // automation) supports or fills a requirement, and so does the owner's own description of the work.
+  const equivalents = (c: string) => satisfiers(c).filter((s) => s.confidence >= 0.85).map((s) => s.id);
+  const described = new Set((input.evidence?.experiences ?? []).filter((x) => !TO_CONFIRM.test(x.description)).flatMap((x) => mentions(x.description).map((m) => m.id)));
+  const recorded = (c: string) => master!.supported.has(c) || described.has(c);
+  const unsupported = new Set(master ? [...resumeConcepts].filter((c) => !recorded(c) && !equivalents(c).some(recorded)) : []);
   const unsupportedNames = new Set([...unsupported].map(conceptName));
   const slots = new Map<string, string[]>();
   const reqDesc = [input.job.description, ...input.job.qualifications.map((q) => `- ${q}`)].join("\n");
   for (const g of requirementGroups(reqDesc)) slots.set([...g].sort().join("|"), g);
   let slotCredit = 0; const matchedNames: string[] = []; const missingNames: string[] = [];
   for (const g of slots.values()) {
-    const hit = g.find((c) => resumeConcepts.has(c) && !unsupported.has(c));
-    if (hit) { slotCredit += demonstrated.has(hit) ? 1 : 0.75; matchedNames.push(hit); } else missingNames.push(g[0]);
+    const hits = g.flatMap((c) => [c, ...equivalents(c)]).filter((c) => resumeConcepts.has(c) && !unsupported.has(c));
+    const hit = hits.find((c) => demonstrated.has(c)) ?? hits[0];
+    if (hit) { slotCredit += demonstrated.has(hit) ? 1 : 0.75; matchedNames.push(g.includes(hit) ? hit : g[0]); } else missingNames.push(g[0]);
   }
   const unsupportedPenalty = Math.min(0.3, 0.1 * unsupportedNames.size);
   const skills: CategoryScore = slots.size
@@ -233,4 +239,21 @@ const nameOf = (id: string) => conceptName(id);
 /** OR-groups of every non-negated qualification and responsibility. */
 function requirementGroups(description: string): string[][] {
   return extractRequirements(description).filter((r) => !r.negated && r.kind !== "authorization").flatMap((r) => r.groups.map((g) => g.anyOf));
+}
+
+export interface DeterministicAts { /** ATS_MATCHING of the score; absent before 2026-12-24 (exact words only). */ matching?: string; rubric: string; score: number | null; basis: AtsCompatibilityReport["basis"]; categories: Record<string, number | null> }
+export function deterministicAtsOf(report: AtsCompatibilityReport): DeterministicAts {
+  return { matching: ATS_MATCHING, rubric: report.rubric.id, score: report.score, basis: report.basis, categories: Object.fromEntries(Object.entries(report.categories).map(([k, v]) => [k, v.score])) };
+}
+
+/**
+ * A stored ATS score under today's matching: the skills part is recomputed from the same page and record, and the file
+ * measurements (parsing, structure, recognition) stay those of the review. The stored review is unchanged; 0 model calls.
+ */
+export function rescoredAts(stored: DeterministicAts, fresh: AtsCompatibilityReport): DeterministicAts & { rescoredFrom?: number | null } {
+  if (stored.matching === ATS_MATCHING || !stored.categories) return stored;
+  const categories: Record<string, number | null> = { ...stored.categories, skills: fresh.categories.skills.score };
+  const live = ATS_CATEGORIES.filter((k) => typeof categories[k] === "number" && ATS_RUBRIC.weights[k] > 0);
+  const score = stored.score === null || !live.length ? stored.score : Math.round(live.reduce((s, k) => s + categories[k]! * ATS_RUBRIC.weights[k], 0) / live.reduce((s, k) => s + ATS_RUBRIC.weights[k], 0));
+  return { ...stored, matching: ATS_MATCHING, categories, score, rescoredFrom: stored.score };
 }

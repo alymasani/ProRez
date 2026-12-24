@@ -39,6 +39,15 @@ export interface GuardIssue { id: string; severity: "blocking" | "warning"; kind
 const issueId = (kind: string, location: string, token: string) => createHash("sha256").update(`${kind}|${location}|${token}`).digest("hex").slice(0, 16);
 const make = (severity: GuardIssue["severity"], kind: IssueKind, location: string, text: string, message: string, token = text): GuardIssue =>
   ({ id: issueId(kind, location, token), severity, kind, location, text: text.slice(0, 300), message });
+/**
+ * Issues an edit introduces. Removing or moving a bullet renumbers the ones after it, so the bullet number is not part of
+ * the comparison: the same statement in the same entry is the same issue, wherever it now sits.
+ */
+export function newIssues(after: readonly GuardIssue[], before: readonly GuardIssue[]): GuardIssue[] {
+  const key = (i: GuardIssue) => [i.kind, i.location.replace(/\bbullet \d+/i, "bullet"), i.text, i.message].join("|");
+  const known = new Set(before.map(key));
+  return after.filter((i) => !known.has(key(i)));
+}
 const review = (kind: IssueKind, location: string, text: string, message: string, token = text): GuardIssue => ({ ...make("warning", kind, location, text, message, token), review: "semantic" });
 
 /** Numbers as written ("2–3", "600", "1.5", "10,000" → "10000"). */

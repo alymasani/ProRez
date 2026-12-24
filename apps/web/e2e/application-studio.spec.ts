@@ -49,25 +49,24 @@ test.describe("Application Studio", () => {
     // All 3 panels visible simultaneously on desktop with zero horizontal overflow.
     await expect(panel.getByLabel("Résumé editor")).toBeVisible();
     await expect(panel.getByLabel("Live résumé preview")).toBeVisible();
-    await expect(panel.getByLabel("ATS analysis and AI assistant")).toBeVisible();
+    await expect(panel.getByLabel("Scores and suggestions")).toBeVisible();
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
     expect(overflow).toBe(false);
 
-    // Resume Intelligence: one overall donut (withheld until a review runs), ATS + hiring-manager scores, readiness, AI assistant controls.
-    await expect(panel.getByRole("heading", { name: /Résumé analysis · v1/ })).toBeVisible();
+    // Right panel: scores in words, one place for changes, the numbers behind them in the full report; no Gemini.
+    await expect(panel.getByRole("heading", { name: "How v1 scores" })).toBeVisible();
+    await expect(panel.getByRole("heading", { name: "Suggested changes" })).toBeVisible();
+    await expect(panel.getByLabel("Scores and suggestions").getByText(/gemini/i)).toHaveCount(0);
+    await panel.getByTestId("full-report").locator("> summary").click();
     await expect(panel.getByRole("img", { name: "Overall Resume Score: not available" })).toBeVisible();
     await expect(panel.getByText("ATS Compatibility", { exact: true }).first()).toBeVisible();
     await expect(panel.getByText("Hiring Manager Review", { exact: true }).first()).toBeVisible();
     await expect(panel.getByText(/Overall score withheld/)).toBeVisible();
     await expect(panel.getByText("Readiness", { exact: true })).toBeVisible();
     await expect(panel.getByRole("button", { name: "Run review" })).toBeVisible();
-    // M12A: the panel says when reviews run on their own (only after requested AI changes).
-    await expect(panel.getByText(/once automatically after each AI change you apply/)).toBeVisible();
-    await expect(panel.getByRole("heading", { name: /Custom AI Assistant/ })).toBeVisible();
-    await expect(panel.getByRole("button", { name: "Improve my bullets" })).toBeVisible();
-    await panel.getByRole("button", { name: "Improve my bullets" }).click();
-    await expect(panel.getByLabel("Ask AI to improve")).toHaveValue(/Strengthen accomplishment bullets/);
-    await expect(panel.getByRole("button", { name: "Generate tailored proposal" })).toBeVisible();
+    await panel.getByRole("button", { name: "Make it more concise" }).click();
+    await expect(panel.getByRole("textbox", { name: "Ask for a different change" })).toHaveValue(/Tighten bullets/);
+    await expect(panel.getByRole("button", { name: "Ask the AI" })).toBeVisible();
 
     // Center preview renders text cleanly; switch to Modern Minimal and Compact Technical without losing content.
     await expect(panel.frameLocator('iframe[title="Résumé preview"]').getByText("Cut report generation time")).toBeVisible();

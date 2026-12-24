@@ -16,6 +16,8 @@ import { QuickApplyPanel } from "@/components/studio/quick-apply-panel";
 import { ResumePanel } from "@/components/studio/resume-panel";
 import { TemplateProvider } from "@/components/studio/template-context";
 import { WorkspaceTabs } from "@/components/studio/workspace-tabs";
+import { WritingScenes } from "@/components/studio/writing-scene";
+import { readProgress, runKind } from "@/lib/studio/run-progress";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -96,12 +98,14 @@ async function Content({ params, searchParams }: Props) {
 function WorkspaceView({ ws, tab, keep, latest, writable }: { ws: Workspace; tab: Tab; keep: (t: Tab) => string; latest: string; writable: boolean }) {
   const olderResume = ws.resume && ws.resumes[0] && ws.resume.row.id !== ws.resumes[0].id;
   const olderLetter = ws.letter && ws.letters[0] && ws.letter.row.id !== ws.letters[0].id;
+  // Runs that write a document are shown by the scene, with their step.
+  const otherRuns = ws.activeRuns.filter((r) => !runKind(r.task, r.payload));
   const older = (what: "resume" | "letter") => <PreviewNotice title="Viewing an earlier version">Edits and approvals apply to the version shown. <Link className="underline" href={`${latest}?tab=${what}`}>View the latest version</Link>.</PreviewNotice>;
   return (
     <TemplateProvider initial={ws.template} initialDensity={ws.format.application.density} applicationId={ws.app?.id} options={ws.templates} writable={writable}>
       <StudioLiveSyncProvider
         jobId={ws.job.id}
-        activeRuns={ws.activeRuns.map((r) => ({ id: r.id, status: r.status }))}
+        activeRuns={ws.activeRuns.map((r) => ({ id: r.id, status: r.status, kind: runKind(r.task, r.payload), createdAt: r.createdAt.toISOString(), progress: readProgress(r.result) }))}
         latestCheckId={ws.latestCheckId}
         latestResumeId={ws.resumes[0]?.id ?? null}
         latestLetterId={ws.letters[0]?.id ?? null}
@@ -113,8 +117,9 @@ function WorkspaceView({ ws, tab, keep, latest, writable }: { ws: Workspace; tab
             {ws.job.completeness.message} Paste the full posting under Overview → Job description so tailoring and checks use it.
           </PreviewNotice>
         ) : null}
-        {ws.activeRuns.length ? (
-          <Card><CardHeader><CardTitle>Running</CardTitle><CardDescription>Work continues in the background; you can leave this page.</CardDescription></CardHeader><CardContent><ul className="space-y-2">{ws.activeRuns.map((r) => <RunRow key={r.id} run={r} />)}</ul></CardContent></Card>
+        <WritingScenes versions={{ resume: ws.resumes[0]?.version ?? null, letter: ws.letters[0]?.version ?? null }} hrefs={{ resume: `${latest}?tab=resume`, letter: `${latest}?tab=letter` }} />
+        {otherRuns.length ? (
+          <Card><CardHeader><CardTitle>Running</CardTitle><CardDescription>Work continues in the background; you can leave this page.</CardDescription></CardHeader><CardContent><ul className="space-y-2">{otherRuns.map((r) => <RunRow key={r.id} run={r} />)}</ul></CardContent></Card>
         ) : null}
         <WorkspaceTabs
           tabs={TABS}

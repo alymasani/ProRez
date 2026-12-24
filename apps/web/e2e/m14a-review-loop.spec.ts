@@ -95,7 +95,8 @@ test.describe("M14A live review loop E2E", () => {
     const panel = page.locator("[data-panel]:visible");
     await panel.getByRole("button", { name: "Start manual draft from master résumé" }).click();
     const intel = panel.getByRole("region", { name: "Resume intelligence" });
-    await expect(intel.getByRole("heading", { name: /Résumé analysis · v1/ })).toBeVisible();
+    await intel.getByTestId("full-report").locator("> summary").click();
+    await expect(intel.getByRole("heading", { name: "How v1 scores" })).toBeVisible();
     await expect(intel.getByRole("img", { name: "Overall Resume Score: not available" })).toBeVisible();
 
     // Enter unsaved text in the Resume Editor before running the review.
@@ -130,8 +131,8 @@ test.describe("M14A live review loop E2E", () => {
 
     // Apply the actionable recommendation → creates v2 and queues automatic follow-up review.
     await intel.getByRole("checkbox", { name: "Select: Lead with the ETL speed-up" }).check();
-    await intel.getByRole("button", { name: "Apply 1 change(s) as a new version" }).click();
-    await expect(intel.getByRole("heading", { name: /Résumé analysis · v2/ })).toBeVisible({ timeout: 15_000 });
+    await intel.getByRole("button", { name: "Apply 1 change" }).click();
+    await expect(intel.getByRole("heading", { name: "How v2 scores" })).toBeVisible({ timeout: 15_000 });
     await waitForQueuedRun();
 
     // Execute worker on v2's automatic review with higher score (level 4 = 80%).
@@ -156,6 +157,7 @@ test.describe("M14A live review loop E2E", () => {
     const panel = page.locator("[data-panel]:visible");
     await panel.getByRole("button", { name: "Start manual draft from master résumé" }).click();
     const intel = panel.getByRole("region", { name: "Resume intelligence" });
+    await intel.getByTestId("full-report").locator("> summary").click();
 
     // Rapid format switching settles cleanly on Jake's Résumé.
     await panel.getByRole("radio", { name: "Classic", exact: true }).click();
@@ -265,7 +267,7 @@ test.describe("M14A live review loop E2E", () => {
     await page.goto(`/jobs/${JOB_ID}/apply?tab=resume`);
     const legacyIntel = page.locator("[data-panel]:visible").getByRole("region", { name: "Resume intelligence" });
     await expect(legacyIntel.getByText("Stale", { exact: true })).toBeVisible();
-    await expect(legacyIntel.getByText(/older review engine or rubric/i).first()).toBeVisible();
+    await expect(legacyIntel.getByText(/older|earlier version of the review|re-run/i).first()).toBeVisible();
     await expect(legacyIntel.getByText(/the template or format changed/i)).toHaveCount(0);
   });
 });

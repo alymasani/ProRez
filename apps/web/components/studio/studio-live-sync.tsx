@@ -2,14 +2,18 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import type { LiveRun, RunKind, RunProgress } from "@/lib/studio/run-progress";
 
 export interface ActiveRunSnapshot {
   id: string;
   status: string;
+  kind: RunKind | null;
+  createdAt: string;
+  progress: RunProgress | null;
 }
 
 interface StatusResponse {
-  activeRuns: { id: string; task: string | null; status: string; summary: string | null }[];
+  activeRuns: { id: string; task: string | null; status: string; summary: string | null; kind: RunKind | null; createdAt: string; progress: RunProgress | null }[];
   tracked: {
     id: string;
     task: string | null;
@@ -20,6 +24,9 @@ interface StatusResponse {
     checkId: string | null;
     skipped: string | null;
     cached: boolean;
+    kind: RunKind | null;
+    createdAt: string;
+    progress: RunProgress | null;
   }[];
   latestCheckId: string | null;
   latestResumeId: string | null;
@@ -31,6 +38,8 @@ interface StudioLiveSyncContextValue {
   trackFromActionResult: (value: unknown) => void;
   liveStatuses: Record<string, string>;
   hasTrackedRuns: boolean;
+  /** Every run this page has seen active, with its step; finished ones stay until the page is left. */
+  runs: LiveRun[];
 }
 
 const StudioLiveSyncContext = createContext<StudioLiveSyncContextValue>({
@@ -38,6 +47,7 @@ const StudioLiveSyncContext = createContext<StudioLiveSyncContextValue>({
   trackFromActionResult: () => undefined,
   liveStatuses: {},
   hasTrackedRuns: false,
+  runs: [],
 });
 
 export function useStudioLiveSync() {
@@ -74,6 +84,7 @@ export function StudioLiveSyncProvider({
   const router = useRouter();
   const [trackedIds, setTrackedIds] = useState<string[]>([]);
   const [liveStatuses, setLiveStatuses] = useState<Record<string, string>>({});
+  const [seenRuns, setSeenRuns] = useState<Record<string, LiveRun>>({});
 
   // Keep latest server-rendered snapshot in refs so the poller compares accurately
   // without restarting its timer on every unrelated re-render.
@@ -94,6 +105,12 @@ export function StudioLiveSyncProvider({
     for (const r of activeRuns) next[r.id] = r.status;
     return { ...next, ...liveStatuses };
   }, [activeRuns, liveStatuses]);
+
+  const runs = useMemo(() => {
+    const all: Record<string, LiveRun> = {};
+    for (const r of activeRuns) all[r.id] = { ...r, error: null };
+    return Object.values({ ...all, ...seenRuns });
+  }, [activeRuns, seenRuns]);
 
   const trackRun = useCallback((runId: string) => {
     if (!runId) return;
@@ -182,6 +199,11 @@ export function StudioLiveSyncProvider({
           changed = true;
         }
 
+        const seen: Record<string, LiveRun> = {};
+        for (const r of data.activeRuns) seen[r.id] = { id: r.id, kind: r.kind, status: r.status, createdAt: r.createdAt, progress: r.progress, error: null };
+        for (const t of data.tracked) seen[t.id] = { id: t.id, kind: t.kind, status: t.status, createdAt: t.createdAt, progress: t.progress, error: t.errorMessage };
+        if (Object.keys(seen).length) setSeenRuns((prev) => ({ ...prev, ...seen }));
+
         if (Object.keys(statusPatch).length) {
           setLiveStatuses((prev) => ({ ...prev, ...statusPatch }));
         }
@@ -234,8 +256,8 @@ export function StudioLiveSyncProvider({
   }, [jobId, watchedKey, router]);
 
   const value = useMemo(
-    () => ({ trackRun, trackFromActionResult, liveStatuses: mergedStatuses, hasTrackedRuns: trackedIds.length > 0 }),
-    [trackRun, trackFromActionResult, mergedStatuses, trackedIds.length],
+    () => ({ trackRun, trackFromActionResult, liveStatuses: mergedStatuses, hasTrackedRuns: trackedIds.length > 0, runs }),
+    [trackRun, trackFromActionResult, mergedStatuses, trackedIds.length, runs],
   );
 
   return <StudioLiveSyncContext.Provider value={value}>{children}</StudioLiveSyncContext.Provider>;

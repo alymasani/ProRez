@@ -27,7 +27,8 @@ import { blocking, guardLetter, guardResume, type GuardIssue, type LetterGuardOp
 import { letterSettings, withApplicationLetter, withDisplayName, withEmployerNotes, type LetterRequirement } from "./letter-settings";
 import { addAnswer, readVoiceProfile, type VoiceScope } from "./voice-profile";
 import { baseResume, CLAIMED_SKILL_STATES, loadEvidence, type Evidence, type ResumePreferences } from "./master";
-import { applyTargetedPresentationRules } from "./presentation";
+import { applyTargetedPresentationRules, restoredContent } from "./presentation";
+import { unifyProjectFormat } from "./project-format";
 import { REFERENCE_LAYOUT, referenceDate, referenceTemplateEnabled } from "./letter-reference";
 import { applyDecisions, type Decision, type JobContext, type LetterOptions, type Proposal } from "./proposals";
 import { providerUnavailable, studioAiConfigFromEnv, type ProviderName } from "./providers";
@@ -179,12 +180,15 @@ async function nextVersion(tx: Db, model: "resume" | "letter", applicationId: st
 }
 
 export async function createResumeVersion(tx: Db, input: { userId: string; applicationId: string; jobId: string; content: ResumeContent; source: "master" | "ai_proposal" | "manual" | "restore"; parentId: string | null; jobDescriptionHash: string; baseTemplate?: string }) {
-  const content = resumeContentSchema.parse(input.content);
-  const hash = contentHash(content);
-  if (input.parentId) {
-    const parent = await tx.resumeArtifact.findFirst({ where: { id: input.parentId, userId: input.userId }, select: { id: true, contentHash: true } });
-    if (parent?.contentHash === hash) return { id: parent.id, unchanged: true };
+  let content = resumeContentSchema.parse(input.content);
+  const parent = input.parentId ? await tx.resumeArtifact.findFirst({ where: { id: input.parentId, userId: input.userId }, select: { id: true, contentHash: true, content: true } }) : null;
+  // Last check for every AI-written version, whatever path wrote it: one Projects format (owner rule).
+  if (input.source === "ai_proposal") {
+    const base = parent?.content ? resumeContentSchema.safeParse(parent.content) : null;
+    content = unifyProjectFormat(content, { base: base?.success ? base.data : null });
   }
+  const hash = contentHash(content);
+  if (parent?.contentHash === hash) return { id: parent.id, unchanged: true };
   const version = await nextVersion(tx, "resume", input.applicationId);
   const id = `res-${randomUUID()}`;
   await tx.resumeArtifact.create({ data: {
@@ -282,7 +286,9 @@ export async function restoreVersion(db: PrismaClient, userId: string, input: { 
   if (input.kind === "resume") {
     const r = await ownedResume(db, userId, input.id);
     if (!r?.applicationId || !r.jobId) return fail("not_found", "This version no longer exists.");
-    const v = await createResumeVersion(db, { userId, applicationId: r.applicationId, jobId: r.jobId, content: r.parsed, source: "restore", parentId: null, jobDescriptionHash: r.jobDescriptionHash ?? "" });
+    const latest = await db.resumeArtifact.findFirst({ where: { applicationId: r.applicationId, userId }, orderBy: { createdAt: "desc" }, select: { content: true } });
+    const current = resumeContentSchema.safeParse(latest?.content);
+    const v = await createResumeVersion(db, { userId, applicationId: r.applicationId, jobId: r.jobId, content: restoredContent(r.parsed, current.success ? current.data : null), source: "restore", parentId: null, jobDescriptionHash: r.jobDescriptionHash ?? "" });
     return { ok: true, value: { id: v.id } };
   }
   const l = await ownedLetter(db, userId, input.id);

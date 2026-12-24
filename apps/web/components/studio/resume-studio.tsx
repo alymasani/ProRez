@@ -114,16 +114,6 @@ function UngeneratedResumeWorkspace({ ws, onVersionCreated }: { ws: Workspace; o
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          {isRunning ? (
-            <div role="status" className="rounded-md border border-primary/40 bg-accent/40 p-3 text-xs text-foreground">
-              <p className="font-medium">
-                {liveStatus === "queued" ? "Résumé generation queued for the background worker." : "Generating your job-specific résumé…"}
-              </p>
-              <p className="mt-1 text-muted-foreground">
-                When it finishes, v1 will appear here automatically and an automatic ATS + Hiring Manager review will begin.
-              </p>
-            </div>
-          ) : null}
           {run && liveStatus === "failed" && run.errorMessage ? (
             <div role="alert" className="rounded-md border border-rose-500/40 bg-rose-500/10 p-3 text-xs text-rose-800 dark:text-rose-200">
               <p className="font-medium">Previous generation failed</p>
@@ -205,13 +195,36 @@ function UngeneratedResumeWorkspace({ ws, onVersionCreated }: { ws: Workspace; o
   );
 }
 
+/** Writes a new version from the owner's whole record; the version on screen is not used and stays in the history. */
+function RegenerateForm({ ws, onVersionCreated }: { ws: Workspace; onVersionCreated: () => void }) {
+  const { trackFromActionResult, runs } = useStudioLiveSync();
+  const formatStatus = useFormatStatus();
+  const r = ws.resume!;
+  const busy = runs.some((x) => (x.kind === "resume" || x.kind === "changes") && (x.status === "queued" || x.status === "running"));
+  const mode = r.intel.defaultMode;
+  return (
+    <ActionForm
+      action={studioAction} submit="Regenerate résumé" primary successText="" clearNoticeKey={`${r.row.id}:${busy}`}
+      disabled={mode !== "quick" && ws.providers.codex ? ws.providers.codex : busy ? "A résumé is already being written." : formatStatus.saving ? "Saving format change…" : false}
+      onSuccess={(value) => { trackFromActionResult(value); onVersionCreated(); }}
+    >
+      <Hidden values={{ intent: "intel_fresh_generate", applicationId: ws.app!.id, mode, pageLimit: String(r.content.pageLimit) }} />
+      <ReviewFormatInput />
+      <details className="text-[12.5px]">
+        <summary className="cursor-pointer text-muted-foreground hover:text-foreground">Ask it to focus on something (optional)</summary>
+        <input name="instruction" aria-label="What to focus on" maxLength={1500} placeholder="For example: more about cloud work" className="mt-1.5 h-9 w-full rounded-md border border-input bg-background px-2.5 text-[13px] text-foreground placeholder:text-muted-foreground" />
+      </details>
+    </ActionForm>
+  );
+}
+
 /**
  * Three-panel Résumé Studio:
  *   LEFT:   Complete résumé editor (contact, summary, experience, projects, education, skills, awards, styles, history, export)
  *   CENTER: Live paginated résumé preview (syncs with edits, zoom controls, saved indicator)
- *   RIGHT:  ATS Score Donut, breakdown, actionable Areas for Improvement, and AI Résumé Assistant
+ *   RIGHT:  scores, one list of suggested changes (with the owner's own AI request) and the full report
  *
- * Responsive: on < xl viewports, switches cleanly between Editor | Preview | ATS & AI tabs.
+ * Responsive: on < xl viewports, switches cleanly between Editor | Preview | Scores & changes tabs.
  */
 export function ResumeStudio({ ws, base }: { ws: Workspace; base: string }) {
   const router = useRouter();
@@ -418,6 +431,7 @@ export function ResumeStudio({ ws, base }: { ws: Workspace; base: string }) {
             </ActionForm>
           ) : null}
         </div>
+        <div className="hidden xl:block"><RegenerateForm ws={ws} onVersionCreated={onVersionCreated} /></div>
         <p className="text-xs text-muted-foreground">
           {r.row.baseTemplate === "intel-fresh-v1"
             ? "Generated independently from your master evidence"
@@ -780,7 +794,7 @@ export function ResumeStudio({ ws, base }: { ws: Workspace; base: string }) {
   const rightAssistant = (
     <div
       className="surface-card min-w-0 rounded-xl border border-border bg-card p-4 xl:max-h-[calc(100vh-8.5rem)] xl:overflow-y-auto"
-      aria-label="ATS analysis and AI assistant"
+      aria-label="Scores and suggestions"
     >
       <AtsAssistantPanel ws={ws} onNavigateSection={navigateToSection} onVersionCreated={onVersionCreated} />
     </div>
@@ -815,6 +829,9 @@ export function ResumeStudio({ ws, base }: { ws: Workspace; base: string }) {
 
       <TemplatePicker thumbnails={r.previews} columns={5} />
 
+      {/* On wide screens the button is in the version header, next to Undo. */}
+      <div className="xl:hidden"><RegenerateForm ws={ws} onVersionCreated={onVersionCreated} /></div>
+
       {/* Responsive panel switcher for screens narrower than xl */}
       <div
         className="flex items-center gap-1 rounded-lg border border-border bg-surface-subtle p-1 xl:hidden"
@@ -824,7 +841,7 @@ export function ResumeStudio({ ws, base }: { ws: Workspace; base: string }) {
         {([
           ["editor", "Editor", SlidersHorizontal],
           ["preview", "Preview", Eye],
-          ["ats", "ATS & AI", Sparkles],
+          ["ats", "Scores & changes", Sparkles],
         ] as const).map(([id, label, Icon]) => (
           <button
             key={id}
@@ -844,8 +861,8 @@ export function ResumeStudio({ ws, base }: { ws: Workspace; base: string }) {
         ))}
       </div>
 
-      {/* 3-panel desktop layout: LEFT Editor, CENTER Preview, RIGHT ATS & AI */}
-      <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[336px_minmax(0,1fr)_356px] 2xl:grid-cols-[364px_minmax(0,1fr)_384px]">
+      {/* 3-panel desktop layout: LEFT Editor, CENTER Preview, RIGHT scores and suggested changes */}
+      <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[320px_minmax(0,1fr)_384px] 2xl:grid-cols-[348px_minmax(0,1fr)_420px]">
         <div className={`${mobilePane === "editor" ? "block" : "hidden"} min-w-0 xl:block`}>{leftEditor}</div>
         <div className={`${mobilePane === "preview" ? "block" : "hidden"} min-w-0 xl:block`}>{centerPreview}</div>
         <div className={`${mobilePane === "ats" ? "block" : "hidden"} min-w-0 xl:block`}>{rightAssistant}</div>

@@ -14,6 +14,7 @@
  */
 import type { ResumeContent, ResumeSection } from "./content";
 import type { Evidence } from "./master";
+import { unifyProjectFormat } from "./project-format";
 import { toSkillRows } from "./skill-rows";
 
 const CANONICAL_ORDER: readonly ResumeSection[] = [
@@ -139,10 +140,20 @@ export function applyResumePresentationRules(
  * Formatting for a TARGETED edit (an accepted recommendation, proposal or corrective pass). A document already in the
  * owner's format stays in it. An older document keeps its own format: the edit changes what the owner accepted and nothing
  * else (no removed Awards, moved certifications, regrouped skills or reordered entries). Only a new generation migrates.
+ * One rule has no exception: an AI edit never leaves one-bullet and multi-bullet projects mixed (project-format.ts).
  */
 export function applyTargetedPresentationRules(base: ResumeContent, edited: ResumeContent, evidence?: Pick<Evidence, "experiences" | "awards"> | null): ResumeContent {
   const conforms = JSON.stringify(applyResumePresentationRules(base, evidence)) === JSON.stringify(base);
-  return conforms ? applyResumePresentationRules(edited, evidence) : edited;
+  return unifyProjectFormat(conforms ? applyResumePresentationRules(edited, evidence) : edited, { base, evidence });
+}
+
+/**
+ * Restoring copies an older version as it was, except that an AI-written Summary never returns once the version in use has
+ * none (owner rule: no Summary). One the owner typed, or one still on the page, is kept.
+ */
+export function restoredContent(old: ResumeContent, current: ResumeContent | null): ResumeContent {
+  if (!old.summary.text.trim() || old.summary.origin === "manual" || !current || current.summary.text.trim()) return old;
+  return { ...old, summary: { ...old.summary, text: "", sourceIds: [] }, sectionOrder: old.sectionOrder?.filter((s) => s !== "summary") };
 }
 
 /** The owner's résumé format has no summary section; only an owner request for this résumé that asks for one allows it. */

@@ -23,6 +23,7 @@ import { formatKey, TEMPLATE_CAPABILITIES, toFormat, type Layout } from "../stud
 import { inspectLayout, layoutHints, templateCapacity } from "../studio/layout-tools";
 import { CLAIMED_SKILL_STATES, entryFromExperience, type Evidence } from "../studio/master";
 import { applyResumePresentationRules, summaryRequested } from "../studio/presentation";
+import { unifyProjectFormat } from "../studio/project-format";
 import type { PdfRenderer } from "../studio/pdf";
 import { jobBlock, type Aliases, type JobContext } from "../studio/proposals";
 import type { GenerateResult, Usage } from "../studio/providers";
@@ -35,7 +36,7 @@ import { COMPOSITION_V2_VERSION, composeV2, valueContext, type CompositionV2Repo
 import { fillPage } from "./add-project";
 import type { ReserveBullet } from "./reserve-fit";
 import type { IntelUsage } from "./cache";
-import { compositionFromEnv, pageFillFromEnv, PROMPT_VERSIONS, STRUCTURE_PROMPT_VERSION, structurePromptFromEnv, type CompositionVersion, type FillStatus, type ModelChoice, type PageFillConfig, type QualityMode } from "./config";
+import { compositionFromEnv, pageFillFromEnv, PROMPT_VERSIONS, STRUCTURE_PROMPT_REVISION, structurePromptFromEnv, type CompositionVersion, type FillStatus, type ModelChoice, type PageFillConfig, type QualityMode } from "./config";
 import { independentEvidencePack } from "./evidence";
 import { DOMAIN_CRITERIA, interpretJob, requirementsBlock, type JobInterpretation } from "./job";
 import {
@@ -169,7 +170,7 @@ export const directSwitches = (prompt: "v1" | "v2", opts: { atsGuidance?: boolea
 }) as const;
 
 /** Soft structure preferences (STRUCTURE_PROMPT_VERSION): presentation preferences only; quality and truth come first. */
-export const STRUCTURE_PREFERENCES = "Structure preferences (soft; quality first): each experience entry carries 2–4 bullets, the most relevant roles usually 3–4. Use ONE format for the whole Projects section: every project as one strong inline accomplishment, or every project with 2–4 bullets; never mix the two. A bullet may run longer than two lines when its mechanism, scope or measured result needs the words: one specific accomplishment beats two vague ones. Never pad, split one achievement into two bullets, or drop a technical mechanism or measured outcome to meet these numbers. Put strong accomplishments that do not fit into \"reserves\" (with their sources) instead of leaving them out.";
+export const STRUCTURE_PREFERENCES = "Structure preferences (soft; quality first): each experience entry carries 2–4 bullets, the most relevant roles usually 3–4. Use ONE format for the whole Projects section: every project as one strong inline accomplishment, or every project with 2–4 bullets; never mix the two. Choose by what this job rewards: 2–4 bullets each when one to three projects are strong evidence and deserve depth (design, trade-offs, results); one bullet each when showing a wider range of technologies or problem types covers more of the posting. A bullet may run longer than two lines when its mechanism, scope or measured result needs the words: one specific accomplishment beats two vague ones. Never pad, split one achievement into two bullets, or drop a technical mechanism or measured outcome to meet these numbers. Put strong accomplishments that do not fit into \"reserves\" (with their sources) instead of leaving them out.";
 
 export function freshGeneratePrompt(input: {
   evidenceText: string;
@@ -913,7 +914,7 @@ export async function runFreshGeneration(input: {
     renderedText: final.m.rendered?.measurement.text ?? null,
   });
 
-  const promptVersion = `${v2 ? FRESH_PROMPT_VERSION_V2 : PROMPT_VERSIONS.freshGenerate}${structurePrompt ? `+${STRUCTURE_PROMPT_VERSION}` : ""}`;
+  const promptVersion = `${v2 ? FRESH_PROMPT_VERSION_V2 : PROMPT_VERSIONS.freshGenerate}${structurePrompt ? `+${STRUCTURE_PROMPT_REVISION}` : ""}`;
   const inputsMeta: GenerationInputsMeta = {
     jobHash: input.job.hash,
     evidenceHash: input.evidence.hash,
@@ -927,7 +928,7 @@ export async function runFreshGeneration(input: {
     generatedAt: new Date().toISOString(),
   };
 
-  let normalizedFinal = applyResumePresentationRules(final.content, input.evidence);
+  let normalizedFinal = unifyProjectFormat(applyResumePresentationRules(final.content, input.evidence), { evidence: input.evidence });
   // Optional, after composition and with no model call: a coursework line only where it helps and the page still fits.
   let coursework: CourseworkDecision | undefined;
   if (process.env.PROREZ_RESUME_COURSEWORK === "on") {

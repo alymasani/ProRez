@@ -477,9 +477,12 @@ Recommendations (one consolidated list, at most 10, most valuable first):
 - Each says exactly where (locators), the precise problem, why it matters for this role, the supporting evidence aliases, the edit (operations with complete replacement text that obeys the rules and cites sources) and its page-space trade-off.
 - One recommendation = one change in one place, so each can be accepted on its own. Related changes (for example, an addition and the cut that makes room for it) are separate recommendations that name each other in their trade-off; never bundle unrelated edits.
 - Recommend an omitted accomplishment only when it strengthens the whole page for this role more than the content it displaces; do not list every omission.
-- A question for the owner (something only they can confirm) has operations [] and a confirmation question; it is never a writing fix.
+- Every recommendation is an edit the owner can apply now: operations are never [] (except a skill_gap) and "confirmations" is []. Never ask the owner to confirm, verify, clarify or supply anything. Everything in <evidence> is already confirmed by the owner, including items marked [verify] and anything the page already shows (a distinction, a certification, a date): never question it, and never recommend adding a year or detail the record does not state.
+- Never write that the owner did something the cited evidence does not say. If a stronger claim would need a fact you do not have, leave the recommendation out.
+- "title" says what changes in plain words, starting with a verb, at most 12 words ("Add the two-day dashboard delivery to the analyst role"). "why" says which part of the posting or which hiring concern it improves. Leave out any change that would improve neither.
+- The owner's format is fixed. Do not recommend against it, because such an edit is discarded: no Summary and no Awards section; Education, Experience, Projects, Technical Skills in that order; experience most recent first; skills rows Languages, Frameworks, Developer Tools, Libraries and Certifications; Dean's List on the degree line; and one Projects format (every project has one bullet, or every project has two or more), so never add or remove a bullet that leaves one project different from the others.
 - If adding content conflicts with the page target, replace weaker content instead of adding length, and say what it displaces.
-- No superficial advice ("add more metrics", "improve wording", "add keywords"). Never recommend adding something the evidence does not support; ask a confirmation question instead.
+- No superficial advice ("add more metrics", "improve wording", "add keywords"). Never recommend adding something the evidence does not support.
 - Do not touch [LOCKED] content.`;
 
 function v3Rubric(): string {

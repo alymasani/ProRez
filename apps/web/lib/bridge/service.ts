@@ -136,7 +136,7 @@ export async function bridgeFit(db: PrismaClient, userId: string, input: BridgeF
 // Package: start and status
 // ---------------------------------------------------------------------------------------------------------------
 
-export async function bridgeStartPackage(db: PrismaClient, userId: string, input: { jobId: string; letter?: boolean; reuseDraft?: boolean; documents?: "both" | "resume" | "cover_letter" }, now = new Date()): Promise<BridgeOk<{ outcome: "started" | "existing"; package: BridgePackageSummary; concerns: string[] }> | BridgeFail> {
+export async function bridgeStartPackage(db: PrismaClient, userId: string, input: { jobId: string; letter?: boolean; reuseDraft?: boolean; documents?: "both" | "resume" | "cover_letter"; regenerate?: { packageId: string; revision: number } }, now = new Date()): Promise<BridgeOk<{ outcome: "started" | "existing"; package: BridgePackageSummary; concerns: string[] }> | BridgeFail> {
   const job = await db.jobPosting.findUnique({ where: { id: input.jobId }, select: { id: true } });
   if (!job) return fail(404, "job_missing", "That job no longer exists in ProRez.");
   const documents = input.documents ?? (input.letter === false ? "resume" : "both");
@@ -147,8 +147,10 @@ export async function bridgeStartPackage(db: PrismaClient, userId: string, input
     if (!resume && !(await activePackageForJob(db, userId, input.jobId))) return fail(409, "no_resume", "There is no résumé for this job yet. Generate both, or write the résumé first.");
     reuseDraft = true;
   }
+  if (input.regenerate && (await activePackageForJob(db, userId, input.jobId))?.status === "preparing") return fail(409, "still_running", "ProRez is still working on this package. Wait until it finishes, then ask for a new version.");
+  const regenerate = input.regenerate && { ...input.regenerate, keepResume: documents === "cover_letter" };
   // No chatId: Telegram only acts on packages with a chat, so a Bridge package never sends Telegram messages.
-  const r = await requestPackage(db, userId, { jobId: input.jobId, letterMode: documents === "resume" ? "resume_only" : "with_letter", reuseDraft, source: "web", client: "bridge", chatId: null }, now);
+  const r = await requestPackage(db, userId, { jobId: input.jobId, letterMode: documents === "resume" ? "resume_only" : "with_letter", reuseDraft, source: "web", client: "bridge", chatId: null, ...(regenerate && { regenerate }) }, now);
   if (r.kind === "blocked") return fail(409, "blocked", r.reason);
   return { ok: true, value: { outcome: r.kind === "started" ? "started" : "existing", package: packageSummary(r.package), concerns: r.kind === "started" ? r.concerns.map((c) => `${c.label}: ${c.quote}`) : [] } };
 }

@@ -108,7 +108,7 @@ export const GATE_STOP_LABEL: Record<string, string> = {
 };
 
 /** Résumé quality gate (PROREZ_RESUME_QUALITY_GATE): status, scores against thresholds, gaps and why optimization stopped. */
-export function V3QualityGate({ gate }: { gate: NonNullable<V3["qualityGate"]> }) {
+export function V3QualityGate({ gate, atsNow }: { gate: NonNullable<V3["qualityGate"]>; atsNow?: V3["deterministicAts"] }) {
   const f = gate.final, t = gate.thresholds;
   // resume-quality-v1 reports stored the qualification match under "ats"; v2 keeps ATS (deterministic) and the qualification match apart.
   const v2 = gate.version === "resume-quality-v2";
@@ -121,6 +121,7 @@ export function V3QualityGate({ gate }: { gate: NonNullable<V3["qualityGate"]> }
     <div className="space-y-1 rounded border border-border/70 p-2 text-xs" data-testid="v3-quality-gate">
       <p className="flex items-center gap-2 font-medium">Quality gate <Badge variant={GATE_STATUS_VARIANT[status]}>{GATE_STATUS_LABEL[status]}</Badge></p>
       {v2 ? row("ATS (deterministic)", pct(f.ats), `minimum ${t.atsMin}, target ${t.atsTarget}`) : null}
+      {v2 && typeof atsNow?.rescoredFrom === "number" ? <p className="text-muted-foreground">The ATS score at review time counted exact words only. Matched by meaning, this version scores {pct(atsNow.score)}.</p> : null}
       {row("Hiring manager", pct(f.hm), `minimum ${t.hmMin}, target ${t.hmTarget}`)}
       {row("Qualification match (full posting)", pct(v2 ? f.qualification ?? null : f.ats), "reported, not gated")}
       {row("Estimated achievable qualification match", pct(f.estimatedAchievable), "one page, your verified evidence")}

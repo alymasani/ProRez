@@ -34,6 +34,7 @@ import { entryFromExperience, sectionOfExperience, type Evidence } from "../stud
 import { blocking, guardResume } from "../studio/facts";
 import { contextualAtsV2, type AtsContext, type ContextualQualificationV2, type ContextualReportV2, type QualificationMatch } from "./ats-context";
 import { atsCompatibility, type AtsInput } from "./ats-engine";
+import { ATS_GOAL } from "./config";
 import { BULLET_POLICY, guardedCandidates, masterCandidates, structureViolations } from "./bullet-structure";
 import { evidenceUtilization, qualificationCoverage, type CoverageUnit } from "./coverage";
 import { applyRecommendations } from "./operations";
@@ -59,7 +60,7 @@ export interface QualityThresholds {
   /** Corrective passes (each ≤ 1 hiring-manager call); capped at 2. */
   maxPasses: number;
 }
-export const DEFAULT_THRESHOLDS: QualityThresholds = { atsMin: 75, atsTarget: 80, hmMin: 70, hmTarget: 80, utilizationTarget: 0.9, minGain: 3, hmTolerance: 4, atsTolerance: 2, maxPasses: 2 };
+export const DEFAULT_THRESHOLDS: QualityThresholds = { atsMin: ATS_GOAL.min, atsTarget: ATS_GOAL.target, hmMin: 70, hmTarget: 80, utilizationTarget: 0.9, minGain: 3, hmTolerance: 4, atsTolerance: 2, maxPasses: 2 };
 
 type Env = Readonly<Record<string, string | undefined>>;
 const num = (env: Env, key: string, fallback: number, lo: number, hi: number) => {

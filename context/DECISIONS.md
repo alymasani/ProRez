@@ -93,3 +93,8 @@ These decisions are current. Each one gives its date and the record it comes fro
   - **Versions:** targeted edits stay targeted; approved manual content wins; material changes cancel approval.
   - **Routes:** every route follows the same rules. The Bridge's ChatGPT route is a gap to close, no longer an accepted exception.
   - **Approval:** one yes/no decision binds the exact résumé, letter and answers. This doesn't enable automatic submission.
+- `[O]` 2026-12-24 Résumé suggestions and builder panel:
+  - **One project format is an invariant:** all single-bullet or all multi-bullet, whichever suits the job, on every path that writes a résumé.
+  - **Suggestions** are changes that can be applied. They never ask for confirmation, never invent work and never break a format rule.
+  - **Panel:** suggestions and the custom request box are one list; each item opens to its reason and a highlighted before/after. The Gemini card is removed from the résumé panel.
+  - **Master Skills:** the owner confirmed every skill and evidence link that was still unconfirmed. Don't ask about them again.

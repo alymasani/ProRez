@@ -18,7 +18,7 @@ import { qualificationCoverage, recordDocument } from "./coverage";
 import { applyResumePresentationRules, applyTargetedPresentationRules } from "../studio/presentation";
 import type { Evidence } from "../studio/master";
 import type { PdfRenderer } from "../studio/pdf";
-import { toParagraphs, type JobContext, type LetterOptions } from "../studio/proposals";
+import { toParagraphs, type JobContext, type LetterOptions, type TailorScope } from "../studio/proposals";
 import type { StudioProvider, Usage } from "../studio/providers";
 import { DEFAULT_TEMPLATE, isTemplate, type TemplateId } from "../studio/render";
 import { buildLetterV4Context, recentOpenings } from "../studio/letter-v4-context";
@@ -36,6 +36,7 @@ import { eligibilityFromEnv } from "./eligibility";
 import { dbRawStore, markRawConsumed, studioProvider, type CeilingLedger, type PersistLog } from "./raw-journal";
 import { composerFromEnv, dbBankStore, runComposedFresh, type ComposedFresh } from "../composition/studio";
 import { qualityGateFromEnv, QUALITY_STATUS_LABEL, runQualityGate, type QualityGateMode, type QualityThresholds } from "./resume-quality";
+import { reportingProvider, type RunStage } from "../studio/run-progress";
 import type { CritiqueMode } from "./config";
 import { defaultMakeProvider, runGeneration, runLetterGeneration, runLetterReview, runResumeReview, runResumeReviewV3, type CorrectionReport, type LayoutSummary, type RetentionSummary, type MakeProvider, type ResumeIntelResult, type ResumeIntelResultV3 } from "./pipeline";
 
@@ -46,6 +47,8 @@ export interface IntelTaskContext {
   pseudonyms: [string, string][]; record: (u: Usage) => Promise<void>;
   makeProvider?: MakeProvider; legacyProvider?: (name: "codex" | "auto") => StudioProvider; renderer?: () => Promise<PdfRenderer>;
   workerOwner?: string; workerProtocol?: number; workerBuild?: string;
+  /** Told which step the task is on (shown while it runs). */
+  progress?: (stage: RunStage) => void;
 }
 
 /** Stored on a professional generation run's result (shown in the proposal box). */
@@ -143,8 +146,11 @@ export async function runIntelTask(task: string, ctx: IntelTaskContext): Promise
         }
       : undefined;
   const choice: ModelChoice = modelFor(mode, intelConfigFromEnv(), op, override);
-  const makeProvider: MakeProvider = ctx.makeProvider ?? (ctx.legacyProvider ? (c) => ctx.legacyProvider!(c.provider === "codex" ? "codex" : "auto") : defaultMakeProvider());
-  const renderer = ctx.renderer ?? (async () => (await import("../studio/pdf")).createChromiumRenderer());
+  const baseProvider: MakeProvider = ctx.makeProvider ?? (ctx.legacyProvider ? (c) => ctx.legacyProvider!(c.provider === "codex" ? "codex" : "auto") : defaultMakeProvider());
+  const { progress } = ctx;
+  const makeProvider: MakeProvider = progress ? (c) => reportingProvider(baseProvider(c), progress) : baseProvider;
+  const baseRenderer = ctx.renderer ?? (async () => (await import("../studio/pdf")).createChromiumRenderer());
+  const renderer = async () => { progress?.("fitting"); return baseRenderer(); };
   const template = formatOf(ctx.evidence, ctx.applicationId);
   const common = { evidence: ctx.evidence, job: ctx.job, mode, choice, makeProvider, signal: ctx.signal, pseudonyms: ctx.pseudonyms, record: ctx.record };
 
@@ -306,14 +312,15 @@ export async function runIntelTask(task: string, ctx: IntelTaskContext): Promise
     const instruction = typeof ctx.payload.instruction === "string" ? ctx.payload.instruction.slice(0, 1500) : "";
     const atsx = await ensureAtsContext(ctx, mode, makeProvider);
     if (ctx.signal.aborted) return { ok: false, error: "Cancelled.", cancelled: true };
-    const r = await runGeneration({ ...common, base: base.parsed, template, instruction, renderer, atsContext: atsx.context });
+    const scope = (typeof ctx.payload.scope === "string" ? ctx.payload.scope : "all") as TailorScope;
+    const r = await runGeneration({ ...common, base: base.parsed, template, instruction, scope, renderer, atsContext: atsx.context });
     if (!r.ok) return { ok: false, error: r.error, cancelled: r.cancelled };
     const flagged = r.proposal.changes.filter((c) => c.issues.some((i) => i.severity === "blocking")).length;
     const recordedLabel = r.usage.model ? `${r.usage.model}${r.usage.effort ? ` (${r.usage.effort})` : ""}` : choice.label;
     return {
       ok: true,
       summary: `${r.proposal.changes.length} change(s) to review${flagged ? ` (${flagged} with fact-guard flags)` : ""}; ${r.pages.final} page(s) ${r.pages.basis}, ${Math.round(r.pages.fill * 100)}% of the page target used (${r.pages.fillBasis})${r.correction.kind ? `; ${r.correction.kind} pass ${r.correction.status}` : ""}. Written by ${recordedLabel}.`,
-      result: { proposal: r.proposal, baseVersionId: base.id, scope: "all", instruction, repairs: 0, jobDescriptionHash: ctx.job.hash, usage: r.usage, execution: { provider: r.usage.provider, model: r.usage.model, effort: r.usage.effort, requestedModel: r.usage.requestedModel ?? choice.model, modelVerified: r.usage.modelVerified ?? false, fallback: r.usage.fallback ?? null, cached: false, atsModel: atsx.context?.model ?? null }, intel: { strategy: r.strategy, pages: r.pages, correction: r.correction, layout: r.layout, retention: r.retention, atsNote: atsx.note, model: r.model, mode, promptVersion: r.promptVersion, interpretation: r.interpretation, evidence: r.evidence } },
+      result: { proposal: r.proposal, baseVersionId: base.id, scope, instruction, repairs: 0, jobDescriptionHash: ctx.job.hash, usage: r.usage, execution: { provider: r.usage.provider, model: r.usage.model, effort: r.usage.effort, requestedModel: r.usage.requestedModel ?? choice.model, modelVerified: r.usage.modelVerified ?? false, fallback: r.usage.fallback ?? null, cached: false, atsModel: atsx.context?.model ?? null }, intel: { strategy: r.strategy, pages: r.pages, correction: r.correction, layout: r.layout, retention: r.retention, atsNote: atsx.note, model: r.model, mode, promptVersion: r.promptVersion, interpretation: r.interpretation, evidence: r.evidence } },
     };
   }
 

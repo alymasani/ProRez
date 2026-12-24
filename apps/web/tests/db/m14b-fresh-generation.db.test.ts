@@ -65,12 +65,18 @@ const entryAlias = (prompt: string, needle: string) => {
 };
 const hasLine = (prompt: string, needle: string) => prompt.split("\n").some((l) => l.includes(needle));
 
-function fakeIntelModel(state: { calls: string[]; prompts: string[]; failFresh?: boolean }): StudioProvider {
+function fakeIntelModel(state: { calls: string[]; prompts: string[]; stages?: (string | undefined)[]; failFresh?: boolean }): StudioProvider {
   return {
     name: "codex",
     model: "gpt-6.2-sol",
     async generate<T>(req: GenerateRequest<T>): Promise<GenerateResult<T>> {
       state.prompts.push(req.prompt);
+      if (state.stages) {
+        // The write is not awaited by the task; give it a moment to land.
+        const stage = async () => ((await db.workflowRun.findFirst({ where: { status: "running" } }))?.result as { progress?: { stage?: string } } | null)?.progress?.stage;
+        for (let i = 0; i < 40 && (await stage()) !== "writing"; i++) await new Promise((ok) => setTimeout(ok, 25));
+        state.stages.push(await stage());
+      }
       const isFresh =
         req.system.includes("construct ONE complete, job-specific résumé from scratch") ||
         (req.prompt.includes('"sectionOrder"') && (req.system.includes("You are a technical résumé editor") || req.prompt.includes("Return the complete updated résumé")));
@@ -291,12 +297,16 @@ describe("M14B independent job-specific resume generation (PostgreSQL)", () => {
     });
     expect(enq.ok).toBe(true);
 
-    const state = { calls: [] as string[], prompts: [] as string[] };
+    const state = { calls: [] as string[], prompts: [] as string[], stages: [] as (string | undefined)[] };
     await drain(state);
 
     // Worker ran fresh_generate AND the automatically scheduled follow-up review!
     expect(state.calls).toContain("fresh_generate");
     expect(state.calls).toContain("review");
+    // The worker records its step while it runs, and the finished run holds only its result.
+    expect(new Set(state.stages)).toEqual(new Set(["writing"]));
+    const finished = await db.workflowRun.findMany({ where: { applicationId: started.value.applicationId } });
+    expect(finished.every((x) => x.status === "succeeded" && !(x.result as { progress?: unknown }).progress)).toBe(true);
     expect(state.prompts[0]).not.toContain("in current résumé");
     expect(state.prompts[0]).not.toContain("Generic master summary");
 

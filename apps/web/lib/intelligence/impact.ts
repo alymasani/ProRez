@@ -20,7 +20,7 @@ import type { Layout } from "../studio/format";
 import type { Evidence } from "../studio/master";
 import { atsCompatibility, type AtsCompatibilityReport, type AtsInput } from "./ats-engine";
 import { contextualAts, type AtsContext } from "./ats-context";
-import { blocking, guardResume } from "../studio/facts";
+import { blocking, guardResume, newIssues } from "../studio/facts";
 import type { Recommendation } from "./review";
 
 export interface Regression { id: string; severity: "material" | "minor"; message: string }
@@ -74,8 +74,7 @@ export function assessCandidate(input: {
   const target = input.before.pageLimit;
   const fill = (c: ResumeContent) => { const p = estimatePages(c, input.layout); const h = estimateHeight(c, input.layout); const per = pageBudget(1, input.layout); return Math.round(Math.max(0, Math.min(1, (h - per * (p - 1)) / per)) * 100) / 100; };
   const pages = { before: estimatePages(input.before, input.layout), after: estimatePages(input.after, input.layout), target, fillBefore: fill(input.before), fillAfter: fill(input.after) };
-  const known = new Set(guardResume(input.before, input.evidence).map((i) => i.id));
-  const newBlocking = blocking(guardResume(input.after, input.evidence)).filter((i) => !known.has(i.id)).map((i) => `${i.location}: ${i.message}`);
+  const newBlocking = newIssues(blocking(guardResume(input.after, input.evidence)), guardResume(input.before, input.evidence)).map((i) => `${i.location}: ${i.message}`);
 
   const regressions: Regression[] = [];
   const delta = a.score !== null && b.score !== null ? b.score - a.score : null;

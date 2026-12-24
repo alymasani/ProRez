@@ -6,7 +6,7 @@ import type { GenerateRequest, StudioProvider } from "../studio/providers";
 import { sampleEvidence } from "../studio/test-fixtures";
 import { benchmarkEvidence } from "../studio/benchmark-fixtures";
 import { localAlignment } from "../studio/alignment";
-import { atsCompatibility } from "./ats-engine";
+import { atsCompatibility, rescoredAts } from "./ats-engine";
 import { cacheKey } from "./cache";
 import { HIRING_CATEGORIES, intelConfigFromEnv, levelScore, modelFor } from "./config";
 import { evidencePack } from "./evidence";
@@ -96,6 +96,21 @@ describe("ATS compatibility engine", () => {
     const r = atsCompatibility({ ...base, file: { basis: "rendered_file", text: "", pages: 1, checks: [{ id: "pdf_text", label: "PDF text extraction", status: "fail", detail: "3% of words extracted." }] } });
     expect(r.findings[0]).toMatchObject({ severity: "critical", area: "parsing" });
     expect(r.categories.parsing.score).toBeLessThan(50);
+  });
+  it("fills a broad skill requirement from its specific technology, and still not from an unsupported one", () => {
+    const broad = { ...base, job: job("Requirements:\n- Experience with at least one programming language\n- Exposure to cloud platforms") };
+    const claims = (items: string[]) => { const x = structuredClone(c); x.skills = [{ group: "Skills", items }]; x.entries = x.entries.filter((e) => e.section === "education"); x.summary.text = ""; return atsCompatibility({ ...broad, content: x, documentHash: contentHash(x) }).keywords; };
+    expect(claims(["Python"]).missing).toEqual(["Cloud platforms"]);
+    // AWS is not in this record, so naming it earns nothing.
+    expect(claims(["Python", "AWS"])).toMatchObject({ missing: ["Cloud platforms"], unsupported: ["Amazon Web Services"] });
+  });
+  it("rescoring a stored ATS score changes the skills part only and runs once", () => {
+    const fresh = atsCompatibility(base);
+    const stored = { rubric: "ats-compat-v1", basis: "rendered_file" as const, score: 68, categories: { mandatory: 70, skills: 10, parsing: 100, structure: 100, preferred: 50, experienceEducation: 100, terminology: null } };
+    const now = rescoredAts(stored, fresh);
+    expect(now.categories).toEqual({ ...stored.categories, skills: fresh.categories.skills.score });
+    expect(now).toMatchObject({ rescoredFrom: 68, score: Math.round(68 + (fresh.categories.skills.score! - 10) * 0.2) });
+    expect(rescoredAts(now, fresh)).toBe(now);
   });
   it("does not let repeated keywords raise the score", () => {
     const stuffed = structuredClone(c);

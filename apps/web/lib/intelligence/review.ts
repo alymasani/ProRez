@@ -9,11 +9,12 @@
  *  - merging deterministic ATS / length findings into one consolidated list.
  */
 import type { DomMeasurement } from "../studio/pdf";
+import { usefulSuggestions } from "./suggestions";
 import { describeFormat, toFormat, type FormatSettings, type Layout } from "../studio/format";
 import { createHash } from "node:crypto";
 import type { ResumeContent, ResumeSection } from "../studio/content";
 import { resumeSections } from "../studio/content";
-import { blocking, guardResume } from "../studio/facts";
+import { blocking, guardResume, newIssues } from "../studio/facts";
 import { bulletLineCapacity, estimateHeight, estimatePages, fitResumeToPages, pageBudget } from "../studio/fit";
 import type { PdfLayout } from "../studio/pdf-layout";
 import { entryFromExperience, type Evidence } from "../studio/master";
@@ -414,7 +415,7 @@ export interface UnifyInput {
 export function unifyRecommendations(input: UnifyInput): UnifiedRecommendations {
   const { content, evidence } = input;
   const dropped: string[] = [];
-  const baseIssues = new Set(guardResume(content, evidence).map((i) => i.id));
+  const baseIssues = guardResume(content, evidence);
   const baseHeight = estimateHeight(content, input.layout.format);
   const recs: Recommendation[] = [];
 
@@ -427,7 +428,7 @@ export function unifyRecommendations(input: UnifyInput): UnifiedRecommendations 
       catch (e) { dropped.push(`"${r.title}": could not be applied (${e instanceof Error ? e.message.slice(0, 120) : "error"})`); return null; }
       if (!applied.ok) { dropped.push(`"${r.title}": ${applied.errors.join("; ")}`); return null; }
       spaceImpactLines = Math.round((estimateHeight(applied.content, input.layout.format) - baseHeight) / LINE_PX);
-      let added = blocking(guardResume(applied.content, evidence)).filter((i) => !baseIssues.has(i.id));
+      let added = newIssues(blocking(guardResume(applied.content, evidence)), baseIssues);
       // A Skills update whose only blocked parts are individual unsupported items: keep the supported additions, drop
       // those items, and re-run the guard on the result (the guard is never bypassed; anything else stays blocked).
       const skillItem = (i: (typeof added)[number]) => (i.kind === "unsupported_item" || i.kind === "unsupported_skill") && i.location.startsWith("Skills");
@@ -435,7 +436,7 @@ export function unifyRecommendations(input: UnifyInput): UnifiedRecommendations 
         const drop = new Set(added.map((i) => i.text.toLowerCase()));
         const ops = r.operations.map((o) => (o.op === "update_skills" ? { ...o, skills: o.skills.map((g) => ({ ...g, items: g.items.filter((x) => !drop.has(x.toLowerCase())) })).filter((g) => g.items.length) } : o));
         const again = applyOperations(content, ops, { idFactory: (() => { let n = 0; return () => `preview-${n++}`; })() });
-        const left = again.ok ? blocking(guardResume(again.content, evidence)).filter((i) => !baseIssues.has(i.id)) : added;
+        const left = again.ok ? newIssues(blocking(guardResume(again.content, evidence)), baseIssues) : added;
         if (again.ok && !left.length) {
           r = { ...r, operations: ops, tradeoffs: [r.tradeoffs, `Left out, not in your records: ${added.map((i) => `"${i.text}"`).join(", ")}.`].filter(Boolean).join(" ") };
           spaceImpactLines = Math.round((estimateHeight(again.content, input.layout.format) - baseHeight) / LINE_PX);
@@ -600,7 +601,10 @@ export function unifyRecommendations(input: UnifyInput): UnifiedRecommendations 
     // Cross-review dedup: a reviewer gap describing a requirement the ATS already lists is the same gap.
     for (const g of reviewerGaps) if (!gaps.some((x) => norm(x.text).includes(norm(g.text)) || norm(g.text).includes(norm(x.text)) || sameGap(x.text, g.text))) gaps.push(g);
     const blocking = ((input.review as ReviewOutputV3).verdict?.blocking ?? []).flatMap((i) => modelIndexToId.get(i) ?? []);
-    return { recommendations: orderRecommendations(classified.filter((r) => r.class !== "skill_gap")), dropped, gaps, blockingIds: blocking } as UnifiedRecommendations & { blockingIds: string[] };
+    const useful = usefulSuggestions(orderRecommendations(classified.filter((r) => r.class !== "skill_gap")), content, evidence);
+    dropped.push(...useful.hidden.map((h) => `"${h.title}": ${h.reason}`));
+    const shown = new Set(useful.kept.map((r) => r.id));
+    return { recommendations: useful.kept, dropped, gaps, blockingIds: blocking.filter((id) => shown.has(id)) } as UnifiedRecommendations & { blockingIds: string[] };
   }
   const order = { high: 0, medium: 1, low: 2 };
   unique.sort((a, b) => order[a.priority] - order[b.priority]);

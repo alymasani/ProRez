@@ -32,7 +32,7 @@ Last checked against the code: 2026-12-24. Current provider configuration (not a
 | Rule | Enforced by |
 |---|---|
 | Sections, in this order: **Education, Experience, Projects, Technical Skills**. Nothing else. | Code: `lib/studio/presentation.ts` |
-| **No Summary**, unless the owner asks for one for that résumé. | Code: `summaryRequested`, `fresh-generation.ts`, `operations.ts` (a review cannot add one) |
+| **No Summary**, unless the owner asks for one for that résumé. | Code: `summaryRequested`, `fresh-generation.ts`, `operations.ts` (a review cannot add one), `restoredContent` (restoring an older version does not bring an AI-written one back) |
 | **No Awards section.** Dean's List goes on the degree line; a hackathon placing goes in the project's title. | Code: `presentation.ts` |
 | **Certifications** are the last row of Technical Skills, not a section and not under Education. | Code: `presentation.ts` |
 | Education is the degree line only: no co-op programme or faculty bullet. An optional Relevant Coursework line (about 2–4 completed courses) appears only when it helps and fits. | Code: `presentation.ts`, `lib/coursework/` (flag `PROREZ_RESUME_COURSEWORK`, **off** on 2026-12-24) |
@@ -46,7 +46,7 @@ Last checked against the code: 2026-12-24. Current provider configuration (not a
 | Rule | Enforced by |
 |---|---|
 | 2–4 bullets per role. | Code: `lib/intelligence/composition-v2.ts` |
-| **One project format per résumé:** every project has one bullet, or every project has 2–4. Never mix them. | Code: `composition-v2.ts`, `add-project.ts` |
+| **One project format per résumé:** every project has one bullet, or every project has 2–4. Never mix them. | Code on every path: `project-format.ts` runs on each generated, tailored, suggested, fitted and reverted version, and again when an AI version is saved |
 | Use the multi-bullet format when space and unused verified facts allow it for *every* project shown. | Code: `expandProjects` |
 | **Aim for 92.5–95% of the page.** | Code: `pageFillFromEnv`, `fillPage` |
 | Below that range, add content in this order: a second bullet for every project, another relevant project (up to 3), the writer's spare experience bullets, a fourth one-line project. | Code: `lib/intelligence/add-project.ts` |
@@ -67,7 +67,7 @@ Last checked against the code: 2026-12-24. Current provider configuration (not a
 
 | Rule | Enforced by |
 |---|---|
-| Aim for at least **75% deterministic ATS** coverage, preferably 80% or more, where verified evidence supports it. This is a goal, not a pass mark: a good résumé isn't rejected for missing it. | Check: `lib/intelligence/resume-quality.ts` (`report` mode) |
+| Aim for at least **75% deterministic ATS** coverage, preferably 80% or more, where verified evidence supports it. This is a goal, not a pass mark: a good résumé isn't rejected for missing it. | Check: `lib/intelligence/resume-quality.ts` (`report` mode: measured and shown, never enforced). Skills are matched by meaning (`ATS_MATCHING` `meaning-v2`) |
 | Report deterministic ATS, qualification match, evidence utilization and hiring manager scores separately. | Code. The review also shows a combined "Overall"; don't use it as a substitute |
 
 ### Bullets and wording
@@ -133,11 +133,12 @@ A reflective, technically curious engineering student describing real work in pl
 |---|---|
 | Judge qualifications **only from what the document shows**. | Code for scoring (`ats-context.ts`); prompt for the hiring review |
 | Use the verified master record separately, to find missed evidence and check facts. | Prompt; code reports page and record coverage separately |
+| Never ask the owner to confirm something, and never suggest work the record does not hold. A suggestion must be a change that can be applied and improves this résumé. | Code: `suggestions.ts` hides the rest; prompt |
 | Label each finding: **factual error, mandatory rule violation, actionable improvement** or **stylistic preference**. | **Pending**: reviews have priorities and blocking flags, not these four labels |
 | Point to specific content and explain the proposed change. | Check: findings carry locators |
 | Never suggest a change just to justify the review. A document may pass with no changes. | Prompt (partly): "ready" is a valid verdict, but reviewers aren't told that zero findings is fine |
 | Never recommend fabrication or keyword stuffing. | Prompt; fact check |
-| Never recommend breaking an owner format rule. | Code drops a Summary, an Awards section and wrong skill rows. **Pending**: reviewers aren't given the rules themselves |
+| Never recommend breaking an owner format rule. | Code drops a Summary, an Awards section, wrong skill rows, mixed project formats, section reorders and out-of-date-order experience (`suggestions.ts`). The résumé reviewer is told the format is fixed |
 | Version every rubric, and don't compare scores across versions as if they were the same. | Code: rubric ids are stored with each review |
 
 ## 5. Editing and versions

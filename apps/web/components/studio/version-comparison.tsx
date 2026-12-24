@@ -25,7 +25,7 @@ export function VersionComparisonView({ c }: { c: VersionComparison }) {
   return (
     <div className="space-y-2">
       <p className="text-muted-foreground">
-        {v(c.baseline.version)} (reviewed {new Date(c.baseline.createdAt).toLocaleString()} by {c.baseline.model}) → {v(c.current.version)}
+        {v(c.baseline.version)} (reviewed <span suppressHydrationWarning>{new Date(c.baseline.createdAt).toLocaleString()}</span> by {c.baseline.model}) → {v(c.current.version)}
         {c.current.model ? ` (reviewed by ${c.current.model})` : ""}.
       </p>
       {c.applied.length ? <p><span className="font-medium">Applied in this version:</span> {c.applied.join("; ")}.</p> : null}

@@ -57,6 +57,14 @@ async function waitForQueuedRun(timeoutMs = 15_000): Promise<{ id: string; task:
   throw new Error("Timed out waiting for queued workflow_run");
 }
 
+/** Puts a run on a step the way the worker records it; null hands it back to the queue. */
+async function setRunStage(id: string, stage: string | null) {
+  const c = new pg.Client({ connectionString: process.env.E2E_DATABASE_URL });
+  await c.connect();
+  await c.query(`UPDATE workflow_runs SET status = $2::run_status, result = $3::jsonb WHERE id = $1`, [id, stage ? "running" : "queued", stage ? JSON.stringify({ progress: { stage, startedAt: new Date(Date.now() - 12_000).toISOString(), typicalMs: 45_000 } }) : null]);
+  await c.end();
+}
+
 async function seedJobAndMaster() {
   resetE2EDatabase();
   const c = new pg.Client({ connectionString: process.env.E2E_DATABASE_URL });
@@ -113,6 +121,14 @@ test.describe("M14B independent resume generation E2E", () => {
     await panel.getByRole("button", { name: "Generate résumé", exact: true }).click();
     const [genQueued] = await waitForQueuedRun();
     expect(genQueued.task).toBe("tailor_resume");
+    const scene = page.getByRole("region", { name: "Résumé progress" });
+    await expect(scene.getByRole("status")).toHaveText("Your résumé is next in line");
+    // The step shown is the one the worker recorded.
+    await setRunStage(genQueued.id, "writing");
+    await expect(scene.getByRole("status")).toHaveText("Writing your résumé", { timeout: 10_000 });
+    await expect(scene.locator("[aria-current=step]")).toHaveText("Write");
+    if (process.env.E2E_SHOTS) { await page.waitForTimeout(2500); await page.screenshot({ path: `${process.env.E2E_SHOTS}/scene.png` }); }
+    await setRunStage(genQueued.id, null);
 
     // Out-of-process worker generates V1 & atomically queues V1 auto-review
     const genStep = runWorkerStep();
@@ -124,24 +140,31 @@ test.describe("M14B independent resume generation E2E", () => {
     await expect(panel.getByText(/Generated independently from your master evidence/)).toBeVisible();
     await expect(panel.getByText(/Independent generation provenance/)).toBeVisible();
 
+    await expect(scene.getByRole("status")).toHaveText("Résumé v1 is written. Reviewing it now");
     // Out-of-process worker completes the automatically queued V1 review
     await waitForQueuedRun();
     const rev1 = runWorkerStep({ level: 3 });
     expect(rev1.calls).toEqual(["review"]);
+    await expect(scene.getByRole("status")).toHaveText("Résumé v1 is ready", { timeout: 15_000 });
+    if (process.env.E2E_SHOTS) { await page.waitForTimeout(900); await page.screenshot({ path: `${process.env.E2E_SHOTS}/scene-done.png` }); }
 
     // Browser automatically displays V1 review scores & recommendation
     const intel = panel.getByRole("region", { name: "Resume intelligence" });
+    await intel.getByTestId("full-report").locator("> summary").click();
     await expect(intel.getByText("Current", { exact: true })).toBeVisible({ timeout: 20_000 });
     await expect(intel.getByRole("img", { name: /Overall Resume Score: \d+ percent/ })).toBeVisible();
     await expect(intel.getByText("Lead with the ETL speed-up")).toBeVisible();
 
-    // Verify Operation 1 & Operation 2 are clearly separated in the panel
-    await expect(intel.getByRole("button", { name: "Generate fresh résumé" })).toBeVisible();
-    await expect(intel.getByRole("button", { name: "Refine current résumé" })).toBeVisible();
+    // A fresh generation and a request to change this version are separate actions
+    await expect(panel.getByRole("button", { name: "Regenerate résumé" })).toBeVisible();
+    // It sits with the version on screen, not above the templates.
+    await expect(panel.getByLabel("Résumé editor").getByRole("button", { name: "Regenerate résumé" })).toBeVisible();
+    if (process.env.E2E_SHOTS) { await panel.getByLabel("Résumé editor").evaluate((e) => e.scrollIntoView({ block: "start" })); await page.screenshot({ path: `${process.env.E2E_SHOTS}/regen.png` }); }
+    await expect(intel.getByRole("button", { name: "Ask the AI" })).toBeVisible();
 
     // Apply recommendation -> persists V2 & automatically queues V2 review
     await intel.getByLabel("Select: Lead with the ETL speed-up").check();
-    await intel.getByRole("button", { name: /Apply 1 change\(s\) as a new version/ }).click();
+    await intel.getByRole("button", { name: "Apply 1 change" }).click();
     await expect(panel.getByRole("heading", { name: /Résumé v2/ })).toBeVisible({ timeout: 20_000 });
 
     // Worker completes V2 auto-review with improved level 5

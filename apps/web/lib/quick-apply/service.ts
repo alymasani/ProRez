@@ -61,7 +61,11 @@ export interface RequestInput {
   /** Requesting client recorded with the package (no schema change): "bridge" for the ProRez Bridge extension. */
   client?: "bridge";
   /** Explicit regeneration: supersedes exactly this package (at this revision) and starts the next generation. */
-  regenerate?: { packageId: string; revision: number };
+  regenerate?: {
+    packageId: string; revision: number;
+    /** Keep that package's résumé and write only a new letter for it. */
+    keepResume?: boolean;
+  };
 }
 
 export async function requestPackage(db: PrismaClient, userId: string, input: RequestInput, now = new Date()): Promise<RequestOutcome> {
@@ -83,13 +87,15 @@ export async function requestPackage(db: PrismaClient, userId: string, input: Re
       if (current && !input.regenerate) return { pkg: current, isNew: false };
       if (input.regenerate) {
         if (!current || current.id !== input.regenerate.packageId || current.revision !== input.regenerate.revision) throw new PackageConflict();
+        if (input.regenerate.keepResume && !current.resumeId) throw new PackageConflict();
         await tx.applicationPackage.update({ where: { id: current.id }, data: { status: "superseded", finishedAt: now, leaseOwner: null, leaseExpiresAt: null } });
       }
       const last = await tx.applicationPackage.aggregate({ where: { applicationId }, _max: { generation: true } });
-      const draft = input.reuseDraft && !input.regenerate ? await tx.resumeArtifact.findFirst({ where: { applicationId, userId }, orderBy: { createdAt: "desc" }, select: { id: true } }) : null;
+      const keptResume = input.regenerate?.keepResume ? current?.resumeId ?? null : null;
+      const draft = keptResume ? { id: keptResume } : input.reuseDraft && !input.regenerate ? await tx.resumeArtifact.findFirst({ where: { applicationId, userId }, orderBy: { createdAt: "desc" }, select: { id: true } }) : null;
       // Reuse also covers the letter: the newest letter, only when it was written for exactly that résumé version
       // (otherwise a new letter is written for it, as the Studio's stale-letter rule requires).
-      const newestLetter = draft && input.letterMode === "with_letter" ? await tx.coverLetterArtifact.findFirst({ where: { applicationId, userId }, orderBy: { createdAt: "desc" }, select: { id: true, content: true } }) : null;
+      const newestLetter = draft && !keptResume && input.letterMode === "with_letter" ? await tx.coverLetterArtifact.findFirst({ where: { applicationId, userId }, orderBy: { createdAt: "desc" }, select: { id: true, content: true } }) : null;
       const reusedLetter = newestLetter && (newestLetter.content as { basis?: { resumeVersionId?: string } } | null)?.basis?.resumeVersionId === draft!.id ? newestLetter.id : null;
       const pkg = await tx.applicationPackage.create({ data: {
         userId, applicationId, jobId: input.jobId, generation: (last._max.generation ?? 0) + 1, status: "preparing",

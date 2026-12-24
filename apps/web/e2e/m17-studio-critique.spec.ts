@@ -84,6 +84,7 @@ test.describe("M17 Studio: Direct generation + automatic critique (engine v3)", 
     await queued();
     expect(step({ fail: ["hm"] }).calls).toEqual(["ats", "hm"]);
     const intel = panel.getByRole("region", { name: "Resume intelligence" });
+    await intel.getByTestId("full-report").locator("> summary").click();
     await expect(intel.getByText(/Review failed — retry review/)).toBeVisible({ timeout: 20_000 });
     await expect(panel.getByRole("heading", { name: /Résumé v1/ })).toBeVisible();
 
@@ -96,15 +97,29 @@ test.describe("M17 Studio: Direct generation + automatic critique (engine v3)", 
     await expect(intel.getByTestId("v3-file")).toContainText("File compatibility");
     await expect(intel.getByTestId("v3-verdict")).toContainText("Ready after fixes");
     await expect(intel.getByText(/Overall = 40% Qualification match \+ 60% Hiring Manager Review/)).toBeVisible();
+    // Each score is a ring; what it measures shows on hover or keyboard focus.
+    const ats = intel.getByRole("button", { name: /^ATS: \d+ percent, minimum 75 percent$/ });
+    await expect(intel.getByRole("tooltip")).toHaveCount(0);
+    await ats.hover();
+    await expect(intel.getByRole("tooltip")).toContainText("Can software read it");
+    if (process.env.E2E_SHOTS) await panel.getByLabel("Scores and suggestions").screenshot({ path: `${process.env.E2E_SHOTS}/rings.png` });
+    await intel.getByRole("button", { name: /^Hiring manager/ }).focus();
+    await expect(intel.getByRole("tooltip")).toContainText("Would a person reading it");
+    await page.keyboard.press("Escape");
+    await expect(intel.getByRole("tooltip")).toHaveCount(0);
     await expect(intel.getByText("Remove the weakest bullet")).toBeVisible();
     const recItem = intel.locator("li", { hasText: "Remove the weakest bullet" });
-    await expect(recItem.getByText("Selection and allocation")).toBeVisible();
-    await expect(recItem.getByText("safe to apply")).toBeVisible();
+    // The row says what changes; opening it shows the edit and why it is better.
+    await expect(recItem.getByText("Why it is better")).toBeHidden();
+    await recItem.locator("summary").first().click();
+    await expect(recItem.getByText("Why it is better")).toBeVisible();
+    if (process.env.E2E_SHOTS) await panel.getByLabel("Scores and suggestions").screenshot({ path: `${process.env.E2E_SHOTS}/panel-report.png` });
+    if (process.env.E2E_SHOTS) { await intel.getByTestId("full-report").locator("> summary").click(); await page.screenshot({ path: `${process.env.E2E_SHOTS}/studio.png` }); await panel.getByLabel("Scores and suggestions").screenshot({ path: `${process.env.E2E_SHOTS}/panel.png` }); await intel.getByTestId("full-report").locator("> summary").click(); }
 
     // Apply with the owner's explicit regression acceptance (the removed bullet carries a result).
     await intel.getByLabel("Select: Remove the weakest bullet").check();
-    await intel.getByLabel(/Apply despite these regressions/).check();
-    await intel.getByRole("button", { name: /Apply 1 change\(s\) as a new version/ }).click();
+    await intel.getByLabel(/Apply even if a score/).check();
+    await intel.getByRole("button", { name: "Apply 1 change" }).click();
     await expect(panel.getByRole("heading", { name: /Résumé v2/ })).toBeVisible({ timeout: 20_000 });
     await queued();
     expect(step().calls).toEqual(["hm"]); // reassessment: HM only, interpretation cached
@@ -112,7 +127,7 @@ test.describe("M17 Studio: Direct generation + automatic critique (engine v3)", 
     await expect(intel.getByText("Current", { exact: true })).toBeVisible();
     await expect(intel.getByText("Qualification match (provisional)", { exact: true }).first()).toBeVisible();
     // qualification-v3: record coverage and the rubric with its calibration status, under the qualification line.
-    await expect(intel.getByTestId("v3-coverage")).toContainText("Scored with qualification-v3, provisional");
+    await expect(intel.getByTestId("v3-coverage")).toContainText("Scored with qualification-v3.2, provisional");
 
     // Readiness: the reviewer's verdict for v2, independent of approval and export (live-run defect: export said "ready to submit").
     const submission = intel.getByTestId("submission-state");

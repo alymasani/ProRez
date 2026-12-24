@@ -36,12 +36,13 @@ import { LETTER_GENERATE_SYSTEM_V4, LETTER_REVIEW_SYSTEM_V4, letterGenerateOutpu
 import { measurePdfLayout, type PdfLayout } from "../studio/pdf-layout";
 import type { Evidence } from "../studio/master";
 import { crossValidatePdf, extractPdf, inlineFonts, type PdfRenderer } from "../studio/pdf";
-import { applyDecisions, toProposal, type Aliases, type JobContext, type Proposal, type TailorOutput } from "../studio/proposals";
+import { projectFormat } from "../studio/project-format";
+import { applyDecisions, proposalInOneFormat, toProposal, type Aliases, type JobContext, type Proposal, type TailorOutput, type TailorScope } from "../studio/proposals";
 import { codexProvider, providerFor, studioAiConfigFromEnv, type GenerateResult, type ProviderDeps, type StudioProvider, type Usage } from "../studio/providers";
 import { blocksText, blocksToHtml, documentTitle, letterBlocks, resumeBlocks } from "../studio/render";
 import { loadSkill, withSkill } from "../studio/writing-skills";
 import { LETTER_WORD_TARGETS, wordCount } from "../studio/content";
-import { atsCompatibility, type AtsCompatibilityReport, type FileMeasurement } from "./ats-engine";
+import { atsCompatibility, deterministicAtsOf, type AtsCompatibilityReport, type DeterministicAts, type FileMeasurement } from "./ats-engine";
 import type { IntelUsage } from "./cache";
 import { LETTER_CATEGORIES, LETTER_VERSIONS, letterRubric, pageFillFromEnv, PROMPT_VERSIONS, PROMPT_VERSIONS_V3, type LetterVersion, type CritiqueMode, type FillStatus, type ModelChoice, type PageFillConfig, type QualityMode } from "./config";
 import { evidencePack } from "./evidence";
@@ -223,12 +224,15 @@ export function judgeCorrection(kind: "condense" | "expand", before: DraftStats,
 
 export async function runGeneration(input: {
   base: ResumeContent; evidence: Evidence; job: JobContext; mode: QualityMode; choice: ModelChoice; makeProvider: MakeProvider; template: Layout;
+  /** Changes outside this part of the résumé are dropped (default: the whole résumé). */
+  scope?: TailorScope;
   instruction?: string; signal?: AbortSignal; pseudonyms?: readonly (readonly [string, string])[]; renderer?: (() => Promise<PdfRenderer>) | null; record?: (u: Usage) => Promise<void>;
   fill?: PageFillConfig;
   /** M13A/B: validated contextual interpretation (planning and the no-ATS-loss check); null → v1. */
   atsContext?: AtsContext | null;
 }): Promise<GenerationResult | { ok: false; error: string; cancelled?: boolean; usage?: IntelUsage }> {
   const t0 = Date.now();
+  const scope = input.scope ?? "all";
   const fillCfg = input.fill ?? pageFillFromEnv();
   const target = input.base.pageLimit;
   const interp = interpretJob(input.job);
@@ -276,13 +280,16 @@ export async function runGeneration(input: {
     !input.base.summary.text.trim() && !summaryRequested(input.instruction)
       ? "Keep the summary omitted: the owner's résumé format has none."
       : "",
+    projectFormat(input.base) === "multi"
+      ? "Projects: every project keeps two or more bullets."
+      : projectFormat(input.base) === "single" ? "Projects: every project keeps exactly one bullet; never give one project more than the others." : "Projects: give every project the same format, all with one bullet or all with two.",
     "Targeted-edit preservation: keep unaffected high-value engineering accomplishments intact; do NOT remove strong verified bullets or add unrelated experiences unless explicitly requested.",
   ].filter(Boolean).join(" ");
   const effectiveInstruction = [input.instruction?.trim(), revisionGuardrails, atsGuidance].filter(Boolean).join("\n\n");
   const r = await call(system, generatePrompt({ evidenceText: pack.text, job: input.job, interp, current: input.base, pageTarget: target, instruction: effectiveInstruction, preferences, space, plan: planLines(plan) }), generateOutputSchema);
   if (!r.ok) return { ok: false, error: `${input.choice.label} could not generate the résumé: ${r.error}`, cancelled: r.cancelled, usage: toIntelUsage(usages, input.choice, input.mode, t0) };
   let out: GenerateOutput = r.value;
-  let proposal = toProposal(out as TailorOutput, input.base, input.evidence, pack.aliases, "all");
+  let proposal = toProposal(out as TailorOutput, input.base, input.evidence, pack.aliases, scope);
   // M18: Guard against legacy Operation 2 regression (Kepler V1->V2): never inject an unrequested summary.
   if (!input.base.summary.text.trim() && !summaryRequested(input.instruction)) {
     proposal = { ...proposal, changes: proposal.changes.filter((c) => c.type !== "summary") };
@@ -309,6 +316,8 @@ export async function runGeneration(input: {
         };
       }),
     };
+    // Restored bullets may have given one project more than the others.
+    proposal = proposalInOneFormat(proposal, input.base, input.evidence);
   }
   const first = await measure(proposal);
   let final = first, condensed = false, unresolved: string | null = null;
@@ -323,7 +332,7 @@ export async function runGeneration(input: {
       const c = await call(withSkill(CONDENSE_SYSTEM, "resume-writer", skill), condensePrompt({ evidenceText: pack.text, interp, draft: draftForRevision(out), overBy: `${first.stats.pages} pages (${first.m.basis})`, pageTarget: target, layout: layoutHints(first.inspection, "condense", locator(out), cpl) }), generateOutputSchema);
       if (!c.ok) { correction.status = "failed"; correction.reasons.push(c.error.slice(0, 200)); }
       else {
-        const p2 = toProposal(c.value as TailorOutput, input.base, input.evidence, pack.aliases, "all");
+        const p2 = toProposal(c.value as TailorOutput, input.base, input.evidence, pack.aliases, scope);
         const cand = await measure(p2);
         correction.after = cand.stats;
         const why = judgeCorrection("condense", first.stats, cand.stats, 1, target);
@@ -356,14 +365,14 @@ export async function runGeneration(input: {
       if (!e.ok) { correction.status = "failed"; correction.reasons.push(e.error.slice(0, 200)); }
       else {
         let candOut: GenerateOutput = e.value;
-        let p2 = toProposal(candOut as TailorOutput, input.base, input.evidence, pack.aliases, "all");
+        let p2 = toProposal(candOut as TailorOutput, input.base, input.evidence, pack.aliases, scope);
         let cand = await measure(p2);
         // Over the target by a little: drop the newest additions (never the first draft's content) until it fits.
         for (let i = 0; i < 6 && cand.stats.pages > target; i++) {
           const trimmed = dropLastAddition(candOut, cited, pack.aliases);
           if (!trimmed) break;
           candOut = trimmed;
-          p2 = toProposal(candOut as TailorOutput, input.base, input.evidence, pack.aliases, "all");
+          p2 = toProposal(candOut as TailorOutput, input.base, input.evidence, pack.aliases, scope);
           cand = await measure(p2);
         }
         const retainedOf = (c: ResumeContent) => { const after = citedIds(c); return cited.size ? [...cited].filter((id) => after.has(id)).length / cited.size : 1; };
@@ -371,11 +380,11 @@ export async function runGeneration(input: {
         if (retainedOf(cand.content) < 0.9) {
           let merged: GenerateOutput | null = mergeAdditions(out, candOut, cited, pack.aliases);
           if (merged) {
-            let mp = toProposal(merged as TailorOutput, input.base, input.evidence, pack.aliases, "all");
+            let mp = toProposal(merged as TailorOutput, input.base, input.evidence, pack.aliases, scope);
             let mc = await measure(mp);
             for (let i = 0; i < 6 && merged && mc.stats.pages > target; i++) {
               merged = dropLastAddition(merged, cited, pack.aliases);
-              if (merged) { mp = toProposal(merged as TailorOutput, input.base, input.evidence, pack.aliases, "all"); mc = await measure(mp); }
+              if (merged) { mp = toProposal(merged as TailorOutput, input.base, input.evidence, pack.aliases, scope); mc = await measure(mp); }
             }
             if (merged) { candOut = merged; p2 = mp; cand = mc; correction.reasons.push("the revision dropped first-draft content; only its new bullets were merged into the first draft"); }
           }
@@ -387,7 +396,7 @@ export async function runGeneration(input: {
           const cleaned = dropAdditions(candOut, cited, pack.aliases, (text) => flagged.has(text.trim().slice(0, 300)));
           if (cleaned) {
             const removed = candOut.entries.reduce((n, e) => n + e.bullets.length, 0) - cleaned.entries.reduce((n, e) => n + e.bullets.length, 0);
-            candOut = cleaned; p2 = toProposal(candOut as TailorOutput, input.base, input.evidence, pack.aliases, "all"); cand = await measure(p2);
+            candOut = cleaned; p2 = toProposal(candOut as TailorOutput, input.base, input.evidence, pack.aliases, scope); cand = await measure(p2);
             correction.reasons.push(`removed ${removed} added bullet(s) the fact guard flagged`);
           }
         }
@@ -701,11 +710,6 @@ export interface ResumeIntelResultV3 extends ResumeIntelResult {
    * score the 75/80 ATS thresholds apply to; the qualification match above is a separate measure. Absent on older reviews.
    */
   deterministicAts?: DeterministicAts;
-}
-
-export interface DeterministicAts { rubric: string; score: number | null; basis: AtsCompatibilityReport["basis"]; categories: Record<string, number | null> }
-export function deterministicAtsOf(report: AtsCompatibilityReport): DeterministicAts {
-  return { rubric: report.rubric.id, score: report.score, basis: report.basis, categories: Object.fromEntries(Object.entries(report.categories).map(([k, v]) => [k, v.score])) };
 }
 
 /**

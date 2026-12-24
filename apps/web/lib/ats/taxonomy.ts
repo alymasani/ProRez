@@ -68,7 +68,7 @@ const EXTRA: Concept[] = [
   { id: "code-review", name: "Code review", category: "Engineering methods", aliases: ["code review", "code reviews", "pull request reviews", "pull-request reviews", "reviewing pull requests", "peer code review"] },
   { id: "software-validation", name: "Software validation", category: "Testing", aliases: ["software validation", "verification and validation", "software verification", "V&V"] },
   { id: "data-replay", name: "Data replay testing", category: "Testing", aliases: ["flight-data replay", "flight data replay", "data replay", "log replay", "replay testing"] },
-  { id: "ai-assisted-dev", name: "AI-assisted development", category: "AI and ML", aliases: ["AI-assisted development", "AI-assisted tools", "AI coding assistants", "AI coding tools", "coding agents", "GitHub Copilot", "agentic development"] },
+  { id: "ai-assisted-dev", name: "AI-assisted development", category: "AI and ML", aliases: ["AI-assisted development", "AI-assisted engineering", "AI-assisted coding", "AI-assisted programming", "AI-assisted software", "AI-assisted development tools", "AI development tools", "AI-assisted tools", "AI coding assistants", "AI coding tools", "coding agents", "GitHub Copilot", "agentic development"] },
 ];
 
 /** Extra aliases for catalogue concepts (case-sensitive when the alias starts with an upper-case acronym). */

@@ -26,7 +26,13 @@ Last updated: 2026-12-22 · `origin/main` = `febd051`; newer work (2026-12-22: u
 
 **Auto Apply is not working end to end (audit 2026-12-24):** no production code inspects forms or creates snapshots, and the dispatcher does not enforce the approved answers. Keep the M21 flags off; the `[V]` labels on M21 below cover isolated parts only. Report and milestones A1–A7: `apps/web/docs/m21/AUTO_APPLY_AUDIT.md`.
 
-**Résumé format (2026-12-24)** `[I]`: no Awards section, 92.5–95% page fill, one project format. Tested offline; no live generation yet. Rules for all documents: `context/RESUME_AND_LETTER_RULES.md`.
+**Résumé format (2026-12-24)** `[V]`: no Awards section, 92.5–95% page fill, one project format. One live generation (1 page, 95%, both projects multi-bullet). Mixed formats came back through the tailoring path, which had no check; `lib/studio/project-format.ts` now runs on every path and at save.
+
+**Résumé suggestions panel (2026-12-24)** `[V]` offline: suggestions and custom requests in one list (`components/studio/suggestions.tsx`), unusable ones hidden (`lib/intelligence/suggestions.ts`). The cover letter panel keeps its layout; its Quality menu now starts on Professional (v4 writer). Master Skills: 0 unconfirmed. The three scores are rings with the meaning on hover; the ATS ring marks the 75% minimum.
+
+**Writing progress (2026-12-24)** `[V]` offline, no live run yet: "Regenerate résumé" in the version header (above the panels on narrow screens), and a scene above the tabs (`components/studio/writing-scene.tsx`) for résumés, letters and suggested changes. The worker records its real step in `workflow_runs.result.progress` while a run is active (`lib/studio/run-progress.ts`; no migration, no extra model call).
+
+**ATS score (2026-12-24)** `[V]`: the skills part matched exact words only; it now uses the curated equivalents and experience descriptions (`ats-engine.ts`). Stored reviews are rescored when shown (`rescoredAts`, 0 calls; stored data unchanged): 9 real versions, 8 up by 2–17 points, 0 down. Quick Apply and Telegram show the stored score until the next review. Rules for all documents: `context/RESUME_AND_LETTER_RULES.md`.
 
 **Qualification matching `[V]` offline (2026-12-24):** `qualification-v3.2` matches evidence by meaning, takes enrolment from dates and reports unconfirmed matches as "needs checking". Replay of 13 reviews: −2 to +5 points; saved scores unchanged. Also: reviews cannot add a Summary, letters target 350–400 words (no live letter yet), and targeted edits keep an older résumé's format. Report: `apps/web/docs/m22/QUALIFICATION_MATCHING_FIX.md`.
 

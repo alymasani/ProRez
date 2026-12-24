@@ -6,6 +6,7 @@
 import { getViewer } from "@/lib/auth/session";
 import { getPrisma } from "@/lib/db/client";
 import { resolveDataSource } from "@/lib/repositories/source";
+import { readProgress, runKind } from "@/lib/studio/run-progress";
 
 export async function GET(req: Request, ctx: { params: Promise<{ jobId: string }> }) {
   if (resolveDataSource(process.env) !== "database") {
@@ -36,12 +37,12 @@ export async function GET(req: Request, ctx: { params: Promise<{ jobId: string }
       where: { applicationId: app.id, userId: viewer.userId, task: { not: null }, status: { in: ["queued", "running"] } },
       orderBy: { createdAt: "desc" },
       take: 20,
-      select: { id: true, task: true, status: true, summary: true, createdAt: true },
+      select: { id: true, task: true, status: true, summary: true, createdAt: true, payload: true, result: true },
     }),
     rawIds.length
       ? db.workflowRun.findMany({
           where: { id: { in: rawIds }, applicationId: app.id, userId: viewer.userId },
-          select: { id: true, task: true, status: true, summary: true, errorMessage: true, finishedAt: true, result: true },
+          select: { id: true, task: true, status: true, summary: true, errorMessage: true, finishedAt: true, result: true, createdAt: true, payload: true },
         })
       : Promise.resolve([]),
     db.documentCheck.findFirst({
@@ -73,6 +74,9 @@ export async function GET(req: Request, ctx: { params: Promise<{ jobId: string }
       checkId: res?.checkId ?? null,
       skipped: res?.skipped ?? null,
       cached: Boolean(res?.cached),
+      kind: runKind(r.task, r.payload),
+      createdAt: r.createdAt.toISOString(),
+      progress: r.status === "running" ? readProgress(r.result) : null,
     };
   });
 
@@ -84,6 +88,8 @@ export async function GET(req: Request, ctx: { params: Promise<{ jobId: string }
         status: r.status,
         summary: r.summary,
         createdAt: r.createdAt.toISOString(),
+        kind: runKind(r.task, r.payload),
+        progress: r.status === "running" ? readProgress(r.result) : null,
       })),
       tracked,
       latestCheckId: latestCheck?.id ?? null,

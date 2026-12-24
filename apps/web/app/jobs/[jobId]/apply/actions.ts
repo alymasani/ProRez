@@ -28,6 +28,7 @@ import {
   applyProposal, applySafeMasterSkillFix, approveVersion, cancelTask, createStarterDraft, dismissProposal, enqueueTask, loadJobContext, markSubmitted, ownedApplication, ownedLetter, ownedResume, restoreVersion,
   saveApplicationFormat, saveGeminiConsent, saveLetterEdit, saveLetterSettings, saveResumeEdit, saveTemplatePreference, startWorkspace, supplementDescription, updateApplicationLinks,
 } from "@/lib/studio/service";
+import { unifyProjectFormat } from "@/lib/studio/project-format";
 
 const id = z.string().min(1).max(200);
 const planItemSchema = z.object({
@@ -155,10 +156,11 @@ async function dispatch(intent: string, form: FormData, userId: string, db: Retu
       const cfg = intelConfigFromEnv();
       const choice = intelChoice(mode, "generate");
       const instruction = s(form, "instruction").trim().slice(0, 1500);
+      const scope = z.string().regex(/^(?:all|summary|skills|entry:[0-9a-f-]{36})$/).parse(s(form, "scope") || "all");
       return enqueueTask(db, userId, {
         applicationId, task: "tailor_resume", provider: choice.provider,
-        payload: { engine: "intel", mode, baseVersionId, scope: "all", requestedModel: choice, ...(instruction ? { instruction } : {}) },
-        dedupeKey: `intel_generate:${baseVersionId}:${mode}`,
+        payload: { engine: "intel", mode, baseVersionId, scope, requestedModel: choice, ...(instruction ? { instruction } : {}) },
+        dedupeKey: `intel_generate:${baseVersionId}:${mode}${scope === "all" ? "" : `:${scope}`}`,
         label: `Professional résumé generation (${modeLabel(mode, cfg, "generate")})`,
       });
     }
@@ -219,7 +221,7 @@ async function dispatch(intent: string, form: FormData, userId: string, db: Retu
       if (!fit.removedBullets && !fit.removedEntries.length) {
         return fail("validation", "Nothing can be trimmed automatically (locked content or each entry is at its minimum). Remove an entry, shorten bullets, or switch to Compact Technical.");
       }
-      const r = await saveResumeEdit(db, userId, { parentId: parent.id, content: fit.content });
+      const r = await saveResumeEdit(db, userId, { parentId: parent.id, content: unifyProjectFormat(fit.content) });
       return r.ok ? { ok: true, value: { ...r.value, removedBullets: fit.removedBullets, removedEntries: fit.removedEntries.length, fits: fit.fits } } : r;
     }
     case "save_letter": {

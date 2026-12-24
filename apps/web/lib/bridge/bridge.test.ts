@@ -5,7 +5,7 @@ vi.mock("../db/client", () => ({ getPrisma: () => { throw new Error("database to
 
 import { bridgeApiUnavailable, pairingUnavailable } from "../autofill/http";
 import { bridgeApiEnabled, bridgeExtensionIds } from "../autofill/service";
-import { bridgeDocumentSchema, bridgeFitSchema, bridgeJobSchema } from "./schemas";
+import { bridgeDocumentSchema, bridgeFitSchema, bridgeJobSchema, bridgePackageSchema } from "./schemas";
 import { POST as jobRoute } from "../../app/api/extension/bridge/job/route";
 import { POST as statusRoute } from "../../app/api/extension/bridge/package/[packageId]/route";
 
@@ -50,6 +50,11 @@ describe("Bridge input validation", () => {
     expect(bridgeFitSchema.safeParse({}).success).toBe(false);
     expect(bridgeFitSchema.safeParse({ jobId: "job-1", posting: { title: "T", description: "D" } }).success).toBe(false);
     expect(bridgeFitSchema.safeParse({ jobId: "job-1" }).success).toBe(true);
+  });
+  it("regenerates only a named package at a named revision", () => {
+    expect(bridgePackageSchema.safeParse({ jobId: "job-1", documents: "cover_letter", regenerate: { packageId: "p", revision: 2 } })).toMatchObject({ success: true, data: { regenerate: { packageId: "p", revision: 2 } } });
+    expect(bridgePackageSchema.safeParse({ jobId: "job-1", regenerate: { packageId: "p" } }).success).toBe(false);
+    expect(bridgePackageSchema.safeParse({ jobId: "job-1", regenerate: { packageId: "p", revision: 0 } }).success).toBe(false);
   });
   it("accepts only résumé/cover letter as PDF or Word", () => {
     expect(bridgeDocumentSchema.safeParse({ kind: "resume", format: "pdf" }).success).toBe(true);

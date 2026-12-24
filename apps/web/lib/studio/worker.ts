@@ -9,6 +9,7 @@
  */
 import { applicationFormat, approvedFormat, describeFormat, formatKey, type FormatPreferences, type FormatSettings } from "./format";
 import type { PrismaClient } from "../generated/prisma/client";
+import { reportingProvider, runKind, type RunProgress, type RunStage } from "./run-progress";
 import { uploadDocument } from "../documents/service";
 import { storeFromEnv, type ObjectStore } from "../documents/store";
 import { recordAiUsage } from "../projects/usage";
@@ -83,6 +84,29 @@ export async function claimStudioTask(
   return rows[0]?.id ?? null;
 }
 
+/**
+ * Writes the step a task is on into its own row while it runs (shown in the studio). Guarded by status and lease, so a late
+ * write can never replace a finished run's result; a failed write is ignored because progress is only for display.
+ */
+async function progressReporter(db: PrismaClient, run: RunRow, owner: string): Promise<(stage: RunStage) => void> {
+  const p = (run.payload ?? {}) as { operation?: unknown; kind?: unknown };
+  // Median of the owner's last runs of the same kind.
+  const typical = run.userId ? await db.$queryRaw<{ ms: number | null }[]>`
+    SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY ms) AS ms FROM (
+      SELECT (result->'usage'->>'durationMs')::float AS ms FROM workflow_runs
+      WHERE user_id = ${run.userId}::uuid AND task = ${run.task} AND status = 'succeeded' AND result->'usage'->>'durationMs' ~ '^[0-9]+(\\.[0-9]+)?$'
+        AND COALESCE(payload->>'operation', '') = ${String(p.operation ?? "")} AND COALESCE(payload->>'kind', '') = ${String(p.kind ?? "")}
+      ORDER BY created_at DESC LIMIT 8) recent`.then((r) => (r[0]?.ms ? Math.round(r[0].ms) : null)).catch(() => null) : null;
+  const startedAt = new Date().toISOString();
+  let last: RunStage | null = null, queue: Promise<unknown> = Promise.resolve();
+  return (stage) => {
+    if (stage === last) return;
+    last = stage;
+    const progress: RunProgress = { stage, startedAt, typicalMs: typical };
+    queue = queue.then(() => db.workflowRun.updateMany({ where: { id: run.id, leaseOwner: owner, status: "running" }, data: { result: { progress } as object } })).catch(() => undefined);
+  };
+}
+
 type Outcome = { ok: true; result: Record<string, unknown>; summary: string } | { ok: false; error: string; cancelled?: boolean };
 
 export async function processNextStudioTask(db: PrismaClient, owner: string, log: Log, deps: StudioDeps = {}): Promise<boolean> {
@@ -141,6 +165,8 @@ export async function processNextStudioTask(db: PrismaClient, owner: string, log
 interface RunRow { id: string; applicationId: string; userId: string | null; task: string | null; provider: string | null; payload: unknown }
 
 async function runTask(db: PrismaClient, run: RunRow, signal: AbortSignal, deps: StudioDeps, owner: string): Promise<Outcome> {
+  const progress = runKind(run.task, run.payload) ? await progressReporter(db, run, owner) : null;
+  progress?.("reading");
   if (!run.userId) return { ok: false, error: "Task has no owner." };
   const userId = run.userId;
   const app = await db.application.findFirst({ where: { id: run.applicationId, userId } });
@@ -164,7 +190,8 @@ async function runTask(db: PrismaClient, run: RunRow, signal: AbortSignal, deps:
   if ((providerName === "gemini" || providerName === "auto" || providerName === "plan") && run.task !== "export" && !(await hasGeminiConsent(db, userId))) {
     return { ok: false, error: "Gemini consent was withdrawn after this task was queued; nothing was sent. Choose GPT-6 Luna or turn Gemini back on." };
   }
-  const provider = () => (deps.provider ?? ((n) => providerFor(n, studioAiConfigFromEnv(), { geminiRequestsToday: (model) => geminiRequestsToday(db, userId, model) })))(providerName);
+  const baseProvider = () => (deps.provider ?? ((n) => providerFor(n, studioAiConfigFromEnv(), { geminiRequestsToday: (model) => geminiRequestsToday(db, userId, model) })))(providerName);
+  const provider = () => (progress ? reportingProvider(baseProvider(), progress) : baseProvider());
   // A routed call records each attempt (so per-model daily counts are right); a direct call records itself.
   const record = async (usage: Usage) => {
     for (const u of usage.attempts?.length ? usage.attempts : [usage]) {
@@ -179,7 +206,7 @@ async function runTask(db: PrismaClient, run: RunRow, signal: AbortSignal, deps:
   // Resume Intelligence 2.0 (payload-tagged variants of the existing task types).
   if (run.task && isIntelPayload(run.task, payload)) {
     const evidence = await getEvidence();
-    return runIntelTask(run.task, { db, userId, applicationId: app.id, job, evidence, payload, signal, pseudonyms, record, legacyProvider: deps.provider ? (n) => deps.provider!(n) : undefined, renderer: deps.renderer, workerOwner: owner, workerProtocol: protocol, workerBuild: deps.buildId ?? currentBuildId() });
+    return runIntelTask(run.task, { progress: progress ?? undefined, db, userId, applicationId: app.id, job, evidence, payload, signal, pseudonyms, record, legacyProvider: deps.provider ? (n) => deps.provider!(n) : undefined, renderer: deps.renderer, workerOwner: owner, workerProtocol: protocol, workerBuild: deps.buildId ?? currentBuildId() });
   }
 
   if (run.task === "tailor_resume" || run.task === "regenerate_section") {

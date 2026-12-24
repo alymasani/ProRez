@@ -18,7 +18,11 @@ export const bridgeFitSchema = z.object({
   posting: z.object({ title: s(300), description: s(60_000), jobType: s(30).optional(), city: s(200).optional(), province: s(10).optional(), arrangement: s(20).optional(), location: s(300).optional() }).strip().optional(),
 }).strip().refine((v) => !!v.jobId !== !!v.posting, { message: "Send either jobId or posting." });
 
-export const bridgePackageSchema = z.object({ jobId: id, letter: z.boolean().optional(), reuseDraft: z.boolean().optional(), documents: z.enum(["both", "resume", "cover_letter"]).optional() }).strip();
+/** `regenerate` replaces exactly that package at that revision; without it a live package is returned unchanged. */
+export const bridgePackageSchema = z.object({
+  jobId: id, letter: z.boolean().optional(), reuseDraft: z.boolean().optional(), documents: z.enum(["both", "resume", "cover_letter"]).optional(),
+  regenerate: z.object({ packageId: id, revision: z.number().int().min(1) }).strip().optional(),
+}).strip();
 export const bridgeVersionsSchema = z.object({}).strip();
 export const bridgeStatusSchema = z.object({}).strip();
 /** `draft` asks for the current version before approval; without it only approved versions are served. `runId` continues a request answered with 202 `preparing`. */

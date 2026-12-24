@@ -50,6 +50,10 @@ export const letterReviewFromEnv = (env: Record<string, string | undefined> = pr
 
 export const ATS_CATEGORIES = ["mandatory", "skills", "parsing", "structure", "preferred", "experienceEducation", "terminology"] as const;
 export type AtsCategory = typeof ATS_CATEGORIES[number];
+/** How posting skills are matched. Not part of the review key: a stored review is rescored by code instead of going stale. */
+export const ATS_MATCHING = "meaning-v2";
+/** The owner's minimum and target for the deterministic ATS score (goals, not pass marks). */
+export const ATS_GOAL = { min: 75, target: 80 } as const;
 export const ATS_RUBRIC = {
   id: "ats-compat-v1",
   version: 1,
@@ -406,6 +410,7 @@ export function critiqueModeFromEnv(env: Readonly<Record<string, string | undefi
  * invalidates every cached interpretation and review made with the earlier prompts. Rubric weights are unchanged.
  */
 export const PROMPT_VERSIONS_V3 = {
+  /** Unchanged by the 2026-12-24 suggestion rules (same scores and schema): a new id would mark every stored review stale. */
   hiringReview: "hiring-review-v3.1",
   atsContext: "ats-context-v2.1",
   critique: "resume-critique-v1.1",
@@ -845,6 +850,8 @@ export function compositionFromEnv(env: Readonly<Record<string, string | undefin
 }
 /** Writer structure preferences (prompt change, versioned separately from composition; off until live-validated). */
 export const STRUCTURE_PROMPT_VERSION = "structure-pref-v2";
+/** Recorded with each generation; the flag value above stays the same. 2.1: says when to choose one-bullet or multi-bullet projects. */
+export const STRUCTURE_PROMPT_REVISION = "structure-pref-v2.1";
 export function structurePromptFromEnv(env: Readonly<Record<string, string | undefined>> = typeof process === "undefined" ? {} : process.env): boolean {
   return env.PROREZ_INTEL_STRUCTURE_PROMPT === STRUCTURE_PROMPT_VERSION;
 }
