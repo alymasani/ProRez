@@ -66,7 +66,7 @@ export type ResumeContent = z.infer<typeof resumeContentSchema>;
 
 export const letterTones = ["formal", "conversational", "concise"] as const;
 export const letterLengths = ["short", "standard", "detailed"] as const;
-export const LETTER_WORD_TARGETS: Record<typeof letterLengths[number], [number, number]> = { short: [150, 230], standard: [250, 350], detailed: [350, 450] };
+export const LETTER_WORD_TARGETS: Record<typeof letterLengths[number], [number, number]> = { short: [150, 230], standard: [350, 400], detailed: [350, 450] };
 
 export const paragraphSchema = z.strictObject({ id, text: text(2000).min(1), sourceIds: z.array(id).max(12), origin: z.enum(bulletOrigins) });
 export type Paragraph = z.infer<typeof paragraphSchema>;

@@ -36,7 +36,7 @@ export const LETTER_VERSIONS = {
   v2: { writer: "letter-generate-v2", skill: "cover-letter-writer-v2", review: "letter-review-v2" },
   v3: { writer: "letter-generate-v3.1", skill: "cover-letter-writer-v3", review: "letter-review-v3.1" },
   /** Cover Letter Studio V2: Personal Intelligence, in-call narrative plan, employer sources, five-test critique. */
-  v4: { writer: "letter-generate-v4.2", skill: "cover-letter-writer-v4", review: "letter-review-v4.2" },
+  v4: { writer: "letter-generate-v4.3", skill: "cover-letter-writer-v4", review: "letter-review-v4.3" },
 } as const;
 export type LetterVersion = keyof typeof LETTER_VERSIONS;
 export const letterWriterFromEnv = (env: Record<string, string | undefined> = process.env): LetterVersion =>
@@ -360,8 +360,20 @@ export const LETTER_RUBRIC_V3 = {
     ],
   } satisfies Record<LetterCategory, readonly string[]>,
 } as const;
-// v4 scores on the CL3.1 rubric; its five qualitative tests are reported beside the score, not folded into it.
-export const letterRubric = (v: LetterVersion) => (v === "v3" || v === "v4" ? LETTER_RUBRIC_V3 : v === "v2" ? LETTER_RUBRIC_V2 : LETTER_RUBRIC);
+/**
+ * letter-review-v4.3: the v3.1 rubric with the owner's length (350-400 words, one page, no padding; 2026-12-24). Under the
+ * old anchor a letter of the requested length lost structure points.
+ */
+export const LETTER_RUBRIC_V4 = {
+  ...LETTER_RUBRIC_V3,
+  id: "letter-review-v4.3",
+  anchors: {
+    ...LETTER_RUBRIC_V3.anchors,
+    structure: LETTER_RUBRIC_V3.anchors.structure.map((a) => a.replace("coherent narrative around 200–300 words", "coherent narrative of about 350–400 words on one page, with no padding or repetition,")),
+  },
+};
+// v4 scores on the CL3.1 categories and weights; its five qualitative tests are reported beside the score, not folded into it.
+export const letterRubric = (v: LetterVersion) => (v === "v4" ? LETTER_RUBRIC_V4 : v === "v3" ? LETTER_RUBRIC_V3 : v === "v2" ? LETTER_RUBRIC_V2 : LETTER_RUBRIC);
 
 // ---------------------------------------------------------------------------
 // M17 Studio generate + critique (STUDIO_GENERATE_AND_CRITIQUE_PLAN.md S1–S8). Every new engine is behind a flag whose

@@ -15,7 +15,7 @@ import { contentHash } from "../studio/content";
 import type { ResumeContent } from "../studio/content";
 import { letterFit, letterFitBlock } from "../studio/letter-fit";
 import { qualificationCoverage, recordDocument } from "./coverage";
-import { applyResumePresentationRules } from "../studio/presentation";
+import { applyResumePresentationRules, applyTargetedPresentationRules } from "../studio/presentation";
 import type { Evidence } from "../studio/master";
 import type { PdfRenderer } from "../studio/pdf";
 import { toParagraphs, type JobContext, type LetterOptions } from "../studio/proposals";
@@ -569,7 +569,7 @@ async function runResumeGate(ctx: IntelTaskContext, o: {
   try {
     return await runQualityGate({
       mode: o.cfg.mode, thresholds: o.cfg.thresholds, content: o.content, review: o.review, evidence: ctx.evidence, job: ctx.job, context: o.context, layout: o.fmt,
-      finalize: (c) => applyResumePresentationRules(c, ctx.evidence),
+      finalize: (c) => applyTargetedPresentationRules(o.content, c, ctx.evidence),
       reviewCandidate: async (c) => {
         const before = { calls: ledger.calls, input: ledger.inputTokens, output: ledger.outputTokens };
         const r = await runResumeReviewV3({ ...o.common, makeProvider: gateProvider, resume: { id: o.resumeId, version: o.version, content: c }, template: o.fmt, renderer: o.renderer, atsContext: o.context, critique: o.critique, userId: ctx.userId, atsChoice: o.atsChoice });

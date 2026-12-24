@@ -254,7 +254,7 @@ describe("v4 writer and reviewer wiring (fake provider, no live call)", () => {
     expect(prompt).toContain("<recent_openings");
     expect(prompt).not.toMatch(/SHOULD-NOT-APPEAR/);
     expect(r.ok && r.value.plan?.openingStrategy).toBe("employer_quote");
-    expect(r.ok && r.promptVersion).toBe("letter-generate-v4.2");
+    expect(r.ok && r.promptVersion).toBe("letter-generate-v4.3");
   });
 
   it("review v4 returns the five tests and blocks an invented quotation deterministically", async () => {
@@ -271,7 +271,7 @@ describe("v4 writer and reviewer wiring (fake provider, no live call)", () => {
     if (!r.ok) return;
     expect(r.result.tests?.evidence.verdict).toBe("fail");
     expect(r.result.v4Findings?.map((f) => f.id)).toContain("unverified_quote");
-    expect(r.result.versions.prompt).toBe("letter-review-v4.2");
+    expect(r.result.versions.prompt).toBe("letter-review-v4.3");
     expect(calls[0].prompt).toContain("<writer_plan");
     expect(calls[0].prompt).toContain("Quotation not found");
   });

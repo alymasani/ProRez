@@ -26,9 +26,9 @@ Last updated: 2026-12-22 · `origin/main` = `febd051`; newer work (2026-12-22: u
 
 **Auto Apply is not working end to end (audit 2026-12-24):** no production code inspects forms or creates snapshots, and the dispatcher does not enforce the approved answers. Keep the M21 flags off; the `[V]` labels on M21 below cover isolated parts only. Report and milestones A1–A7: `apps/web/docs/m21/AUTO_APPLY_AUDIT.md`.
 
-**Résumé format, uncommitted (2026-12-24)** `[I]`: no Awards section, 92.5–95% page fill, one project format. Unit and related DB tests pass; no live generation; the running worker still has the old code. Rules for all documents: `context/RESUME_AND_LETTER_RULES.md`.
+**Résumé format (2026-12-24)** `[I]`: no Awards section, 92.5–95% page fill, one project format. Tested offline; no live generation yet. Rules for all documents: `context/RESUME_AND_LETTER_RULES.md`.
 
-**Known defect `[V]` (2026-12-24):** qualification scoring discards about 12% of the model's validated matches when wording differs (e.g. "actively enrolled"), so some "missing" items are false. Not fixed. Cause, fix order and rule gaps: `apps/web/docs/m22/OWNER_RULES_GAP_REPORT.md`.
+**Qualification matching `[V]` offline (2026-12-24):** `qualification-v3.2` matches evidence by meaning, takes enrolment from dates and reports unconfirmed matches as "needs checking". Replay of 13 reviews: −2 to +5 points; saved scores unchanged. Also: reviews cannot add a Summary, letters target 350–400 words (no live letter yet), and targeted edits keep an older résumé's format. Report: `apps/web/docs/m22/QUALIFICATION_MATCHING_FIX.md`.
 
 ## Committed, off by default
 | Item | State | Reference |

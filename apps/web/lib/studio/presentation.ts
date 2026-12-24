@@ -135,6 +135,16 @@ export function applyResumePresentationRules(
   return next;
 }
 
+/**
+ * Formatting for a TARGETED edit (an accepted recommendation, proposal or corrective pass). A document already in the
+ * owner's format stays in it. An older document keeps its own format: the edit changes what the owner accepted and nothing
+ * else (no removed Awards, moved certifications, regrouped skills or reordered entries). Only a new generation migrates.
+ */
+export function applyTargetedPresentationRules(base: ResumeContent, edited: ResumeContent, evidence?: Pick<Evidence, "experiences" | "awards"> | null): ResumeContent {
+  const conforms = JSON.stringify(applyResumePresentationRules(base, evidence)) === JSON.stringify(base);
+  return conforms ? applyResumePresentationRules(edited, evidence) : edited;
+}
+
 /** The owner's résumé format has no summary section; only an owner request for this résumé that asks for one allows it. */
 export function summaryRequested(instruction: string | null | undefined): boolean {
   const t = instruction ?? "";

@@ -7,7 +7,7 @@ The owner's rules for every document ProRez writes, whichever model, provider or
 - Gaps, contradictions and the order to fix them: `apps/web/docs/m22/OWNER_RULES_GAP_REPORT.md`.
 - Paths are relative to `apps/web/`. This repository is public: keep personal details out of this file.
 
-Last checked against the code: 2026-12-24. The rules marked † are in uncommitted code and take effect only after a commit and a worker restart. Current provider configuration (not a rule): GPT-6.3 Astra, medium.
+Last checked against the code: 2026-12-24. Current provider configuration (not a rule): GPT-6.3 Astra, medium.
 
 ## 1. Both documents
 
@@ -18,7 +18,7 @@ Last checked against the code: 2026-12-24. The rules marked † are in uncommitt
 | Team work stays team work. Work in progress, prototypes and simulations are described as such. Sole authorship needs its own confirmation. | Check: `facts.ts` |
 | Coursework is not professional experience. Registered or unfinished courses are never used. | Code: `lib/coursework/` |
 | A missing qualification stays missing. Never disguise it or stuff keywords to raise the ATS score. | Prompt; review |
-| **Evidence is matched by meaning, not wording.** A verified fact counts for every phrasing of the same requirement: a current degree programme answers "enrolled", "registered student" and "pursuing a degree". Never report something as missing because the words differ. | **Pending**: the model does this, but the scoring code can discard its match (gap report §1) |
+| **Evidence is matched by meaning, not wording.** A verified fact counts for every phrasing of the same requirement: a current degree programme answers "enrolled", "registered student" and "pursuing a degree". Never report something as missing because the words differ. | Code: `qualification-v3.2` (`ats-context.ts`, `requirement-structure.ts`, `standing.ts`). A named technology must still be named by the evidence; an unconfirmed match is "needs checking", never missing |
 | Writing quality comes before scores. | Owner judgement |
 | A person approves every document. Nothing is submitted without that approval. | Code |
 | Changing a rule affects **future** documents only. Never rewrite existing résumés or letters unless the owner names them. | You |
@@ -32,8 +32,8 @@ Last checked against the code: 2026-12-24. The rules marked † are in uncommitt
 | Rule | Enforced by |
 |---|---|
 | Sections, in this order: **Education, Experience, Projects, Technical Skills**. Nothing else. | Code: `lib/studio/presentation.ts` |
-| **No Summary**, unless the owner asks for one for that résumé. | Code: `summaryRequested`, `fresh-generation.ts` |
-| **No Awards section.**† Dean's List goes on the degree line; a hackathon placing goes in the project's title. | Code: `presentation.ts` |
+| **No Summary**, unless the owner asks for one for that résumé. | Code: `summaryRequested`, `fresh-generation.ts`, `operations.ts` (a review cannot add one) |
+| **No Awards section.** Dean's List goes on the degree line; a hackathon placing goes in the project's title. | Code: `presentation.ts` |
 | **Certifications** are the last row of Technical Skills, not a section and not under Education. | Code: `presentation.ts` |
 | Education is the degree line only: no co-op programme or faculty bullet. An optional Relevant Coursework line (about 2–4 completed courses) appears only when it helps and fits. | Code: `presentation.ts`, `lib/coursework/` (flag `PROREZ_RESUME_COURSEWORK`, **off** on 2026-12-24) |
 | Technical Skills rows are **Languages, Frameworks, Developer Tools, Libraries**. The row with the most items comes first; Certifications is always last. No invented row names, and no practices such as "Unit testing". | Code: `lib/studio/skill-rows.ts` |
@@ -47,8 +47,8 @@ Last checked against the code: 2026-12-24. The rules marked † are in uncommitt
 |---|---|
 | 2–4 bullets per role. | Code: `lib/intelligence/composition-v2.ts` |
 | **One project format per résumé:** every project has one bullet, or every project has 2–4. Never mix them. | Code: `composition-v2.ts`, `add-project.ts` |
-| Use the multi-bullet format when space and unused verified facts allow it for *every* project shown.† | Code: `expandProjects` |
-| **Aim for 92.5–95% of the page.**† | Code: `pageFillFromEnv`, `fillPage` |
+| Use the multi-bullet format when space and unused verified facts allow it for *every* project shown. | Code: `expandProjects` |
+| **Aim for 92.5–95% of the page.** | Code: `pageFillFromEnv`, `fillPage` |
 | Below that range, add content in this order: a second bullet for every project, another relevant project (up to 3), the writer's spare experience bullets, a fourth one-line project. | Code: `lib/intelligence/add-project.ts` |
 | A two-line bullet is about 3.5% of the page, so some pages can't land inside the range. Up to 98.5% is allowed when nothing lands inside it. | Code: `FILL_OVERSHOOT` |
 | **Never pad.** If no suitable verified material is left, the space stays empty. A page the writer already filled above 95% is kept if it fits. | Code |
@@ -102,7 +102,7 @@ Last checked against the code: 2026-12-24. The rules marked † are in uncommitt
 | The closing offers only what the body has shown, and says how the role fits the owner's growth. | Check |
 | Skills the owner wants to learn are written as goals, never as experience. | Prompt; review |
 | Never manufacture a weakness, motivation or learning goal to make up for a missing qualification. | Prompt; review |
-| Prefer **350–400 words**. Never pad to reach it. | **Pending**: the live setting asks for 250–350 |
+| Prefer **350–400 words**. Never pad to reach it. | Prompt and check: `LETTER_WORD_TARGETS`, `letter-review-v4.3` |
 
 ### Voice
 
@@ -137,14 +137,14 @@ A reflective, technically curious engineering student describing real work in pl
 | Point to specific content and explain the proposed change. | Check: findings carry locators |
 | Never suggest a change just to justify the review. A document may pass with no changes. | Prompt (partly): "ready" is a valid verdict, but reviewers aren't told that zero findings is fine |
 | Never recommend fabrication or keyword stuffing. | Prompt; fact check |
-| Never recommend breaking an owner format rule. | **Pending**: reviewers aren't given these rules. Code undoes an Awards section or wrong skill rows, but **not an added Summary** |
+| Never recommend breaking an owner format rule. | Code drops a Summary, an Awards section and wrong skill rows. **Pending**: reviewers aren't given the rules themselves |
 | Version every rubric, and don't compare scores across versions as if they were the same. | Code: rubric ids are stored with each review |
 
 ## 5. Editing and versions
 
 | Rule | Enforced by |
 |---|---|
-| A targeted edit leaves unrelated content and formatting alone. Permission to rewrite one bullet isn't permission to rewrite the document. | Code changes only the named parts (`operations.ts`). **Pending** for older résumés: accepting any AI edit also applies today's format rules to the whole new version |
+| A targeted edit leaves unrelated content and formatting alone. Permission to rewrite one bullet isn't permission to rewrite the document. | Code: `operations.ts`, `applyTargetedPresentationRules` (an older résumé keeps its own format) |
 | Owner-approved manual content wins over unsolicited AI changes, subject to facts and these rules. | Code: locks hold, and AI edits need the owner's acceptance |
 | Word and PDF contain equivalent content. | Check: `crossValidatePdf`, `crossValidateDocx` |
 | Saved versions never change; an edit creates a new version. | Code: database trigger |

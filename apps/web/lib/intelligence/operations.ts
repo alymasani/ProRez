@@ -149,7 +149,8 @@ export function applyOperations(content: ResumeContent, ops: readonly ResumeOp[]
         if (next.locks?.order) { fail("order is locked"); break; }
         if (new Set(o.order).size !== o.order.length || !o.order.length) { fail("invalid section order"); break; }
         const missing = next.sectionOrder.filter((s) => !o.order.includes(s));
-        next.sectionOrder = [...o.order, ...missing];
+        // Reordering never brings in a section the résumé does not have.
+        next.sectionOrder = [...o.order.filter((s) => next.sectionOrder.includes(s)), ...missing];
         applied++; break;
       }
       case "update_skills": {
@@ -161,6 +162,8 @@ export function applyOperations(content: ResumeContent, ops: readonly ResumeOp[]
       }
       case "replace_summary": {
         if (next.locks?.summary) { fail("summary is locked"); break; }
+        // Owner format: no Summary. A review may improve one the owner already has, never introduce one.
+        if (!content.summary.text.trim()) { fail("this résumé has no Summary section, and a review cannot add one"); break; }
         next.summary = { text: o.text.trim().slice(0, 1200), sourceIds: o.sourceIds.slice(0, 20), origin: "ai" };
         if (next.summary.text && !next.sectionOrder.includes("summary")) next.sectionOrder = ["summary", ...next.sectionOrder];
         applied++; break;

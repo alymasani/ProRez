@@ -563,7 +563,7 @@ export async function runLetterGeneration(input: {
     const shown = new Set((input.resume?.entries ?? []).flatMap((e) => e.bullets.flatMap((x) => x.sourceIds)));
     const onResume = [...record.aliases.toAlias].filter(([id]) => shown.has(id)).map(([, alias]) => alias);
     system = withSkill(LETTER_GENERATE_SYSTEM_V4, "cover-letter-writer-v4", await loadSkill("cover-letter-writer-v4"));
-    const wordsTarget: [number, number] = input.options.length === "standard" ? [230, 330] : LETTER_WORD_TARGETS[input.options.length];
+    const wordsTarget = LETTER_WORD_TARGETS[input.options.length];
     prompt = letterGeneratePromptV4({ evidenceText: record.text, onResume, job: letterJob(input.job), companyDisplay: input.companyDisplay ?? null, resumeText: resumeTextForLetter, personal: input.v4?.personal ?? "", style: input.v4?.style ?? "", employerSources: input.v4?.employerSources ?? "", employerIntelligence: input.employerIntelligence, recentOpenings: input.v4?.recentOpenings ?? [], fit: input.v4?.fit ?? "", tone, words: wordsTarget, instructions: input.options.instructions });
     const r4 = await input.makeProvider(input.choice).generate({ system, prompt, schema: letterGenerateOutputSchemaV4, signal: input.signal, pseudonyms: input.choice.provider === "auto" ? input.pseudonyms : undefined });
     await input.record?.(r4.usage).catch(() => undefined);

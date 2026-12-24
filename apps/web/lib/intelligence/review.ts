@@ -388,6 +388,7 @@ export function toOperation(m: ModelOp, ctx: { content: ResumeContent; locators:
       return { op: "update_skills", skills };
     }
     case "replace_summary": {
+      if (!ctx.content.summary.text.trim()) return "this résumé has no Summary section (owner format)";
       if (!m.text?.trim()) return "summary text missing";
       return { op: "replace_summary", text: m.text.trim(), sourceIds };
     }

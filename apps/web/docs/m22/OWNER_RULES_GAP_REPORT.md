@@ -1,5 +1,7 @@
 # Owner rules: gap report
 
+> **Update 2026-12-24:** the matching defect (§1), C1, C3 and the ProRez part of C2 are fixed: `QUALIFICATION_MATCHING_FIX.md`. Shared Bridge enforcement and one-tap approval remain open. The rest of this report describes the state before those fixes.
+
 2026-12-24 · Compares `context/RESUME_AND_LETTER_RULES.md` with the code. Read-only: no generation logic, document, flag or worker was changed, and no model was called. Paths are relative to `apps/web/`.
 
 ## 1. Main finding: evidence is understood, then discarded

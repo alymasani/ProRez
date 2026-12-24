@@ -27,7 +27,7 @@ import { blocking, guardLetter, guardResume, type GuardIssue, type LetterGuardOp
 import { letterSettings, withApplicationLetter, withDisplayName, withEmployerNotes, type LetterRequirement } from "./letter-settings";
 import { addAnswer, readVoiceProfile, type VoiceScope } from "./voice-profile";
 import { baseResume, CLAIMED_SKILL_STATES, loadEvidence, type Evidence, type ResumePreferences } from "./master";
-import { applyResumePresentationRules } from "./presentation";
+import { applyTargetedPresentationRules } from "./presentation";
 import { REFERENCE_LAYOUT, referenceDate, referenceTemplateEnabled } from "./letter-reference";
 import { applyDecisions, type Decision, type JobContext, type LetterOptions, type Proposal } from "./proposals";
 import { providerUnavailable, studioAiConfigFromEnv, type ProviderName } from "./providers";
@@ -305,7 +305,7 @@ export async function applyProposal(db: PrismaClient, userId: string, input: { r
   }
   if (!Object.values(input.decisions).some((d) => d.accept)) return fail("validation", "Accept at least one change, or dismiss the proposal.");
   const evidence = await loadEvidence(db, userId);
-  const content = applyResumePresentationRules(applyDecisions(base.parsed, result.proposal, input.decisions, evidence), evidence);
+  const content = applyTargetedPresentationRules(base.parsed, applyDecisions(base.parsed, result.proposal, input.decisions, evidence), evidence);
   const job = await loadJobContext(db, base.jobId);
   // Accepting an AI proposal authorizes one review of the new version (in the proposal's quality mode).
   const payload = (run.payload ?? {}) as { engine?: string; mode?: unknown };
